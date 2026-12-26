@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>TempleOS-paw — browser desktop</title>
+<style>
+  :root {
+    --cga-black: #000000;
+    --cga-blue: #0000aa;
+    --cga-cyan: #00aaaa;
+    --cga-light-gray: #aaaaaa;
+    --cga-yellow: #ffff55;
+    --cga-white: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--cga-black);
+    color: var(--cga-white);
+    font-family: "Courier New", ui-monospace, monospace;
+    overflow: hidden;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 12px;
+    background: var(--cga-blue);
+    border-bottom: 3px solid var(--cga-cyan);
+    flex: 0 0 auto;
+    user-select: none;
+  }
+  header .title {
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+  header .subtitle {
+    color: var(--cga-yellow);
+    font-size: 13px;
+  }
+  header .spacer { flex: 1; }
+  header button {
+    font: inherit;
+    font-size: 13px;
+    background: var(--cga-light-gray);
+    color: var(--cga-black);
+    border: 2px outset var(--cga-white);
+    padding: 3px 10px;
+    cursor: pointer;
+  }
+  header button:active { border-style: inset; }
+  main {
+    flex: 1 1 auto;
+    position: relative;
+    min-height: 0;
+  }
+  #screen {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    background: var(--cga-black);
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    touch-action: none;
+    cursor: none;
+    outline: none;
+  }
+  footer {
+    flex: 0 0 auto;
+    padding: 5px 12px;
+    font-size: 12px;
+    color: var(--cga-light-gray);
+    background: #111;
+    border-top: 1px solid #333;
+    user-select: none;
+  }
+  footer b { color: var(--cga-white); }
+  #status { color: var(--cga-yellow); }
+</style>
+</head>
+<body>
+<header>
+  <span class="title">TempleOS-paw</span>
+  <span class="subtitle">640x480 · 16 colours · one PC speaker</span>
+  <span class="spacer"></span>
+  <button id="btn-mute" type="button">Mute</button>
+  <button id="btn-reset" type="button">Reset disk</button>
+  <button id="btn-full" type="button">Fullscreen</button>
+</header>
+<main>
+  <canvas id="screen" width="640" height="480" tabindex="0"
+    aria-label="TempleOS-paw desktop. Double-click icons to open apps."></canvas>
+</main>
+<footer>
+  <b>Double-click</b> icons · drag title bars · drag corners to resize ·
+  <b>Alt+Tab</b> switch · <b>Esc</b> minimise · Terminal: type <b>HELP</b> ·
+  files persist in localStorage · <span id="status">booting…</span>
+</footer>
+<script type="module">
+  import { bootOnCanvas } from '../src/browser/index.mjs';
+
+  const canvas = document.getElementById('screen');
+  const status = document.getElementById('status');
+  const muteButton = document.getElementById('btn-mute');
+  const resetButton = document.getElementById('btn-reset');
+  const fullButton = document.getElementById('btn-full');
+
+  const os = bootOnCanvas(canvas);
+  window.templeOsPaw = os;
+  canvas.focus();
+
+  canvas.addEventListener('pointerdown', () => canvas.focus());
+
+  muteButton.addEventListener('click', () => {
+    const muted = os.beeper.setMuted(!os.beeper.muted);
+    muteButton.textContent = muted ? 'Unmute' : 'Mute';
+    canvas.focus();
+  });
+
+  resetButton.addEventListener('click', () => {
+    if (window.confirm('Erase the virtual disk and restore default files?')) {
+      os.vfs.reset();
+      os.shell.toast('Disk reset to factory temple.');
+      os.beeper.uiSound('shutdown');
+    }
+    canvas.focus();
+  });
+
+  fullButton.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (error) {
+      status.textContent = `fullscreen unavailable: ${error.message}`;
+    }
+    canvas.focus();
+  });
+
+  window.setInterval(() => {
+    const info = os.status();
+    const fps = os.adapter ? os.adapter.stats().fps : 0;
+    status.textContent = info.state === 'boot'
+      ? `booting ${Math.floor(info.bootProgress * 100)}%`
+      : `${info.windows.length} window(s) · ${info.focusedApp || 'desktop'} · ${fps} fps`;
+  }, 500);
+</script>
+</body>
+</html>

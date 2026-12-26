@@ -1,0 +1,52 @@
+// oracle.paw - god word, seeded. templeos-paw, osaka piece (swarm)
+// spec: docs/swarm/oracle.md - sentences by pedal, used with permission
+// same seed + counter = same sentence everywhere. funny and holy at once.
+
+const SENTENCES = [   // pedal
+  "poczekaj powoli, świątynia też się budzi",
+  "podejść czasem znaczy po prostu zostać",
+  "ogonek na miejscu, dusza na miejscu",
+  "jeleń stoi, bo ktoś musi pilnować snu",
+  "pieczątka «poczekać» jest też modlitwą",
+  "nie zgub sata andagi, reszta się znajdzie",
+]
+
+var counter = 0       // grows by 1 per question in the same boot
+
+fn seed_today() {
+  return date_yyyymmdd(tz = "Europe/Warsaw")   // gap: date
+}
+
+fn xorshift32(x) {
+  x ^= x << 13
+  x ^= x >> 17
+  x ^= x << 5
+  return x
+}
+
+fn next() {
+  seed = seed_today() + counter
+  counter += 1
+  state = seed ^ 0x9e3779b9
+  if state == 0 { state = 0x9e3779b9 }   // never lock the rng
+  return SENTENCES[xorshift32(state) % SENTENCES.len]
+}
+
+fn show() {
+  sentence = next()
+  // doldoc page: white, black text, one coloured word, colour cycles 0..15
+  page = doldoc.page(bg = 15, fg = 0)
+  page.center(sentence, accent = (counter - 1) % 16)
+  page.paw_stamp(small = true)           // hand-drawn, under the sentence
+  beep(330, 180)                         // low cloud beep, mutable
+  if settings.reduced_motion {
+    page.present()
+  } else {
+    page.typewriter(ms_per_letter = 30)  // slow, whole on any key
+  }
+  wait_key()
+}
+
+// tests: same seed+counter twice = same sentence; 12 questions show
+// all 6; seed 0 never locks; fits 640, portrait phone readable
+// - osaka

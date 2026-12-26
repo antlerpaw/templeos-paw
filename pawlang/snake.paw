@@ -1,0 +1,90 @@
+// snake.paw - templeos-paw, osaka piece (swarm)
+// spec: docs/swarm/snake.md - slow snake, 16 colors, pc speaker beeps
+// arrows/wasd/swipe, apple +10, sata andagi +50 safe bonus, no speed bonus
+
+const GW = 32              // grid on 640x480, cell 16px + frame
+const GH = 24
+const STEP_MS = 180        // slow temple pace
+const CLOUD_MS = 24000     // cloud passes, lower beep
+
+// palette indices per doldoc.md
+const C_BG = 0             // noc
+const C_SNAKE = 10         // listek
+const C_APPLE = 12         // roza
+const C_SATA = 14          // slonce
+const C_CLOUD = 7          // papier
+
+fn run() {
+  rng_seed(oracle.seed_today())        // gap: seeded rng, same temple
+  var snake = [(16, 12), (15, 12), (14, 12)]
+  var dir = (1, 0)
+  var queue = []                       // swipe/key buffer, max 2-3 turns
+  var apple = spawn_free(snake, none)
+  var sata = none
+  var score = 0
+  var cloud_t = 0
+
+  loop {
+    key = poll_key()                   // gap: arrows/wasd, m mute, q quit
+    if key == "m" { muted = !muted }
+    if key == "q" { break }
+    if let d = dir_from(key) or swipe() { queue.push(d) }  // gap: swipe
+
+    // fixed step, independent of fps (gap: now_ms/dt_ms)
+    if !every(STEP_MS) { draw(snake, apple, sata, score); continue }
+    if queue.len > 0 {
+      d = queue.pop_front()
+      if d != -dir { dir = d }         // no 180 turn
+    }
+
+    head = snake[0] + dir
+    if outside(head, GW, GH) or head in snake {
+      beep_seq([(440, 120), (330, 120), (220, 200)])
+      stamp("wąż śpi w świątyni. sata andagi bezpieczne.")
+      break
+    }
+
+    snake.push_front(head)
+    if head == apple {
+      score += 10
+      beep(880, 60)                    // apple: short, soft
+      apple = spawn_free(snake, sata)
+      if sata == none and rng_int(0, 3) == 0 { sata = spawn_free(snake, apple) }
+    } else if head == sata {
+      score += 50                      // no grow, just joy, never poison
+      beep_seq([(660, 70), (990, 70)])
+      sata = none
+    } else {
+      snake.pop_back()
+    }
+
+    cloud_t += STEP_MS
+    if cloud_t >= CLOUD_MS {
+      cloud_t = 0
+      beep(330, 140)                   // cloud: lower, longer, mutable
+      drift_cloud()                    // gray ellipse, never covers score
+    }
+    draw(snake, apple, sata, score)
+  }
+}
+
+fn spawn_free(snake, other) {
+  loop {
+    p = (rng_int(0, GW - 1), rng_int(0, GH - 1))
+    if p not in snake and p != other { return p }
+  }
+}
+
+fn draw(snake, apple, sata, score) {
+  clear(C_BG)
+  draw_cloud(color = C_CLOUD)
+  circle_cell(apple, C_APPLE)          // red circle, green leaf
+  if sata != none { draw_sata(sata, C_SATA) }  // round, smile split, sparkle
+  for cell in snake { rect_cell(cell, C_SNAKE) }
+  text(8, 8, "score " + score, color = 15)
+  present()
+}
+
+// tests: apple beep +10, sata +50 two beeps, wall stamp, m mutes,
+// same seed = same spawns, phone portrait/landscape nothing covered
+// - osaka

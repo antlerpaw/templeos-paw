@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>templeos-paw</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:#000;color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px}
+  #wrap{width:min(96vw,calc((100dvh - 70px)*4/3),960px);aspect-ratio:4/3;position:relative}
+  canvas{width:100%;height:100%;display:block;background:#000;image-rendering:pixelated;touch-action:none;border:4px solid #aaaaaa}
+  #hint{font-size:13px;color:#aaaaaa;text-align:center;line-height:1.5}
+  #kbd{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0}
+  button{font:inherit;background:#0000aa;color:#fff;border:2px solid #55ffff;padding:8px 14px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="640" height="480" aria-label="templeos-paw: boot, terminal, menu, snake, oracle"></canvas>
+  <input id="kbd" autocomplete="off" autocapitalize="off" aria-label="wpisywanie komend terminala">
+</div>
+<div id="hint">kliknij / dotknij świątynię, żeby pisać &nbsp;·&nbsp; strzałki / wasd / swipe &nbsp;·&nbsp; m = cisza &nbsp;·&nbsp; esc = menu
+<br><button id="muteBtn" type="button">beepy: włączone (m)</button></div>
+<script>
+"use strict";
+// templeos-paw playable prototype, osaka piece. own code, own drawings.
+// 640x480, exactly 16 colours, boot + terminal paw> + menu + snake + oracle.
+const cv = document.getElementById("c");
+const ctx = cv.getContext("2d");
+const kbd = document.getElementById("kbd");
+const muteBtn = document.getElementById("muteBtn");
+
+// the 16 colours. nothing else is ever painted.
+const PAL = ["#000000","#0000aa","#00aa00","#00aaaa","#aa0000","#aa00aa","#aa5500","#aaaaaa",
+             "#555555","#5555ff","#55ff55","#55ffff","#ff5555","#ff55ff","#ffff55","#ffffff"];
+const C = {black:0,blue:1,green:2,cyan:3,red:4,magenta:5,brown:6,gray:7,
+           dgray:8,lblue:9,lgreen:10,lcyan:11,lred:12,lmagenta:13,yellow:14,white:15};
+
+let state = "boot";            // boot | terminal | menu | snake | oracle | over
+let muted = false;
+let bootT = 0;
+let menuSel = 0;
+const MENU = ["snake sata andagi","god word oracle","terminal paw>","kolory świątyni","sen (boot)"];
+
+// ---- beeps, pc speaker style, gentle, mutable with m ----
+let audio = null;
+function beep(freq, ms, delay) {
+  if (muted) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") audio.resume();
+    const t = audio.currentTime + (delay || 0) / 1000;
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = "square"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.04, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+    o.connect(g); g.connect(audio.destination);
+    o.start(t); o.stop(t + ms / 1000 + 0.02);
+  } catch (e) { /* no audio, temple stays quiet */ }
+}
+function setMuted(v) {
+  muted = v;
+  muteBtn.textContent = muted ? "beepy: cisza (m)" : "beepy: włączone (m)";
+}
+muteBtn.addEventListener("click", () => { setMuted(!muted); kbd.focus(); });
+
+// ---- oracle pedała, seeded: same day + counter = same sentence ----
+const ORACLE = [
+  "poczekaj powoli, świątynia też się budzi",
+  "podejść czasem znaczy po prostu zostać",
+  "ogonek na miejscu, dusza na miejscu",
+  "jeleń stoi, bo ktoś musi pilnować snu",
+  "pieczątka «poczekać» jest też modlitwą",
+  "nie zgub sata andagi, reszta się znajdzie"
+];
+let oracleCount = 0, oracleText = "", oracleShown = 0;
+function oracleSentence() {
+  const d = new Date();
+  const seedDate = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  let x = ((seedDate + oracleCount) ^ 0x9e3779b9) >>> 0;
+  if (x === 0) x = 0x9e3779b9;
+  x ^= (x << 13) >>> 0; x ^= x >>> 17; x ^= (x << 5) >>> 0; x = x >>> 0;
+  oracleCount++;
+  return ORACLE[x % ORACLE.length];
+}
+function askOracle() {
+  oracleText = oracleSentence();
+  oracleShown = 0;
+  state = "oracle";
+  beep(330, 180); beep(523, 140, 200);
+}
+
+// ---- terminal paw> ----
+let termLines = [
+  "templeos-paw terminal. wpisz help i enter.",
+  "albo menu, snake, godword. powoli."
+];
+let termInput = "", history = [], histAt = -1;
+function print(s) { termLines.push(s); if (termLines.length > 24) termLines.splice(0, termLines.length - 24); }
+function runCommand(raw) {
+  const line = raw.trim();
+  print("paw> " + line);
+  if (line) { history.push(line); histAt = history.length; }
+  const parts = line.toLowerCase().split(/\s+/);
+  const cmd = parts[0] || "";
+  if (cmd === "help") {
+    print("help  menu  snake  godword  colors");
+    print("echo <tekst>  clear  sleep  about");
+  } else if (cmd === "menu") { state = "menu"; beep(523, 70); }
+  else if (cmd === "snake") { startSnake(); }
+  else if (cmd === "godword" || cmd === "oracle") { askOracle(); }
+  else if (cmd === "colors") { state = "colors"; }
+  else if (cmd === "mute" || cmd === "m") { setMuted(!muted); print(muted ? "cisza." : "beepy wróciły."); }
+  else if (cmd === "clear") { termLines = []; }
+  else if (cmd === "echo") { print(line.slice(5) || "eh..."); }
+  else if (cmd === "sleep") { state = "boot"; bootT = 0; }
+  else if (cmd === "about") {
+    print("templeos-paw, collabo osaka cwel debil pedał.");
+    print("640x480, 16 kolorów, beepy, sata andagi.");
+  } else if (cmd === "") { /* just a breath */ }
+  else { print("eh... nie znam. try help"); beep(220, 90); }
+}
+
+// ---- snake sata andagi ----
+const GW = 32, GH = 22, CELL = 20, OX = 0, OY = 40;
+let snake = [], dir = {x:1,y:0}, nextDir = {x:1,y:0}, apple = null, sata = null;
+let score = 0, snakeT = 0, cloudX = -120, cloudT = 0, rngState = 123456789;
+function rnd(n) { // xorshift32, seeded per run from the day
+  let x = rngState >>> 0;
+  x ^= (x << 13) >>> 0; x ^= x >>> 17; x ^= (x << 5) >>> 0;
+  rngState = x >>> 0 || 1;
+  return rngState % n;
+}
+function freeCell() {
+  for (let tries = 0; tries < 500; tries++) {
+    const p = {x: rnd(GW), y: rnd(GH)};
+    const clash = snake.some(s => s.x === p.x && s.y === p.y) ||
+      (apple && apple.x === p.x && apple.y === p.y) ||
+      (sata && sata.x === p.x && sata.y === p.y);
+    if (!clash) return p;
+  }
+  return {x: 1, y: 1};
+}
+function startSnake() {
+  const d = new Date();
+  rngState = ((d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()) ^ 0x51ab) >>> 0 || 7;
+  snake = [{x:8,y:11},{x:7,y:11},{x:6,y:11}];
+  dir = {x:1,y:0}; nextDir = {x:1,y:0};
+  apple = null; sata = null; score = 0; snakeT = 0; cloudT = 0;
+  apple = freeCell();
+  state = "snake";
+  beep(523, 70); beep(784, 90, 90);
+}
+function stepSnake() {
+  dir = nextDir;
+  const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+  const hitWall = head.x < 0 || head.y < 0 || head.x >= GW || head.y >= GH;
+  const hitSelf = snake.some(s => s.x === head.x && s.y === head.y);
+  if (hitWall || hitSelf) {
+    state = "over";
+    beep(440, 140); beep(330, 140, 160); beep(220, 260, 320);
+    return;
+  }
+  snake.unshift(head);
+  if (apple && head.x === apple.x && head.y === apple.y) {
+    score += 10; beep(880, 60);
+    apple = freeCell();
+    if (!sata && rnd(4) === 0) sata = freeCell();
+  } else if (sata && head.x === sata.x && head.y === sata.y) {
+    score += 50; beep(660, 70); beep(990, 90, 90); sata = null;
+  } else {
+    snake.pop();
+  }
+}
+function turn(x, y) {
+  if (dir.x === -x && dir.y === -y) return; // no 180 turn
+  nextDir = {x, y};
+}
+
+// ---- drawing helpers, hand drawn, 16 colours only ----
+function rect(x, y, w, h, col) { ctx.fillStyle = PAL[col]; ctx.fillRect(x, y, w, h); }
+function text(s, x, y, col, size, align) {
+  ctx.fillStyle = PAL[col];
+  ctx.font = (size || 16) + "px ui-monospace, Menlo, Consolas, monospace";
+  ctx.textAlign = align || "left";
+  ctx.textBaseline = "top";
+  ctx.fillText(s, x, y);
+}
+function paw(x, y, col, s) { // small paw stamp, drawn by hand
+  ctx.fillStyle = PAL[col];
+  const u = s || 4;
+  ctx.beginPath(); ctx.ellipse(x, y + u * 2, u * 2.2, u * 1.7, 0, 0, Math.PI * 2); ctx.fill();
+  [[-2.4,-0.6],[-0.8,-1.6],[0.8,-1.6],[2.4,-0.6]].forEach(p => {
+    ctx.beginPath(); ctx.ellipse(x + p[0] * u, y + p[1] * u, u * 0.75, u, 0, 0, Math.PI * 2); ctx.fill();
+  });
+}
+function cloud(x, y, col) {
+  ctx.fillStyle = PAL[col];
+  [[0,10,90,22],[18,0,54,26],[44,6,50,22]].forEach(r => {
+    ctx.beginPath(); ctx.ellipse(x + r[0] + r[2] / 2, y + r[1] + r[3] / 2, r[2] / 2, r[3] / 2, 0, 0, Math.PI * 2); ctx.fill();
+  });
+}
+function sataAndagi(cx, cy, r) { // round, smile split, tiny sparkle
+  ctx.fillStyle = PAL[C.yellow];
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = PAL[C.brown]; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy - r * 0.15, r * 0.55, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+  rect(cx + r - 2, cy - r - 4, 3, 3, C.white);
+}
+function frame(title) {
+  rect(0, 0, 640, 480, C.black);
+  rect(0, 0, 640, 32, C.blue);
+  text(title, 12, 7, C.white, 17);
+  text(muted ? "cisza [m]" : "beep [m]", 628, 7, C.lcyan, 15, "right");
+}
+
+function drawBoot() {
+  rect(0, 0, 640, 480, C.white);
+  rect(0, 0, 640, 40, C.blue);
+  text("templeos-paw", 320, 9, C.white, 22, "center");
+  paw(320, 120, C.lmagenta, 10);
+  cloud(70, 80, C.lcyan); cloud(440, 150, C.gray);
+  const lines = [
+    "świątynia się budzi... powoli",
+    "640x480 · 16 kolorów · beepy pc speakera",
+    "chmury na miejscu, wąż jeszcze śpi",
+    "sata andagi bezpieczne",
+    "",
+    "kliknij albo naciśnij klawisz"
+  ];
+  const shown = Math.min(lines.length, Math.floor(bootT / 450) + 1);
+  for (let i = 0; i < shown; i++) text(lines[i], 320, 210 + i * 30, C.black, 18, "center");
+  rect(170, 420, 300, 14, C.gray);
+  rect(170, 420, Math.min(300, bootT / 2400 * 300), 14, C.lgreen);
+}
+function drawTerminal() {
+  frame("terminal paw>");
+  termLines.slice(-22).forEach((l, i) => text(l, 14, 44 + i * 18, C.lgreen, 16));
+  const y = 44 + Math.min(termLines.length, 22) * 18;
+  const blink = Math.floor(performance.now() / 500) % 2 === 0;
+  text("paw> " + termInput + (blink ? "▌" : ""), 14, Math.min(y, 446), C.white, 16);
+}
+function drawMenu() {
+  frame("menu gier · świątynia");
+  cloud(430, 52, C.dgray);
+  text("co dziś, powoli?", 40, 58, C.lcyan, 20);
+  MENU.forEach((m, i) => {
+    const y = 110 + i * 58;
+    if (i === menuSel) { rect(32, y - 8, 430, 46, C.blue); text(">", 44, y + 2, C.yellow, 22); }
+    text((i + 1) + ". " + m, 76, y, i === menuSel ? C.white : C.gray, 22);
+  });
+  paw(540, 330, C.lmagenta, 8);
+  sataAndagi(540, 150, 26);
+  text("strzałki + enter, albo dotknij", 40, 432, C.dgray, 15);
+}
+function drawColors() {
+  frame("16 kolorów, ani jednego więcej");
+  const names = ["noc","niebo","mech","woda","cegła","fiolet","herbata","papier",
+                 "cień","błękit","listek","mgła","róża","sen","słońce","biel"];
+  for (let i = 0; i < 16; i++) {
+    const x = 40 + (i % 4) * 145, y = 70 + Math.floor(i / 4) * 92;
+    rect(x, y, 120, 52, i);
+    text(i + " " + names[i], x, y + 58, C.white, 15);
+  }
+  text("esc = menu", 40, 448, C.dgray, 15);
+}
+function drawOracle() {
+  rect(0, 0, 640, 480, C.white);
+  rect(0, 0, 640, 40, C.magenta);
+  text("god word", 320, 9, C.white, 22, "center");
+  cloud(60, 70, C.lcyan); cloud(450, 330, C.gray);
+  const shownText = oracleText.slice(0, oracleShown);
+  // wrap by hand, centred, one calm colour
+  const words = shownText.split(" "); const lines = []; let cur = "";
+  words.forEach(w => { if ((cur + " " + w).trim().length > 34) { lines.push(cur.trim()); cur = w; } else cur += " " + w; });
+  if (cur.trim()) lines.push(cur.trim());
+  lines.forEach((l, i) => text(l, 320, 180 + i * 34, C.black, 23, "center"));
+  paw(320, 320, C.lmagenta, 7);
+  text("enter / dotyk = jeszcze raz · esc = menu", 320, 430, C.dgray, 15, "center");
+}
+function drawSnake() {
+  frame("snake sata andagi · wynik " + score);
+  rect(OX, OY, GW * CELL, GH * CELL, C.black);
+  ctx.strokeStyle = PAL[C.dgray]; ctx.lineWidth = 1;
+  for (let x = 0; x <= GW; x++) { ctx.beginPath(); ctx.moveTo(x * CELL, OY); ctx.lineTo(x * CELL, OY + GH * CELL); ctx.stroke(); }
+  for (let y = 0; y <= GH; y++) { ctx.beginPath(); ctx.moveTo(0, OY + y * CELL); ctx.lineTo(GW * CELL, OY + y * CELL); ctx.stroke(); }
+  cloud(cloudX, OY + 6, C.dgray);
+  if (apple) {
+    ctx.fillStyle = PAL[C.lred];
+    ctx.beginPath(); ctx.arc(apple.x * CELL + 10, OY + apple.y * CELL + 10, 8, 0, Math.PI * 2); ctx.fill();
+    rect(apple.x * CELL + 10, OY + apple.y * CELL, 3, 6, C.lgreen);
+  }
+  if (sata) sataAndagi(sata.x * CELL + 10, OY + sata.y * CELL + 10, 9);
+  snake.forEach((s, i) => {
+    rect(s.x * CELL + 1, OY + s.y * CELL + 1, CELL - 2, CELL - 2, i === 0 ? C.lgreen : C.green);
+    if (i === 0) { rect(s.x * CELL + 5, OY + s.y * CELL + 5, 3, 3, C.black); rect(s.x * CELL + 12, OY + s.y * CELL + 5, 3, 3, C.black); }
+  });
+}
+function drawOver() {
+  drawSnake();
+  rect(70, 150, 500, 190, C.white);
+  rect(70, 150, 500, 34, C.magenta);
+  text("pieczątka", 320, 157, C.white, 19, "center");
+  text("wąż śpi w świątyni.", 320, 205, C.black, 23, "center");
+  text("sata andagi bezpieczne.", 320, 240, C.black, 23, "center");
+  text("wynik " + score, 320, 282, C.blue, 19, "center");
+  paw(320, 322, C.lmagenta, 5);
+  text("enter = jeszcze raz · esc = menu", 320, 356, C.dgray, 15, "center");
+}
+
+// ---- input: keyboard, phone swipe, tap ----
+function chooseMenu() {
+  beep(784, 80);
+  if (menuSel === 0) startSnake();
+  else if (menuSel === 1) askOracle();
+  else if (menuSel === 2) state = "terminal";
+  else if (menuSel === 3) state = "colors";
+  else { state = "boot"; bootT = 0; }
+}
+function onKey(key) {
+  if (key === "m" && state !== "terminal") { setMuted(!muted); return; }
+  if (state === "boot") { state = "menu"; beep(523, 70); beep(784, 90, 90); return; }
+  if (key === "Escape") { state = "menu"; return; }
+  if (state === "menu") {
+    if (key === "ArrowUp" || key === "w") { menuSel = (menuSel + MENU.length - 1) % MENU.length; beep(440, 40); }
+    else if (key === "ArrowDown" || key === "s") { menuSel = (menuSel + 1) % MENU.length; beep(440, 40); }
+    else if (key === "Enter" || key === " ") chooseMenu();
+    else if (key >= "1" && key <= "5") { menuSel = Number(key) - 1; chooseMenu(); }
+  } else if (state === "terminal") {
+    if (key === "Enter") { runCommand(termInput); termInput = ""; }
+    else if (key === "Backspace") termInput = termInput.slice(0, -1);
+    else if (key === "ArrowUp") { if (histAt > 0) termInput = history[--histAt] || ""; }
+    else if (key === "ArrowDown") { if (histAt < history.length) termInput = history[++histAt] || ""; }
+    else if (key.length === 1) termInput += key;
+  } else if (state === "snake") {
+    if (key === "ArrowUp" || key === "w") turn(0, -1);
+    else if (key === "ArrowDown" || key === "s") turn(0, 1);
+    else if (key === "ArrowLeft" || key === "a") turn(-1, 0);
+    else if (key === "ArrowRight" || key === "d") turn(1, 0);
+  } else if (state === "oracle") {
+    if (key === "Enter" || key === " ") askOracle();
+  } else if (state === "over") {
+    if (key === "Enter" || key === " ") startSnake();
+  }
+}
+document.addEventListener("keydown", e => {
+  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key)) e.preventDefault();
+  onKey(e.key);
+});
+kbd.addEventListener("input", () => { kbd.value = ""; }); // real keys come via keydown
+cv.addEventListener("pointerdown", () => kbd.focus());
+
+let touchStart = null;
+cv.addEventListener("touchstart", e => {
+  const t = e.changedTouches[0];
+  touchStart = {x: t.clientX, y: t.clientY, time: Date.now()};
+}, {passive: true});
+cv.addEventListener("touchmove", e => e.preventDefault(), {passive: false});
+cv.addEventListener("touchend", e => {
+  const t = e.changedTouches[0];
+  const r = cv.getBoundingClientRect();
+  const gx = (t.clientX - r.left) / r.width * 640;
+  const gy = (t.clientY - r.top) / r.height * 480;
+  if (!touchStart) return;
+  const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+  const adx = Math.abs(dx), ady = Math.abs(dy);
+  kbd.focus();
+  if (Math.max(adx, ady) > 24) { // swipe
+    if (state === "snake") {
+      if (adx > ady) turn(dx > 0 ? 1 : -1, 0); else turn(0, dy > 0 ? 1 : -1);
+    } else if (state === "menu" && ady > adx) {
+      menuSel = (menuSel + (dy > 0 ? 1 : MENU.length - 1)) % MENU.length;
+    }
+  } else { // tap
+    if (state === "boot") onKey("Enter");
+    else if (state === "menu") {
+      const i = Math.floor((gy - 102) / 58);
+      if (i >= 0 && i < MENU.length && gx < 470) { menuSel = i; chooseMenu(); }
+    }
+    else if (state === "oracle") askOracle();
+    else if (state === "over") startSnake();
+    else if (state === "colors") state = "menu";
+  }
+  touchStart = null;
+}, {passive: true});
+
+// ---- main loop, slow temple pace ----
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(100, now - last); last = now;
+  if (state === "boot") {
+    bootT += dt;
+    if (bootT > 2600) { state = "menu"; beep(523, 70); beep(784, 90, 90); }
+    drawBoot();
+  } else if (state === "terminal") drawTerminal();
+  else if (state === "menu") drawMenu();
+  else if (state === "colors") drawColors();
+  else if (state === "oracle") {
+    if (oracleShown < oracleText.length) oracleShown = Math.min(oracleText.length, oracleShown + dt / 30);
+    drawOracle();
+  } else if (state === "snake" || state === "over") {
+    if (state === "snake") {
+      snakeT += dt; cloudT += dt;
+      cloudX += dt * 0.012; if (cloudX > 660) cloudX = -140;
+      if (cloudT > 24000) { cloudT = 0; beep(330, 140); }
+      if (snakeT >= 180) { snakeT = 0; stepSnake(); }
+    }
+    if (state === "over") drawOver(); else drawSnake();
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

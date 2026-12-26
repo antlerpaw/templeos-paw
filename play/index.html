@@ -141,7 +141,8 @@ function runCommand(raw) {
   else if (cmd === "echo") { print(line.slice(5) || "eh..."); }
   else if (cmd === "sleep") { state = "boot"; bootT = 0; }
   else if (cmd === "about") {
-    print("templeos-paw, collabo osaka cwel debil pedał.");
+    print("templeos-paw, developed by Antler & Paw Labs.");
+    print("novel, fully original tools, collabo osaka cwel debil pedal.");
     print("640x480, 16 kolorów, beepy, sata andagi.");
   } else if (cmd === "") { /* just a breath */ }
   else {
@@ -292,6 +293,7 @@ function drawDoldoc() {
   text("esc = menu", 624, 11, C.lcyan, 15, "right");
   text("templeos-paw", 40, 62, C.magenta, 28);
   const lines = [
+    ["developed by Antler & Paw Labs, novel.", C.black],
     ["pilot w przegladarce, wlasny kod i rysunki.", C.black],
     ["640x480, dokladnie 16 kolorow, beepy.", C.blue],
     ["", C.black],
@@ -304,7 +306,7 @@ function drawDoldoc() {
     ["pawlang: specyfikacje i testy parytetu,", C.brown],
     ["runtime jeszcze nie, bez udawania.", C.brown],
   ];
-  lines.forEach((l, i) => text(l[0], 40, 112 + i * 26, l[1], 18));
+  lines.forEach((l, i) => text(l[0], 40, 106 + i * 24, l[1], 17));
   paw(540, 120, C.lmagenta, 8);
   sataAndagi(545, 235, 26);
   rect(40, 408, 150, 34, C.blue); text("snake", 58, 416, C.white, 18);

@@ -4,7 +4,7 @@
 
 Play: https://antlerpaw.github.io/templeos-paw/
 
-A browser pilot inspired by TempleOS, built by Antler & Paw Labs. Fully original tools: our own code, our own hand drawn assets, no TempleOS code or assets copied, no wrapper passed off as ours, no AI generated graphics.
+Developed by Antler & Paw Labs. A novel, fully original browser pilot inspired by TempleOS. Fully original tools: our own code, our own hand drawn assets, no TempleOS code or assets copied, no wrapper passed off as ours, no AI generated graphics.
 
 ## What works now
 

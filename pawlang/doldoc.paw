@@ -1,0 +1,98 @@
+// doldoc.paw - templeos-paw, osaka piece (swarm)
+// spec: docs/swarm/doldoc.md - 640x480, 80x30 grid, 16 colors only
+// forgiving parser: unknown command shows as text, never breaks the doc
+// same source -> same ast -> same 80x30 grid in browser and pawlang
+
+const COLS = 80
+const ROWS = 30
+const TEXT_W = 76          // margin 2 each side
+
+// palette 0..15, own names (doldoc.md section 2)
+const PALETTE = ["noc", "niebo", "mech", "woda", "cegła", "fiolet",
+  "herbata", "papier", "cień", "chmura", "listek", "mgła",
+  "róża", "sen", "słońce", "biel"]
+
+// block = h1 | h2 | para(runs) | hr | img | stamp | oracle | tip | page
+// run   = { text, fg, bg, link?, btn? }
+
+fn parse(src, filename) {
+  doc = { title: upper(filename), blocks: [], links: [], pages: 1 }
+  for chunk in split_commands(src) {   // {cmd:arg} ... {/cmd}, text between
+    match chunk.cmd {
+      "h1"     => { doc.title = chunk.arg; doc.blocks.push(h1(chunk.arg)) },
+      "h2"     => doc.blocks.push(h2(chunk.arg)),
+      "fg"     => push_run(chunk, fg = color_or(chunk.arg, 7)),
+      "bg"     => push_run(chunk, bg = color_or(chunk.arg, 0)),
+      "link"   => push_link(doc, chunk, kind = "link"),  // needs [text]
+      "btn"    => push_link(doc, chunk, kind = "btn"),
+      "img"    => doc.blocks.push(img(chunk.arg)),       // hand-drawn registry
+      "hr"     => doc.blocks.push(hr()),
+      "center" => doc.blocks.push(center(parse_runs(chunk.body))),
+      "stamp"  => doc.blocks.push(stamp(chunk.arg)),
+      "oracle" => doc.blocks.push(oracle_block()),       // pedal, seeded
+      "tip"    => doc.blocks.push(tip_block()),          // osaka, seeded
+      "page"   => { doc.blocks.push(pagebreak()); doc.pages += 1 },
+      _        => doc.blocks.push(para(chunk.raw)),      // unknown = text
+    }
+  }
+  return doc   // nesting fg/bg/center max depth 3, deeper = text
+}
+
+fn color_or(arg, fallback) {
+  n = to_int(arg)
+  if n < 0 or n > 15 { warn_console("color " + arg); return fallback }
+  return n
+}
+
+fn push_link(doc, chunk, kind) {
+  label = chunk.bracket_text or "[link]"   // warn console, not the player
+  run = { text: label, fg: 9, link: chunk.arg, btn: kind == "btn" }
+  doc.links.push(run)
+  doc.blocks.push(para([run]))             // link: chmura + underline, always
+}
+
+fn render(doc, page) {
+  clear(0)
+  y = 0
+  for block in page_blocks(doc, page) {
+    match block {
+      h1(t)    => text_row(0, y, upper(t), fg = 15, bg = 1),
+      h2(t)    => text_row(2, y, t, fg = 11),
+      para(rs) => y += wrap_runs(rs, x = 2, y = y, w = TEXT_W),
+      hr()     => line_row(y, color = 3),
+      img(n)   => y += draw_image(n),      // chmura/sata/waz/jelen/ksiezyc/lapka
+      stamp(t) => stamp_box(center(t), frame = 12),
+      oracle_block() => text_row(2, y, oracle.next(), fg = 5),
+      tip_block()    => text_row(2, y, tip.next(), fg = 7),
+      _ => {},
+    }
+    y += 1
+  }
+  footer(doc.title, page, "esc: menu  strzałki: wybór  enter: otwórz")
+  present()
+}
+
+fn show(filename) {
+  doc = parse(load(filename), filename)   // boot.dd menu.dd snake.dd pomoc.dd
+  page = 0
+  loop {
+    render(doc, page)
+    key = wait_key()                      // arrows/enter/esc, pgup/pgdn, m mute
+    match key {
+      "esc"    => return,
+      "pgdn"   => page = min(page + 1, doc.pages - 1),
+      "pgup"   => page = max(page - 1, 0),
+      "enter"  => open_selected(doc),     // link -> show(), btn -> run game
+      "up"     => select_prev(doc),
+      "down"   => select_next(doc),       // selected: bg 9, fg 0, always visible
+      "m"      => muted = !muted,
+      _        => {},
+    }
+  }
+}
+
+// calm mode: accents 12/13 -> 7, no blink. touch targets >= 44px,
+// menu buttons >= 3 rows. nothing covers title or footer.
+// tests: unknown cmd / bad color / link without text still render;
+// browser vs pawlang grid equal char by char; new player finds snake < 30s
+// - osaka

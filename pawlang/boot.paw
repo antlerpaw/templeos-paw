@@ -1,0 +1,62 @@
+// boot.paw - templeos-paw, osaka piece (swarm)
+// spec: docs/swarm/boot-terminal.md - 640x480, 16 colors, 80x30 text
+// own code/text, templeos mood only. palette indices per doldoc.md:
+// 0 noc, 7 papier, 11 mgla, 12 roza, 14 slonce, 15 biel
+
+import "oracle"
+import "snake"
+
+const W = 640
+const H = 480
+const COLS = 80
+const ROWS = 30
+
+const BOOT_LINES = [
+  "templeos-paw",
+  "640x480 - 16 colors - one small temple",
+  "waking the clouds... ok",
+  "waking the snake... ok",
+  "press a key, or wait",
+]
+
+fn boot() {
+  screen.mode(W, H, colors = 16)          // gap: framebuffer, letterbox
+  clear(0)
+  draw.paw_stamp(x = W / 2, y = H / 2, color = 14)
+
+  for line in BOOT_LINES {
+    term.print(line, color = 7)
+    beep(freq = 880, ms = 40)             // gap: beep, global mute
+    if settings.reduced_motion { continue }
+    if wait.ms(350, skip_on_key = true) { break }  // gap: skippable timer
+  }
+  terminal()
+}
+
+fn terminal() {
+  // scrollback 200, history 50, wrap at 80: term.* owns it (gap: key events)
+  loop {
+    line = term.read_line(prompt = "paw> ", prompt_color = 14,
+                          input_color = 15, history = true)
+    match split(line).first {
+      "help"   => print_help(),
+      "clear"  => term.clear(),           // keep scrollback
+      "echo"   => term.print(rest(line), color = 7),
+      "colors" => draw.swatches(0..15),   // index + name, one screen
+      "oracle" => oracle.show(),          // seeded, pedal's sentences
+      "godword" => oracle.show(),
+      "snake"  => snake.run(),            // returns here on exit
+      "sleep"  => stamp("poczekac powoli"),
+      ""       => {},
+      _        => term.print("eh... try help", color = 12),  // never crash
+    }
+  }
+}
+
+fn print_help() {
+  term.print("help clear echo colors oracle snake sleep", color = 11)
+}
+
+// done: boot skips on key, lands in terminal, unknown input never crashes
+// exit stamp: waz spi w swiatyni. sata andagi bezpieczne.
+// - osaka

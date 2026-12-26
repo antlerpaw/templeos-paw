@@ -41,7 +41,7 @@ let state = "boot";            // boot | terminal | menu | snake | oracle | over
 let muted = false;
 let bootT = 0;
 let menuSel = 0;
-const MENU = ["snake sata andagi","god word oracle","terminal paw>","kolory świątyni","sen (boot)"];
+const MENU = ["snake sata andagi","god word oracle","terminal paw>","doldoc: o świątyni","kolory świątyni","sen (boot)"];
 
 // ---- beeps, pc speaker style, gentle, mutable with m ----
 let audio = null;
@@ -117,9 +117,22 @@ function runCommand(raw) {
   const parts = line.toLowerCase().split(/\s+/);
   const cmd = parts[0] || "";
   if (cmd === "help") {
-    print("help  menu  snake  godword  colors");
-    print("echo <tekst>  clear  sleep  about");
+    print("help  menu  snake  godword  doldoc  colors");
+    print("echo <tekst>  clear  sleep  about  ver  dir");
+    print("holyc  beep  paw  date  mute");
   } else if (cmd === "menu") { state = "menu"; beep(523, 70); }
+  else if (cmd === "doldoc" || cmd === "doc") { state = "doldoc"; beep(659, 70); }
+  else if (cmd === "ver") { print("templeos-paw pilot, cwel core. 640x480, 16 colors."); print("pawlang pieces are specs with parity tests, not a runtime yet."); }
+  else if (cmd === "dir" || cmd === "ls") { print("BOOT.DD  MENU.DD  SNAKE.DD  ORACLE.DD"); print("boot.paw snake.paw oracle.paw doldoc.paw"); }
+  else if (cmd === "date") { print(new Date().toLocaleString("pl-PL")); }
+  else if (cmd === "beep") { beep(880, 90); beep(660, 90, 110); print("beep beep."); }
+  else if (cmd === "paw") { print("lapka na miejscu. ogonek tez."); beep(784, 80); }
+  else if (cmd === "holyc") {
+    print('HolyC flavor, own tiny example:');
+    print('U0 Main() { "witaj w swiatyni\\n"; }');
+    print('GodWord; // seeded oracle, try godword');
+    print('Sprite: paw stamp, hand drawn, 16 colors only.');
+  }
   else if (cmd === "snake") { startSnake(); }
   else if (cmd === "godword" || cmd === "oracle") { askOracle(); }
   else if (cmd === "colors") { state = "colors"; }
@@ -131,7 +144,12 @@ function runCommand(raw) {
     print("templeos-paw, collabo osaka cwel debil pedał.");
     print("640x480, 16 kolorów, beepy, sata andagi.");
   } else if (cmd === "") { /* just a breath */ }
-  else { print("eh... nie znam. try help"); beep(220, 90); }
+  else {
+    const known = ["help","menu","snake","godword","oracle","doldoc","colors","echo","clear","sleep","about","ver","dir","holyc","beep","paw","date","mute"];
+    const near = known.find(k => k.startsWith(cmd) || cmd.startsWith(k) || Math.abs(k.length - cmd.length) <= 1 && [...k].filter((ch,i) => ch !== cmd[i]).length <= 1);
+    print(near ? "eh... moze " + near + "? try help" : "eh... nie znam. try help");
+    beep(220, 90);
+  }
 }
 
 // ---- snake sata andagi ----
@@ -236,6 +254,7 @@ function drawBoot() {
   const lines = [
     "świątynia się budzi... powoli",
     "640x480 · 16 kolorów · beepy pc speakera",
+    "framebuffer ok · terminal paw> gotowy",
     "chmury na miejscu, wąż jeszcze śpi",
     "sata andagi bezpieczne",
     "",
@@ -258,13 +277,39 @@ function drawMenu() {
   cloud(430, 52, C.dgray);
   text("co dziś, powoli?", 40, 58, C.lcyan, 20);
   MENU.forEach((m, i) => {
-    const y = 110 + i * 58;
+    const y = 100 + i * 52;
     if (i === menuSel) { rect(32, y - 8, 430, 46, C.blue); text(">", 44, y + 2, C.yellow, 22); }
     text((i + 1) + ". " + m, 76, y, i === menuSel ? C.white : C.gray, 22);
   });
   paw(540, 330, C.lmagenta, 8);
   sataAndagi(540, 150, 26);
-  text("strzałki + enter, albo dotknij", 40, 432, C.dgray, 15);
+  text("strzałki + enter, albo dotknij", 40, 428, C.dgray, 15);
+}
+function drawDoldoc() {
+  rect(0, 0, 640, 480, C.white);
+  rect(0, 0, 640, 40, C.blue);
+  text("O SWIATYNI.DD", 16, 9, C.white, 20);
+  text("esc = menu", 624, 11, C.lcyan, 15, "right");
+  text("templeos-paw", 40, 62, C.magenta, 28);
+  const lines = [
+    ["pilot w przegladarce, wlasny kod i rysunki.", C.black],
+    ["640x480, dokladnie 16 kolorow, beepy.", C.blue],
+    ["", C.black],
+    ["cwel: rdzen, boot, terminal, framebuffer.", C.black],
+    ["osaka: klimat, sata andagi, podpowiedzi.", C.black],
+    ["debil: czytelnosc, nazwy, menu.", C.black],
+    ["pedal: god word oracle i pieczatka.", C.black],
+    ["", C.black],
+    ["komendy: snake, godword, doldoc, holyc.", C.green],
+    ["pawlang: specyfikacje i testy parytetu,", C.brown],
+    ["runtime jeszcze nie, bez udawania.", C.brown],
+  ];
+  lines.forEach((l, i) => text(l[0], 40, 112 + i * 26, l[1], 18));
+  paw(540, 120, C.lmagenta, 8);
+  sataAndagi(545, 235, 26);
+  rect(40, 408, 150, 34, C.blue); text("snake", 58, 416, C.white, 18);
+  rect(210, 408, 170, 34, C.magenta); text("godword", 228, 416, C.white, 18);
+  text("dotknij przycisk albo esc", 40, 452, C.dgray, 14);
 }
 function drawColors() {
   frame("16 kolorów, ani jednego więcej");
@@ -327,7 +372,8 @@ function chooseMenu() {
   if (menuSel === 0) startSnake();
   else if (menuSel === 1) askOracle();
   else if (menuSel === 2) state = "terminal";
-  else if (menuSel === 3) state = "colors";
+  else if (menuSel === 3) state = "doldoc";
+  else if (menuSel === 4) state = "colors";
   else { state = "boot"; bootT = 0; }
 }
 function onKey(key) {
@@ -338,7 +384,7 @@ function onKey(key) {
     if (key === "ArrowUp" || key === "w") { menuSel = (menuSel + MENU.length - 1) % MENU.length; beep(440, 40); }
     else if (key === "ArrowDown" || key === "s") { menuSel = (menuSel + 1) % MENU.length; beep(440, 40); }
     else if (key === "Enter" || key === " ") chooseMenu();
-    else if (key >= "1" && key <= "5") { menuSel = Number(key) - 1; chooseMenu(); }
+    else if (key >= "1" && key <= "6") { menuSel = Number(key) - 1; chooseMenu(); }
   } else if (state === "terminal") {
     if (key === "Enter") { runCommand(termInput); termInput = ""; }
     else if (key === "Backspace") termInput = termInput.slice(0, -1);
@@ -387,12 +433,16 @@ cv.addEventListener("touchend", e => {
   } else { // tap
     if (state === "boot") onKey("Enter");
     else if (state === "menu") {
-      const i = Math.floor((gy - 102) / 58);
+      const i = Math.floor((gy - 92) / 52);
       if (i >= 0 && i < MENU.length && gx < 470) { menuSel = i; chooseMenu(); }
     }
     else if (state === "oracle") askOracle();
     else if (state === "over") startSnake();
     else if (state === "colors") state = "menu";
+    else if (state === "doldoc") {
+      if (gy > 408 && gy < 442 && gx > 40 && gx < 190) startSnake();
+      else if (gy > 408 && gy < 442 && gx > 210 && gx < 380) askOracle();
+    }
   }
   touchStart = null;
 }, {passive: true});
@@ -408,6 +458,7 @@ function loop(now) {
   } else if (state === "terminal") drawTerminal();
   else if (state === "menu") drawMenu();
   else if (state === "colors") drawColors();
+  else if (state === "doldoc") drawDoldoc();
   else if (state === "oracle") {
     if (oracleShown < oracleText.length) oracleShown = Math.min(oracleText.length, oracleShown + dt / 30);
     drawOracle();
@@ -420,7 +471,11 @@ function loop(now) {
     }
     if (state === "over") drawOver(); else drawSnake();
   }
-  requestAnimationFrame(loop);
+  const startState = new URLSearchParams(location.search).get("state");
+if (["menu","terminal","doldoc","colors"].includes(startState)) state = startState;
+else if (startState === "snake") startSnake();
+else if (startState === "oracle") askOracle();
+requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 </script>

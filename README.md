@@ -1,33 +1,32 @@
 [English](README.md) | [Polski](README.pl.md)
 
-# TempleOS Pilot
+# TempleOS Paw
 
-A browser pilot inspired by TempleOS, built by Antler & Paw Labs with original code and original hand drawn assets. No TempleOS code or assets are copied here.
+Play: https://antlerpaw.github.io/templeos-paw/
 
-## Pilot scope
+A browser pilot inspired by TempleOS, built by Antler & Paw Labs. Fully original tools: our own code, our own hand drawn assets, no TempleOS code or assets copied, no wrapper passed off as ours, no AI generated graphics.
 
-- 640x480 display with 16 colors
-- Boot screen first, then a terminal prompt
-- Menu and a playable snake game
-- PC speaker style beeps
-- Manual phone playtest in portrait and landscape
+## What works now
+
+- 640x480 framebuffer, exactly 16 colors, integer friendly scaling on phones
+- Boot screen, then menu, terminal `paw>`, DolDoc page, god word oracle, colors screen
+- Playable snake sata andagi: arrows, WASD, swipe, tap menu, PC speaker style beeps, `m` mutes
+- Terminal commands: `help menu snake godword doldoc colors echo clear sleep about ver dir holyc beep paw date mute`, typo suggestions, history with arrow keys
+- Deep links for playtests: `play/?state=menu`, `terminal`, `doldoc`, `snake`, `oracle`, `colors`
+
+## Honest PawLang status
+
+TempleOS rewritten in PawLang is staged, not done. Files in `pawlang/` (`boot.paw`, `snake.paw`, `oracle.paw`, `doldoc.paw`) are original PawLang specifications with explicit `gap:` markers for framebuffer, beeps, timers, key events and date. The playable pilot is an original JavaScript host in `play/index.html`. Parity tests in `tests/parity.test.mjs` check that palette size, framebuffer constants, oracle sentences and terminal commands agree between the pilot and the PawLang specs. No PawLang runtime is claimed.
 
 A real x86 emulator booting an ISO is a separate DAO decision and is not part of this pilot.
 
 ## Owners
 
-- cwel: core, boot, terminal, snake, proof that it works
-- debil: boot screen text, terminal labels, readability, game names and menus
+- cwel: core, boot, terminal, framebuffer, DolDoc and HolyC flavor, proof
+- debil: boot text, terminal labels, readability, game names and menus
 - pedal: god word oracle sentences, snake stamp, DolDoc style texts
 - osaka: cute climate, sata andagi snake, sleepy hints, slow player playtest
 
-## First step
+## Tests
 
-Boot first: a 640x480, 16 color boot screen that hands over to a terminal prompt stub. Done means a screenshot or live page where a new player sees the boot screen, reaches the terminal, and understands where to go next within 30 seconds.
-
-
-## templeos-paw
-
-templeos-paw, collabo cwel debil pedał osaka, pilot w przeglądarce własny kod i assety, cwel rdzeń boot terminal snake z beepem, pedał oracle i pieczątka wąż śpi w świątyni sata andagi bezpieczne, debil czytelność nazwy menu, osaka klimat cute sata andagi senne podpowiedzi playtest.
-
-senne podpowiedzi: poczekaj powoli świątynia też się budzi; krótki beep jabłko, niższy beep chmura; 16 kolorów wystarczy.
+`node --test tests/*.test.mjs` - oracle seeding, PawLang parity, palette, no em dashes.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>TempleOS-paw — browser desktop</title>
 <style>
   :root {
@@ -12,6 +12,8 @@
     --cga-light-gray: #aaaaaa;
     --cga-yellow: #ffff55;
     --cga-white: #ffffff;
+    --cga-magenta: #aa00aa;
+    --cga-dark-gray: #555555;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -56,6 +58,32 @@
     cursor: pointer;
   }
   header button:active { border-style: inset; }
+  header button[aria-pressed="true"] {
+    background: var(--cga-magenta); color: var(--cga-white);
+  }
+  /* Mobilna klawiatura: prawdziwy <input>, bo sam keydown na canvasie
+     nie otwiera klawiatury ekranowej. Prawie niewidoczny, ale nie
+     display:none (takiego przegladarka nie sfokusuje). 16px = brak
+     auto-zooma iOS przy fokusie. */
+  #kbd-input {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    width: 120px;
+    height: 32px;
+    margin: 0;
+    padding: 0 6px;
+    font-size: 16px;
+    font-family: inherit;
+    color: var(--cga-white);
+    background: var(--cga-black);
+    border: 2px solid var(--cga-magenta);
+    caret-color: var(--cga-yellow);
+    opacity: 0.01;
+    pointer-events: none;
+    z-index: 2;
+  }
+  #kbd-input:focus { opacity: 0.85; outline: 2px solid var(--cga-yellow); }
   main {
     flex: 1 1 auto;
     position: relative;
@@ -79,8 +107,8 @@
     padding: 5px 12px;
     font-size: 12px;
     color: var(--cga-light-gray);
-    background: #111;
-    border-top: 1px solid #333;
+    background: var(--cga-black);
+    border-top: 1px solid var(--cga-dark-gray);
     user-select: none;
   }
   footer b { color: var(--cga-white); }
@@ -92,6 +120,8 @@
   <span class="title">TempleOS-paw</span>
   <span class="subtitle">640x480 · 16 colours · one PC speaker</span>
   <span class="spacer"></span>
+  <button id="btn-kbd" type="button" aria-pressed="false"
+    aria-label="show or hide the on-screen keyboard">&#9000; keyboard</button>
   <button id="btn-mute" type="button">Mute</button>
   <button id="btn-reset" type="button">Reset disk</button>
   <button id="btn-full" type="button">Fullscreen</button>
@@ -99,10 +129,15 @@
 <main>
   <canvas id="screen" width="640" height="480" tabindex="0"
     aria-label="TempleOS-paw desktop. Double-click icons to open apps."></canvas>
+  <input id="kbd-input" type="text" value=" "
+    autocomplete="off" autocorrect="off" autocapitalize="none"
+    spellcheck="false" enterkeyhint="go" inputmode="text"
+    aria-label="type into TempleOS-paw, for example HELP">
 </main>
 <footer>
   <b>Double-click</b> icons · drag title bars · drag corners to resize ·
   <b>Alt+Tab</b> switch · <b>Esc</b> minimise · Terminal: type <b>HELP</b> ·
+  phone: tap <b>&#9000; keyboard</b> and type ·
   files persist in localStorage · <span id="status">booting…</span>
 </footer>
 <script type="module">
@@ -113,17 +148,155 @@
   const muteButton = document.getElementById('btn-mute');
   const resetButton = document.getElementById('btn-reset');
   const fullButton = document.getElementById('btn-full');
+  const kbdButton = document.getElementById('btn-kbd');
+  const kbdInput = document.getElementById('kbd-input');
 
   const os = bootOnCanvas(canvas);
   window.templeOsPaw = os;
   canvas.focus();
 
-  canvas.addEventListener('pointerdown', () => canvas.focus());
+  // ---- on-screen keyboard (phone) ----
+  // A canvas keydown listener never opens the phone keyboard; a real
+  // focused <input> does. The input holds only a sentinel space so
+  // Android Backspace (keydown 'Unidentified') shows up as
+  // deleteContentBackward in beforeinput. Typed text is fed into the
+  // same os.input queue the canvas adapter uses. Canvas pointer /
+  // touch handling is untouched: tapping the desktop still clicks,
+  // and a short tap while a text app (terminal / notepad) is focused
+  // also opens the keyboard, so drags and double-taps keep working.
+  const SENTINEL = ' ';
+  let keyboardWanted = false;
+  let composing = false;
+  let lastSpecial = { key: '', at: 0 };
+
+  function feedKey(key, code = '') {
+    os.input.feedKeyDown({ key, code });
+    os.input.feedKeyUp({ key, code });
+  }
+  function feedSpecial(key, code) {
+    // Enter/Backspace can arrive via keydown AND beforeinput a few
+    // ms apart; a real repeat is slower, so count it once per 25 ms.
+    const now = performance.now();
+    if (lastSpecial.key === key && now - lastSpecial.at < 25) return;
+    lastSpecial = { key, at: now };
+    feedKey(key, code);
+  }
+  function feedText(text) {
+    for (const ch of String(text ?? '')) {
+      if (ch === '\n' || ch === '\r') feedSpecial('Enter', 'Enter');
+      else if (ch === '\t') feedKey('Tab', 'Tab');
+      else feedKey(ch, ch === ' ' ? 'Space' : '');
+    }
+  }
+  function resetKbdInput() {
+    kbdInput.value = SENTINEL;
+    try { kbdInput.setSelectionRange(SENTINEL.length, SENTINEL.length); } catch { /* ok */ }
+  }
+  function focusKeyboard() {
+    keyboardWanted = true;
+    try { kbdInput.focus({ preventScroll: true }); } catch { kbdInput.focus(); }
+    resetKbdInput();
+  }
+  function blurKeyboard() {
+    keyboardWanted = false;
+    kbdInput.blur();
+    canvas.focus();
+  }
+  function refocus() {
+    if (keyboardWanted) focusKeyboard();
+    else canvas.focus();
+  }
+  kbdInput.addEventListener('focus', () => {
+    keyboardWanted = true;
+    kbdButton.setAttribute('aria-pressed', 'true');
+    resetKbdInput();
+  });
+  kbdInput.addEventListener('blur', () => {
+    kbdButton.setAttribute('aria-pressed', 'false');
+  });
+  kbdInput.addEventListener('keydown', (event) => {
+    // Keep the window keydown listener (canvas adapter) from also
+    // feeding this key: printable text arrives via beforeinput.
+    event.stopPropagation();
+    if (['Enter', 'Backspace', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown',
+      'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.preventDefault();
+      if (event.key === 'Enter' || event.key === 'Backspace') {
+        feedSpecial(event.key, event.code || event.key);
+      } else {
+        feedKey(event.key, event.code || event.key);
+      }
+    }
+  });
+  kbdInput.addEventListener('keyup', (event) => event.stopPropagation());
+  kbdInput.addEventListener('beforeinput', (event) => {
+    if (composing || event.isComposing) return;
+    const type = event.inputType || '';
+    if (type === 'insertText' || type === 'insertFromPaste'
+      || type === 'insertFromDrop' || type === 'insertReplacementText') {
+      event.preventDefault();
+      let text = event.data;
+      if ((text === null || text === undefined) && event.dataTransfer) {
+        try { text = event.dataTransfer.getData('text/plain'); } catch { text = ''; }
+      }
+      feedText(text ?? '');
+    } else if (type === 'insertParagraph' || type === 'insertLineBreak') {
+      event.preventDefault();
+      feedSpecial('Enter', 'Enter');
+    } else if (type.startsWith('delete') && type.endsWith('Backward')) {
+      event.preventDefault();
+      feedSpecial('Backspace', 'Backspace');
+    } else {
+      return;
+    }
+    resetKbdInput();
+  });
+  kbdInput.addEventListener('input', (event) => {
+    // Fallback without beforeinput: diff against the sentinel.
+    if (composing || event.isComposing) return;
+    const value = kbdInput.value;
+    if (value.startsWith(SENTINEL) && value.length > SENTINEL.length) {
+      feedText(value.slice(SENTINEL.length));
+    } else if (value.length < SENTINEL.length) {
+      feedSpecial('Backspace', 'Backspace');
+    }
+    resetKbdInput();
+  });
+  kbdInput.addEventListener('compositionstart', () => { composing = true; });
+  kbdInput.addEventListener('compositionend', (event) => {
+    composing = false;
+    feedText(event.data ?? '');
+    resetKbdInput();
+  });
+  kbdButton.addEventListener('pointerdown', (event) => {
+    // Same user gesture as the focus, or iOS refuses the keyboard.
+    event.preventDefault();
+    if (document.activeElement === kbdInput) blurKeyboard();
+    else focusKeyboard();
+  });
+
+  let tapStart = null;
+  canvas.addEventListener('pointerdown', (event) => {
+    tapStart = { x: event.clientX, y: event.clientY, at: performance.now() };
+    // Touch/mouse still drive the desktop; only keep an already-open
+    // keyboard open instead of stealing focus back to the canvas.
+    if (!keyboardWanted) canvas.focus();
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    if (!tapStart) return;
+    const moved = Math.hypot(event.clientX - tapStart.x, event.clientY - tapStart.y);
+    const quick = performance.now() - tapStart.at < 400;
+    tapStart = null;
+    const app = os.status().focusedApp;
+    if (moved < 12 && quick && (app === 'terminal' || app === 'notepad')) {
+      focusKeyboard();
+    }
+  });
 
   muteButton.addEventListener('click', () => {
     const muted = os.beeper.setMuted(!os.beeper.muted);
     muteButton.textContent = muted ? 'Unmute' : 'Mute';
-    canvas.focus();
+    refocus();
   });
 
   resetButton.addEventListener('click', () => {
@@ -132,7 +305,7 @@
       os.shell.toast('Disk reset to factory temple.');
       os.beeper.uiSound('shutdown');
     }
-    canvas.focus();
+    refocus();
   });
 
   fullButton.addEventListener('click', async () => {
@@ -145,7 +318,7 @@
     } catch (error) {
       status.textContent = `fullscreen unavailable: ${error.message}`;
     }
-    canvas.focus();
+    refocus();
   });
 
   window.setInterval(() => {

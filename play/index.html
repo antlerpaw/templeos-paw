@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0000AA">
 <title>TempleOS-paw</title>
 <style>
@@ -52,6 +52,7 @@
     gap: 10px;
   }
   .screen-wrap {
+    position: relative;
     width: min(100%, calc((100dvh - 210px) * 4 / 3));
     min-width: min(100%, 300px);
     background: var(--black);
@@ -59,6 +60,33 @@
     outline: 4px solid var(--black);
     padding: 0;
     line-height: 0;
+  }
+  /* Mobilna klawiatura: prawdziwy <input>, bo sam keydown na canvasie
+     nie otwiera klawiatury na telefonie. Prawie niewidoczny (tekst i tak
+     rysuje terminal paw>), ale NIE display:none / visibility:hidden -
+     takie inputy przegladarki odmawiaja fokusowac. font-size 16px,
+     zeby iOS nie zoomowal strony przy fokusie. */
+  #kbd-input {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    width: 120px;
+    height: 32px;
+    margin: 0;
+    padding: 0 6px;
+    font-size: 16px;
+    font-family: inherit;
+    color: var(--white);
+    background: var(--black);
+    border: 2px solid var(--bmagenta);
+    caret-color: var(--yellow);
+    opacity: 0.01;
+    pointer-events: none;
+  }
+  #kbd-input:focus { opacity: 0.85; outline: 2px solid var(--yellow); }
+  .quick button[data-kbd] { background: var(--yellow); }
+  .quick button[data-kbd][aria-pressed="true"] {
+    background: var(--bmagenta); color: var(--white);
   }
   canvas#screen {
     width: 100%;
@@ -168,12 +196,21 @@
         <button type="button" data-cmd="paw">paw</button>
         <button type="button" data-cmd="sata">sata</button>
         <button type="button" data-cmd="sleep">sleep</button>
+        <button type="button" data-kbd aria-pressed="false"
+          aria-label="pokaz albo schowaj klawiature ekranowa">&#9000; klawiatura</button>
       </nav>
     </div>
 
     <div class="screen-wrap">
       <canvas id="screen" width="640" height="480"
         aria-label="Ekran TempleOS-paw: terminal paw>"></canvas>
+      <!-- Fokusowany tapnieciem ekranu albo przyciskiem klawiatura.
+           Wartosc to tylko wartownik (sentinel) dla Backspace na
+           Androidzie; prawdziwa linia zyje w terminalu paw>. -->
+      <input id="kbd-input" type="text" value=" "
+        autocomplete="off" autocorrect="off" autocapitalize="none"
+        spellcheck="false" enterkeyhint="go" inputmode="text"
+        aria-label="wpisz komende TempleOS-paw, na przyklad help">
     </div>
 
     <div class="side">
@@ -196,7 +233,8 @@
 
   <p class="hint">
     pisz na klawiaturze: <b>help</b>, <b>snake</b>, <b>run print("miau")</b>, <b>sata</b>.
-    na telefonie: przyciski albo swipe po ekranie.
+    na telefonie: tapnij ekran albo <b>&#9000; klawiatura</b> i pisz;
+    swipe po ekranie dalej steruje snake'iem.
   </p>
 
   <!-- Silnik: framebuffer, terminal paw>, PawLang (../src/pawlang/),

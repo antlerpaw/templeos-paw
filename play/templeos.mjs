@@ -705,6 +705,66 @@ export function wrapLine(text, cols = 72) {
   return out;
 }
 
+// ------------------------------------------------- klawiatura mobilna
+//
+// Sam keydown na canvasie NIE otwiera klawiatury ekranowej na
+// telefonie - potrzebny jest prawdziwy, fokusowalny <input>.
+// Linia terminala dalej zyje w `input` silnika; ukryty input trzyma
+// tylko wartownika (jedna spacja), dzieki czemu Backspace na
+// Androidzie (keydown 'Unidentified', kod 229) widac jako
+// deleteContentBackward w beforeinput, a wklejanie i skladanie
+// znakow (composition) tez dzialaja. Funkcje ponizej sa czyste i
+// testowalne headless w node.
+
+// Wartosc-wartownik ukrytego inputa.
+export const KBD_SENTINEL = ' ';
+
+// Zamienia tekst z klawiatury mobilnej / wklejania na klawisze
+// pressKey(): znaki pojedynczo, newline -> Enter.
+export function mobileTextToKeys(text) {
+  const keys = [];
+  for (const ch of String(text ?? '')) {
+    if (ch === '\n' || ch === '\r') keys.push('Enter');
+    else if (ch === '\t') keys.push('Tab');
+    else keys.push(ch);
+  }
+  return keys;
+}
+
+// Klawisze dla zdarzenia beforeinput (albo null, gdy zdarzenie nie
+// niesie tekstu do terminala, np. formatowanie / cofanie).
+// insertCompositionText celowo pomijamy: tekst skladany oddaje
+// dopiero compositionend, inaczej znaki dublowalyby sie.
+export function mobileBeforeInputKeys(eventLike = {}) {
+  const type = eventLike.inputType || '';
+  if (type === 'insertText' || type === 'insertFromPaste'
+    || type === 'insertFromDrop' || type === 'insertReplacementText') {
+    let text = eventLike.data;
+    if ((text === null || text === undefined) && eventLike.dataTransfer) {
+      try { text = eventLike.dataTransfer.getData('text/plain'); } catch { text = ''; }
+    }
+    return mobileTextToKeys(text ?? '');
+  }
+  if (type === 'insertParagraph' || type === 'insertLineBreak') return ['Enter'];
+  if (type === 'deleteContentBackward' || type === 'deleteWordBackward'
+    || type === 'deleteSoftLineBackward' || type === 'deleteHardLineBackward') {
+    return ['Backspace'];
+  }
+  return null;
+}
+
+// Fallback dla przegladarek bez beforeinput: porownaj wartosc inputa
+// z wartownikiem po zdarzeniu input. Rosnie -> dopisany tekst,
+// maleje -> Backspace, bez zmian -> nic.
+export function mobileInputFallbackKeys(value) {
+  const v = String(value ?? '');
+  if (v === KBD_SENTINEL) return [];
+  if (v.startsWith(KBD_SENTINEL)) return mobileTextToKeys(v.slice(KBD_SENTINEL.length));
+  if (v.length < KBD_SENTINEL.length) return ['Backspace'];
+  // Autokorekta podmieniajaca calosc: wez wszystko poza wartownikiem.
+  return mobileTextToKeys(v.replace(KBD_SENTINEL, ''));
+}
+
 // ------------------------------------------------------- silnik (DOM)
 
 const BOOT_LINES = [
@@ -861,6 +921,7 @@ export function bootTempleOS(canvas, options = {}) {
       print(`[wasm niedostepny (${err?.message ?? err}) - js snake fallback]`, 14);
     }
     overlay = 'snake';
+    blurKeyboard(); // swipe/dpad rzadza, klawiatura by zaslaniala ekran
     beep(660, 70);
     snakeTimer = setInterval(tickSnake, 150);
   }
@@ -1251,6 +1312,102 @@ export function bootTempleOS(canvas, options = {}) {
     }
   }
 
+  // ---- klawiatura ekranowa (telefon): ukryty <input> ----
+  // index.html ma #kbd-input; gdy go brak (inna strona z canvasem),
+  // tworzymy go sami, zeby tapniecie ekranu zawsze mialo co fokusowac.
+  let kbdInput = document.getElementById('kbd-input');
+  if (!kbdInput) {
+    kbdInput = document.createElement('input');
+    kbdInput.id = 'kbd-input';
+    kbdInput.type = 'text';
+    kbdInput.setAttribute('aria-label', 'wpisz komende TempleOS-paw');
+    kbdInput.style.cssText = 'position:fixed;left:8px;bottom:8px;width:120px;'
+      + 'height:32px;font-size:16px;opacity:0.01;pointer-events:none;';
+    document.body.appendChild(kbdInput);
+  }
+  kbdInput.setAttribute('autocomplete', 'off');
+  kbdInput.setAttribute('autocorrect', 'off');
+  kbdInput.setAttribute('autocapitalize', 'none');
+  kbdInput.setAttribute('spellcheck', 'false');
+  kbdInput.setAttribute('enterkeyhint', 'go');
+  if (!kbdInput.value) kbdInput.value = KBD_SENTINEL;
+
+  const kbdButton = document.querySelector('[data-kbd]');
+  let keyboardWanted = false;
+  let composing = false;
+  // Enter/Backspace potrafia przyjsc dwa razy (keydown + beforeinput)
+  // w odstepie paru ms. Prawdziwe powtorzenie klawisza jest wolniejsze,
+  // wiec ten sam klawisz specjalny w oknie 25 ms liczymy raz.
+  let lastSpecial = { key: '', at: 0 };
+  function pressSpecial(key) {
+    const now = performance.now();
+    if (lastSpecial.key === key && now - lastSpecial.at < 25) return;
+    lastSpecial = { key, at: now };
+    pressKey(key);
+  }
+  function feedMobileKeys(keys) {
+    for (const key of keys || []) {
+      if (key === 'Enter' || key === 'Backspace') pressSpecial(key);
+      else pressKey(key);
+    }
+  }
+  function resetKbdInput() {
+    kbdInput.value = KBD_SENTINEL;
+    try { kbdInput.setSelectionRange(KBD_SENTINEL.length, KBD_SENTINEL.length); } catch { /* ok */ }
+  }
+  function focusKeyboard() {
+    keyboardWanted = true;
+    try { kbdInput.focus({ preventScroll: true }); } catch { kbdInput.focus(); }
+    resetKbdInput();
+    // Ekran ma zostac widoczny nad klawiatura (iOS przesuwa widok).
+    setTimeout(() => {
+      try { canvas.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch { /* ok */ }
+    }, 60);
+  }
+  function blurKeyboard() {
+    keyboardWanted = false;
+    kbdInput.blur();
+  }
+  kbdInput.addEventListener('focus', () => {
+    keyboardWanted = true;
+    if (kbdButton) kbdButton.setAttribute('aria-pressed', 'true');
+    resetKbdInput();
+  });
+  kbdInput.addEventListener('blur', () => {
+    if (kbdButton) kbdButton.setAttribute('aria-pressed', 'false');
+  });
+  kbdInput.addEventListener('beforeinput', (event) => {
+    if (composing || event.isComposing) return;
+    const keys = mobileBeforeInputKeys(event);
+    if (keys === null) return;
+    event.preventDefault();
+    feedMobileKeys(keys);
+    resetKbdInput();
+  });
+  kbdInput.addEventListener('input', (event) => {
+    // Fallback bez beforeinput; gdy beforeinput zadzialalo i bylo
+    // preventDefault, wartosc wraca do wartownika i tu nic nie ma.
+    if (composing || event.isComposing) return;
+    const keys = mobileInputFallbackKeys(kbdInput.value);
+    if (keys.length) feedMobileKeys(keys);
+    resetKbdInput();
+  });
+  kbdInput.addEventListener('compositionstart', () => { composing = true; });
+  kbdInput.addEventListener('compositionend', (event) => {
+    composing = false;
+    feedMobileKeys(mobileTextToKeys(event.data ?? ''));
+    resetKbdInput();
+  });
+  if (kbdButton) {
+    // pointerdown + preventDefault: fokus ma isc na input w tym samym
+    // gescie uzytkownika, inaczej iOS nie otworzy klawiatury.
+    kbdButton.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (document.activeElement === kbdInput) blurKeyboard();
+      else focusKeyboard();
+    });
+  }
+
   window.addEventListener('keydown', (event) => {
     if (event.ctrlKey && (event.key === 'l' || event.key === 'L')) {
       event.preventDefault();
@@ -1263,6 +1420,17 @@ export function bootTempleOS(canvas, options = {}) {
       return;
     }
     if (event.metaKey || event.altKey || event.ctrlKey) return;
+    if (event.target === kbdInput) {
+      // Znaki drukowalne oddaje beforeinput/input (Android wysyla tu
+      // 'Unidentified'); z keydown bierzemy tylko klawisze specjalne.
+      if (['Enter', 'Backspace', 'Escape', 'ArrowUp', 'ArrowDown',
+        'ArrowLeft', 'ArrowRight', 'Tab'].includes(event.key)) {
+        event.preventDefault();
+        if (event.key === 'Enter' || event.key === 'Backspace') pressSpecial(event.key);
+        else pressKey(event.key);
+      }
+      return;
+    }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Backspace'].includes(event.key)) {
       event.preventDefault();
     }
@@ -1282,7 +1450,14 @@ export function bootTempleOS(canvas, options = {}) {
     const dy = t.clientY - touchStart.y;
     touchStart = null;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) {
-      pressKey(overlay === 'doldoc' ? ' ' : 'Enter');
+      // Tap: w terminalu otwiera klawiature (nie wysyla pustej linii!),
+      // w overlayach dalej budzi / przewija jak dotad. W snake'u tap
+      // nic nie robi - swipe i dpad rzadza, klawiatura by zaslaniala.
+      if (!overlay) focusKeyboard();
+      else if (overlay !== 'snake') {
+        pressKey(overlay === 'doldoc' ? ' ' : 'Enter');
+        if (!overlay) focusKeyboard();
+      }
       return;
     }
     const dir = Math.abs(dx) > Math.abs(dy)
@@ -1293,10 +1468,14 @@ export function bootTempleOS(canvas, options = {}) {
   }, { passive: true });
   canvas.addEventListener('pointerdown', (event) => {
     // tylko mysz - dotyk obsluguje touchend (inaczej tap liczylby sie 2x)
-    if (event.pointerType === 'mouse' && overlay && overlay !== 'snake') pressKey('Enter');
+    if (event.pointerType !== 'mouse') return;
+    if (overlay && overlay !== 'snake') pressKey('Enter');
+    if (!overlay) focusKeyboard();
   });
 
   // przyciski mobilne z index.html: [data-dir], [data-key], [data-cmd]
+  // pointerdown preventDefault na wszystkich: klikniecie przycisku nie
+  // ma zabierac fokusu inputowi, bo klawiatura ekranowa by sie zamknela.
   document.querySelectorAll('[data-dir]').forEach((btn) => {
     btn.addEventListener('pointerdown', (event) => {
       event.preventDefault();
@@ -1304,16 +1483,29 @@ export function bootTempleOS(canvas, options = {}) {
     });
   });
   document.querySelectorAll('[data-key]').forEach((btn) => {
-    btn.addEventListener('click', () => pressKey(btn.dataset.key));
+    btn.addEventListener('pointerdown', (event) => event.preventDefault());
+    btn.addEventListener('click', () => {
+      pressKey(btn.dataset.key);
+      if (keyboardWanted && overlay !== 'snake') focusKeyboard();
+    });
   });
   document.querySelectorAll('[data-cmd]').forEach((btn) => {
+    btn.addEventListener('pointerdown', (event) => event.preventDefault());
     btn.addEventListener('click', () => {
       if (!overlay) submit(btn.dataset.cmd);
       else pressKey('Escape');
+      // Snake: schowaj klawiature, swipe/dpad maja caly ekran.
+      // Reszta: jesli klawiatura byla otwarta, zostaje otwarta.
+      if (btn.dataset.cmd === 'snake' || overlay === 'snake') blurKeyboard();
+      else if (keyboardWanted) focusKeyboard();
     });
   });
 
-  const api = { core, submit, pressKey, setDir, framebuffer: fb, print, beep };
+  const api = {
+    core, submit, pressKey, setDir, framebuffer: fb, print, beep,
+    focusKeyboard, blurKeyboard, keyboardInput: kbdInput,
+    getInput: () => input,
+  };
   window.templeosPaw = api;
   return api;
 }

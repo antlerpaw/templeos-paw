@@ -1,0 +1,22 @@
+// hello.paw — first small temple program
+// run it with: node -e "import('./src/pawlang/index.mjs').then(async m => {
+//   const fs = await import('node:fs');
+//   console.log(m.runPawLang(fs.readFileSync('examples/hello.paw', 'utf8')).output.join('\n')) })"
+
+const temple = { name: "templeos-paw", colors: 16, width: 640, height: 480 }
+let clouds = ["noc", "mgła", "róża", "słońce"]
+
+print("hello from ${temple.name} — ${temple.width}x${temple.height}, ${temple.colors} colors")
+
+for cloud in clouds {
+  print("  cloud: " + cloud)
+}
+
+fn greet(who, snack = "sata andagi") {
+  return "cześć ${who}, chcesz ${snack}?"
+}
+
+print(greet("osaka"))
+beep(880, 60)
+print(oracle(42))
+print("wąż śpi w świątyni. sata andagi bezpieczne.")

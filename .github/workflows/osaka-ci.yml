@@ -1,37 +1,143 @@
-name: osaka swarm ci
+name: Osaka CI
+
+# TempleOS-paw continuous integration.
+#
+# Preserves the original pipeline (LOC count, JS syntax check, root tests,
+# big/ tests, dist build, artifact upload) and adds the full-version pieces:
+# a clang/lld WebAssembly build of Snake plus the PawLang and Snake WASM
+# test suites.
+#
+# pages.yml stays separate and is not touched by this workflow.
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to the same ref makes the older run pointless.
+concurrency:
+  group: osaka-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test-and-build:
+  build-and-test:
+    name: Build and test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - uses: actions/setup-python@v5
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: count real loc, must stay over 100k
+
+      # clang provides the wasm32 target and lld provides wasm-ld, which
+      # wasm/build.sh needs to link wasm/snake.wasm. The stock ubuntu-latest
+      # image does not guarantee either tool, so install them explicitly.
+      - name: Install clang and lld for the WebAssembly build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld
+          clang --version
+          wasm-ld --version
+
+      - name: Count lines of code
         run: python3 big/count_loc.py
-      - name: syntax check every js file
-        run: find big play -name '*.js' -print0 | xargs -0 -n1 node --check
-      - name: root tests
+
+      # Build Snake before the test steps: tests/snake-wasm.test.mjs loads
+      # the freshly built module, so a stale committed .wasm cannot hide a
+      # broken C change. The committed wasm/snake.wasm is overwritten in the
+      # runner workspace only; CI never commits it back.
+      - name: Build Snake WebAssembly module
+        run: |
+          bash wasm/build.sh
+          test -s wasm/snake.wasm
+          ls -lh wasm/snake.wasm
+
+      # Original step checked big/ and play/ for *.js. The full version adds
+      # src/ (PawLang interpreter), wasm/ (loader) and *.mjs everywhere.
+      # Missing directories are skipped so the step stays useful on branches
+      # that predate a layer, but finding no files at all is an error.
+      - name: Syntax-check JavaScript and ES modules
+        run: |
+          set -euo pipefail
+          dirs=()
+          for dir in big play src wasm tests; do
+            if [ -d "$dir" ]; then
+              dirs+=("$dir")
+            else
+              echo "Skipping missing directory: $dir"
+            fi
+          done
+          if [ "${#dirs[@]}" -eq 0 ]; then
+            echo "No JavaScript directories found." >&2
+            exit 1
+          fi
+          count=0
+          while IFS= read -r -d '' file; do
+            echo "node --check $file"
+            node --check "$file"
+            count=$((count + 1))
+          done < <(find "${dirs[@]}" -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | sort -z)
+          if [ "$count" -eq 0 ]; then
+            echo "No .js or .mjs files found to syntax-check." >&2
+            exit 1
+          fi
+          echo "Syntax-checked $count file(s)."
+
+      # Root suite. This glob also matches the PawLang and Snake WASM tests;
+      # they are run again explicitly below so their result is visible as its
+      # own named step in the Actions UI.
+      - name: Run root tests
         run: node --test tests/*.test.mjs
-      - name: big tests
-        run: node big/tests/generated.test.js && node big/tests/build.test.mjs
-      - name: build dist
-        run: node big/build.mjs
-      - name: upload build
+
+      - name: Run PawLang and Snake WASM tests
+        run: node --test tests/pawlang.test.mjs tests/snake-wasm.test.mjs
+
+      # big/tests/ is the swarm test suite. Accept both .test.mjs and
+      # .test.js so the step does not depend on one naming convention.
+      - name: Run big tests
+        run: |
+          set -euo pipefail
+          mapfile -t test_files < <(
+            find big/tests -type f \( -name '*.test.mjs' -o -name '*.test.js' \) | sort
+          )
+          if [ "${#test_files[@]}" -eq 0 ]; then
+            echo "No test files found under big/tests/." >&2
+            exit 1
+          fi
+          printf 'Running %s big test file(s):\n' "${#test_files[@]}"
+          printf '  %s\n' "${test_files[@]}"
+          node --test "${test_files[@]}"
+
+      - name: Build dist
+        run: |
+          node big/build.mjs
+          test -d dist
+          ls -lh dist
+
+      # One artifact with the built site plus the WASM module and its loader,
+      # so a reviewer can download exactly what CI built and tested.
+      - name: Upload dist and WASM artifact
         uses: actions/upload-artifact@v4
         with:
           name: templeos-paw-dist
-          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            dist/**
+            wasm/snake.wasm
+            wasm/loader.mjs

@@ -14,6 +14,18 @@ press a key in the terminal, or type `godword`, and the temple answers with one 
 4. jeleń stoi, bo ktoś musi pilnować snu
 5. pieczątka «poczekać» jest też modlitwą
 6. nie zgub sata andagi, reszta się znajdzie
+7. szesnaście kolorów, najpiękniejszy ten, co czeka
+8. terminal mruga, więc świątynia oddycha
+9. kto liczy linie, ten nie słyszy beepa
+10. poroże w górę, wątpliwości w dół
+11. menu jest krótkie, bo droga jest prosta
+12. wąż nie śpieszy się do raju, wąż go okrąża
+13. pieczątka na dziś: zrobiłeś dość, idź spać
+14. god word nie krzyczy, god word mruga kursorem
+15. sata andagi w kieszeni, strach zostaje za drzwiami
+16. boot to tylko świątynia otwierająca oczy
+17. jeśli zgubisz drogę, wpisz help i poczekaj
+18. cisza po beepie też jest odpowiedzią
 
 result stamp for snake, also pedał: wąż śpi w świątyni. sata andagi bezpieczne.
 
@@ -21,7 +33,7 @@ result stamp for snake, also pedał: wąż śpi w świątyni. sata andagi bezpie
 
 - seed = date in europe/warsaw, as yyyymmdd, plus a counter that grows by 1 per question in the same boot.
 - same seed and same counter always give the same sentence, on every machine. friends can compare their oracle of the day.
-- rng: xorshift32. state = seed xor 0x9e3779b9, never 0. step: x ^= x<<13; x ^= x>>17; x ^= x<<5. index = x mod 6.
+- rng: xorshift32. state = seed xor 0x9e3779b9, never 0. step: x ^= x<<13; x ^= x>>17; x ^= x<<5. index = x mod 18.
 - no network, no clock beyond the date, no mouse. that is the joke and the fidelity.
 
 ## display, 640x480, 16 colours
@@ -38,7 +50,7 @@ result stamp for snake, also pedał: wąż śpi w świątyni. sata andagi bezpie
 ## tests
 
 - same seed + counter gives same sentence twice.
-- counter changes sentence over 12 questions, all 6 sentences appear.
+- counter changes sentence over 12 questions, all 18 sentences appear over 60 questions.
 - seed 0 never locks the rng.
 - sentence fits 640 width, no overlap with stamp, portrait phone readable.
 - manual playtest before commit, per dao rule.

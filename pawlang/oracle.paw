@@ -9,6 +9,18 @@ const SENTENCES = [   // pedal
   "jeleń stoi, bo ktoś musi pilnować snu",
   "pieczątka «poczekać» jest też modlitwą",
   "nie zgub sata andagi, reszta się znajdzie",
+  "szesnaście kolorów, najpiękniejszy ten, co czeka",
+  "terminal mruga, więc świątynia oddycha",
+  "kto liczy linie, ten nie słyszy beepa",
+  "poroże w górę, wątpliwości w dół",
+  "menu jest krótkie, bo droga jest prosta",
+  "wąż nie śpieszy się do raju, wąż go okrąża",
+  "pieczątka na dziś: zrobiłeś dość, idź spać",
+  "god word nie krzyczy, god word mruga kursorem",
+  "sata andagi w kieszeni, strach zostaje za drzwiami",
+  "boot to tylko świątynia otwierająca oczy",
+  "jeśli zgubisz drogę, wpisz help i poczekaj",
+  "cisza po beepie też jest odpowiedzią",
 ]
 
 var counter = 0       // grows by 1 per question in the same boot

@@ -1,3 +1,5 @@
+[English](README.md) | [Polski](README.pl.md)
+
 # TempleOS Pilot
 
 A browser pilot inspired by TempleOS, built by Antler & Paw Labs with original code and original hand drawn assets. No TempleOS code or assets are copied here.

@@ -131,6 +131,14 @@ jobs:
 
       # One artifact with the built site plus the WASM module and its loader,
       # so a reviewer can download exactly what CI built and tested.
+      - name: Count real LOC, 20k run gate on src
+        run: |
+          python3 tools/count_real_loc.py src --per-file --top 40
+          python3 tools/count_real_loc.py src --json --fail-under 20000 --output loc-report.json
+
+      - name: Build all report
+        run: node tools/build_all.mjs --out build-report.json --fail-under-loc 0
+
       - name: Upload dist and WASM artifact
         uses: actions/upload-artifact@v4
         with:
@@ -141,3 +149,5 @@ jobs:
             dist/**
             wasm/snake.wasm
             wasm/loader.mjs
+            loc-report.json
+            build-report.json

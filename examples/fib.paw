@@ -1,0 +1,27 @@
+// fib.paw — recursion and loops, slowly counting clouds
+
+fn fib(n) {
+  if n < 2 { return n }
+  return fib(n - 1) + fib(n - 2)
+}
+
+let out = []
+for i in 0..12 {
+  out.push(fib(i))
+}
+print("fib: " + join(out, ", "))
+
+// the same thing with a while loop and compound assignment
+let a = 0
+let b = 1
+let steps = 0
+while steps < 10 {
+  let next = a + b
+  a = b
+  b = next
+  steps += 1
+}
+print("fib(10) again: ${a}")
+
+seed_random(7)
+print("three seeded dice: ${random(1, 6)} ${random(1, 6)} ${random(1, 6)}")

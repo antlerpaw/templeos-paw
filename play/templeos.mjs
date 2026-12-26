@@ -1,4 +1,4 @@
-// TempleOS-paw — shell / silnik w przegladarce.
+// TempleOS-paw - shell / silnik w przegladarce.
 //
 // Jeden plik, zero zewnetrznych assetow. Wszystko rysowane kodem na
 // framebufferze 640x480 w dokladnie 16 kolorach (paleta TempleOS/CGA).
@@ -10,7 +10,7 @@
 // PawLang pokazuje komunikat, a Snake spada na implementacje JS (fallback).
 //
 // Logika terminala (createShellCore) jest oddzielona od DOM i da sie ja
-// importowac w node bez document — patrz guard na koncu pliku.
+// importowac w node bez document - patrz guard na koncu pliku.
 
 // ---------------------------------------------------------------- paleta
 
@@ -144,7 +144,7 @@ export class Framebuffer {
 
 // ----------------------------------------------------------------- oracle
 
-// Deterministyczny generator (mulberry32) — oracle jest seedowane,
+// Deterministyczny generator (mulberry32) - oracle jest seedowane,
 // wiec ten sam seed daje ta sama sekwencje zdan.
 export function mulberry32(seed) {
   let a = (seed >>> 0) || 1;
@@ -153,6 +153,56 @@ export function mulberry32(seed) {
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// 18 zdan pedala, identycznych z pawlang/oracle.paw (SENTENCES).
+// Parytet pilnuje tests/parity.test.mjs - nie zmieniac bez zmiany tam.
+export const ORACLE = [
+  "poczekaj powoli, świątynia też się budzi",
+  "podejść czasem znaczy po prostu zostać",
+  "ogonek na miejscu, dusza na miejscu",
+  "jeleń stoi, bo ktoś musi pilnować snu",
+  "pieczątka «poczekać» jest też modlitwą",
+  "nie zgub sata andagi, reszta się znajdzie",
+  "szesnaście kolorów, najpiękniejszy ten, co czeka",
+  "terminal mruga, więc świątynia oddycha",
+  "kto liczy linie, ten nie słyszy beepa",
+  "poroże w górę, wątpliwości w dół",
+  "menu jest krótkie, bo droga jest prosta",
+  "wąż nie śpieszy się do raju, wąż go okrąża",
+  "pieczątka na dziś: zrobiłeś dość, idź spać",
+  "god word nie krzyczy, god word mruga kursorem",
+  "sata andagi w kieszeni, strach zostaje za drzwiami",
+  "boot to tylko świątynia otwierająca oczy",
+  "jeśli zgubisz drogę, wpisz help i poczekaj",
+  "cisza po beepie też jest odpowiedzią",
+];
+
+// xorshift32 dokladnie jak w oracle.paw: seed = data + licznik,
+// state = seed ^ 0x9e3779b9, zero nigdy nie blokuje generatora.
+export function godWordPick(seedDate, counter) {
+  let x = ((seedDate + counter) ^ 0x9e3779b9) >>> 0;
+  if (x === 0) x = 0x9e3779b9;
+  x ^= (x << 13) >>> 0; x ^= x >>> 17; x ^= (x << 5) >>> 0; x = x >>> 0;
+  return ORACLE[x % ORACLE.length];
+}
+
+export function seedToday(timeZone = 'Europe/Warsaw') {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const get = (t) => parts.find((part) => part.type === t).value;
+  return Number(`${get('year')}${get('month')}${get('day')}`);
+}
+
+// Kolejne pytania w jednym boot: licznik rosnie o 1 (jak oracle.paw).
+export function createGodWord(seedDate = seedToday()) {
+  let counter = 0;
+  return {
+    seedDate,
+    get counter() { return counter; },
+    next() { return godWordPick(seedDate, counter++); },
   };
 }
 
@@ -188,7 +238,7 @@ export function createSeededOracle(seed = 0x5A7A) {
 export const DIRS = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
 export const DIR_INDEX = { up: 0, right: 1, down: 2, left: 3 };
 
-// Czysta logika JS snake'a — fallback, gdy wasm/loader.mjs jest niedostepny.
+// Czysta logika JS snake'a - fallback, gdy wasm/loader.mjs jest niedostepny.
 // Bez DOM, testowalna w node.
 export class FallbackSnake {
   constructor(width = 32, height = 20, seed = 1) {
@@ -296,7 +346,7 @@ export function normalizeSnakeState(raw, fallback = {}) {
 
 // Laduje wasm snake'a przez ../wasm/loader.mjs i opakowuje go w jednolity
 // interfejs {kind:'wasm', init, step, setDir, getState}. Rzuca bledem,
-// gdy loadera nie ma albo jego stanu nie da sie znormalizowac — wolajacy
+// gdy loadera nie ma albo jego stanu nie da sie znormalizowac - wolajacy
 // lapie blad i wlacza FallbackSnake, oznaczajac to w terminalu.
 //
 // Zakladany kontrakt loadera (z zadania): eksporty init(seed), step(),
@@ -323,7 +373,7 @@ export async function loadWasmSnake() {
     const wasmUrl = new URL('../wasm/snake.wasm', import.meta.url);
     try {
       // Najpewniej: sami pobieramy bajty i dajemy je loaderowi
-      // (loadSnake przyjmuje Uint8Array) — dziala w przegladarce i w node.
+      // (loadSnake przyjmuje Uint8Array) - dziala w przegladarce i w node.
       inst = (await factory(await loadWasmBytes(wasmUrl))) ?? mod;
     } catch (firstError) {
       try {
@@ -333,7 +383,7 @@ export async function loadWasmSnake() {
       }
     }
   }
-  // Instancja loadera ma wlasne init/step/state ORAZ surowe .exports —
+  // Instancja loadera ma wlasne init/step/state ORAZ surowe .exports -
   // wybieramy instancje; .exports tylko, gdy instancja nie ma API.
   const api = inst && typeof inst.init === 'function' && typeof inst.step === 'function'
     ? inst
@@ -371,7 +421,7 @@ export async function loadWasmSnake() {
 //   run(source)  -> swiezy przebieg przez runPawLang(source, host)
 //   eval(source) -> trwaly interpreter (createInterpreter) do REPL-a;
 //                   bez niego spada na runPawLang kazdej linii.
-// host: {print, beep(freq, ms), oracle, draw} — dostarcza shell.
+// host: {print, beep(freq, ms), oracle, draw} - dostarcza shell.
 export async function loadPawLang(host) {
   const mod = await import('../src/pawlang/index.mjs');
   const runPawLang = mod.runPawLang ?? mod.default?.runPawLang;
@@ -417,7 +467,11 @@ export const HELP_LINES = [
   '  clear         czysci terminal i framebuffer',
   '  colors        16 kolorow palety TempleOS/CGA',
   '  echo <tekst>  wypisuje tekst',
-  '  oracle        seedowana wyrocznia chmur',
+  '  oracle        god word: 18 zdan pedala, seedowane data',
+  '  godword       to samo co oracle (jak w boot.paw)',
+  '  holyc         uklon w strone HolyC, kod pisze sie w PawLang',
+  '  ver           wersja i parametry swiatyni',
+  '  dir [prefix]  pliki swiatyni',
   '  snake         gra: wasm snake, fallback JS',
   '  doldoc        dokumentacja w stylu DolDoc',
   '  run <kod>     wykonuje kod PawLang',
@@ -429,6 +483,7 @@ export const HELP_LINES = [
 
 export const DOLDOC_PAGES = [
   [
+    'doldoc: o świątyni',
     'TempleOS-paw :: DolDoc',
     '',
     'Witaj w malym systemie operacyjnym,',
@@ -499,7 +554,8 @@ export function parseCommand(line) {
 // Tryby: 'shell' | 'paw'. Overlays (snake/colors/...) obsluguje warstwa DOM.
 export function createShellCore(hooks = {}) {
   const print = hooks.print ?? (() => {});
-  const oracle = hooks.oracle ?? createSeededOracle().next;
+  const godword = createGodWord();
+  const oracle = hooks.oracle ?? (() => godword.next());
   const core = {
     mode: 'shell',
     history: [],
@@ -530,6 +586,33 @@ export function createShellCore(hooks = {}) {
           hooks.beep?.(880, 90);
           print(`oracle: ${oracle()}`, 14);
           return;
+        case 'godword':
+          hooks.beep?.(330, 180);
+          print(`godword: ${oracle()}`, 14);
+          return;
+        case 'holyc':
+          print('holyc: w TempleOS kod pisalo sie w HolyC, tu pisze sie w PawLang.', 11);
+          print('sprobuj: run print("miau")   albo   paw', 7);
+          if (args) print(`(nie wykonuje HolyC: ${args})`, 8);
+          return;
+        case 'ver':
+          print('TempleOS-paw, pelna wersja w przegladarce', 14);
+          print(`framebuffer ${WIDTH}x${HEIGHT}, paleta ${PALETTE.length} kolorow`, 7);
+          print(`oracle/godword: ${ORACLE.length} zdan pedala, seed = data Europe/Warsaw + licznik`, 7);
+          print('pawlang: run/paw, snake: WebAssembly (fallback JS)', 7);
+          return;
+        case 'dir': {
+          const files = [
+            'play/index.html', 'play/templeos.mjs',
+            'pawlang/boot.paw', 'pawlang/oracle.paw', 'pawlang/snake.paw', 'pawlang/doldoc.paw',
+            'src/pawlang/index.mjs', 'wasm/snake.c', 'wasm/snake.wasm', 'wasm/loader.mjs',
+            'big/', 'docs/', 'tests/',
+          ];
+          const shown = args ? files.filter((f) => f.startsWith(args)) : files;
+          if (!shown.length) print(`dir: nic pod "${args}"`, 12);
+          shown.forEach((f) => print(`  ${f}`, 7));
+          return;
+        }
         case 'snake':
           print('snake: budze weza... (strzalki/wasd, swipe albo przyciski; esc = wyjscie)', 10);
           await hooks.startSnake?.();
@@ -651,7 +734,7 @@ export function bootTempleOS(canvas, options = {}) {
   fbCanvas.height = HEIGHT;
   const fbCtx = fbCanvas.getContext('2d');
 
-  const oracle = createSeededOracle(options.oracleSeed ?? 0x5A7A);
+  const oracle = createGodWord(options.oracleSeed ?? seedToday());
   const lines = []; // {text, color}
   let input = '';
   let historyIndex = -1;
@@ -748,7 +831,7 @@ export function bootTempleOS(canvas, options = {}) {
     // oracle(seed): ten sam seed = to samo zdanie; bez seeda kolejne z shella
     oracle: (seed) => (seed === undefined || seed === null
       ? oracle.next()
-      : createSeededOracle(Math.floor(Number(seed) || 0)).next()),
+      : godWordPick(Math.floor(Number(seed) || 0), 0)),
     draw: hostDraw,
   };
 
@@ -775,7 +858,7 @@ export function bootTempleOS(canvas, options = {}) {
         getState: () => js.state(),
       };
       snakeState = snakeEngine.getState();
-      print(`[wasm niedostepny (${err?.message ?? err}) — js snake fallback]`, 14);
+      print(`[wasm niedostepny (${err?.message ?? err}) - js snake fallback]`, 14);
     }
     overlay = 'snake';
     beep(660, 70);
@@ -863,7 +946,7 @@ export function bootTempleOS(canvas, options = {}) {
   function andagi(cx, cy, r) {
     ctx.fillStyle = PALETTE[6]; // brown
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = PALETTE[14]; // yellow — rumiana skorupka
+    ctx.fillStyle = PALETTE[14]; // yellow - rumiana skorupka
     ctx.beginPath(); ctx.arc(cx - r * 0.25, cy - r * 0.3, r * 0.72, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = PALETTE[6];
     ctx.beginPath(); ctx.arc(cx, cy - r * 0.72, r * 0.34, 0, Math.PI * 2); ctx.fill();
@@ -958,7 +1041,7 @@ export function bootTempleOS(canvas, options = {}) {
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     ctx.fillStyle = PALETTE[1];
     ctx.fillRect(0, 0, WIDTH, 40);
-    text(`DolDoc — strona ${doldocPage + 1}/${DOLDOC_PAGES.length}`, 18, 10, 15, 18);
+    text(`DolDoc - strona ${doldocPage + 1}/${DOLDOC_PAGES.length}`, 18, 10, 15, 18);
     cloud(560, 18, 0.45, 11);
     DOLDOC_PAGES[doldocPage].forEach((l, i) => {
       text(l, 36, 70 + i * 26, i === 0 ? 1 : 0, i === 0 ? 22 : 17);
@@ -1013,7 +1096,7 @@ export function bootTempleOS(canvas, options = {}) {
     ctx.drawImage(fbCanvas, 0, 0);
     ctx.fillStyle = PALETTE[0];
     ctx.fillRect(0, HEIGHT - 26, WIDTH, 26);
-    text('framebuffer PawLanga — dowolny klawisz: powrot', 12, HEIGHT - 21, 14, 14);
+    text('framebuffer PawLanga - dowolny klawisz: powrot', 12, HEIGHT - 21, 14, 14);
   }
 
   function drawSnake(now) {
@@ -1209,7 +1292,7 @@ export function bootTempleOS(canvas, options = {}) {
     else pressKey(dir === 'right' ? 'ArrowRight' : dir === 'left' ? 'ArrowLeft' : 'Enter');
   }, { passive: true });
   canvas.addEventListener('pointerdown', (event) => {
-    // tylko mysz — dotyk obsluguje touchend (inaczej tap liczylby sie 2x)
+    // tylko mysz - dotyk obsluguje touchend (inaczej tap liczylby sie 2x)
     if (event.pointerType === 'mouse' && overlay && overlay !== 'snake') pressKey('Enter');
   });
 

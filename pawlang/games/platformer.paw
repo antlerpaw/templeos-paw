@@ -1,0 +1,1417 @@
+// platformer.paw -- gra platformer z src/platformer przepisana do PawLang.
+// Zrodlo prawdy: src/platformer/*.mjs (tiles, levels, physics, player,
+// enemies, collectibles, game, camera). Zero nowych funkcji gry.
+// Zakres uczciwie: cala logika rozgrywki (fizyka, gracz, wrogowie+boss,
+// zbieranki, sprezyny, drzwi, hazardy, cel, ocena, zycia, kamera 480x270)
+// i wszystkie 6 poziomow. NIE przepisane: generator poziomow, replay/save,
+// czastki, parallax, osiagniecia (nie wplywaja na logike rozgrywki).
+// Host: gfx{clear,rect,line,text,width,height} 640x480, kolory 0-15.
+// Uzycie: let g = create_platformer(0); g.step({right: true, jump: true,
+//   jump_pressed: true}); g.draw(); g.hud(); g.snapshot(); g.drain_events()
+
+export const TILE_SIZE = 16
+export const FIXED_DT = 1 / 60
+export const LEVEL_COUNT = 6
+
+// kody kafli jak tiles.mjs Tile
+const T_EMPTY = 0
+const T_SOLID = 1
+const T_CLOUD = 2
+const T_ONEWAY = 3
+const T_SLOPE_UP = 4
+const T_SLOPE_DOWN = 5
+const T_CONV_L = 6
+const T_CONV_R = 7
+const T_SPIKES = 8
+const T_WATER = 9
+const T_DOOR = 10
+const T_CRATE = 11
+const T_ICE = 12
+const T_BOUNCE = 13
+const T_LADDER = 14
+const T_HIDDEN = 15
+
+const TILE_SOLID = [false, true, true, false, false, false, true, true,
+  false, false, true, true, true, false, false, true]
+const TILE_CONVEYOR = [0, 0, 0, 0, 0, 0, -72, 72, 0, 0, 0, 0, 0, 0, 0, 0]
+const TILE_FRICTION = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.12, 1, 1, 1]
+
+fn tile_code_of(ch) {
+  if ch == "#" { return T_SOLID }
+  if ch == "@" { return T_CLOUD }
+  if ch == "=" { return T_ONEWAY }
+  if ch == "/" { return T_SLOPE_UP }
+  if ch == "\\" { return T_SLOPE_DOWN }
+  if ch == "<" { return T_CONV_L }
+  if ch == ">" { return T_CONV_R }
+  if ch == "^" { return T_SPIKES }
+  if ch == "~" { return T_WATER }
+  if ch == "D" { return T_DOOR }
+  if ch == "X" { return T_CRATE }
+  if ch == "I" { return T_ICE }
+  if ch == "b" { return T_BOUNCE }
+  if ch == "H" { return T_LADDER }
+  if ch == "?" { return T_HIDDEN }
+  return -1
+}
+
+fn entity_kind_of(ch) {
+  if ch == "P" { return "playerSpawn" }
+  if ch == "G" { return "goal" }
+  if ch == "o" { return "sataCoin" }
+  if ch == "O" { return "bigSata" }
+  if ch == "s" { return "star" }
+  if ch == "g" { return "gem" }
+  if ch == "h" { return "heart" }
+  if ch == "C" { return "checkpoint" }
+  if ch == "K" { return "key" }
+  if ch == "S" { return "spring" }
+  if ch == "e" { return "patrol" }
+  if ch == "c" { return "chaser" }
+  if ch == "f" { return "flyer" }
+  if ch == "B" { return "boss" }
+  if ch == "m" { return "movingH" }
+  if ch == "n" { return "movingV" }
+  if ch == "t" { return "sign" }
+  if ch == "a" { return "extraLife" }
+  if ch == "d" { return "dashOrb" }
+  if ch == "w" { return "doubleJumpOrb" }
+  return ""
+}
+
+// poziomy 1:1 z levels.mjs LEVEL_DEFS (wiersze wstrzykniete z zrodla)
+const LEVELS = [
+ {
+  "id": "sata-meadow-1",
+  "name": "Sata Meadow Nap",
+  "theme": "sata-sky",
+  "par_time": 45,
+  "require_boss": false,
+  "rows": [
+   "................................................",
+   "................................................",
+   "..........o.o.o.................................",
+   ".........=======.............s..................",
+   "...........................=======......o.o.....",
+   ".....o.o.................o.............=====....",
+   "....=====...........o.o..........C..............",
+   "...................=====........#####.....o.....",
+   "..P..........e.................########...###..G.",
+   "##########....########....######################",
+   "##########....########....######################",
+   "##########....########....######################"
+  ]
+ },
+ {
+  "id": "cloud-shelf-2",
+  "name": "Cloud Shelf Picnic",
+  "theme": "cloud-picnic",
+  "par_time": 60,
+  "require_boss": false,
+  "rows": [
+   "....................................................",
+   "...............o.o.o..........O.....................",
+   "..............=======.......=======......s..........",
+   ".....o.o................................=======.....",
+   "....=====..........f..........o.o...................",
+   ".............................=====.......o.o..o.....",
+   "..P..........e...........C..............=======...G.",
+   "########..........################....###############",
+   "########....^^....################....###############",
+   "########....##....################....###############",
+   "####################################################"
+  ]
+ },
+ {
+  "id": "wind-belt-3",
+  "name": "Wind Belt Bakery",
+  "theme": "bakery-wind",
+  "par_time": 70,
+  "require_boss": false,
+  "rows": [
+   "........................................................",
+   "..........o.o...........o.o.o.............O.............",
+   ".........=====.........=======...........=====....s.....",
+   "......................................o.o......=====....",
+   "....o.o.........S....................=====..............",
+   "...=====.......#####......f.............................",
+   "..P......e....>>>>>>>>....C......c.........K......D..G...",
+   "##############..........################....#############",
+   "##############....~~....################....#############",
+   "########################################################",
+   "########################################################"
+  ]
+ },
+ {
+  "id": "slope-sorbet-4",
+  "name": "Slope Sorbet Hills",
+  "theme": "sorbet-dusk",
+  "par_time": 75,
+  "require_boss": false,
+  "rows": [
+   "..........................................................",
+   "....................o.o.o...............s.................",
+   "...................=======............=======.....O.......",
+   "..........o.o..................................=====......",
+   ".........=====..........f..........o.o....................",
+   "..........................C.......=====.........e.........",
+   "..P.........../####\\.............#####......########...G..",
+   "##########.../######\\....e....################....#######",
+   "##########../########\\...####..################....#######",
+   "##########################################################",
+   "##########################################################"
+  ]
+ },
+ {
+  "id": "mochi-door-5",
+  "name": "Mochi Door Garden",
+  "theme": "mochi-garden",
+  "par_time": 90,
+  "require_boss": false,
+  "rows": [
+   "..............................................................",
+   ".............o.o.o................O..............s............",
+   "............=======.............=====..........=======........",
+   "....o.o................f.............................o.o......",
+   "...=====...........o.o...............h..............=====.....",
+   "..................=====..........C............................",
+   "..P......e...............c..............K........e.....D...G..",
+   "##########....################....################....##########",
+   "##########....################....################....##########",
+   "##########....####^^^^^^^#####....################....##########",
+   "##############################################################"
+  ]
+ },
+ {
+  "id": "boss-cloud-6",
+  "name": "Grumpy Cloud Boss",
+  "theme": "storm-tea",
+  "par_time": 120,
+  "require_boss": true,
+  "rows": [
+   "..............................................................",
+   "................o.o.o.....................O...................",
+   "...............=======..................=======...............",
+   "......o.o....................h.........................s......",
+   ".....=====..........................................=====.....",
+   ".........................C....................................",
+   "..P.........e.......................B......................G..",
+   "###############..........##########################....#######",
+   "###############....~~....##########################....#######",
+   "##############################################################",
+   "##############################################################"
+  ]
+ }
+]
+
+export fn level_summaries() {
+  let out = []
+  for let i = 0; i < LEVELS.len; i++ {
+    let d = LEVELS[i]
+    let w = 0
+    for let j = 0; j < d.rows.len; j++ { w = max(w, d.rows[j].len) }
+    out.push({ index: i, id: d.id, name: d.name, theme: d.theme,
+      par_time: d.par_time, require_boss: d.require_boss,
+      width: w, height: d.rows.len })
+  }
+  return out
+}
+
+export fn grade_for_run(time_seconds, par_time, coins, total_coins, deaths) {
+  let points = 0
+  if time_seconds <= par_time { points += 40 }
+  else if time_seconds <= par_time * 1.5 { points += 28 }
+  else if time_seconds <= par_time * 2.2 { points += 16 }
+  else { points += 6 }
+  let ratio = 1
+  if total_coins > 0 { ratio = coins / total_coins }
+  points += round(ratio * 40)
+  if deaths == 0 { points += 20 }
+  else if deaths == 1 { points += 12 }
+  else if deaths == 2 { points += 6 }
+  if points >= 92 { return { grade: "S", label: "sata andagi supreme", points: points } }
+  if points >= 78 { return { grade: "A", label: "cloud picnic pro", points: points } }
+  if points >= 60 { return { grade: "B", label: "cozy cloud hopper", points: points } }
+  if points >= 40 { return { grade: "C", label: "sleepy but smiling", points: points } }
+  return { grade: "D", label: "nap first, retry later", points: points }
+}
+
+fn approach(v, target, max_delta) {
+  if v < target { return min(v + abs(max_delta), target) }
+  return max(v - abs(max_delta), target)
+}
+
+fn sgn(v) {
+  if v > 0 { return 1 }
+  if v < 0 { return -1 }
+  return 0
+}
+
+fn dist(x1, y1, x2, y2) {
+  let dx = x2 - x1
+  let dy = y2 - y1
+  return sqrt(dx * dx + dy * dy)
+}
+
+fn rects_overlap(a, b) {
+  return a.x < b.x + b.w and a.x + a.w > b.x and
+    a.y < b.y + b.h and a.y + a.h > b.y
+}
+
+fn format_clock(seconds) {
+  let safe = max(0, seconds)
+  let mins = floor(safe / 60)
+  let secs = floor(safe % 60)
+  let centis = floor((safe - floor(safe)) * 100)
+  return pad_start(str(mins), 2, "0") + ":" + pad_start(str(secs), 2, "0") +
+    "." + pad_start(str(centis), 2, "0")
+}
+
+// defs jak enemies.mjs ENEMY_DEFS / collectibles.mjs COLLECTIBLE_DEFS
+fn enemy_def(kind) {
+  if kind == "patrol" { return { label: "mochi patroller", w: 14, h: 12, hp: 1, speed: 46, chase_speed: 46, gravity: true, score: 200, damage: 1, stompable: true, sight: 0, turn_edges: true, color: 13 } }
+  if kind == "chaser" { return { label: "sata chaser", w: 14, h: 13, hp: 2, speed: 52, chase_speed: 104, gravity: true, score: 350, damage: 1, stompable: true, sight: 176, turn_edges: false, color: 12 } }
+  if kind == "flyer" { return { label: "cloud bat", w: 15, h: 11, hp: 1, speed: 58, chase_speed: 96, gravity: false, score: 300, damage: 1, stompable: true, sight: 168, turn_edges: false, color: 9 } }
+  if kind == "boss" { return { label: "grumpy storm cloud", w: 34, h: 28, hp: 12, speed: 58, chase_speed: 118, gravity: true, score: 5000, damage: 1, stompable: true, sight: 420, turn_edges: false, color: 8 } }
+  return { label: "star thorn", w: 14, h: 12, hp: 2, speed: 38, chase_speed: 38, gravity: true, score: 250, damage: 1, stompable: false, sight: 0, turn_edges: true, color: 10 }
+}
+
+fn collectible_def(kind) {
+  if kind == "sataCoin" { return { label: "sata andagi", score: 100, radius: 9, magnet: true, color: 14 } }
+  if kind == "bigSata" { return { label: "big sata andagi", score: 500, radius: 12, magnet: false, color: 6 } }
+  if kind == "star" { return { label: "sleepy star", score: 300, radius: 10, magnet: true, color: 14 } }
+  if kind == "gem" { return { label: "cloud gem", score: 750, radius: 10, magnet: false, color: 11 } }
+  if kind == "heart" { return { label: "heart mochi", score: 150, radius: 10, magnet: false, heal: 1, color: 13 } }
+  if kind == "key" { return { label: "mochi key", score: 250, radius: 10, magnet: false, is_key: true, color: 14 } }
+  if kind == "extraLife" { return { label: "extra nap life", score: 1000, radius: 11, magnet: false, life: 1, color: 10 } }
+  if kind == "dashOrb" { return { label: "dash orb", score: 200, radius: 10, magnet: false, ability: "dash", color: 13 } }
+  if kind == "doubleJumpOrb" { return { label: "double jump orb", score: 200, radius: 10, magnet: false, ability: "doubleJump", color: 11 } }
+  return { label: "cloud checkpoint", score: 100, radius: 14, magnet: false, checkpoint: true, color: 15 }
+}
+
+fn is_collectible(kind) {
+  return kind == "sataCoin" or kind == "bigSata" or kind == "star" or
+    kind == "gem" or kind == "heart" or kind == "key" or
+    kind == "extraLife" or kind == "dashOrb" or kind == "doubleJumpOrb" or
+    kind == "checkpoint"
+}
+
+export fn create_platformer(level_index = 0) {
+  let idx = clamp(int(level_index), 0, LEVELS.len - 1)
+  let d = LEVELS[idx]
+  return create_platformer_rows(d.rows, d.id, d.name, d.par_time, d.require_boss)
+}
+
+export fn create_platformer_rows(rows, level_id = "custom", level_name = "Untitled Cloud", par_time = 90, require_boss = false) {
+  // --- mapa (tiles.mjs parseAsciiLevel) ---
+  let map_h = rows.len
+  let map_w = 0
+  for let i = 0; i < rows.len; i++ { map_w = max(map_w, rows[i].len) }
+  let tiles = []
+  for let i = 0; i < map_w * map_h; i++ { tiles.push(0) }
+  let entities = []
+  let spawn = none
+  let goal = none
+  for let ty = 0; ty < map_h; ty++ {
+    for let tx = 0; tx < rows[ty].len; tx++ {
+      let ch = rows[ty][tx]
+      let code = tile_code_of(ch)
+      if code >= 0 and ch != "." {
+        tiles[ty * map_w + tx] = code
+      } else {
+        let kind = entity_kind_of(ch)
+        if kind != "" {
+          let e = { kind: kind, tx: tx, ty: ty,
+            x: tx * TILE_SIZE + 8, y: ty * TILE_SIZE + 8 }
+          entities.push(e)
+          if kind == "playerSpawn" and spawn == none { spawn = e }
+          if kind == "goal" { goal = e }
+        }
+      }
+    }
+  }
+  if spawn == none { spawn = { kind: "playerSpawn", tx: 1, ty: 1, x: 24, y: 24 } }
+  let pixel_w = map_w * TILE_SIZE
+  let pixel_h = map_h * TILE_SIZE
+
+  fn tile_at(tx, ty) {
+    if tx < 0 or ty < 0 or tx >= map_w or ty >= map_h { return T_SOLID }
+    return tiles[ty * map_w + tx]
+  }
+  fn slope_surface_y(tx, ty, world_x) {
+    let code = tile_at(tx, ty)
+    let frac = clamp((world_x - tx * TILE_SIZE) / TILE_SIZE, 0, 1)
+    if code == T_SLOPE_UP { return ty * TILE_SIZE + TILE_SIZE - frac * TILE_SIZE }
+    if code == T_SLOPE_DOWN { return ty * TILE_SIZE + frac * TILE_SIZE }
+    return none
+  }
+
+  // --- stan gry (game.mjs Game) ---
+  let state = "playing"
+  let frame = 0
+  let lives = 3
+  let deaths = 0
+  let events = []
+  let boss_defeated = not require_boss
+  let goal_reached = false
+  let win_bonus = 0
+  let grade = none
+  let hazard_cooldown = 0
+  let elapsed = 0
+  // score (collectibles.mjs ScoreKeeper)
+  let score = 0
+  let combo = 0
+  let best_combo = 0
+  let combo_timer = 0
+  let coins_stat = 0
+  let enemies_defeated = 0
+  fn multiplier() {
+    if combo >= 12 { return 4 }
+    if combo >= 8 { return 3 }
+    if combo >= 4 { return 2 }
+    return 1
+  }
+  fn score_add(base) {
+    combo += 1
+    best_combo = max(best_combo, combo)
+    combo_timer = 2.4
+    let awarded = round(base * multiplier())
+    score += awarded
+    return awarded
+  }
+  fn score_flat(points) { score += round(points); return round(points) }
+  fn break_combo() { combo = 0; combo_timer = 0 }
+
+  // --- ciala i fizyka (physics.mjs) ---
+  fn make_body(x, y, w, h, max_fall) {
+    return { x: x, y: y, w: w, h: h, vx: 0, vy: 0, on_ground: false,
+      was_on_ground: false, hit_left: false, hit_right: false,
+      hit_ceiling: false, ground_tile: 0, ground_platform: none,
+      conveyor_vx: 0, friction_scale: 1, on_slope: false,
+      drop_timer: 0, gravity_scale: 1, max_fall: max_fall }
+  }
+  fn apply_gravity(b, dt, gravity) {
+    b.vy += gravity * b.gravity_scale * dt
+    if b.vy > b.max_fall { b.vy = b.max_fall }
+  }
+  fn tiles_in_rect(rx, ry, rw, rh) {
+    let out = []
+    let sx = floor(rx / TILE_SIZE)
+    let sy = floor(ry / TILE_SIZE)
+    let ex = floor((rx + rw - 0.001) / TILE_SIZE)
+    let ey = floor((ry + rh - 0.001) / TILE_SIZE)
+    for let ty = sy; ty <= ey; ty++ {
+      for let tx = sx; tx <= ex; tx++ {
+        out.push({ tx: tx, ty: ty, code: tile_at(tx, ty) })
+      }
+    }
+    return out
+  }
+  fn resolve_horizontal(b) {
+    b.hit_left = false
+    b.hit_right = false
+    let near = tiles_in_rect(b.x, b.y, b.w, b.h)
+    for let i = 0; i < near.len; i++ {
+      let t = near[i]
+      if TILE_SOLID[t.code] {
+        let tl = t.tx * TILE_SIZE
+        let tr = tl + TILE_SIZE
+        let tt = t.ty * TILE_SIZE
+        let tb = tt + TILE_SIZE
+        let v_overlap = min(b.y + b.h, tb) - max(b.y, tt)
+        if v_overlap > 0.01 {
+          if b.vx > 0 and b.x + b.w > tl and b.x < tl {
+            b.x = tl - b.w; b.hit_right = true; b.vx = 0
+          } else if b.vx < 0 and b.x < tr and b.x + b.w > tr {
+            b.x = tr; b.hit_left = true; b.vx = 0
+          } else if b.vx == 0 {
+            if b.x + b.w / 2 - (tl + 8) < 0 {
+              b.x = tl - b.w; b.hit_right = true
+            } else { b.x = tr; b.hit_left = true }
+          }
+        }
+      }
+    }
+  }
+  fn landing_candidates(b, prev_bottom) {
+    let out = []
+    let sx = floor(b.x / TILE_SIZE)
+    let ex = floor((b.x + b.w - 0.001) / TILE_SIZE)
+    let sy = floor(b.y / TILE_SIZE)
+    let ey = floor((b.y + b.h - 0.001) / TILE_SIZE)
+    for let ty = sy; ty <= ey + 1; ty++ {
+      for let tx = sx; tx <= ex; tx++ {
+        let code = tile_at(tx, ty)
+        let top = ty * TILE_SIZE
+        if TILE_SOLID[code] {
+          out.push({ surface_y: top, tx: tx, ty: ty, code: code, kind: "solid", platform: none })
+        } else if code == T_ONEWAY {
+          if b.drop_timer <= 0 and prev_bottom <= top + 4 {
+            out.push({ surface_y: top, tx: tx, ty: ty, code: code, kind: "oneWay", platform: none })
+          }
+        } else if code == T_SLOPE_UP or code == T_SLOPE_DOWN {
+          let sy2 = slope_surface_y(tx, ty, b.x + b.w / 2)
+          if sy2 != none and prev_bottom <= sy2 + 12 {
+            out.push({ surface_y: sy2, tx: tx, ty: ty, code: code, kind: "slope", platform: none })
+          }
+        } else if code == T_BOUNCE {
+          out.push({ surface_y: top + 6, tx: tx, ty: ty, code: code, kind: "bounce", platform: none })
+        }
+      }
+    }
+    return out
+  }
+  fn resolve_vertical(b, platforms, prev_bottom, ev) {
+    b.hit_ceiling = false
+    let was_grounded = b.was_on_ground
+    b.on_ground = false
+    b.on_slope = false
+    b.ground_platform = none
+    if b.vy < 0 {
+      let near = tiles_in_rect(b.x, b.y, b.w, b.h)
+      for let i = 0; i < near.len; i++ {
+        let t = near[i]
+        if TILE_SOLID[t.code] {
+          let tb = (t.ty + 1) * TILE_SIZE
+          if b.y < tb and b.y + b.h > tb {
+            b.y = tb; b.vy = 0; b.hit_ceiling = true
+            ev.push({ type: "headBump", tx: t.tx, ty: t.ty, code: t.code })
+          }
+        }
+      }
+      return
+    }
+    let bottom = b.y + b.h
+    let best = none
+    let cands = landing_candidates(b, prev_bottom)
+    for let i = 0; i < cands.len; i++ {
+      let c = cands[i]
+      if bottom >= c.surface_y - 0.01 and prev_bottom <= c.surface_y + 12 {
+        if best == none or c.surface_y < best.surface_y { best = c }
+      }
+    }
+    for let i = 0; i < platforms.len; i++ {
+      let p = platforms[i]
+      if b.x + b.w > p.x + 1 and b.x < p.x + p.w - 1 {
+        if bottom >= p.y - 0.01 and prev_bottom <= p.y + 10 {
+          if best == none or p.y < best.surface_y {
+            best = { surface_y: p.y, tx: -1, ty: -1, code: 0, kind: "platform", platform: p }
+          }
+        }
+      }
+    }
+    if best == none and was_grounded and b.vy >= 0 {
+      let probe = make_body(b.x, b.y + 7, b.w, b.h, b.max_fall)
+      probe.drop_timer = b.drop_timer
+      let pc = landing_candidates(probe, prev_bottom)
+      for let i = 0; i < pc.len; i++ {
+        let gap = pc[i].surface_y - bottom
+        if gap >= -0.01 and gap <= 7 {
+          if best == none or pc[i].surface_y < best.surface_y { best = pc[i] }
+        }
+      }
+    }
+    if best != none {
+      b.y = best.surface_y - b.h
+      if best.kind == "bounce" {
+        b.vy = -430
+        ev.push({ type: "bounce", tx: best.tx, ty: best.ty, power: 430 })
+      } else {
+        b.vy = 0
+        b.on_ground = true
+      }
+      b.ground_tile = best.code
+      b.ground_platform = best.platform
+      b.on_slope = best.kind == "slope"
+      b.conveyor_vx = TILE_CONVEYOR[best.code]
+      b.friction_scale = TILE_FRICTION[best.code]
+    } else {
+      b.conveyor_vx = 0
+      b.friction_scale = 1
+      b.ground_tile = 0
+    }
+  }
+  fn move_body(b, dt, platforms, ev) {
+    b.was_on_ground = b.on_ground
+    if b.drop_timer > 0 { b.drop_timer = max(0, b.drop_timer - dt) }
+    if b.was_on_ground and b.conveyor_vx != 0 {
+      b.x += b.conveyor_vx * dt
+      resolve_horizontal(b)
+    }
+    b.x += b.vx * dt
+    resolve_horizontal(b)
+    let prev_bottom = b.y + b.h
+    b.y += b.vy * dt
+    resolve_vertical(b, platforms, prev_bottom, ev)
+    b.x = clamp(b.x, 0, max(0, pixel_w - b.w))
+    if b.x <= 0 { b.hit_left = true }
+    if b.x >= pixel_w - b.w { b.hit_right = true }
+  }
+  fn bodies_overlap(a, b, shrink) {
+    return rects_overlap(
+      { x: a.x + shrink, y: a.y + shrink, w: a.w - shrink * 2, h: a.h - shrink * 2 },
+      { x: b.x + shrink, y: b.y + shrink, w: b.w - shrink * 2, h: b.h - shrink * 2 })
+  }
+  fn has_los(x1, y1, x2, y2) {
+    let length = dist(x1, y1, x2, y2)
+    let steps = max(1, ceil(length / 4))
+    for let i = 0; i <= steps; i++ {
+      let t = i / steps
+      let code = tile_at(floor((x1 + (x2 - x1) * t) / TILE_SIZE),
+        floor((y1 + (y2 - y1) * t) / TILE_SIZE))
+      if TILE_SOLID[code] { return false }
+    }
+    return true
+  }
+  fn ground_below(x, y, max_tiles) {
+    let tx = floor(x / TILE_SIZE)
+    let sy = floor(y / TILE_SIZE)
+    for let ty = sy; ty < min(map_h, sy + max_tiles); ty++ {
+      let code = tile_at(tx, ty)
+      if TILE_SOLID[code] or code == T_ONEWAY {
+        return { tx: tx, ty: ty, code: code, surface_y: ty * TILE_SIZE }
+      }
+      if code == T_SLOPE_UP or code == T_SLOPE_DOWN {
+        return { tx: tx, ty: ty, code: code, surface_y: slope_surface_y(tx, ty, x) }
+      }
+    }
+    return none
+  }
+
+  // ruchome platformy z encji m/n (physics.mjs MovingPlatform)
+  let platforms = []
+  for let i = 0; i < entities.len; i++ {
+    let e = entities[i]
+    if e.kind == "movingH" or e.kind == "movingV" {
+      let horiz = e.kind == "movingH"
+      let range_px = 4 * TILE_SIZE
+      let sx = e.tx * TILE_SIZE - TILE_SIZE
+      let sy = e.ty * TILE_SIZE
+      platforms.push({ x: sx, y: sy, w: TILE_SIZE * 3, h: 8,
+        from_x: sx, from_y: sy,
+        to_x: horiz ? sx + range_px : sx,
+        to_y: horiz ? sy : sy - range_px,
+        speed: 44, pause_time: 0.45, direction: 1, pause_timer: 0,
+        dx: 0, dy: 0, distance: 0, path_length: range_px,
+        kind: horiz ? "cloudFerry" : "cloudLift" })
+    }
+  }
+  fn platform_update(p, dt) {
+    let px = p.x
+    let py = p.y
+    if p.path_length > 0 {
+      if p.pause_timer > 0 {
+        p.pause_timer -= dt
+      } else {
+        p.distance += p.direction * p.speed * dt
+        if p.distance >= p.path_length {
+          p.distance = p.path_length; p.direction = -1; p.pause_timer = p.pause_time
+        }
+        if p.distance <= 0 {
+          p.distance = 0; p.direction = 1; p.pause_timer = p.pause_time
+        }
+        let t = clamp(p.distance / p.path_length, 0, 1)
+        p.x = p.from_x + (p.to_x - p.from_x) * t
+        p.y = p.from_y + (p.to_y - p.from_y) * t
+      }
+    }
+    p.dx = p.x - px
+    p.dy = p.y - py
+  }
+
+  // --- gracz (player.mjs, DEFAULT_PLAYER_CONFIG 1:1) ---
+  let pl = {
+    body: make_body(spawn.x - 6, spawn.y - 7, 12, 14, 520),
+    spawn_x: spawn.x - 6, spawn_y: spawn.y - 7, facing: 1,
+    health: 3, max_health: 3, coyote: 0, jump_buffer: 0, jumps_used: 1,
+    can_double: true, can_dash: true, can_wall: true,
+    dash_timer: 0, dash_cooldown: 0, dash_dir: 1, dash_available: true,
+    wall_dir: 0, wall_sliding: false, control_lock: 0, invuln: 0,
+    jump_held_prev: false, jump_cut: false, on_ladder: false,
+    anim: "idle", dead: false, nkeys: 0,
+    stat_jumps: 0, stat_double: 0, stat_wall: 0, stat_dashes: 0, stat_stomps: 0,
+  }
+  fn pl_cx() { return pl.body.x + pl.body.w / 2 }
+  fn pl_cy() { return pl.body.y + pl.body.h / 2 }
+  fn pl_respawn() {
+    pl.body.x = pl.spawn_x; pl.body.y = pl.spawn_y
+    pl.body.vx = 0; pl.body.vy = 0; pl.body.on_ground = false
+    pl.coyote = 0; pl.jump_buffer = 0; pl.jumps_used = 1
+    pl.dash_timer = 0; pl.dash_available = true; pl.wall_sliding = false
+    pl.invuln = max(pl.invuln, 0.6)
+    pl.dead = false; pl.health = pl.max_health
+  }
+  fn pl_hurt(amount, source_x, ev) {
+    if pl.dead or pl.invuln > 0 or pl.dash_timer > 0 { return false }
+    pl.health -= amount
+    pl.invuln = 1.05
+    let dir = 1
+    if source_x == none { dir = -pl.facing }
+    else { dir = sgn(pl_cx() - source_x); if dir == 0 { dir = 1 } }
+    pl.body.vx = dir * 168
+    pl.body.vy = -238
+    pl.control_lock = max(pl.control_lock, 0.22)
+    ev.push({ type: "playerHurt", health: pl.health, x: pl_cx(), y: pl_cy() })
+    if pl.health <= 0 {
+      pl.dead = true
+      ev.push({ type: "playerDied", cause: "damage" })
+    }
+    return true
+  }
+  fn pl_kill(cause, ev) {
+    if pl.dead { return false }
+    pl.health = 0; pl.dead = true
+    ev.push({ type: "playerDied", cause: cause })
+    return true
+  }
+  fn pl_bounce(power, ev) {
+    pl.body.vy = -abs(power)
+    pl.jumps_used = min(pl.jumps_used, 1)
+    pl.dash_available = true
+    ev.push({ type: "playerBounce", power: power, x: pl_cx(), y: pl_cy() })
+  }
+  fn pl_jump(kind, ev) {
+    if kind == "ground" or kind == "coyote" {
+      pl.body.vy = -368; pl.jumps_used = 1; pl.coyote = 0; pl.stat_jumps += 1
+    } else if kind == "double" {
+      pl.body.vy = -332; pl.jumps_used = 2; pl.stat_double += 1
+    } else if kind == "wall" {
+      pl.body.vy = -348
+      pl.body.vx = -pl.wall_dir * 216
+      pl.facing = -pl.wall_dir
+      pl.jumps_used = 1; pl.control_lock = 0.16; pl.wall_sliding = false
+      pl.stat_wall += 1
+    }
+    pl.jump_buffer = 0; pl.jump_cut = false; pl.body.on_ground = false
+    ev.push({ type: "playerJump", kind: kind, x: pl_cx(), y: pl.body.y + pl.body.h })
+  }
+  fn pl_update(inp, dt, ev) {
+    if pl.dead { return }
+    let b = pl.body
+    pl.invuln = max(0, pl.invuln - dt)
+    pl.dash_cooldown = max(0, pl.dash_cooldown - dt)
+    pl.control_lock = max(0, pl.control_lock - dt)
+    pl.coyote = max(0, pl.coyote - dt)
+    pl.jump_buffer = max(0, pl.jump_buffer - dt)
+    if inp.jump_pressed { pl.jump_buffer = 0.125 }
+    let near = tiles_in_rect(b.x, b.y, b.w, b.h)
+    let ladder_near = false
+    for let i = 0; i < near.len; i++ {
+      if near[i].code == T_LADDER { ladder_near = true }
+    }
+    pl.on_ladder = ladder_near and (inp.up or inp.down or pl.on_ladder)
+    if inp.jump_pressed and pl.on_ladder { pl.on_ladder = false }
+    let axis = (inp.right ? 1 : 0) - (inp.left ? 1 : 0)
+    if axis != 0 and pl.control_lock <= 0 { pl.facing = axis }
+    if inp.dash_pressed and pl.can_dash and pl.dash_available and pl.dash_cooldown <= 0 {
+      let dir = axis != 0 ? axis : pl.facing
+      pl.dash_timer = 0.16; pl.dash_cooldown = 0.32; pl.dash_dir = dir
+      pl.dash_available = false
+      b.vx = dir * 392; b.vy = 0; pl.stat_dashes += 1
+      ev.push({ type: "playerDash", direction: dir, x: pl_cx(), y: pl_cy() })
+    }
+    let dropping = inp.down and inp.jump_pressed and b.on_ground
+    if dropping {
+      b.drop_timer = 0.22; b.y += 2; b.on_ground = false; pl.jump_buffer = 0
+      ev.push({ type: "playerDropThrough" })
+    }
+    if pl.jump_buffer > 0 and pl.dash_timer <= 0 and not dropping {
+      if b.on_ground { pl_jump("ground", ev) }
+      else if pl.wall_sliding and pl.can_wall { pl_jump("wall", ev) }
+      else if pl.coyote > 0 { pl_jump("coyote", ev) }
+      else if pl.can_double and pl.jumps_used < 2 { pl_jump("double", ev) }
+    }
+    if not inp.jump and pl.jump_held_prev and b.vy < -148 and not pl.jump_cut {
+      b.vy = -148; pl.jump_cut = true
+      ev.push({ type: "playerJumpCut" })
+    }
+    pl.jump_held_prev = inp.jump
+    if pl.dash_timer > 0 {
+      pl.dash_timer -= dt
+      b.vx = pl.dash_dir * 392; b.vy = 0
+      if pl.dash_timer <= 0 { b.vx = pl.dash_dir * 172 }
+    } else if pl.on_ladder {
+      b.vx = axis * 96 * 0.7
+      b.vy = ((inp.down ? 1 : 0) - (inp.up ? 1 : 0)) * 96
+      pl.jumps_used = 0; pl.dash_available = true
+    } else {
+      b.gravity_scale = b.vy > 24 ? 1.28 : 1
+      apply_gravity(b, dt, 900)
+      if pl.wall_sliding and b.vy > 56 { b.vy = 56 }
+      if pl.control_lock <= 0 {
+        if axis != 0 {
+          let accel = b.on_ground ? 1500 : 980
+          b.vx = approach(b.vx, axis * 172, accel * dt)
+        } else if b.on_ground {
+          b.vx = approach(b.vx, 0, 1350 * b.friction_scale * dt)
+        } else {
+          b.vx = approach(b.vx, 0, 90 * dt)
+        }
+      }
+    }
+    let was_grounded = b.on_ground
+    move_body(b, dt, platforms, ev)
+    if b.on_ground {
+      pl.coyote = 0.105; pl.jumps_used = 0; pl.dash_available = true
+      if not was_grounded {
+        ev.push({ type: "playerLanded", x: pl_cx(), y: b.y + b.h })
+      }
+    }
+    pl.wall_dir = 0
+    if b.hit_right { pl.wall_dir = 1 }
+    if b.hit_left { pl.wall_dir = -1 }
+    let pressing = axis != 0 and axis == pl.wall_dir
+    pl.wall_sliding = pl.can_wall and not b.on_ground and pressing and
+      b.vy > -20 and pl.dash_timer <= 0
+    if pl.wall_sliding {
+      pl.jumps_used = min(pl.jumps_used, 1)
+      if b.vy > 56 { b.vy = 56 }
+    }
+    if pl.dead { pl.anim = "dead" }
+    else if pl.dash_timer > 0 { pl.anim = "dash" }
+    else if pl.wall_sliding { pl.anim = "wallSlide" }
+    else if pl.on_ladder { pl.anim = "climb" }
+    else if not b.on_ground and b.vy < -24 { pl.anim = "jump" }
+    else if not b.on_ground { pl.anim = "fall" }
+    else if axis != 0 or abs(b.vx) > 18 { pl.anim = "run" }
+    else { pl.anim = "idle" }
+  }
+
+  // --- wrogowie (enemies.mjs) ---
+  let enemies = []
+  let spawn_queue = []
+  fn make_enemy(kind, x, y, id, direction) {
+    let d = enemy_def(kind)
+    return { kind: kind, def: d, id: id,
+      body: make_body(x - d.w / 2, y - d.h / 2, d.w, d.h, 480),
+      home_x: x, home_y: y, hp: d.hp, max_hp: d.hp, direction: direction,
+      state: kind == "boss" ? "sleeping" : "patrol", state_time: 0,
+      alive: true, flash: 0, phase: 1, enraged: false,
+      vulnerable: kind != "boss", hover_phase: (x % 7) * 0.37,
+      patrol_min: x - 80, patrol_max: x + 80,
+      summoned: 0, slams: 0 }
+  }
+  let enemy_index = 0
+  for let i = 0; i < entities.len; i++ {
+    let e = entities[i]
+    if e.kind == "patrol" or e.kind == "chaser" or e.kind == "flyer" or e.kind == "boss" {
+      enemies.push(make_enemy(e.kind, e.x, e.y,
+        e.kind + "-" + str(enemy_index), enemy_index % 2 == 0 ? -1 : 1))
+      enemy_index += 1
+    }
+  }
+  fn en_cx(e) { return e.body.x + e.body.w / 2 }
+  fn en_cy(e) { return e.body.y + e.body.h / 2 }
+  fn en_set_state(e, next, ev) {
+    if e.state == next { return }
+    let prev = e.state
+    e.state = next; e.state_time = 0
+    ev.push({ type: "enemyState", id: e.id, kind: e.kind, from: prev, to: next })
+  }
+  fn en_damage(e, amount, source, ev) {
+    if not e.alive { return false }
+    if e.kind == "boss" and not e.vulnerable and source == "stomp" {
+      ev.push({ type: "bossArmored", id: e.id })
+      return false
+    }
+    e.hp -= amount; e.flash = 0.14
+    ev.push({ type: "enemyHurt", id: e.id, kind: e.kind, hp: e.hp,
+      x: en_cx(e), y: en_cy(e), source: source })
+    if e.kind == "boss" {
+      let ratio = e.hp / e.max_hp
+      let next_phase = 3
+      if ratio > 0.66 { next_phase = 1 } else if ratio > 0.33 { next_phase = 2 }
+      if next_phase != e.phase {
+        e.phase = next_phase; e.enraged = next_phase == 3
+        ev.push({ type: "bossPhase", id: e.id, phase: next_phase, enraged: e.enraged })
+      }
+      if e.hp > 0 { e.vulnerable = false; en_set_state(e, "recover", ev) }
+    }
+    if e.hp <= 0 {
+      e.alive = false
+      en_set_state(e, "defeated", ev)
+      ev.push({ type: e.kind == "boss" ? "bossDefeated" : "enemyDefeated",
+        id: e.id, kind: e.kind, score: e.def.score, x: en_cx(e), y: en_cy(e) })
+    }
+    return true
+  }
+  fn en_sees(e) {
+    if e.def.sight <= 0 or pl.dead { return false }
+    if dist(en_cx(e), en_cy(e), pl_cx(), pl_cy()) > e.def.sight { return false }
+    return has_los(en_cx(e), en_cy(e), pl_cx(), pl_cy())
+  }
+  fn en_edge_ahead(e) {
+    let probe_x = e.direction > 0 ? e.body.x + e.body.w + 3 : e.body.x - 3
+    let probe_y = e.body.y + e.body.h + 4
+    let g = ground_below(probe_x, probe_y - 6, 2)
+    return g == none or g.surface_y > e.body.y + e.body.h + 20
+  }
+  fn en_update_ground(e, dt, ev) {
+    let sees = en_sees(e)
+    if e.kind == "chaser" { en_set_state(e, sees ? "chase" : "patrol", ev) }
+    let target_speed = e.direction * e.def.speed
+    if e.state == "chase" {
+      e.direction = pl_cx() >= en_cx(e) ? 1 : -1
+      target_speed = e.direction * e.def.chase_speed
+      let blocked = e.direction > 0 ? e.body.hit_right : e.body.hit_left
+      if blocked and e.body.on_ground and pl_cy() < en_cy(e) - 12 {
+        e.body.vy = -318
+        ev.push({ type: "enemyJump", id: e.id })
+      }
+    }
+    if e.state == "patrol" {
+      if en_cx(e) < e.patrol_min { e.direction = 1 }
+      if en_cx(e) > e.patrol_max { e.direction = -1 }
+      if e.body.hit_left { e.direction = 1 }
+      if e.body.hit_right { e.direction = -1 }
+      if e.def.turn_edges and e.body.on_ground and en_edge_ahead(e) {
+        e.direction = -e.direction
+        e.body.x += e.direction * 2
+      }
+      target_speed = e.direction * e.def.speed
+    }
+    e.body.vx = approach(e.body.vx, target_speed, 620 * dt)
+    apply_gravity(e.body, dt, 900)
+    move_body(e.body, dt, platforms, ev)
+  }
+  fn en_update_flyer(e, dt, ev) {
+    let sees = en_sees(e)
+    en_set_state(e, sees ? "chase" : "hover", ev)
+    e.hover_phase += dt * 3.1
+    let target_x = e.home_x + sin(e.hover_phase * 0.55) * 34
+    let target_y = e.home_y + sin(e.hover_phase) * 10
+    let speed = e.def.speed
+    if sees {
+      target_x = pl_cx(); target_y = pl_cy() - 6; speed = e.def.chase_speed
+      e.direction = target_x >= en_cx(e) ? 1 : -1
+    }
+    let dx = target_x - en_cx(e)
+    let dy = target_y - en_cy(e)
+    let length = sqrt(dx * dx + dy * dy)
+    if length == 0 { length = 1 }
+    e.body.vx = approach(e.body.vx, (dx / length) * min(speed, abs(dx) * 2.2), 420 * dt)
+    e.body.vy = approach(e.body.vy, (dy / length) * min(speed, abs(dy) * 2.2), 420 * dt)
+    move_body(e.body, dt, [], ev)
+  }
+  fn en_update_boss(e, dt, ev) {
+    let sees = en_sees(e)
+    let speed_scale = 1
+    if e.enraged { speed_scale = 1.45 } else if e.phase == 2 { speed_scale = 1.2 }
+    if e.state == "sleeping" {
+      e.body.vx = approach(e.body.vx, 0, 500 * dt)
+      if sees {
+        en_set_state(e, "intro", ev)
+        ev.push({ type: "bossAwakened", id: e.id, label: e.def.label })
+      }
+    } else if e.state == "intro" {
+      e.body.vx = 0
+      if e.state_time >= 0.8 { en_set_state(e, "chase", ev) }
+    } else if e.state == "chase" {
+      e.vulnerable = false
+      e.direction = pl_cx() >= en_cx(e) ? 1 : -1
+      e.body.vx = approach(e.body.vx, e.direction * e.def.chase_speed * speed_scale, 520 * dt)
+      let attack_delay = 2.1
+      if e.enraged { attack_delay = 1.15 } else if e.phase == 2 { attack_delay = 1.6 }
+      if e.state_time >= attack_delay and e.body.on_ground {
+        let choice = (e.slams + e.phase) % 3
+        if choice == 0 {
+          en_set_state(e, "jumpSlam", ev)
+          e.body.vy = -392; e.body.vx = e.direction * 132 * speed_scale
+        } else if choice == 1 {
+          en_set_state(e, "dashTelegraph", ev); e.body.vx = 0
+        } else {
+          en_set_state(e, "summon", ev); e.body.vx = 0
+        }
+      }
+    } else if e.state == "jumpSlam" {
+      if e.body.on_ground and e.state_time > 0.25 {
+        e.slams += 1; e.vulnerable = true
+        en_set_state(e, "stunned", ev)
+        ev.push({ type: "bossSlam", id: e.id, x: en_cx(e),
+          y: e.body.y + e.body.h, shockwave: e.phase >= 2 })
+      }
+    } else if e.state == "dashTelegraph" {
+      e.body.vx = approach(e.body.vx, 0, 900 * dt)
+      if e.state_time >= 0.55 {
+        en_set_state(e, "dash", ev)
+        e.body.vx = e.direction * 292 * speed_scale
+        ev.push({ type: "bossDash", id: e.id, direction: e.direction })
+      }
+    } else if e.state == "dash" {
+      let hit_wall = e.direction > 0 ? e.body.hit_right : e.body.hit_left
+      if hit_wall or e.state_time >= 0.85 {
+        e.vulnerable = true
+        en_set_state(e, "stunned", ev)
+        ev.push({ type: "bossCrashed", id: e.id })
+      }
+    } else if e.state == "summon" {
+      e.body.vx = 0
+      if e.state_time >= 0.7 {
+        let count = e.phase >= 2 ? 2 : 1
+        for let i = 0; i < count; i++ {
+          spawn_queue.push({ kind: i == 0 ? "patrol" : "flyer",
+            x: en_cx(e) + (i == 0 ? -44 : 44), y: en_cy(e) - 18 })
+          e.summoned += 1
+        }
+        ev.push({ type: "bossSummon", id: e.id, count: count })
+        en_set_state(e, "chase", ev)
+      }
+    } else if e.state == "stunned" {
+      e.vulnerable = true
+      e.body.vx = approach(e.body.vx, 0, 700 * dt)
+      if e.state_time >= (e.enraged ? 1.5 : 2.3) {
+        e.vulnerable = false
+        en_set_state(e, "chase", ev)
+      }
+    } else if e.state == "recover" {
+      e.body.vx = approach(e.body.vx, 0, 700 * dt)
+      if e.state_time >= 0.65 { en_set_state(e, "chase", ev) }
+    }
+    apply_gravity(e.body, dt, 900)
+    move_body(e.body, dt, platforms, ev)
+    if e.state == "jumpSlam" and e.body.on_ground and e.state_time > 0.25 {
+      e.slams += 1; e.vulnerable = true
+      en_set_state(e, "stunned", ev)
+      ev.push({ type: "bossSlam", id: e.id, x: en_cx(e),
+        y: e.body.y + e.body.h, shockwave: e.phase >= 2 })
+    }
+  }
+  fn en_update(e, dt, ev) {
+    if not e.alive { return }
+    e.state_time += dt
+    e.flash = max(0, e.flash - dt)
+    if e.kind == "flyer" { en_update_flyer(e, dt, ev) }
+    else if e.kind == "boss" { en_update_boss(e, dt, ev) }
+    else { en_update_ground(e, dt, ev) }
+  }
+
+  // --- zbieranki (collectibles.mjs CollectibleManager) ---
+  let items = []
+  let item_index = 0
+  for let i = 0; i < entities.len; i++ {
+    let e = entities[i]
+    if is_collectible(e.kind) {
+      items.push({ kind: e.kind, def: collectible_def(e.kind),
+        id: e.kind + "-" + str(item_index), x: e.x, y: e.y,
+        home_x: e.x, home_y: e.y, collected: false, activated: false,
+        bob_phase: (e.x * 0.13 + e.y * 0.07) % tau })
+      item_index += 1
+    }
+  }
+  fn total_coins() {
+    let n = 0
+    for let i = 0; i < items.len; i++ {
+      if items[i].kind == "sataCoin" or items[i].kind == "bigSata" { n += 1 }
+    }
+    return n
+  }
+  fn collected_coins() {
+    let n = 0
+    for let i = 0; i < items.len; i++ {
+      if (items[i].kind == "sataCoin" or items[i].kind == "bigSata") and items[i].collected { n += 1 }
+    }
+    return n
+  }
+  fn items_update(dt, ev) {
+    if pl.dead { return }
+    for let i = 0; i < items.len; i++ {
+      let item = items[i]
+      if not item.collected {
+        let d = dist(item.x, item.y, pl_cx(), pl_cy())
+        if item.def.magnet and d < 46 and d > 1 {
+          let pull = (1 - d / 46) * 340 * dt
+          item.x += ((pl_cx() - item.x) / d) * pull
+          item.y += ((pl_cy() - item.y) / d) * pull
+        }
+        if d <= item.def.radius + 8 {
+          if item.kind == "checkpoint" {
+            if not item.activated {
+              for let j = 0; j < items.len; j++ {
+                if items[j].kind == "checkpoint" {
+                  items[j].activated = items[j] == item
+                }
+              }
+              item.activated = true
+              pl.spawn_x = item.x - pl.body.w / 2
+              pl.spawn_y = item.y - pl.body.h
+              let awarded = score_add(item.def.score)
+              ev.push({ type: "checkpoint", id: item.id, x: item.x, y: item.y, awarded: awarded })
+            }
+          } else {
+            item.collected = true
+            let awarded = score_add(item.def.score)
+            if item.kind == "sataCoin" { coins_stat += 1 }
+            if item.kind == "bigSata" { coins_stat += 5 }
+            if item.def.heal != none {
+              pl.health = clamp(pl.health + item.def.heal, 0, pl.max_health)
+            }
+            if item.def.is_key == true { pl.nkeys += 1 }
+            if item.def.life != none {
+              lives += item.def.life
+              ev.push({ type: "extraLife", lives: lives })
+            }
+            if item.def.ability == "dash" { pl.can_dash = true; pl.dash_available = true }
+            if item.def.ability == "doubleJump" { pl.can_double = true }
+            ev.push({ type: "collect", id: item.id, kind: item.kind,
+              label: item.def.label, x: item.x, y: item.y, awarded: awarded })
+          }
+        }
+      }
+    }
+  }
+
+  // --- kamera (camera.mjs Camera: 480x270, lookahead, deadzone, damp) ---
+  let cam = { x: 0, y: 0, view_w: 480, view_h: 270 }
+  fn cam_clamp() {
+    cam.x = clamp(cam.x, 0, max(0, pixel_w - cam.view_w))
+    cam.y = clamp(cam.y, 0, max(0, pixel_h - cam.view_h))
+  }
+  fn cam_snap() {
+    cam.x = pl_cx() - cam.view_w / 2
+    cam.y = pl_cy() - cam.view_h / 2
+    cam_clamp()
+  }
+  fn cam_update(dt) {
+    let look_x = clamp(pl.body.vx * 0.32, -54, 54)
+    let look_y = clamp(pl.body.vy * 0.14, -22, 33)
+    let goal_x = cam.x
+    let goal_y = cam.y
+    if abs((pl_cx() + look_x) - (cam.x + cam.view_w / 2)) > 17 {
+      goal_x = pl_cx() + look_x - cam.view_w / 2
+    }
+    if abs((pl_cy() + look_y) - (cam.y + cam.view_h / 2)) > 13 {
+      goal_y = pl_cy() + look_y - cam.view_h / 2
+    }
+    // damp: lerp z factor 1-exp(-smoothing*dt); exp przez pow(e, x)
+    cam.x = cam.x + (goal_x - cam.x) * (1 - pow(2.718281828459045, -5.2 * dt))
+    cam.y = cam.y + (goal_y - cam.y) * (1 - pow(2.718281828459045, -5.2 * 0.92 * dt))
+    cam_clamp()
+  }
+  cam_snap()
+  events.push({ type: "levelStarted", frame: 0, level_id: level_id, name: level_name })
+
+  let springs = []
+  for let i = 0; i < entities.len; i++ {
+    if entities[i].kind == "spring" { springs.push(entities[i]) }
+  }
+
+  fn normalize_input(raw) {
+    if raw == none { raw = {} }
+    return { left: raw.left == true, right: raw.right == true,
+      up: raw.up == true, down: raw.down == true,
+      jump: raw.jump == true, jump_pressed: raw.jump_pressed == true,
+      dash: raw.dash == true, dash_pressed: raw.dash_pressed == true }
+  }
+
+  fn step_game(raw_input) {
+    if state != "playing" { return state }
+    let inp = normalize_input(raw_input)
+    let ev = []
+    frame += 1
+    hazard_cooldown = max(0, hazard_cooldown - FIXED_DT)
+    for let i = 0; i < platforms.len; i++ { platform_update(platforms[i], FIXED_DT) }
+    // carryRiders: gracz + zywi wrogowie
+    for let i = 0; i < platforms.len; i++ {
+      let p = platforms[i]
+      let riders = [pl.body]
+      for let j = 0; j < enemies.len; j++ {
+        if enemies[j].alive { riders.push(enemies[j].body) }
+      }
+      for let j = 0; j < riders.len; j++ {
+        let b = riders[j]
+        let feet = b.y + b.h
+        let horiz = b.x + b.w > p.x + 1 and b.x < p.x + p.w - 1
+        if b.ground_platform == p or (horiz and abs(feet - p.y) <= 2.5 and b.vy >= -1) {
+          b.x += p.dx; b.y += p.dy
+          if p.dy > 0 { b.y = p.y - b.h }
+        }
+      }
+    }
+    pl_update(inp, FIXED_DT, ev)
+    // sprezyny
+    for let i = 0; i < springs.len; i++ {
+      let s = springs[i]
+      if rects_overlap(pl.body, { x: s.x - 8, y: s.y - 4, w: 16, h: 12 }) and pl.body.vy >= -40 {
+        pl_bounce(inp.jump ? 560 : 472, ev)
+      }
+    }
+    // drzwi
+    if pl.nkeys > 0 {
+      let near = tiles_in_rect(pl.body.x - 3, pl.body.y - 3, pl.body.w + 6, pl.body.h + 6)
+      for let i = 0; i < near.len; i++ {
+        if near[i].code == T_DOOR and pl.nkeys > 0 {
+          tiles[near[i].ty * map_w + near[i].tx] = T_EMPTY
+          pl.nkeys -= 1
+          score_flat(150)
+          ev.push({ type: "doorOpened", tx: near[i].tx, ty: near[i].ty, keys_left: pl.nkeys })
+        }
+      }
+    }
+    // hazardy + upadek
+    if hazard_cooldown <= 0 and not pl.dead {
+      let near = tiles_in_rect(pl.body.x + 2, pl.body.y + 2, pl.body.w - 4, pl.body.h - 3)
+      let hazard = none
+      for let i = 0; i < near.len; i++ {
+        if hazard == none and (near[i].code == T_SPIKES or near[i].code == T_WATER) {
+          hazard = near[i]
+        }
+      }
+      if hazard != none {
+        hazard_cooldown = 0.5
+        if pl_hurt(1, hazard.tx * TILE_SIZE + 8, ev) {
+          break_combo()
+          ev.push({ type: "hazardHit", tx: hazard.tx, ty: hazard.ty, code: hazard.code })
+        }
+      }
+    }
+    if pl.body.y > pixel_h + 40 { pl_kill("fell", ev) }
+    for let i = 0; i < enemies.len; i++ { en_update(enemies[i], FIXED_DT, ev) }
+    while spawn_queue.len > 0 {
+      let spec = spawn_queue[0]
+      let rest = []
+      for let i = 1; i < spawn_queue.len; i++ { rest.push(spawn_queue[i]) }
+      spawn_queue = rest
+      let e = make_enemy(spec.kind, spec.x, spec.y,
+        spec.kind + "-summon-" + str(frame) + "-" + str(enemies.len), -1)
+      e.patrol_min = spec.x - 72; e.patrol_max = spec.x + 72
+      enemies.push(e)
+      ev.push({ type: "enemySpawned", id: e.id, kind: e.kind })
+    }
+    // kontakt z wrogami
+    if not pl.dead {
+      for let i = 0; i < enemies.len; i++ {
+        let e = enemies[i]
+        if e.alive and bodies_overlap(pl.body, e.body, 1) {
+          let feet = pl.body.y + pl.body.h
+          let stomp_zone = e.body.y + e.body.h * 0.55
+          if pl.body.vy > 36 and feet <= stomp_zone + 6 and e.def.stompable {
+            let damaged = en_damage(e, 1, "stomp", ev)
+            let power = inp.jump ? 392 : 272
+            pl.body.vy = -power; pl.jumps_used = 1; pl.dash_available = true
+            pl.stat_stomps += 1
+            ev.push({ type: "playerStompBounce", power: power })
+            if damaged and not e.alive {
+              enemies_defeated += 1
+              let awarded = score_add(e.def.score)
+              ev.push({ type: "enemyScore", id: e.id, awarded: awarded })
+              if e.kind == "boss" { boss_defeated = true }
+            }
+          } else if pl.dash_timer > 0 and e.kind != "boss" {
+            let damaged = en_damage(e, 1, "dash", ev)
+            if damaged and not e.alive {
+              enemies_defeated += 1
+              score_add(e.def.score)
+            }
+          } else {
+            if pl_hurt(e.def.damage, en_cx(e), ev) { break_combo() }
+          }
+        }
+      }
+    }
+    items_update(FIXED_DT, ev)
+    if combo_timer > 0 {
+      combo_timer -= FIXED_DT
+      if combo_timer <= 0 { combo = 0 }
+    }
+    elapsed += FIXED_DT
+    // cel
+    if goal != none and not goal_reached and not pl.dead {
+      let goal_rect = { x: goal.x - 10, y: goal.y - 22, w: 20, h: 34 }
+      if rects_overlap(pl.body, goal_rect) {
+        if require_boss and not boss_defeated {
+          if frame % 90 == 0 { ev.push({ type: "goalLocked", reason: "boss" }) }
+        } else {
+          goal_reached = true
+          state = "won"
+          let time_bonus = max(0, round((par_time - elapsed) * 25))
+          let coin_bonus = 0
+          if collected_coins() == total_coins() and total_coins() > 0 { coin_bonus = 1000 }
+          win_bonus = time_bonus + lives * 200 + coin_bonus
+          score_flat(win_bonus)
+          grade = grade_for_run(elapsed, par_time, collected_coins(), total_coins(), deaths)
+          ev.push({ type: "levelWon", score: score, win_bonus: win_bonus,
+            grade: grade, time: elapsed, formatted_time: format_clock(elapsed) })
+        }
+      }
+    }
+    // smierc / respawn
+    if pl.dead and state == "playing" {
+      deaths += 1
+      lives -= 1
+      break_combo()
+      if lives < 0 {
+        state = "gameOver"
+        ev.push({ type: "gameOver", score: score, deaths: deaths })
+      } else {
+        ev.push({ type: "respawn", lives: lives, deaths: deaths })
+        pl_respawn()
+        for let i = 0; i < items.len; i++ {
+          if not items[i].collected {
+            items[i].x = items[i].home_x; items[i].y = items[i].home_y
+          }
+        }
+        cam_snap()
+      }
+    }
+    // bounce z kafli bouncyCloud -> player.bounce (game.reactToEvents)
+    for let i = 0; i < ev.len; i++ {
+      if ev[i].type == "bounce" { pl_bounce(ev[i].power, []) }
+    }
+    for let i = 0; i < ev.len; i++ {
+      ev[i].frame = frame
+      events.push(ev[i])
+    }
+    cam_update(FIXED_DT)
+    return state
+  }
+
+  fn hud() {
+    let boss = none
+    for let i = 0; i < enemies.len; i++ {
+      if enemies[i].kind == "boss" and boss == none {
+        let e = enemies[i]
+        boss = { label: e.def.label, hp: max(0, e.hp), max_hp: e.max_hp,
+          phase: e.phase, state: e.state, vulnerable: e.vulnerable, alive: e.alive }
+      }
+    }
+    return { state: state, level_id: level_id, level_name: level_name,
+      score: score, combo: combo, multiplier: multiplier(),
+      coins: collected_coins(), total_coins: total_coins(),
+      lives: lives, health: pl.health, max_health: pl.max_health,
+      nkeys: pl.nkeys, time: elapsed, formatted_time: format_clock(elapsed),
+      frame: frame, boss: boss, grade: grade, win_bonus: win_bonus }
+  }
+
+  fn snapshot() {
+    let es = []
+    for let i = 0; i < enemies.len; i++ {
+      let e = enemies[i]
+      es.push({ id: e.id, kind: e.kind, x: en_cx(e), y: en_cy(e), hp: e.hp,
+        alive: e.alive, state: e.state, direction: e.direction, phase: e.phase })
+    }
+    let collected = 0
+    for let i = 0; i < items.len; i++ { if items[i].collected { collected += 1 } }
+    return { level_id: level_id, state: state, frame: frame, lives: lives,
+      deaths: deaths, boss_defeated: boss_defeated, goal_reached: goal_reached,
+      score: score, combo: combo, coins: collected_coins(),
+      total_coins: total_coins(), collected_items: collected,
+      player: { x: pl.body.x, y: pl.body.y, vx: pl.body.vx, vy: pl.body.vy,
+        facing: pl.facing, health: pl.health, nkeys: pl.nkeys,
+        on_ground: pl.body.on_ground, anim: pl.anim },
+      enemies: es, camera: { x: cam.x, y: cam.y }, time: elapsed }
+  }
+
+  // rysowanie: widok 480x270 skalowany x4/3 do 640x360 + HUD pod spodem
+  fn draw() {
+    let s = 640 / 480
+    gfx.clear(9)
+    gfx.rect(0, 0, 640, 360, 11)
+    let sx = floor(cam.x / TILE_SIZE)
+    let ex = floor((cam.x + cam.view_w) / TILE_SIZE)
+    let sy = floor(cam.y / TILE_SIZE)
+    let ey = floor((cam.y + cam.view_h) / TILE_SIZE)
+    for let ty = max(0, sy); ty <= min(map_h - 1, ey); ty++ {
+      for let tx = max(0, sx); tx <= min(map_w - 1, ex); tx++ {
+        let code = tile_at(tx, ty)
+        if code != T_EMPTY {
+          let dx = (tx * TILE_SIZE - cam.x) * s
+          let dy = (ty * TILE_SIZE - cam.y) * s
+          let c = 6
+          if code == T_ONEWAY { c = 15 }
+          else if code == T_SPIKES { c = 8 }
+          else if code == T_WATER { c = 1 }
+          else if code == T_DOOR { c = 5 }
+          else if code == T_CONV_L or code == T_CONV_R { c = 3 }
+          else if code == T_SLOPE_UP or code == T_SLOPE_DOWN { c = 2 }
+          else if code == T_BOUNCE { c = 10 }
+          else if code == T_LADDER { c = 14 }
+          else if code == T_ICE { c = 11 }
+          gfx.rect(dx, dy, TILE_SIZE * s, TILE_SIZE * s, c)
+          if code == T_SOLID or code == T_CLOUD or code == T_CRATE {
+            gfx.rect(dx, dy, TILE_SIZE * s, 4, 10)
+          }
+        }
+      }
+    }
+    for let i = 0; i < platforms.len; i++ {
+      let p = platforms[i]
+      gfx.rect((p.x - cam.x) * s, (p.y - cam.y) * s, p.w * s, p.h * s, 15)
+    }
+    for let i = 0; i < springs.len; i++ {
+      let sp = springs[i]
+      gfx.rect((sp.x - 8 - cam.x) * s, (sp.y - 4 - cam.y) * s, 16 * s, 8 * s, 10)
+    }
+    if goal != none {
+      let locked = require_boss and not boss_defeated
+      gfx.rect((goal.x - 3 - cam.x) * s, (goal.y - 22 - cam.y) * s, 6 * s, 34 * s, locked ? 8 : 14)
+      gfx.text((goal.x - 8 - cam.x) * s, (goal.y - 38 - cam.y) * s, "GOAL", locked ? 8 : 14)
+    }
+    for let i = 0; i < items.len; i++ {
+      let item = items[i]
+      if not item.collected {
+        let bob = sin(elapsed * 2.6 + item.bob_phase) * 2.2
+        let r = item.def.radius * s
+        gfx.rect((item.x - cam.x) * s - r / 2, (item.y + bob - cam.y) * s - r / 2, r, r, item.def.color)
+        if item.kind == "checkpoint" and item.activated {
+          gfx.text((item.x - 8 - cam.x) * s, (item.y - 24 - cam.y) * s, "C", 15)
+        }
+      }
+    }
+    for let i = 0; i < enemies.len; i++ {
+      let e = enemies[i]
+      if e.alive {
+        gfx.rect((e.body.x - cam.x) * s, (e.body.y - cam.y) * s,
+          e.body.w * s, e.body.h * s, e.flash > 0 ? 15 : e.def.color)
+        gfx.text((e.body.x - cam.x) * s, (e.body.y - 14 - cam.y) * s, e.kind, 15)
+      }
+    }
+    let blink = pl.invuln > 0 and floor(frame / 4) % 2 == 0
+    if not blink {
+      gfx.rect((pl.body.x - cam.x) * s, (pl.body.y - cam.y) * s,
+        pl.body.w * s, pl.body.h * s, 13)
+      gfx.rect((pl_cx() + pl.facing * 3 - cam.x) * s, (pl.body.y + 3 - cam.y) * s, 4, 4, 0)
+    }
+    gfx.rect(0, 360, 640, 120, 0)
+    let h = hud()
+    gfx.text(16, 372, level_name + "   score " + str(h.score) +
+      "   sata " + str(h.coins) + "/" + str(h.total_coins), 14)
+    gfx.text(16, 396, "lives x" + str(h.lives) + "  hp " + str(h.health) +
+      "/" + str(h.max_health) + "  keys " + str(h.nkeys) +
+      "  combo x" + str(h.multiplier) + "  " + h.formatted_time, 15)
+    if h.boss != none and h.boss.alive {
+      gfx.text(16, 420, h.boss.label + " hp " + str(h.boss.hp) + "/" +
+        str(h.boss.max_hp) + " phase " + str(h.boss.phase) + " " + h.boss.state, 12)
+    }
+    if state == "won" {
+      gfx.text(16, 444, "won! grade " + grade.grade + " " + grade.label +
+        " bonus " + str(win_bonus), 10)
+    } else if state == "gameOver" {
+      gfx.text(16, 444, "game over. score " + str(score), 12)
+    } else if state == "paused" {
+      gfx.text(16, 444, "paused", 11)
+    } else {
+      gfx.text(16, 444, "arrows/ad move, space jump x2, shift dash, p pause", 7)
+    }
+  }
+
+  return {
+    step: fn(inp) { return step_game(inp) },
+    draw: fn() { draw() },
+    hud: fn() { return hud() },
+    snapshot: fn() { return snapshot() },
+    state: fn() { return state },
+    pause: fn() {
+      if state == "playing" { state = "paused"; events.push({ type: "paused", frame: frame }) }
+      return state
+    },
+    resume: fn() {
+      if state == "paused" { state = "playing"; events.push({ type: "resumed", frame: frame }) }
+      return state
+    },
+    drain_events: fn() {
+      let out = events
+      events = []
+      return out
+    },
+  }
+}

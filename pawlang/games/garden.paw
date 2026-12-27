@@ -1,0 +1,1252 @@
+// garden.paw -- ogrod sata andagi, rdzen logiki przepisany do PawLang.
+//
+// Zrodlo: templeos-run24/src/garden/*.mjs (4292 linie JS, 14 modulow).
+// To jest przepisanie RDZENIA, nie calosci. Zero nowych funkcji gry:
+// kazda regula i liczba ponizej pochodzi z oryginalu (katalog roslin,
+// koszt energii, wzrost/stres, pogoda i pory roku, gleba, szkodniki,
+// ceny i sprzedaz z oplata 5%, przepisy i buffy, NPC, jelonek, sklep).
+// Czego tu NIE ma (swiadomie, poza rdzeniem): bot ogrodnik, questy,
+// kontrakty, festiwale/konkursy, osiagniecia, save/load z checksuma,
+// replay hash-chain, genetyka krzyzowania, render canvas-commands.
+// RNG jest deterministyczny z seeda (xorshift32 jak snake.paw), ale
+// sekwencja NIE jest identyczna z JS Rng, wiec digesty sie nie zgadzaja
+// z oryginalem. Poczatkowa gleba: te same wzory i zakresy, inny szum.
+//
+// Uzycie:
+//   let g = create_garden(20261227)
+//   g.till(0, 0)  g.plant(0, 0, "carrot", false)  g.water(0, 0)
+//   g.sleep()     // dzien: pogoda, gleba, wzrost, szkodniki, jelonek
+//   g.harvest(0, 0)  g.sell_all()  g.cook("sata-andagi")  g.talk("osaka")
+//   g.summary()   g.plots()   g.ascii()   g.draw(96, 16, 64)
+
+export const SEASONS = ["spring", "summer", "autumn", "winter"]
+export const SEASON_PL = { spring: "wiosna", summer: "lato", autumn: "jesien", winter: "zima" }
+export const DAYS_PER_SEASON = 28
+export const ACTION_COSTS = { till: 10, plant: 8, water: 5, fertilize: 6, weed: 6,
+  harvest: 6, treat: 8, scout: 3, mulch: 5, uproot: 4, buy: 2, sell: 2,
+  "sell-all": 4, "harvest-all": 6, "water-all": 5, cook: 12, eat: 1, talk: 3,
+  gift: 2, "feed-deer": 3, sleep: 0 }
+
+// katalogi wygenerowane wprost z catalog.mjs / recipes.mjs / npc.mjs
+export const PLANTS = [
+  {"id":"sata-wheat","name":"pszenica sata","glyph":"🌾","family":"grain","seasons":["spring","summer","autumn"],"grow":7,"water":0.4,"sun":0.8,"tmin":4,"tmax":32,"ph":6.5,"yield":4,"seed":8,"sell":14,"perennial":false,"regrow":0,"traits":["sata","staple"],"n":0.5,"pp":0.2,"k":0.2},
+  {"id":"cloud-cotton","name":"chmurka bawełniana","glyph":"☁️","family":"cloud","seasons":["spring","summer"],"grow":9,"water":0.7,"sun":0.5,"tmin":4,"tmax":32,"ph":6.5,"yield":2,"seed":40,"sell":95,"perennial":false,"regrow":0,"traits":["cloud","soft","floaty"],"n":0.2,"pp":0.4,"k":0.3},
+  {"id":"andagi-bean","name":"fasolka andagi","glyph":"🫘","family":"veg","seasons":["spring","summer"],"grow":6,"water":0.55,"sun":0.7,"tmin":4,"tmax":32,"ph":6.5,"yield":5,"seed":10,"sell":16,"perennial":false,"regrow":0,"traits":["sata","nitrogen-fixer"],"n":0.1,"pp":0.3,"k":0.3},
+  {"id":"sweet-potato","name":"batat","glyph":"🍠","family":"veg","seasons":["summer","autumn"],"grow":10,"water":0.45,"sun":0.75,"tmin":12,"tmax":32,"ph":6.5,"yield":3,"seed":14,"sell":30,"perennial":false,"regrow":0,"traits":["sata","hearty"],"n":0.3,"pp":0.3,"k":0.6},
+  {"id":"strawberry","name":"truskawka","glyph":"🍓","family":"fruit","seasons":["spring","summer"],"grow":8,"water":0.65,"sun":0.6,"tmin":4,"tmax":32,"ph":6.5,"yield":3,"seed":18,"sell":42,"perennial":true,"regrow":3,"traits":["sweet","deer-favourite"],"n":0.3,"pp":0.4,"k":0.5},
+  {"id":"tomato","name":"pomidor","glyph":"🍅","family":"veg","seasons":["summer"],"grow":11,"water":0.7,"sun":0.9,"tmin":14,"tmax":32,"ph":6.5,"yield":3,"seed":16,"sell":38,"perennial":true,"regrow":4,"traits":["thirsty"],"n":0.5,"pp":0.4,"k":0.6},
+  {"id":"carrot","name":"marchewka","glyph":"🥕","family":"veg","seasons":["spring","autumn"],"grow":6,"water":0.5,"sun":0.6,"tmin":4,"tmax":32,"ph":6.5,"yield":4,"seed":7,"sell":15,"perennial":false,"regrow":0,"traits":["deer-favourite","crunchy"],"n":0.2,"pp":0.4,"k":0.5},
+  {"id":"pumpkin","name":"dynia","glyph":"🎃","family":"veg","seasons":["summer","autumn"],"grow":14,"water":0.6,"sun":0.85,"tmin":4,"tmax":32,"ph":6.5,"yield":1,"seed":22,"sell":80,"perennial":false,"regrow":0,"traits":["giant","festival"],"n":0.6,"pp":0.4,"k":0.7},
+  {"id":"sunflower","name":"słonecznik","glyph":"🌻","family":"flower","seasons":["summer"],"grow":10,"water":0.45,"sun":1,"tmin":4,"tmax":32,"ph":6.5,"yield":2,"seed":12,"sell":34,"perennial":false,"regrow":0,"traits":["bee-magnet","tall"],"n":0.5,"pp":0.3,"k":0.4},
+  {"id":"lavender","name":"lawenda","glyph":"🪻","family":"herb","seasons":["spring","summer"],"grow":12,"water":0.3,"sun":0.85,"tmin":4,"tmax":32,"ph":7.2,"yield":2,"seed":20,"sell":48,"perennial":true,"regrow":6,"traits":["pest-repellent","calming"],"n":0.2,"pp":0.2,"k":0.3},
+  {"id":"mint","name":"mięta","glyph":"🌿","family":"herb","seasons":["spring","summer","autumn"],"grow":5,"water":0.65,"sun":0.45,"tmin":4,"tmax":32,"ph":6.5,"yield":4,"seed":9,"sell":18,"perennial":true,"regrow":2,"traits":["spreading","pest-repellent"],"n":0.4,"pp":0.2,"k":0.3},
+  {"id":"mushroom","name":"pieczarka chmurowa","glyph":"🍄","family":"fungus","seasons":["autumn","winter","spring"],"grow":5,"water":0.8,"sun":0.1,"tmin":4,"tmax":24,"ph":6.5,"yield":4,"seed":15,"sell":36,"perennial":false,"regrow":0,"traits":["shade-lover","cloud"],"n":0.3,"pp":0.3,"k":0.2},
+  {"id":"blueberry","name":"borówka","glyph":"🫐","family":"fruit","seasons":["summer"],"grow":13,"water":0.6,"sun":0.6,"tmin":4,"tmax":32,"ph":5.2,"yield":3,"seed":26,"sell":64,"perennial":true,"regrow":5,"traits":["acid-lover","sweet"],"n":0.3,"pp":0.3,"k":0.4},
+  {"id":"apple-sapling","name":"jabłonka","glyph":"🍎","family":"fruit","seasons":["spring","summer","autumn"],"grow":21,"water":0.55,"sun":0.6,"tmin":4,"tmax":32,"ph":6.5,"yield":5,"seed":55,"sell":120,"perennial":true,"regrow":7,"traits":["tree","deer-favourite"],"n":0.4,"pp":0.3,"k":0.6},
+  {"id":"sakura","name":"sakura","glyph":"🌸","family":"flower","seasons":["spring"],"grow":18,"water":0.5,"sun":0.6,"tmin":4,"tmax":32,"ph":6.5,"yield":2,"seed":70,"sell":160,"perennial":true,"regrow":9,"traits":["tree","festival","pretty"],"n":0.3,"pp":0.4,"k":0.4},
+  {"id":"rice","name":"ryż","glyph":"🍚","family":"grain","seasons":["spring","summer"],"grow":12,"water":0.95,"sun":0.8,"tmin":15,"tmax":32,"ph":6.5,"yield":5,"seed":13,"sell":28,"perennial":false,"regrow":0,"traits":["flood-lover","staple"],"n":0.6,"pp":0.3,"k":0.3},
+  {"id":"cabbage","name":"kapusta","glyph":"🥬","family":"veg","seasons":["spring","autumn","winter"],"grow":9,"water":0.6,"sun":0.55,"tmin":4,"tmax":26,"ph":6.5,"yield":2,"seed":11,"sell":26,"perennial":false,"regrow":0,"traits":["frost-hardy"],"n":0.6,"pp":0.3,"k":0.4},
+  {"id":"chili","name":"chili","glyph":"🌶️","family":"veg","seasons":["summer"],"grow":11,"water":0.5,"sun":0.95,"tmin":16,"tmax":32,"ph":6.5,"yield":4,"seed":17,"sell":44,"perennial":true,"regrow":4,"traits":["spicy","pest-repellent"],"n":0.4,"pp":0.4,"k":0.5},
+  {"id":"honey-flower","name":"kwiat miodowy","glyph":"🌼","family":"flower","seasons":["spring","summer","autumn"],"grow":6,"water":0.45,"sun":0.6,"tmin":4,"tmax":32,"ph":6.5,"yield":3,"seed":10,"sell":24,"perennial":false,"regrow":0,"traits":["bee-magnet","pretty"],"n":0.2,"pp":0.3,"k":0.3},
+  {"id":"moon-herb","name":"ziele księżycowe","glyph":"🌙","family":"herb","seasons":["autumn","winter"],"grow":10,"water":0.55,"sun":0.25,"tmin":4,"tmax":32,"ph":6.5,"yield":2,"seed":48,"sell":115,"perennial":false,"regrow":0,"traits":["night","glowing"],"n":0.2,"pp":0.5,"k":0.3},
+  {"id":"sugar-cane","name":"trzcina cukrowa","glyph":"🎋","family":"sweet","seasons":["summer"],"grow":12,"water":0.75,"sun":0.9,"tmin":16,"tmax":32,"ph":6.5,"yield":4,"seed":15,"sell":33,"perennial":false,"regrow":0,"traits":["sata","sweet"],"n":0.5,"pp":0.2,"k":0.5},
+  {"id":"egg-plant","name":"bakłażan","glyph":"🍆","family":"veg","seasons":["summer"],"grow":10,"water":0.6,"sun":0.85,"tmin":15,"tmax":32,"ph":6.5,"yield":3,"seed":16,"sell":40,"perennial":true,"regrow":4,"traits":["glossy"],"n":0.5,"pp":0.4,"k":0.5},
+  {"id":"snow-pea","name":"groszek śnieżny","glyph":"🫛","family":"veg","seasons":["winter","spring"],"grow":7,"water":0.5,"sun":0.5,"tmin":4,"tmax":22,"ph":6.5,"yield":4,"seed":12,"sell":27,"perennial":false,"regrow":0,"traits":["frost-hardy","nitrogen-fixer"],"n":0.1,"pp":0.3,"k":0.3},
+  {"id":"star-fruit","name":"owoc gwiaździsty","glyph":"⭐","family":"fruit","seasons":["summer","autumn"],"grow":16,"water":0.65,"sun":0.8,"tmin":4,"tmax":32,"ph":6.5,"yield":1,"seed":120,"sell":340,"perennial":false,"regrow":0,"traits":["glowing","festival","sweet"],"n":0.4,"pp":0.6,"k":0.6}
+]
+export const ITEMS = [
+  {"id":"compost","name":"kompost","glyph":"🟤","kind":"fertilizer","price":12,"effect":{"n":0.25,"p":0.15,"k":0.15,"organic":0.2}},
+  {"id":"cloud-ash","name":"popiół chmurowy","glyph":"☁️","kind":"fertilizer","price":30,"effect":{"n":0.1,"p":0.35,"k":0.3,"ph":0.3}},
+  {"id":"seaweed-tea","name":"herbatka z wodorostów","glyph":"🫖","kind":"fertilizer","price":24,"effect":{"n":0.2,"p":0.1,"k":0.35,"moisture":0.15}},
+  {"id":"bone-meal","name":"mączka kostna","glyph":"🦴","kind":"fertilizer","price":20,"effect":{"n":0.05,"p":0.45,"k":0.05}},
+  {"id":"lime","name":"wapno","glyph":"🤍","kind":"amendment","price":9,"effect":{"ph":0.6}},
+  {"id":"peat","name":"torf","glyph":"🟫","kind":"amendment","price":11,"effect":{"ph":-0.5,"organic":0.15,"moisture":0.1}},
+  {"id":"neem-spray","name":"spray neem","glyph":"🧴","kind":"treatment","price":26,"effect":{"pestKill":0.75,"organic":true}},
+  {"id":"ladybug-jar","name":"słoik biedronek","glyph":"🐞","kind":"treatment","price":34,"effect":{"beneficial":"ladybug","pestKill":0.4}},
+  {"id":"bee-hive","name":"ul pszczeli","glyph":"🐝","kind":"decor","price":180,"effect":{"pollination":0.25}},
+  {"id":"scarecrow","name":"strach na wróble","glyph":"🧑‍🌾","kind":"decor","price":90,"effect":{"birdGuard":0.6}},
+  {"id":"cloud-lantern","name":"lampion chmurowy","glyph":"🏮","kind":"decor","price":65,"effect":{"pretty":3,"nightGlow":true}},
+  {"id":"stamp-album","name":"album pieczątek","glyph":"📔","kind":"tool","price":45,"effect":{"stampSlots":24}},
+  {"id":"watering-can","name":"konewka","glyph":"🪣","kind":"tool","price":35,"effect":{"waterCapacity":12}},
+  {"id":"golden-can","name":"złota konewka","glyph":"✨","kind":"tool","price":420,"effect":{"waterCapacity":40,"qualityBonus":0.05}},
+  {"id":"hoe","name":"motyka","glyph":"⛏️","kind":"tool","price":28,"effect":{"tillSpeed":1}},
+  {"id":"flour","name":"mąka","glyph":"🌫️","kind":"ingredient","price":10,"effect":{}},
+  {"id":"sugar","name":"cukier","glyph":"🍬","kind":"ingredient","price":12,"effect":{}},
+  {"id":"egg","name":"jajko","glyph":"🥚","kind":"ingredient","price":8,"effect":{}},
+  {"id":"milk","name":"mleko","glyph":"🥛","kind":"ingredient","price":9,"effect":{}},
+  {"id":"honey","name":"miód","glyph":"🍯","kind":"ingredient","price":32,"effect":{}},
+  {"id":"oil","name":"olej","glyph":"🫗","kind":"ingredient","price":14,"effect":{}},
+  {"id":"deer-snack","name":"przysmak jelonka","glyph":"🦌","kind":"gift","price":18,"effect":{}},
+  {"id":"ribbon","name":"wstążka","glyph":"🎀","kind":"gift","price":15,"effect":{}},
+  {"id":"seed-pouch","name":"sakiewka nasion","glyph":"👝","kind":"gift","price":22,"effect":{}}
+]
+export const RECIPES = [
+  {"id":"sata-andagi","name":"sata andagi","glyph":"🍩","diff":1,"ing":{"flour":2,"sugar":1,"egg":1,"oil":1},"servings":4,"price":70,"buff":{"kind":"energy","amount":30,"days":1}},
+  {"id":"cloud-andagi","name":"sata andagi chmurowe","glyph":"☁️","diff":3,"ing":{"flour":2,"sugar":1,"egg":1,"crop:cloud-cotton":1},"servings":4,"price":180,"buff":{"kind":"luck","amount":0.2,"days":2}},
+  {"id":"sweet-potato-andagi","name":"andagi batatowe","glyph":"🍠","diff":2,"ing":{"flour":1,"crop:sweet-potato":2,"sugar":1,"oil":1},"servings":4,"price":110,"buff":{"kind":"energy","amount":45,"days":1}},
+  {"id":"spicy-andagi","name":"andagi chili","glyph":"🌶️","diff":2,"ing":{"flour":2,"crop:chili":1,"egg":1,"oil":1},"servings":4,"price":105,"buff":{"kind":"speed","amount":0.25,"days":1}},
+  {"id":"strawberry-jam","name":"dżem truskawkowy","glyph":"🍓","diff":1,"ing":{"crop:strawberry":3,"sugar":2},"servings":2,"price":95,"buff":{"kind":"friendship","amount":1.3,"days":2}},
+  {"id":"pumpkin-soup","name":"zupa dyniowa","glyph":"🎃","diff":2,"ing":{"crop:pumpkin":1,"milk":1,"crop:carrot":2},"servings":3,"price":130,"buff":{"kind":"warmth","amount":1,"days":2}},
+  {"id":"moon-tea","name":"herbata księżycowa","glyph":"🌙","diff":2,"ing":{"crop:moon-herb":1,"honey":1},"servings":2,"price":150,"buff":{"kind":"luck","amount":0.15,"days":3}},
+  {"id":"lavender-cookies","name":"ciasteczka lawendowe","glyph":"🪻","diff":2,"ing":{"flour":2,"crop:lavender":1,"sugar":1,"egg":1},"servings":6,"price":100,"buff":{"kind":"calm","amount":1,"days":1}},
+  {"id":"rice-pudding","name":"pudding ryżowy","glyph":"🍚","diff":1,"ing":{"crop:rice":2,"milk":2,"sugar":1},"servings":3,"price":85,"buff":{"kind":"energy","amount":25,"days":1}},
+  {"id":"tomato-salad","name":"sałatka pomidorowa","glyph":"🥗","diff":1,"ing":{"crop:tomato":2,"crop:mint":1},"servings":2,"price":75,"buff":{"kind":"speed","amount":0.15,"days":1}},
+  {"id":"honey-cake","name":"ciasto miodowe","glyph":"🍯","diff":3,"ing":{"flour":3,"honey":2,"egg":2,"crop:honey-flower":1},"servings":6,"price":210,"buff":{"kind":"friendship","amount":1.5,"days":2}},
+  {"id":"mushroom-pie","name":"pieróg grzybowy","glyph":"🍄","diff":2,"ing":{"flour":2,"crop:mushroom":3,"egg":1},"servings":3,"price":120,"buff":{"kind":"energy","amount":40,"days":1}},
+  {"id":"blueberry-muffins","name":"muffinki borówkowe","glyph":"🫐","diff":2,"ing":{"flour":2,"crop:blueberry":2,"sugar":1,"egg":1},"servings":4,"price":125,"buff":{"kind":"luck","amount":0.1,"days":1}},
+  {"id":"star-jelly","name":"galaretka gwiaździsta","glyph":"⭐","diff":4,"ing":{"crop:star-fruit":1,"sugar":2,"honey":1},"servings":2,"price":520,"buff":{"kind":"luck","amount":0.4,"days":3}},
+  {"id":"sakura-mochi","name":"mochi sakurowe","glyph":"🌸","diff":3,"ing":{"crop:rice":2,"crop:sakura":1,"sugar":1},"servings":4,"price":190,"buff":{"kind":"friendship","amount":1.4,"days":2}},
+  {"id":"cabbage-rolls","name":"gołąbki ogrodowe","glyph":"🥬","diff":2,"ing":{"crop:cabbage":2,"crop:rice":1,"crop:carrot":1},"servings":3,"price":115,"buff":{"kind":"warmth","amount":1,"days":1}}
+]
+export const NPCS = [
+  {"id":"osaka","name":"Osaka","glyph":"☁️","role":"marzycielka","loves":["crop:cloud-cotton","dish:sata-andagi","crop:sweet-potato"],"likes":["crop:honey-flower","ribbon"],"dislikes":["crop:chili"],"lines":["chmury dzisiaj… wyglądają jak sata andagi, prawda?","jelonek znowu patrzył na mnie przez płot. długo.","podlałam rośliny. chyba. albo myślałam o podlewaniu."]},
+  {"id":"chiyo","name":"Chiyo-chan","glyph":"🎀","role":"uczennica-ogrodniczka","loves":["crop:strawberry","crop:sakura","stamp-album"],"likes":["crop:carrot","seed-pouch"],"dislikes":["crop:mushroom"],"lines":["zrobiłam tabelkę podlewania! kolorową!","pieczątki trzeba zbierać równo, w rzędach!","czy mogę nazwać tę grządkę imieniem?"]},
+  {"id":"tomo","name":"Tomo","glyph":"⚡","role":"energiczna sąsiadka","loves":["crop:chili","dish:spicy-andagi"],"likes":["crop:pumpkin","crop:sunflower"],"dislikes":["crop:lavender"],"lines":["WYŚCIG! kto pierwszy zbierze dynie?!","posadziłam wszystko naraz. wszystko.","nudno? to znaczy, że trzeba więcej chili!"]},
+  {"id":"yomi","name":"Yomi","glyph":"📚","role":"księgowa ogrodu","loves":["crop:rice","crop:cabbage"],"likes":["crop:tomato","honey"],"dislikes":["dish:sata-andagi"],"lines":["marża na batatach jest… akceptowalna.","nie, nie zjem jeszcze jednego andagi. …może jednego.","zapisałam ceny w zeszycie. dwa razy."]},
+  {"id":"sakaki","name":"Sakaki","glyph":"🐈","role":"cicha opiekunka zwierząt","loves":["deer-snack","crop:carrot","crop:apple-sapling"],"likes":["crop:lavender","crop:moon-herb"],"dislikes":["crop:chili"],"lines":["…jelonek przyszedł. nie strasz go.","kot spał w lawendzie. zostawiłam go.","małe łapki. w ziemi. to dobrze."]},
+  {"id":"kagura","name":"Kagura","glyph":"🏊","role":"sportsmenka","loves":["crop:egg-plant","crop:sweet-potato"],"likes":["crop:blueberry"],"dislikes":["crop:mushroom"],"lines":["podlewanie to trening! dziesięć konewek!","przegrałam z Tomo w wyścigu dyni. rewanż!","woda! rośliny! słońce! tak!"]}
+]
+
+const WEATHER = [
+  { type: "sunny", glyph: "☀️", name: "slonecznie", rain: 0, sun: 1, cloud: 0.1, wind: 0.2, tmod: 2 },
+  { type: "cloudy", glyph: "☁️", name: "pochmurno", rain: 0, sun: 0.55, cloud: 0.8, wind: 0.3, tmod: 0 },
+  { type: "drizzle", glyph: "🌦️", name: "mzawka", rain: 0.18, sun: 0.45, cloud: 0.85, wind: 0.35, tmod: -1 },
+  { type: "rain", glyph: "🌧️", name: "deszcz", rain: 0.45, sun: 0.25, cloud: 1, wind: 0.5, tmod: -2 },
+  { type: "storm", glyph: "⛈️", name: "burza", rain: 0.8, sun: 0.1, cloud: 1, wind: 1, tmod: -3 },
+  { type: "snow", glyph: "🌨️", name: "snieg", rain: 0.3, sun: 0.35, cloud: 0.9, wind: 0.45, tmod: -3 },
+  { type: "fog", glyph: "🌫️", name: "mgla", rain: 0.05, sun: 0.3, cloud: 0.7, wind: 0.1, tmod: -1 },
+  { type: "rainbow", glyph: "🌈", name: "tecza po deszczu", rain: 0.05, sun: 0.85, cloud: 0.4, wind: 0.25, tmod: 1 },
+  { type: "heatwave", glyph: "🥵", name: "upal", rain: 0, sun: 1, cloud: 0, wind: 0.15, tmod: 7 },
+  { type: "frost", glyph: "🥶", name: "przymrozek", rain: 0, sun: 0.6, cloud: 0.2, wind: 0.3, tmod: -6 }
+]
+// wagi przejsc Markowa z weather.mjs, per pora roku: [typ, waga]
+const TRANSITIONS = {
+  spring: [["sunny", 3], ["cloudy", 3], ["drizzle", 2.4], ["rain", 2], ["rainbow", 1], ["fog", 1], ["storm", 0.5], ["frost", 0.6]],
+  summer: [["sunny", 5], ["cloudy", 2], ["drizzle", 1], ["rain", 1.4], ["storm", 1.2], ["heatwave", 1.1], ["rainbow", 0.8], ["fog", 0.4]],
+  autumn: [["sunny", 2], ["cloudy", 3.4], ["drizzle", 2.4], ["rain", 2.6], ["fog", 1.8], ["storm", 0.8], ["rainbow", 0.7], ["frost", 0.5]],
+  winter: [["sunny", 1.6], ["cloudy", 3], ["snow", 3.4], ["fog", 1.6], ["frost", 2], ["rain", 0.6], ["drizzle", 0.5]]
+}
+const SEASON_TEMP = { spring: 13, summer: 24, autumn: 12, winter: 1 }
+const PESTS = [
+  { id: "aphid", name: "mszyce", glyph: "🦟", damage: 0.05, spread: 0.35, families: ["veg", "fruit", "flower"], seasons: ["spring", "summer"] },
+  { id: "snail", name: "slimaki", glyph: "🐌", damage: 0.07, spread: 0.18, families: ["veg", "herb", "flower"], seasons: ["spring", "summer", "autumn"] },
+  { id: "caterpillar", name: "gasienice", glyph: "🐛", damage: 0.09, spread: 0.22, families: ["veg", "flower", "grain"], seasons: ["spring", "summer"] },
+  { id: "mildew", name: "maczniak", glyph: "🤍", damage: 0.06, spread: 0.3, families: ["veg", "fruit", "herb"], seasons: ["summer", "autumn"] },
+  { id: "blight", name: "zaraza", glyph: "🖤", damage: 0.12, spread: 0.4, families: ["veg"], seasons: ["summer", "autumn"] },
+  { id: "beetle", name: "stonka", glyph: "🪲", damage: 0.08, spread: 0.25, families: ["veg"], seasons: ["summer"] },
+  { id: "cloud-mite", name: "roztocza chmurowe", glyph: "☁️", damage: 0.04, spread: 0.45, families: ["cloud", "flower", "sweet"], seasons: ["spring", "summer"] },
+  { id: "root-rot", name: "zgnilizna korzeni", glyph: "🟤", damage: 0.1, spread: 0.12, families: ["veg", "fruit", "herb", "grain"], seasons: ["autumn", "winter", "spring"] }
+]
+const MUTATIONS = ["golden", "giant", "sparkly", "cloudy", "tiny-cute"]
+
+export fn clamp2(v, lo, hi) { return clamp(v, lo, hi) }
+export fn round2(v) { return round(v * 100) / 100 }
+export fn season_for_day(day) {
+  let d = day % 112
+  if d < 0 { d = d + 112 }
+  return SEASONS[floor(d / 28)]
+}
+export fn stage_for_progress(progress, health = 1) {
+  if type(health) != "number" { health = 1 }
+  if health <= 0 { return "withered" }
+  if progress >= 1 { return "mature" }
+  if progress >= 0.75 { return "budding" }
+  if progress >= 0.45 { return "growing" }
+  if progress >= 0.2 { return "young" }
+  if progress >= 0.05 { return "sprout" }
+  return "seed"
+}
+export fn moon_full(day) {
+  let c = day % 28
+  if c < 0 { c = c + 28 }
+  return c >= 13 and c < 16
+}
+export fn plant_def(id) {
+  for p in PLANTS { if p.id == id { return p } }
+  return none
+}
+export fn item_def(id) {
+  for i in ITEMS { if i.id == id { return i } }
+  return none
+}
+export fn recipe_def(id) {
+  for r in RECIPES { if r.id == id { return r } }
+  return none
+}
+fn has_trait(def, trait) { return contains(def.traits, trait) }
+fn in_list(list, v) { return contains(list, v) }
+
+export fn create_garden(seed = 20261227, width = 6, height = 5) {
+  if width == none or width < 1 { width = 6 }
+  if height == none or height < 1 { height = 5 }
+  // --- rng xorshift32 (jak snake.paw; inna sekwencja niz JS Rng) ---
+  let rng_state = int(seed) % 4294967296
+  if rng_state < 0 { rng_state = rng_state + 4294967296 }
+  if rng_state == 0 { rng_state = 0x9E3779B9 }
+  fn xor32(a, b) {
+    let r = a ^ b
+    if r < 0 { r = r + 4294967296 }
+    return r
+  }
+  fn rng_next() {
+    let x = rng_state
+    x = xor32(x, (x * 8192) % 4294967296)
+    x = xor32(x, floor(x / 131072))
+    x = xor32(x, (x * 32) % 4294967296)
+    rng_state = x
+    return x / 4294967296
+  }
+  fn rng_range(lo, hi) { return lo + rng_next() * (hi - lo) }
+  fn rng_int(lo, hi) { return lo + floor(rng_next() * (hi - lo + 1)) }
+  fn rng_chance(p) { return rng_next() < clamp(p, 0, 1) }
+  fn rng_pick(arr) {
+    if len(arr) == 0 { return none }
+    return arr[floor(rng_next() * len(arr))]
+  }
+  // przyblizenie gaussiana suma jednostajnych (oryginal: Box-Muller)
+  fn rng_gauss(sd) {
+    return (rng_next() + rng_next() + rng_next() + rng_next() - 2) * sd * 0.87
+  }
+  fn noise01(x, y, salt) {
+    let v = sin(x * 127.1 + y * 311.7 + salt * 74.7 + seed * 0.013) * 43758.5453
+    return v - floor(v)
+  }
+
+  // --- stan (createGame z engine.mjs: te same wartosci startowe) ---
+  let day = 0
+  let coins = 250
+  let earned = 0
+  let spent = 0
+  let energy = 100
+  let max_energy = 100
+  let level = 1
+  let xp = 0
+  let weather = none
+  let plots = []
+  let inv = { "seed:sata-wheat": 6, "seed:carrot": 4, "seed:strawberry": 3,
+    "seed:honey-flower": 3, compost: 3, "neem-spray": 1, flour: 4, sugar: 2,
+    egg: 2, oil: 2, "deer-snack": 2 }
+  let drift = {}
+  let sold_today = {}
+  let shop = []
+  let buffs = []
+  let stamps = []
+  let events = []
+  let friends = {}
+  let talked_day = {}
+  let gifted_day = {}
+  for n in NPCS { friends[n.id] = 0  talked_day[n.id] = -99  gifted_day[n.id] = -99 }
+  let deer_trust = 0
+  let deer_visits = 0
+  let deer_last = -99
+  let deer_name = ""
+  let stats = { planted: 0, harvested: 0, watered: 0, earned: 0, cooked: 0,
+    talked: 0, days_slept: 0, deer_visits: 0, mutations: 0 }
+
+  fn log_event(text) {
+    push(events, "[dzien " + day + "] " + text)
+    if len(events) > 400 {
+      let rest = []
+      for let i = len(events) - 400; i < len(events); i++ { push(rest, events[i]) }
+      events = rest
+    }
+  }
+  fn count_item(id) {
+    if has(inv, id) { return inv[id] }
+    return 0
+  }
+  fn add_item(id, qty) {
+    if qty <= 0 { return count_item(id) }
+    inv[id] = count_item(id) + qty
+    return inv[id]
+  }
+  fn remove_item(id, qty) {
+    if count_item(id) < qty { return false }
+    inv[id] = count_item(id) - qty
+    if inv[id] == 0 { inv[id] = 0 }
+    return true
+  }
+  fn base_price(id) {
+    if starts_with(id, "seed:") {
+      let d = plant_def(slice(id, 5))
+      if d != none { return d.seed }
+    }
+    if starts_with(id, "crop:") {
+      let d = plant_def(slice(id, 5))
+      if d != none { return d.sell }
+    }
+    if starts_with(id, "dish:") {
+      let r = recipe_def(slice(id, 5))
+      if r != none { return r.price }
+      return 60
+    }
+    let it = item_def(id)
+    if it != none { return it.price }
+    return 1
+  }
+  fn seasonal_demand(id, season) {
+    if starts_with(id, "crop:") {
+      let d = plant_def(slice(id, 5))
+      if d != none {
+        if in_list(d.seasons, season) { return 0.9 }
+        return 1.45
+      }
+    }
+    if starts_with(id, "seed:") {
+      let d = plant_def(slice(id, 5))
+      if d != none {
+        if in_list(d.seasons, season) { return 1.15 }
+        return 0.8
+      }
+    }
+    if id == "deer-snack" and season == "winter" { return 1.3 }
+    if id == "cloud-lantern" and season == "autumn" { return 1.4 }
+    return 1
+  }
+  fn price_for(id) {
+    let d = 1
+    if has(drift, id) { d = drift[id] }
+    let sold = 0
+    if has(sold_today, id) { sold = sold_today[id] }
+    let saturation = clamp(1 - sold * 0.04, 0.55, 1)
+    let price = base_price(id) * d * seasonal_demand(id, weather.season) * saturation
+    return max(1, round(price))
+  }
+  fn weather_spec(type) {
+    for w in WEATHER { if w.type == type { return w } }
+    return WEATHER[0]
+  }
+  fn advance_weather(prev_type) {
+    let season = season_for_day(day)
+    let rows = TRANSITIONS[season]
+    let total = 0
+    for r in rows {
+      let w = r[1]
+      if r[0] == prev_type { w = w * 1.7 }
+      total = total + w
+    }
+    let roll = rng_next() * total
+    let type = rows[0][0]
+    for r in rows {
+      let w = r[1]
+      if r[0] == prev_type { w = w * 1.7 }
+      roll = roll - w
+      if roll <= 0 { type = r[0]  break }
+    }
+    let rough = SEASON_TEMP[season] + rng_gauss(3)
+    if type == "snow" and rough > 5 { type = "rain" }
+    if type == "rain" and season == "winter" and rough < 0 { type = "snow" }
+    if type == "heatwave" and season != "summer" { type = "sunny" }
+    if type == "frost" and season == "summer" { type = "cloudy" }
+    if prev_type == "rain" and rng_chance(0.22) { type = "rainbow" }
+    let spec = weather_spec(type)
+    let dos = (day % 28) + 1
+    let curve = sin(dos / 28 * pi) * 2 - 1
+    let temp = round2(SEASON_TEMP[season] + curve * 2 + spec.tmod + rng_gauss(1.8))
+    let rain = round2(clamp(spec.rain * rng_range(0.7, 1.35), 0, 1))
+    let sun = round2(clamp(spec.sun * rng_range(0.85, 1.1), 0, 1))
+    let humidity = round2(clamp(0.35 + rain * 0.55 + spec.cloud * 0.15 - sun * 0.12, 0.05, 1))
+    return { day: day, season: season, type: type, glyph: spec.glyph,
+      name: spec.name, temp: temp, rain: rain, sun: sun, cloud: spec.cloud,
+      wind: round2(clamp(spec.wind * rng_range(0.6, 1.4), 0, 1)), humidity: humidity }
+  }
+  fn gen_shop() {
+    shop = []
+    let seasonal = []
+    let off = []
+    for p in PLANTS {
+      if in_list(p.seasons, weather.season) { push(seasonal, p) } else { push(off, p) }
+    }
+    // sample bez powtorzen jak rng.sample w oryginale
+    let pool = seasonal
+    let picks = min(len(pool), 5 + level)
+    for let i = 0; i < picks; i++ {
+      let idx = floor(rng_next() * len(pool))
+      let p = pool[idx]
+      let rest = []
+      for let j = 0; j < len(pool); j++ { if j != idx { push(rest, pool[j]) } }
+      pool = rest
+      push(shop, { id: "seed:" + p.id, qty: rng_int(3, 10), price: price_for("seed:" + p.id) })
+    }
+    if len(off) > 0 and rng_chance(0.7) {
+      let p = rng_pick(off)
+      push(shop, { id: "seed:" + p.id, qty: rng_int(1, 3), price: price_for("seed:" + p.id) })
+    }
+    let basics = []
+    for it in ITEMS {
+      if it.kind == "fertilizer" or it.kind == "treatment" or it.kind == "ingredient" or it.kind == "amendment" {
+        push(basics, it)
+      }
+    }
+    for let i = 0; i < 6 and len(basics) > 0; i++ {
+      let idx = floor(rng_next() * len(basics))
+      let it = basics[idx]
+      let rest = []
+      for let j = 0; j < len(basics); j++ { if j != idx { push(rest, basics[j]) } }
+      basics = rest
+      push(shop, { id: it.id, qty: rng_int(2, 8), price: price_for(it.id) })
+    }
+  }
+  fn make_plots() {
+    plots = []
+    for let y = 0; y < height; y++ {
+      for let x = 0; x < width; x++ {
+        let fert = (noise01(x * 0.45, y * 0.45, 1) + noise01(x * 0.45, y * 0.45, 2)) / 2
+        push(plots, { x: x, y: y, tilled: false, decor: "",
+          moisture: round2(0.35 + fert * 0.25),
+          n: round2(0.3 + fert * 0.35), p: round2(0.25 + fert * 0.28),
+          k: round2(0.25 + fert * 0.28), ph: round2(6 + (fert - 0.5) * 1.6),
+          organic: round2(0.2 + fert * 0.4),
+          compaction: round2(0.3 + (1 - fert) * 0.4), mulch: 0,
+          weed: round2(noise01(x * 0.6, y * 0.6, 9) * 0.5),
+          plant_id: "", progress: 0, health: 1, age: 0, stage: "seed",
+          pest_id: "", severity: 0, scouted: false, quality_sum: 0,
+          quality_days: 0, pollinated: false, water_stress: 0, fallow: 0,
+          vigor: 1, size: 1, sweet: 1, hardy: 1, mutation: "" })
+      }
+    }
+  }
+  fn plot_at(x, y) {
+    if x == none or y == none or x < 0 or y < 0 or x >= width or y >= height { return none }
+    return plots[y * width + x]
+  }
+  fn active_buff(kind) {
+    for b in buffs { if b.kind == kind and b.expires >= day { return b.amount } }
+    return 0
+  }
+  fn gain_xp(amount) {
+    xp = xp + amount
+    let needed = level * 120
+    if xp >= needed {
+      xp = xp - needed
+      level = level + 1
+      max_energy = max_energy + 10
+      log_event("poziom " + level + "! wiecej energii ☁️")
+    }
+  }
+  fn award_stamp(kind) {
+    if not contains(stamps, kind) { push(stamps, kind) }
+  }
+
+  // --- akcje (dispatch z engine.mjs, rdzen) ---
+  fn do_till(plot) {
+    if plot.plant_id != "" { return { ok: false, reason: "occupied" } }
+    plot.tilled = true
+    plot.compaction = round2(clamp(plot.compaction - 0.35, 0, 1))
+    plot.weed = round2(clamp(plot.weed - 0.5, 0, 1))
+    plot.moisture = round2(clamp(plot.moisture - 0.03, 0, 1))
+    return { ok: true, text: "zaorano (" + plot.x + "," + plot.y + ")" }
+  }
+  fn do_plant(plot, plant_id, buy_seed) {
+    let def = plant_def(plant_id)
+    if def == none { return { ok: false, reason: "unknown-plant" } }
+    let sid = "seed:" + def.id
+    if count_item(sid) < 1 {
+      if not buy_seed { return { ok: false, reason: "no-seeds", need: sid } }
+      let price = price_for(sid)
+      if coins < price { return { ok: false, reason: "too-expensive", price: price } }
+      coins = coins - price
+      spent = spent + price
+      add_item(sid, 1)
+    }
+    if plot.plant_id != "" { return { ok: false, reason: "occupied" } }
+    if not plot.tilled { return { ok: false, reason: "untilled" } }
+    remove_item(sid, 1)
+    plot.plant_id = def.id
+    plot.progress = 0
+    plot.health = 1
+    plot.age = 0
+    plot.stage = "seed"
+    plot.quality_sum = 0
+    plot.quality_days = 0
+    plot.pollinated = false
+    plot.water_stress = 0
+    plot.vigor = round2(rng_range(0.8, 1.25))
+    plot.sweet = round2(rng_range(0.7, 1.3))
+    plot.hardy = round2(rng_range(0.7, 1.3))
+    plot.size = round2(rng_range(0.8, 1.2))
+    plot.mutation = ""
+    if rng_chance(0.012) {
+      plot.mutation = rng_pick(MUTATIONS)
+      plot.vigor = round2(plot.vigor * 1.1)
+      stats.mutations = stats.mutations + 1
+    }
+    stats.planted = stats.planted + 1
+    return { ok: true, plant_id: def.id, mutation: plot.mutation,
+      text: def.glyph + " posadzono: " + def.name }
+  }
+  fn do_water(plot) {
+    let before = plot.moisture
+    let absorbed = 0.35 * (1 - plot.compaction * 0.4)
+    if plot.mulch > 0 { absorbed = absorbed * 1.05 }
+    plot.moisture = round2(clamp(plot.moisture + absorbed, 0, 1))
+    stats.watered = stats.watered + 1
+    return { ok: true, moisture: plot.moisture,
+      gained: round2(plot.moisture - before), overwatered: plot.moisture > 0.92,
+      text: "podlano, wilgotnosc " + round(plot.moisture * 100) + "%" }
+  }
+  fn quality_grade(score) {
+    if score >= 0.92 { return { grade: "S", mult: 2 } }
+    if score >= 0.8 { return { grade: "A", mult: 1.5 } }
+    if score >= 0.65 { return { grade: "B", mult: 1.15 } }
+    if score >= 0.45 { return { grade: "C", mult: 1 } }
+    return { grade: "D", mult: 0.6 }
+  }
+  fn do_harvest(plot) {
+    if plot.plant_id == "" { return { ok: false, reason: "empty" } }
+    let def = plant_def(plot.plant_id)
+    if plot.stage == "withered" {
+      plot.plant_id = ""
+      plot.pest_id = ""
+      plot.organic = round2(clamp(plot.organic + 0.08, 0, 1))
+      add_item("compost", 1)
+      return { ok: true, withered: true, qty: 1, text: "uschle -> kompost" }
+    }
+    if plot.progress < 1 { return { ok: false, reason: "not-ready", progress: plot.progress } }
+    let avg = 0.5
+    if plot.quality_days > 0 { avg = plot.quality_sum / plot.quality_days }
+    let poll = 0
+    if plot.pollinated { poll = 0.1 }
+    let qscore = clamp(avg * 0.55 + plot.health * 0.3 + poll, 0, 1)
+    let g = quality_grade(qscore)
+    let qty = def["yield"] * plot.size * (0.6 + qscore * 0.7)
+    if plot.mutation == "giant" { qty = qty * 2 }
+    if plot.mutation == "cloudy" { qty = qty * 1.2 }
+    if plot.mutation == "tiny-cute" { qty = qty * 0.6 }
+    qty = max(1, round(qty * rng_range(0.85, 1.15)))
+    add_item("crop:" + def.id, qty)
+    let seed_chance = 0.25 + poll * 3
+    if has_trait(def, "bee-magnet") { seed_chance = seed_chance + 0.15 }
+    let bonus_seeds = 0
+    if rng_chance(seed_chance) {
+      bonus_seeds = rng_int(1, 3)
+      add_item("seed:" + def.id, bonus_seeds)
+    }
+    stats.harvested = stats.harvested + qty
+    gain_xp(6)
+    let regrowing = false
+    if def.perennial and plot.health > 0.25 {
+      plot.progress = round2(clamp(1 - def.regrow / def.grow, 0.1, 0.9))
+      plot.stage = stage_for_progress(plot.progress, plot.health)
+      plot.pollinated = false
+      plot.quality_sum = 0
+      plot.quality_days = 0
+      regrowing = true
+    } else {
+      plot.plant_id = ""
+      plot.pest_id = ""
+      plot.tilled = true
+    }
+    return { ok: true, qty: qty, grade: g.grade, quality: round2(qscore),
+      regrowing: regrowing, bonus_seeds: bonus_seeds,
+      text: "zebrano " + def.glyph + " " + def.name + " x" + qty + " (" + g.grade + ")" }
+  }
+  fn sell_one(id, qty) {
+    if count_item(id) < qty { return { ok: false, reason: "not-owned" } }
+    let unit = price_for(id)
+    let gross = unit * qty
+    let fee = floor(gross * 0.05)
+    let net = gross - fee
+    remove_item(id, qty)
+    coins = coins + net
+    earned = earned + net
+    stats.earned = stats.earned + net
+    let sold = 0
+    if has(sold_today, id) { sold = sold_today[id] }
+    sold_today[id] = sold + qty
+    return { ok: true, unit: unit, gross: gross, fee: fee, net: net, coins: coins }
+  }
+  fn do_sell_all() {
+    let total = 0
+    let lines = []
+    for id in keys(inv) {
+      if (starts_with(id, "crop:") or starts_with(id, "dish:")) and inv[id] > 0 {
+        let r = sell_one(id, inv[id])
+        if r.ok { total = total + r.net  push(lines, id + " +" + r.net) }
+      }
+    }
+    return { ok: true, total_net: total, totalNet: total, lines: lines,
+      text: "sprzedano za " + total + " monet" }
+  }
+  fn do_cook(recipe_id) {
+    let r = recipe_def(recipe_id)
+    if r == none { return { ok: false, reason: "unknown-recipe" } }
+    for id in keys(r.ing) {
+      if count_item(id) < r.ing[id] {
+        return { ok: false, reason: "missing-ingredients", need: id }
+      }
+    }
+    for id in keys(r.ing) { remove_item(id, r.ing[id]) }
+    let skill = 0.45 + level * 0.04
+    let roll = clamp(skill * 0.6 + rng_range(0, 0.55) - r.diff * 0.06 + active_buff("luck"), 0, 1.2)
+    let grade = "D"
+    if roll >= 0.9 { grade = "S" } else if roll >= 0.72 { grade = "A" }
+    else if roll >= 0.5 { grade = "B" } else if roll >= 0.3 { grade = "C" }
+    let burnt = roll < 0.18
+    let qty = r.servings
+    if burnt { qty = max(1, floor(r.servings / 2)) }
+    add_item("dish:" + r.id, qty)
+    stats.cooked = stats.cooked + 1
+    return { ok: true, recipe: r.name, glyph: r.glyph, qty: qty, grade: grade,
+      burnt: burnt, text: r.glyph + " " + r.name + " x" + qty + " (" + grade + ")" }
+  }
+  fn do_eat(recipe_id) {
+    let r = recipe_def(recipe_id)
+    if r == none { return { ok: false, reason: "unknown-recipe" } }
+    if count_item("dish:" + recipe_id) < 1 { return { ok: false, reason: "not-owned" } }
+    remove_item("dish:" + recipe_id, 1)
+    if r.buff != none {
+      let rest = []
+      for b in buffs { if b.kind != r.buff.kind { push(rest, b) } }
+      buffs = rest
+      push(buffs, { kind: r.buff.kind, amount: r.buff.amount,
+        expires: day + r.buff.days, source: recipe_id })
+      if r.buff.kind == "energy" {
+        energy = clamp(energy + r.buff.amount, 0, max_energy + 50)
+      }
+    }
+    return { ok: true, ate: r.name, text: "zjedzono: " + r.name }
+  }
+  fn npc_def(id) {
+    for n in NPCS { if n.id == id { return n } }
+    return none
+  }
+  fn do_talk(npc_id) {
+    let npc = npc_def(npc_id)
+    if npc == none { return { ok: false, reason: "unknown-npc" } }
+    let gained = 1
+    if talked_day[npc_id] != day { gained = 6 }
+    talked_day[npc_id] = day
+    friends[npc_id] = friends[npc_id] + gained
+    let line = rng_pick(npc.lines)
+    if weather.type == "rain" { line = "deszcz... rosliny sie ciesza, prawda?" }
+    if weather.type == "rainbow" { line = "tecza! szybko, zyczenie!" }
+    stats.talked = stats.talked + 1
+    return { ok: true, npc: npc.name, line: line, gained: gained,
+      points: friends[npc_id], text: npc.glyph + " " + npc.name + ": " + line }
+  }
+  fn do_gift(npc_id, item_id) {
+    let npc = npc_def(npc_id)
+    if npc == none { return { ok: false, reason: "unknown-npc" } }
+    if count_item(item_id) < 1 { return { ok: false, reason: "not-owned" } }
+    remove_item(item_id, 1)
+    let reaction = "neutral"
+    let gained = 8
+    if in_list(npc.loves, item_id) { reaction = "loved"  gained = 45 }
+    else if in_list(npc.likes, item_id) { reaction = "liked"  gained = 22 }
+    else if in_list(npc.dislikes, item_id) { reaction = "disliked"  gained = -12 }
+    if gifted_day[npc_id] == day { gained = round(gained * 0.4) }
+    gifted_day[npc_id] = day
+    friends[npc_id] = max(0, friends[npc_id] + gained)
+    return { ok: true, reaction: reaction, gained: gained, points: friends[npc_id],
+      text: npc.glyph + " " + npc.name + ": prezent (" + reaction + ")" }
+  }
+  fn do_feed_deer() {
+    if count_item("deer-snack") < 1 { return { ok: false, reason: "no-snack" } }
+    remove_item("deer-snack", 1)
+    deer_trust = clamp(deer_trust + 12, 0, 100)
+    let named = false
+    if deer_trust >= 60 and deer_name == "" { deer_name = "Mofu"  named = true }
+    return { ok: true, trust: deer_trust, named: named,
+      text: "🦌 jelonek chrupie szczesliwie (zaufanie " + deer_trust + ")" }
+  }
+  fn do_treat(plot, item_id) {
+    if plot.pest_id == "" { return { ok: false, reason: "no-pest" } }
+    let power = 0.45
+    if item_id == "neem-spray" { power = 0.75 }
+    if item_id == "ladybug-jar" { power = 0.55 }
+    if item_id != "handpick" {
+      if count_item(item_id) < 1 { return { ok: false, reason: "not-owned" } }
+      remove_item(item_id, 1)
+    }
+    plot.severity = round2(clamp(plot.severity * (1 - power * rng_range(0.8, 1.15)), 0, 1))
+    let cured = plot.severity < 0.05
+    if cured { plot.pest_id = ""  plot.severity = 0 }
+    return { ok: true, cured: cured, severity: plot.severity,
+      text: cured ? "wyleczono 🐝" : "szkodniki slabsze" }
+  }
+
+  // --- dzien (advanceDay, rdzen: pogoda -> gleba -> rosliny -> szkodniki) ---
+  fn soil_tick(plot) {
+    if weather.rain > 0 {
+      let factor = 0.75
+      if weather.type == "snow" { factor = 0.35 }
+      plot.moisture = clamp(plot.moisture + weather.rain * factor * 0.9, 0, 1)
+      if weather.rain > 0.6 { plot.n = clamp(plot.n - 0.05, 0, 1.5) }
+    }
+    let heat = clamp((weather.temp - 5) / 30, 0, 1)
+    let evap = clamp(0.04 + weather.sun * 0.16 + heat * 0.12 + weather.wind * 0.05 - weather.humidity * 0.06, 0.01, 0.45)
+    let plant_factor = 0.8
+    if plot.plant_id != "" { plant_factor = 1.15 }
+    plot.moisture = clamp(plot.moisture - evap * (1 - plot.mulch * 0.55) * plant_factor, 0, 1)
+    let excess = max(0, plot.moisture - 0.75)
+    plot.moisture = clamp(plot.moisture - excess * 0.35, 0, 1)
+    let mineral = plot.organic * 0.012
+    plot.organic = clamp(plot.organic - mineral * 0.5, 0, 1)
+    plot.n = clamp(plot.n + mineral, 0, 1.5)
+    plot.k = clamp(plot.k + mineral * 0.6, 0, 1.5)
+    plot.mulch = clamp(plot.mulch - 0.03, 0, 1)
+    let weed_growth = 0.045
+    if plot.plant_id != "" { weed_growth = 0.015 }
+    let season_factor = 1
+    if weather.season == "winter" { season_factor = 0.3 }
+    plot.weed = clamp(plot.weed + weed_growth * (0.5 + plot.moisture) * season_factor * (1 - plot.mulch * 0.7) * rng_range(0.6, 1.4), 0, 1)
+    plot.compaction = clamp(plot.compaction + 0.004, 0, 1)
+    if plot.plant_id == "" {
+      plot.fallow = plot.fallow + 1
+      if plot.fallow % 7 == 0 { plot.n = clamp(plot.n + 0.03, 0, 1.5) }
+    } else { plot.fallow = 0 }
+    plot.moisture = round2(plot.moisture)
+    plot.weed = round2(plot.weed)
+  }
+  fn stress_overall(plot, def) {
+    let season_fit = 0.12
+    if in_list(def.seasons, weather.season) { season_fit = 1 }
+    else {
+      let idx = index_of(SEASONS, weather.season)
+      for s in def.seasons {
+        let d = abs(index_of(SEASONS, s) - idx)
+        if d == 1 or d == 3 { season_fit = 0.45 }
+      }
+    }
+    let temp_fit = 1
+    if weather.temp < def.tmin { temp_fit = clamp(1 - (def.tmin - weather.temp) / 12, 0, 1) }
+    if weather.temp > def.tmax { temp_fit = clamp(1 - (weather.temp - def.tmax) / 12, 0, 1) }
+    if has_trait(def, "frost-hardy") and weather.type == "frost" {
+      temp_fit = max(temp_fit, 0.75)
+    }
+    let moist_fit = clamp(1 - abs(plot.moisture - def.water) * 1.7, 0.05, 1)
+    if has_trait(def, "flood-lover") and plot.moisture > 0.7 { moist_fit = 1 }
+    let sun_fit = clamp(1 - abs(weather.sun - def.sun) * 0.9, 0.15, 1)
+    if has_trait(def, "shade-lover") { sun_fit = max(sun_fit, 0.85) }
+    let nut_fit = clamp((clamp(plot.n / max(def.n, 0.05), 0, 1.15)
+      + clamp(plot.p / max(def.pp, 0.05), 0, 1.15)
+      + clamp(plot.k / max(def.k, 0.05), 0, 1.15)) / 3, 0, 1.1)
+    let ph_fit = clamp(1 - abs(plot.ph - def.ph) / 2.2, 0.1, 1)
+    let weed_fit = clamp(1 - plot.weed * 0.55, 0.3, 1)
+    let comp_fit = clamp(1 - plot.compaction * 0.35, 0.5, 1)
+    let sum = season_fit * 1.4 + temp_fit * 1.2 + moist_fit * 1.5 + sun_fit
+      + nut_fit * 1.1 + ph_fit * 0.6 + weed_fit * 0.7 + comp_fit * 0.5
+    return clamp(sum / 8, 0, 1)
+  }
+  fn plant_tick(plot, day_events) {
+    if plot.plant_id == "" { return none }
+    let def = plant_def(plot.plant_id)
+    plot.age = plot.age + 1
+    let overall = stress_overall(plot, def)
+    let bonus = 1
+    if weather.type == "rainbow" { bonus = bonus * 1.35 }
+    if moon_full(day) and has_trait(def, "night") { bonus = bonus * 1.5 }
+    if has_trait(def, "bee-magnet") { bonus = bonus * 1.12 }
+    let growth = (1 / def.grow) * overall * plot.vigor * bonus
+    let was = plot.stage
+    if plot.progress < 1 {
+      plot.progress = round2(clamp(plot.progress + growth, 0, 1))
+    }
+    plot.quality_sum = plot.quality_sum + overall
+    plot.quality_days = plot.quality_days + 1
+    let target = clamp(overall * 1.15, 0, 1)
+    let rate = 0.12
+    if target < plot.health { rate = 0.22 / plot.hardy }
+    plot.health = round2(clamp(plot.health + (target - plot.health) * rate, 0, 1))
+    if plot.moisture < def.water * 0.45 {
+      plot.water_stress = plot.water_stress + 1
+      if plot.water_stress == 3 {
+        push(day_events, def.name + " jest spragniona...")
+      }
+    } else { plot.water_stress = 0 }
+    if weather.type == "frost" and not has_trait(def, "frost-hardy") {
+      plot.health = round2(clamp(plot.health - rng_range(0.05, 0.2) / plot.hardy, 0, 1))
+    }
+    if weather.type == "storm" and has_trait(def, "tall") and rng_chance(0.3) {
+      plot.health = round2(clamp(plot.health - 0.15, 0, 1))
+      push(day_events, def.name + " sie pochylila")
+    }
+    let scale = 0.05 + plot.progress * 0.05
+    plot.n = round2(clamp(plot.n - def.n * scale, 0, 1.5))
+    plot.p = round2(clamp(plot.p - def.pp * scale, 0, 1.5))
+    plot.k = round2(clamp(plot.k - def.k * scale, 0, 1.5))
+    if has_trait(def, "nitrogen-fixer") {
+      plot.n = round2(clamp(plot.n + 0.035, 0, 1.5))
+    }
+    if plot.stage == "budding" and rng_chance(0.7) { plot.pollinated = true }
+    plot.stage = stage_for_progress(plot.progress, plot.health)
+    if plot.stage == "mature" and was != "mature" {
+      push(day_events, def.glyph + " " + def.name + " gotowa!")
+    }
+    if plot.health <= 0.02 { plot.stage = "withered" }
+    if plot.progress >= 1 and plot.age > def.grow * 2.2 and not def.perennial {
+      plot.health = round2(clamp(plot.health - 0.03, 0, 1))
+    }
+    return none
+  }
+  fn pest_tick(day_events) {
+    for plot in plots {
+      if plot.plant_id == "" { plot.pest_id = ""  continue }
+      let def = plant_def(plot.plant_id)
+      if plot.pest_id == "" {
+        let risk = 0.02
+        if weather.humidity > 0.7 { risk = risk + 0.05 }
+        if weather.type == "rain" or weather.type == "drizzle" { risk = risk + 0.03 }
+        if plot.weed > 0.5 { risk = risk + 0.04 }
+        if plot.health < 0.5 { risk = risk + 0.05 }
+        if has_trait(def, "pest-repellent") { risk = risk - 0.04 }
+        if plot.moisture > 0.92 { risk = risk + 0.06 }
+        if weather.season == "winter" { risk = risk * 0.35 }
+        if rng_chance(clamp(risk, 0, 0.6)) {
+          let candidates = []
+          for pest in PESTS {
+            if in_list(pest.families, def.family) and in_list(pest.seasons, weather.season) {
+              push(candidates, pest)
+            }
+          }
+          if len(candidates) > 0 {
+            let chosen = rng_pick(candidates)
+            plot.pest_id = chosen.id
+            plot.severity = round2(rng_range(0.15, 0.35))
+            plot.scouted = false
+            push(day_events, chosen.glyph + " " + chosen.name + " na: " + def.name + "!")
+          }
+        }
+        continue
+      }
+      let pest = none
+      for q in PESTS { if q.id == plot.pest_id { pest = q } }
+      let growth = 0.05 + weather.humidity * 0.06
+      if weather.season == "winter" { growth = growth - 0.08 }
+      plot.severity = round2(clamp(plot.severity + growth * rng_range(0.7, 1.3), 0, 1))
+      plot.health = round2(clamp(plot.health - pest.damage * plot.severity, 0, 1))
+      if plot.severity <= 0.03 { plot.pest_id = ""  plot.severity = 0 }
+    }
+  }
+  fn deer_tick(day_events) {
+    if day - deer_last < 2 { return none }
+    let p = 0.06 + deer_trust * 0.004
+    let favs = 0
+    for plot in plots {
+      if plot.plant_id != "" and has_trait(plant_def(plot.plant_id), "deer-favourite") {
+        favs = favs + 1
+      }
+    }
+    p = p + min(0.2, favs * 0.03)
+    if weather.type == "fog" or weather.type == "cloudy" { p = p + 0.05 }
+    if weather.type == "storm" { p = 0 }
+    if weather.season == "winter" { p = p + 0.04 }
+    if count_item("deer-snack") > 0 { p = p + 0.08 }
+    if not rng_chance(clamp(p, 0, 0.65)) { return none }
+    deer_visits = deer_visits + 1
+    stats.deer_visits = deer_visits
+    deer_last = day
+    let roll = rng_next()
+    if roll < 0.35 { add_item("seed:cloud-cotton", 1) }
+    else if roll < 0.55 { add_item("seed:moon-herb", 1) }
+    else if roll < 0.8 { add_item("compost", 2) }
+    if deer_visits == 1 or deer_visits % 5 == 0 { award_stamp("deer") }
+    push(day_events, "🦌 jelonek-gosc zajrzal do ogrodu i zostawil cos milego")
+    return none
+  }
+  fn do_sleep() {
+    let prev_type = weather.type
+    let prev_season = weather.season
+    day = day + 1
+    stats.days_slept = stats.days_slept + 1
+    weather = advance_weather(prev_type)
+    let day_events = []
+    if weather.season != prev_season {
+      push(day_events, "nowa pora roku: " + weather.season + " ☁️")
+      if weather.season == "spring" { award_stamp("sakura") } else { award_stamp("cloud") }
+    }
+    if weather.type == "rainbow" {
+      push(day_events, "tecza nad grzadkami! rosliny blyszcza")
+      award_stamp("rainbow")
+    }
+    if moon_full(day) { push(day_events, "pelnia ksiezyca 🌕")  award_stamp("moon") }
+    for plot in plots { soil_tick(plot) }
+    // dyfuzja wilgoci do sasiadow (rate 0.06 jak soil.mjs)
+    let deltas = []
+    for plot in plots { push(deltas, 0) }
+    for plot in plots {
+      let dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+      for d in dirs {
+        let nb = plot_at(plot.x + d[0], plot.y + d[1])
+        if nb != none {
+          let flow = (plot.moisture - nb.moisture) * 0.06 * 0.25
+          deltas[plot.y * width + plot.x] = deltas[plot.y * width + plot.x] - flow
+          deltas[nb.y * width + nb.x] = deltas[nb.y * width + nb.x] + flow
+        }
+      }
+    }
+    for let i = 0; i < len(plots); i++ {
+      plots[i].moisture = round2(clamp(plots[i].moisture + deltas[i], 0, 1))
+    }
+    for plot in plots { plant_tick(plot, day_events) }
+    pest_tick(day_events)
+    deer_tick(day_events)
+    // rynek: dryf cen (mean-revert + szum, jak marketDayTick)
+    sold_today = {}
+    for p in PLANTS {
+      for prefix in ["crop:", "seed:"] {
+        let id = prefix + p.id
+        let cur = 1
+        if has(drift, id) { cur = drift[id] }
+        drift[id] = round2(clamp(cur + (1 - cur) * 0.12 + rng_gauss(0.045), 0.45, 2.2))
+      }
+    }
+    gen_shop()
+    let fresh_buffs = []
+    for b in buffs { if b.expires >= day { push(fresh_buffs, b) } }
+    buffs = fresh_buffs
+    energy = max_energy
+    if active_buff("warmth") > 0 { energy = energy + 10 }
+    for e in day_events { log_event(e) }
+    return { ok: true, day: day, weather_type: weather.type,
+      weather_name: weather.name, glyph: weather.glyph, season: weather.season,
+      events: day_events,
+      text: "dzien " + day + " — " + weather.glyph + " " + weather.name }
+  }
+
+  fn dispatch(action) {
+    if action == none or action.type == none {
+      return { ok: false, reason: "bad-action" }
+    }
+    if action.type == "sleep" { return do_sleep() }
+    let cost = 5
+    if has(ACTION_COSTS, action.type) { cost = ACTION_COSTS[action.type] }
+    let real = max(0, round(cost * (1 - active_buff("speed"))))
+    if energy < real {
+      return { ok: false, reason: "tired", need: real, energy: energy }
+    }
+    energy = energy - real
+    let res = { ok: false, reason: "unknown-action:" + action.type }
+    let plot = plot_at(action.x, action.y)
+    if action.type == "till" or action.type == "plant" or action.type == "water"
+      or action.type == "harvest" or action.type == "weed"
+      or action.type == "fertilize" or action.type == "treat"
+      or action.type == "scout" or action.type == "mulch"
+      or action.type == "uproot" {
+      if plot == none { res = { ok: false, reason: "out-of-bounds" } }
+      else if action.type == "till" { res = do_till(plot) }
+      else if action.type == "plant" {
+        let pid = action.plant_id
+        if pid == none { pid = action.plantId }
+        res = do_plant(plot, pid, action.buy_seed or action.buySeed)
+      }
+      else if action.type == "water" { res = do_water(plot) }
+      else if action.type == "harvest" { res = do_harvest(plot) }
+      else if action.type == "weed" {
+        let removed = plot.weed
+        plot.weed = 0
+        plot.organic = round2(clamp(plot.organic + removed * 0.05, 0, 1))
+        res = { ok: true, removed: round2(removed), text: "chwasty wyrwane 🌿" }
+      }
+      else if action.type == "fertilize" {
+        let item_id = action.item_id
+        if item_id == none { item_id = action.itemId }
+        if item_id == none { item_id = "compost" }
+        if count_item(item_id) < 1 { res = { ok: false, reason: "not-owned" } }
+        else {
+          remove_item(item_id, 1)
+          let it = item_def(item_id)
+          if it != none and it.effect != none {
+            if it.effect.n != none { plot.n = round2(clamp(plot.n + it.effect.n, 0, 1.5)) }
+            if it.effect.p != none { plot.p = round2(clamp(plot.p + it.effect.p, 0, 1.5)) }
+            if it.effect.k != none { plot.k = round2(clamp(plot.k + it.effect.k, 0, 1.5)) }
+            if it.effect.organic != none { plot.organic = round2(clamp(plot.organic + it.effect.organic, 0, 1)) }
+            if it.effect.ph != none { plot.ph = round2(clamp(plot.ph + it.effect.ph, 3.5, 9)) }
+            if it.effect.moisture != none { plot.moisture = round2(clamp(plot.moisture + it.effect.moisture, 0, 1)) }
+          }
+          res = { ok: true, text: "nawozono 🌾" }
+        }
+      }
+      else if action.type == "treat" {
+        let item_id = action.item_id
+        if item_id == none { item_id = action.itemId }
+        if item_id == none { item_id = "neem-spray" }
+        res = do_treat(plot, item_id)
+      }
+      else if action.type == "scout" {
+        if plot.pest_id == "" { res = { ok: true, found: false, text: "czysto, tylko listki szumia" } }
+        else {
+          plot.scouted = true
+          res = { ok: true, found: true, pest_id: plot.pest_id,
+            severity: plot.severity, text: "szkodnik: " + plot.pest_id }
+        }
+      }
+      else if action.type == "mulch" {
+        plot.mulch = round2(clamp(plot.mulch + 0.5, 0, 1))
+        plot.weed = round2(clamp(plot.weed - 0.2, 0, 1))
+        res = { ok: true, mulch: plot.mulch, text: "mulcz polozony" }
+      }
+      else if action.type == "uproot" {
+        if plot.plant_id == "" { res = { ok: false, reason: "empty" } }
+        else {
+          plot.plant_id = ""
+          plot.pest_id = ""
+          plot.organic = round2(clamp(plot.organic + 0.04, 0, 1))
+          res = { ok: true, text: "wykopano" }
+        }
+      }
+    }
+    else if action.type == "harvest-all" {
+      let n = 0
+      let qty = 0
+      for p in plots {
+        if p.plant_id != "" and p.progress >= 1 {
+          let r = do_harvest(p)
+          if r.ok { n = n + 1  qty = qty + r.qty }
+        }
+      }
+      res = { ok: true, harvested: n, qty: qty, text: "zebrano z " + n + " grzadek" }
+    }
+    else if action.type == "water-all" {
+      let n = 0
+      for p in plots {
+        if p.plant_id != "" and p.moisture < 0.6 { do_water(p)  n = n + 1 }
+      }
+      res = { ok: true, watered: n, text: "podlano " + n + " grzadek 💧" }
+    }
+    else if action.type == "sell-all" { res = do_sell_all() }
+    else if action.type == "sell" {
+      let item_id = action.item_id
+      if item_id == none { item_id = action.itemId }
+      let qty = action.qty
+      if qty == none { qty = 1 }
+      res = sell_one(item_id, qty)
+    }
+    else if action.type == "buy" {
+      let item_id = action.item_id
+      if item_id == none { item_id = action.itemId }
+      let qty = action.qty
+      if qty == none { qty = 1 }
+      let entry = none
+      for s in shop { if s.id == item_id { entry = s } }
+      if entry == none { res = { ok: false, reason: "not-stocked" } }
+      else if entry.qty < qty { res = { ok: false, reason: "out-of-stock" } }
+      else if coins < entry.price * qty { res = { ok: false, reason: "too-expensive" } }
+      else {
+        coins = coins - entry.price * qty
+        spent = spent + entry.price * qty
+        entry.qty = entry.qty - qty
+        add_item(item_id, qty)
+        res = { ok: true, cost: entry.price * qty, coins: coins, text: "kupiono: " + item_id }
+      }
+    }
+    else if action.type == "cook" {
+      let rid = action.recipe_id
+      if rid == none { rid = action.recipeId }
+      if rid == none { rid = "sata-andagi" }
+      res = do_cook(rid)
+    }
+    else if action.type == "eat" {
+      let rid = action.recipe_id
+      if rid == none { rid = action.recipeId }
+      if rid == none { rid = "sata-andagi" }
+      res = do_eat(rid)
+    }
+    else if action.type == "talk" {
+      let nid = action.npc_id
+      if nid == none { nid = action.npcId }
+      if nid == none { nid = "osaka" }
+      res = do_talk(nid)
+    }
+    else if action.type == "gift" {
+      let nid = action.npc_id
+      if nid == none { nid = action.npcId }
+      let item_id = action.item_id
+      if item_id == none { item_id = action.itemId }
+      res = do_gift(nid, item_id)
+    }
+    else if action.type == "feed-deer" { res = do_feed_deer() }
+    if not res.ok { energy = energy + real }
+    else { gain_xp(2) }
+    return res
+  }
+
+  fn cell_glyph(plot) {
+    if plot.plant_id != "" {
+      let def = plant_def(plot.plant_id)
+      if plot.stage == "withered" { return "🥀" }
+      if plot.progress >= 1 { return def.glyph }
+      if plot.pest_id != "" and plot.scouted { return "🐛" }
+      if plot.stage == "seed" { return "·" }
+      if plot.stage == "sprout" { return "🌱" }
+      if plot.stage == "young" { return "🌿" }
+      if plot.stage == "growing" { return "🪴" }
+      return "🌷"
+    }
+    if plot.tilled {
+      if plot.moisture > 0.6 { return "🟫" }
+      return "⬜"
+    }
+    if plot.weed > 0.6 { return "🌾" }
+    return "🟩"
+  }
+  fn ascii() {
+    let lines = []
+    push(lines, "☁️ ogrod sata andagi — dzien " + day + " (" + weather.season + ")")
+    push(lines, weather.glyph + " " + weather.name + ", " + round(weather.temp) + "C")
+    push(lines, "monety " + coins + "  energia " + round(energy) + "/" + max_energy
+      + "  poz. " + level + "  jelonek " + deer_trust)
+    let border = "+" + repeat("-", width * 2 + 1) + "+"
+    push(lines, border)
+    for let y = 0; y < height; y++ {
+      let row = "| "
+      for let x = 0; x < width; x++ {
+        row = row + cell_glyph(plot_at(x, y)) + " "
+      }
+      push(lines, row + "|")
+    }
+    push(lines, border)
+    return join(lines, "\n")
+  }
+  fn summary() {
+    let planted = 0
+    let ready = 0
+    for p in plots {
+      if p.plant_id != "" { planted = planted + 1 }
+      if p.plant_id != "" and p.progress >= 1 { ready = ready + 1 }
+    }
+    return { day: day, season: weather.season, season_pl: SEASON_PL[weather.season],
+      weather_type: weather.type, weather_name: weather.name,
+      weather_glyph: weather.glyph, temp: round(weather.temp),
+      rain: weather.rain, sun: weather.sun, coins: coins, energy: round(energy),
+      max_energy: max_energy, level: level, xp: xp, planted: planted,
+      ready: ready, plots: len(plots), width: width, height: height,
+      deer_trust: deer_trust, deer_name: deer_name, stamps: len(stamps),
+      stamp_kinds: stamps, stats: stats }
+  }
+  fn plots_snapshot() {
+    let out = []
+    for p in plots {
+      let glyph = cell_glyph(p)
+      let name = ""
+      if p.plant_id != "" { name = plant_def(p.plant_id).name }
+      push(out, { x: p.x, y: p.y, tilled: p.tilled, moisture: p.moisture,
+        weed: p.weed, plant_id: p.plant_id, plant_name: name, glyph: glyph,
+        progress: p.progress, health: p.health, stage: p.stage,
+        pest_id: p.pest_id, severity: p.severity, scouted: p.scouted })
+    }
+    return out
+  }
+  fn inventory_list() {
+    let out = []
+    for id in keys(inv) {
+      if inv[id] > 0 {
+        push(out, { id: id, qty: inv[id], price: price_for(id) })
+      }
+    }
+    return out
+  }
+  fn command(text) {
+    let parts = split(trim(lower(text)), " ")
+    let clean = []
+    for part in parts { if part != "" { push(clean, part) } }
+    if len(clean) == 0 { return { ok: false, reason: "empty", text: "nie rozumiem... wpisz: pomoc" } }
+    let verb = clean[0]
+    if verb == "pomoc" or verb == "help" {
+      return { ok: true, text: "komendy: zaoraj x y, posadz x y roslina, podlej x y, zbierz x y, sprzedaj, gotuj, rozmawiaj, jelonek, spij, stan" }
+    }
+    if verb == "stan" or verb == "status" { return { ok: true, text: ascii() } }
+    if verb == "spij" or verb == "sleep" { return dispatch({ type: "sleep" }) }
+    if verb == "sprzedaj" or verb == "sell" { return dispatch({ type: "sell-all" }) }
+    if verb == "gotuj" or verb == "cook" {
+      let rid = "sata-andagi"
+      if len(clean) > 1 { rid = clean[1] }
+      return dispatch({ type: "cook", recipe_id: rid })
+    }
+    if verb == "rozmawiaj" or verb == "talk" {
+      let nid = "osaka"
+      if len(clean) > 1 { nid = clean[1] }
+      return dispatch({ type: "talk", npc_id: nid })
+    }
+    if verb == "jelonek" or verb == "deer" { return dispatch({ type: "feed-deer" }) }
+    let types = { zaoraj: "till", till: "till", podlej: "water", water: "water",
+      zbierz: "harvest", harvest: "harvest", plew: "weed", weed: "weed" }
+    if has(types, verb) {
+      if len(clean) < 3 { return { ok: false, reason: "need x y", text: "potrzeba x y" } }
+      return dispatch({ type: types[verb], x: int(clean[1]), y: int(clean[2]) })
+    }
+    if verb == "posadz" or verb == "plant" {
+      if len(clean) < 4 { return { ok: false, reason: "need x y plant", text: "potrzeba x y roslina" } }
+      return dispatch({ type: "plant", x: int(clean[1]), y: int(clean[2]),
+        plant_id: clean[3], buy_seed: contains(text, "kup") })
+    }
+    return { ok: false, reason: "unknown-command:" + verb,
+      text: "nie rozumiem... wpisz: pomoc" }
+  }
+  fn draw(cell, ox, oy) {
+    if cell == none or cell < 8 { cell = 64 }
+    if ox == none { ox = 16 }
+    if oy == none { oy = 64 }
+    gfx.clear(11)
+    gfx.text(ox, 24, "ogrod sata andagi  dzien " + day + "  " + weather.name, 15)
+    gfx.text(ox, 44, "monety " + coins + "  energia " + round(energy) + "/" + max_energy, 14)
+    for p in plots {
+      let color = 2
+      if p.tilled { color = 6 }
+      if p.tilled and p.moisture > 0.6 { color = 1 }
+      if p.plant_id != "" and p.progress >= 1 { color = 10 }
+      gfx.rect(ox + p.x * cell + 2, oy + p.y * cell + 2, cell - 4, cell - 4, color)
+      gfx.text(ox + p.x * cell + floor(cell / 3), oy + p.y * cell + floor(cell / 2),
+        cell_glyph(p), 15)
+      if p.plant_id != "" {
+        gfx.rect(ox + p.x * cell + 4, oy + p.y * cell + cell - 10,
+          floor((cell - 8) * p.progress), 4, 14)
+      }
+    }
+    return none
+  }
+
+  make_plots()
+  weather = advance_weather("sunny")
+  gen_shop()
+  log_event("nowy ogrod ☁️ wiosna")
+
+  return {
+    dispatch: fn(action) { return dispatch(action) },
+    till: fn(x, y) { return dispatch({ type: "till", x: x, y: y }) },
+    plant: fn(x, y, plant_id, buy_seed = false) {
+      return dispatch({ type: "plant", x: x, y: y, plant_id: plant_id, buy_seed: buy_seed })
+    },
+    water: fn(x, y) { return dispatch({ type: "water", x: x, y: y }) },
+    harvest: fn(x, y) { return dispatch({ type: "harvest", x: x, y: y }) },
+    harvest_all: fn() { return dispatch({ type: "harvest-all" }) },
+    water_all: fn() { return dispatch({ type: "water-all" }) },
+    sell_all: fn() { return dispatch({ type: "sell-all" }) },
+    cook: fn(recipe_id = "sata-andagi") {
+      return dispatch({ type: "cook", recipe_id: recipe_id })
+    },
+    eat: fn(recipe_id = "sata-andagi") {
+      return dispatch({ type: "eat", recipe_id: recipe_id })
+    },
+    talk: fn(npc_id = "osaka") { return dispatch({ type: "talk", npc_id: npc_id }) },
+    feed_deer: fn() { return dispatch({ type: "feed-deer" }) },
+    sleep: fn() { return dispatch({ type: "sleep" }) },
+    command: fn(text) { return command(text) },
+    summary: fn() { return summary() },
+    plots: fn() { return plots_snapshot() },
+    inventory: fn() { return inventory_list() },
+    count_item: fn(id) { return count_item(id) },
+    price_for: fn(id) { return price_for(id) },
+    shop: fn() { return shop },
+    friends: fn() {
+      let out = []
+      for n in NPCS {
+        push(out, { id: n.id, name: n.name, glyph: n.glyph, role: n.role,
+          points: friends[n.id] })
+      }
+      return out
+    },
+    recipes: fn() { return RECIPES },
+    plants_catalog: fn() { return PLANTS },
+    events: fn() { return events },
+    ascii: fn() { return ascii() },
+    draw: fn(cell = 64, ox = 16, oy = 64) { return draw(cell, ox, oy) },
+    state_string: fn() {
+      let s = summary()
+      return "day=" + s.day + " coins=" + s.coins + " energy=" + s.energy
+        + " planted=" + s.planted + " ready=" + s.ready
+        + " weather=" + s.weather_type + " season=" + s.season
+    }
+  }
+}

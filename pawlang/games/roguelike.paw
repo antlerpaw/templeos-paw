@@ -1,0 +1,1254 @@
+// roguelike.paw -- TempleOS-paw roguelike, rdzen przepisany do PawLang.
+//
+// Zrodlo: templeos-run8/src/roguelike (game/grid/dungeon/entity/combat/
+// ai/fov/rng/leveling). Zero nowych funkcji gry. To jest RDZEN, nie
+// caly modul: BSP dungeon + drzwi + dekoracje, FOV z pamiecia explored,
+// ruch 8 kierunkow (bump = atak), otwieranie drzwi, hazardy lava/trap,
+// walka melee/ranged wg formul combat.mjs (bez equipment/effects),
+// AI chase/ranged/wander/flee, spawn potworow wg MONSTER_DEFS i tabeli
+// glebokosci, loot na ziemi (gold/potion/ration) + pickup, XP i levele
+// cloudDreamer, schodzenie glebiej, log, render ASCII i draw() na gfx.
+// Poza rdzeniem (swiadomie, patrz README): inventory/equipment, spells,
+// status effects, save/load, cellular/rooms dungeon, A*/Dijkstra
+// (AI idzie zachlannie po chebyshev), perks, sklepy.
+//
+// Liczby 1:1 z oryginalu tam, gdzie rdzen je niesie:
+//   plansza 60x40, seed domyslny "sata-andagi", gracz Osaka,
+//   cloudDreamer: str10 dex12 int14 vit11 wis14 cha13, hp 10, mp 15,
+//   staff dmg 1-6 acc+2 crit+2, cloak armor 1, sight 9,
+//   potwory: min(28, 6 + depth*3 + rng 0..4), spawn chebyshev >= 6,
+//   hit = clamp(72 + mod(str)*4 + level*2 + acc - dodge, 5, 97),
+//   dodge = clamp(5 + mod(dex)*3 - max(0, armor-4), 0, 45),
+//   crit = clamp(5 + mod(dex) + critBonus, 0, 60), crit x1.8,
+//   armor tnie floor(armor * 0.65), min 1 obrazen,
+//   lava 4-10, trap 72% na 2-8, regen mp co 4 tury, hp co 18 tur,
+//   koszty akcji: move 100, diagonal 141, attack 100, pickup 50,
+//   openDoor 60, wait/descend 100, useItem 80 (scheduler energii),
+//   xpForLevel: suma round(80*(l-1)^1.55 + 40*(l-1)).
+// RNG: ten sam mulberry32 + hashSeed co rng.mjs (imul emulowane na
+// liczbach PawLang), wiec sekwencja dla seeda jest identyczna.
+//
+// Host: tylko gfx w draw(); logika czysta, dziala tez w node --test
+// z fake hostem (to nie headless gra -- gra rysuje sie w przegladarce
+// przez play/paw-roguelike.html; testy tylko sprawdzaja rdzen).
+//
+// Uzycie:
+//   let g = create_roguelike("sata-andagi")
+//   g.key("ArrowRight")   // albo "l", "h","j","k","y","u","b","n"
+//   g.key(".")            // wait      g.key("g")  // pickup
+//   g.key(">")            // descend   g.key("q")  // healing potion
+//   g.key("e")            // sata andagi ration
+//   g.draw()              // caly ekran 640x480 przez gfx
+//   g.render()            // ASCII jak Game.render() w oryginale
+//   g.state()             // snapshot do HUD/testow
+
+export const WIDTH = 60
+export const HEIGHT = 40
+export const TILE_WALL = 0
+export const TILE_FLOOR = 1
+export const TILE_DOOR_CLOSED = 2
+export const TILE_DOOR_OPEN = 3
+export const TILE_STAIRS_DOWN = 4
+export const TILE_STAIRS_UP = 5
+export const TILE_WATER = 6
+export const TILE_LAVA = 7
+export const TILE_RUBBLE = 8
+export const TILE_TRAP = 9
+export const TILE_GRASS = 10
+export const TILE_ICE = 11
+export const TILE_BRIDGE = 12
+export const TILE_SECRET_DOOR = 13
+
+// TILE_INFO z grid.mjs: glyph, walkable, opaque
+const GLYPHS = ["#", ".", "+", "'", ">", "<", "~", "^", ":", "^", "\"", "=", "=", "#"]
+const WALKABLE = [false, true, false, true, true, true, true, true, true, true, true, true, true, false]
+const OPAQUE = [true, false, true, false, false, false, false, false, false, false, false, false, false, true]
+const DIRS8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]
+
+// MONSTER_DEFS z entity.mjs:
+// [id, name, glyph, hp, speed, str, dex, vit, armor, dmgMin, dmgMax,
+//  xp, sight, ai, range, morale]
+const MONSTER_DEFS = [
+  ["rat", "cave rat", "r", 6, 110, 6, 14, 8, 0, 1, 3, 12, 6, "wander", 1, 35],
+  ["bat", "gloom bat", "b", 5, 140, 5, 16, 7, 0, 1, 2, 14, 8, "wander", 1, 25],
+  ["goblin", "goblin sneak", "g", 12, 105, 9, 13, 9, 1, 1, 6, 30, 8, "chase", 1, 45],
+  ["goblinArcher", "goblin archer", "g", 10, 100, 8, 15, 8, 1, 1, 6, 38, 10, "ranged", 7, 40],
+  ["orc", "orc brute", "o", 24, 90, 15, 9, 14, 2, 2, 7, 65, 7, "chase", 1, 70],
+  ["skeleton", "skeleton", "s", 16, 95, 12, 11, 10, 2, 1, 8, 55, 8, "chase", 1, 100],
+  ["zombie", "zombie", "z", 30, 65, 14, 6, 15, 1, 2, 6, 60, 6, "chase", 1, 100],
+  ["spider", "venom spider", "x", 14, 125, 10, 16, 9, 1, 1, 5, 50, 7, "chase", 1, 55],
+  ["slime", "green slime", "j", 20, 70, 11, 7, 13, 0, 1, 6, 45, 5, "wander", 1, 80],
+  ["cultist", "paw cultist", "c", 18, 100, 10, 12, 10, 1, 1, 6, 80, 9, "ranged", 6, 65],
+  ["knight", "fallen knight", "k", 42, 95, 16, 11, 15, 5, 3, 10, 160, 8, "chase", 1, 90],
+  ["troll", "cave troll", "T", 65, 85, 19, 8, 18, 3, 4, 12, 280, 7, "chase", 1, 75],
+  ["wraith", "wraith", "W", 34, 120, 13, 17, 11, 2, 2, 9, 240, 10, "chase", 1, 100],
+  ["dragonWhelp", "dragon whelp", "d", 55, 110, 17, 13, 16, 4, 3, 11, 420, 11, "ranged", 5, 85],
+  ["mimic", "mimic", "m", 28, 80, 14, 10, 13, 3, 2, 9, 130, 6, "guard", 1, 90],
+  ["shaman", "goblin shaman", "g", 16, 100, 8, 12, 10, 1, 1, 5, 95, 9, "ranged", 6, 55]
+]
+
+// monsterKeysForDepth z entity.mjs: [minDepth, [defId...]]
+const DEPTH_TABLE = [
+  [1, ["rat", "bat", "goblin"]],
+  [2, ["goblin", "goblinArcher", "spider", "slime"]],
+  [3, ["orc", "skeleton", "spider", "shaman"]],
+  [4, ["zombie", "cultist", "mimic", "orc"]],
+  [5, ["knight", "wraith", "troll", "cultist"]],
+  [7, ["dragonWhelp", "troll", "wraith", "knight"]]
+]
+
+fn monster_def(def_id) {
+  for let i = 0; i < len(MONSTER_DEFS); i++ {
+    if MONSTER_DEFS[i][0] == def_id { return MONSTER_DEFS[i] }
+  }
+  return none
+}
+
+export fn monster_keys_for_depth(depth) {
+  let chosen = DEPTH_TABLE[0][1]
+  for let i = 0; i < len(DEPTH_TABLE); i++ {
+    if depth >= DEPTH_TABLE[i][0] { chosen = DEPTH_TABLE[i][1] }
+  }
+  let out = []
+  for let i = 0; i < len(chosen); i++ { push(out, chosen[i]) }
+  return out
+}
+
+export fn xp_for_level(level) {
+  if level <= 1 { return 0 }
+  let total = 0
+  for let cur = 2; cur <= level; cur++ {
+    total = total + round(80 * pow(cur - 1, 1.55) + 40 * (cur - 1))
+  }
+  return total
+}
+
+fn stat_mod(v) { return floor((v - 10) / 2) }
+fn clamp_num(v, lo, hi) {
+  if v < lo { return lo }
+  if v > hi { return hi }
+  return v
+}
+fn cheb(ax, ay, bx, by) {
+  let dx = abs(ax - bx)
+  let dy = abs(ay - by)
+  if dx > dy { return dx }
+  return dy
+}
+
+// --- u32 arytmetyka (PawLang/JS: ^ | << pracuja na i32) ---
+fn u32(v) {
+  let r = v % 4294967296
+  if r < 0 { r = r + 4294967296 }
+  return r
+}
+fn xor32(a, b) { return u32(a ^ b) }
+fn or32(a, b) { return u32(a | b) }
+fn shr32(a, n) { return floor(a / pow(2, n)) }
+fn imul32(a, b) {
+  let al = a % 65536
+  let ah = floor(a / 65536)
+  let bl = b % 65536
+  let bh = floor(b / 65536)
+  let mid = (ah * bl + al * bh) % 65536
+  return u32(al * bl + mid * 65536)
+}
+
+// hashSeed z rng.mjs, 1:1
+export fn hash_seed(seed) {
+  if type(seed) == "number" {
+    let v = u32(floor(seed))
+    if v == 0 { return 0x9E3779B9 }
+    return v
+  }
+  let text = seed
+  if text == none { text = "templeos-paw" }
+  text = str(text)
+  let h1 = 0x811C9DC5
+  let h2 = 0x01000193
+  for let i = 0; i < len(text); i++ {
+    let code = ord(slice(text, i, i + 1))
+    h1 = imul32(xor32(h1, code), 0x01000193)
+    h2 = imul32(xor32(h2, code + i * 31), 0x85EBCA6B)
+    h2 = xor32(h2, shr32(h2, 13))
+  }
+  let mixed = xor32(h1, imul32(h2, 0xC2B2AE35))
+  if mixed == 0 { return 0x9E3779B9 }
+  return mixed
+}
+
+// Rng z rng.mjs (mulberry32): nextUint32/next/int/chance/pick/fork
+export fn create_rng(seed = 1) {
+  let state = hash_seed(seed)
+  let calls = 0
+  fn next_uint32() {
+    calls = calls + 1
+    state = u32(state + 0x6D2B79F5)
+    let t = state
+    t = imul32(xor32(t, shr32(t, 15)), or32(t, 1))
+    t = xor32(t, u32(t + imul32(xor32(t, shr32(t, 7)), or32(t, 61))))
+    return xor32(t, shr32(t, 14))
+  }
+  fn next_float() { return next_uint32() / 4294967296 }
+  fn rng_int(lo, hi) {
+    let span = hi - lo + 1
+    if span == 1 { return lo }
+    let limit = floor(4294967296 / span) * span
+    let v = next_uint32()
+    while v >= limit { v = next_uint32() }
+    return lo + (v % span)
+  }
+  return {
+    next_uint32: fn() { return next_uint32() },
+    next: fn() { return next_float() },
+    int: fn(lo, hi) { return rng_int(lo, hi) },
+    float: fn(lo = 0, hi = 1) { return lo + next_float() * (hi - lo) },
+    chance: fn(pct) { return next_float() * 100 < pct },
+    bool: fn(p = 0.5) { return next_float() < p },
+    pick: fn(arr) {
+      if len(arr) == 0 { return none }
+      return arr[rng_int(0, len(arr) - 1)]
+    },
+    calls: fn() { return calls },
+    // fork(label) z rng.mjs: splitmix32(nextUint32 ^ hashSeed(label))
+    fork: fn(label = "") {
+      let z = u32(xor32(next_uint32(), hash_seed(label)) + 0x9E3779B9)
+      z = imul32(xor32(z, shr32(z, 16)), 0x85EBCA6B)
+      z = imul32(xor32(z, shr32(z, 13)), 0xC2B2AE35)
+      return create_rng(xor32(z, shr32(z, 16)))
+    }
+  }
+}
+
+export fn create_roguelike(seed = "sata-andagi", width = 60, height = 40) {
+  let rng = create_rng(seed)
+  let w = width
+  let h = height
+  let depth = 1
+  let turn = 0
+  let kills = 0
+  let gold_collected = 0
+  let game_over = false
+  let tiles = []
+  let visible = []
+  let explored = []
+  let rooms = []
+  let monsters = []
+  let ground = []        // {x, y, def_id, name, qty}
+  let log_lines = []
+  let start_x = 1
+  let start_y = 1
+  let exit_x = 1
+  let exit_y = 1
+  let next_id = 1
+
+  // gracz: createPlayer + applyClass(cloudDreamer) + staff/cloak
+  let player = {
+    id: "player", kind: "player", name: "Osaka", glyph: "@",
+    x: 1, y: 1, level: 1, xp: 0, hp: 10, max_hp: 10, mp: 15, max_mp: 15,
+    str: 10, dex: 12, int_stat: 14, vit: 11, wis: 14, cha: 13,
+    armor: 1, dmg_min: 1, dmg_max: 6, accuracy: 2, crit_bonus: 2,
+    speed: 100, energy: 0, sight: 9, gold: 0,
+    potions: 1, rations: 3, alive: true
+  }
+
+  fn add_log(msg) {
+    push(log_lines, msg)
+    while len(log_lines) > 400 {
+      let rest = []
+      for let i = 1; i < len(log_lines); i++ { push(rest, log_lines[i]) }
+      log_lines = rest
+    }
+    return msg
+  }
+  fn idx(x, y) { return y * w + x }
+  fn in_bounds(x, y) { return x >= 0 and y >= 0 and x < w and y < h }
+  fn tile_at(x, y) {
+    if not in_bounds(x, y) { return TILE_WALL }
+    return tiles[idx(x, y)]
+  }
+  fn set_tile(x, y, t) {
+    if in_bounds(x, y) { tiles[idx(x, y)] = t }
+  }
+  fn is_walkable(x, y) {
+    if not in_bounds(x, y) { return false }
+    return WALKABLE[tile_at(x, y)]
+  }
+  fn is_opaque(x, y) {
+    if not in_bounds(x, y) { return true }
+    return OPAQUE[tile_at(x, y)]
+  }
+  fn monster_at(x, y) {
+    for let i = 0; i < len(monsters); i++ {
+      let m = monsters[i]
+      if m.alive and m.x == x and m.y == y { return m }
+    }
+    return none
+  }
+  fn occupied(x, y, except_id) {
+    if player.alive and player.x == x and player.y == y and except_id != "player" {
+      return true
+    }
+    let m = monster_at(x, y)
+    if m != none and m.id != except_id { return true }
+    return false
+  }
+  fn random_walkable(min_player_dist) {
+    let pts = []
+    for let y = 0; y < h; y++ {
+      for let x = 0; x < w; x++ {
+        if is_walkable(x, y) and cheb(x, y, player.x, player.y) >= min_player_dist {
+          push(pts, [x, y])
+        }
+      }
+    }
+    if len(pts) == 0 { return none }
+    return pts[rng.int(0, len(pts) - 1)]
+  }
+
+  // --- dungeon BSP (dungeon.mjs: buildBspTree/carveRoomInLeaf/
+  // connectBspChildren/placeDoors/decorateDungeon, liczby te same) ---
+  fn carve_rect(rx, ry, rw, rh) {
+    for let y = ry; y < ry + rh; y++ {
+      for let x = rx; x < rx + rw; x++ { set_tile(x, y, TILE_FLOOR) }
+    }
+  }
+  fn carve_h(x1, x2, y) {
+    let a = min(x1, x2)
+    let b = max(x1, x2)
+    for let x = a; x <= b; x++ { set_tile(x, y, TILE_FLOOR) }
+  }
+  fn carve_v(y1, y2, x) {
+    let a = min(y1, y2)
+    let b = max(y1, y2)
+    for let y = a; y <= b; y++ { set_tile(x, y, TILE_FLOOR) }
+  }
+  fn carve_l(ax, ay, bx, by, horizontal_first) {
+    if horizontal_first {
+      carve_h(ax, bx, ay)
+      carve_v(ay, by, bx)
+    } else {
+      carve_v(ay, by, ax)
+      carve_h(ax, bx, by)
+    }
+  }
+
+  fn generate_level(new_depth, first) {
+    depth = new_depth
+    let drng = rng.fork("level-" + depth)
+    tiles = []
+    visible = []
+    explored = []
+    for let i = 0; i < w * h; i++ {
+      push(tiles, TILE_WALL)
+      push(visible, false)
+      push(explored, false)
+    }
+    // BSP: root (1,1,w-2,h-2), maxDepth 5, minLeaf 7, splitChance .92
+    let root = { x: 1, y: 1, w: w - 2, h: h - 2, depth: 0,
+                 left: none, right: none, cx: 0, cy: 0 }
+    let queue = [root]
+    while len(queue) > 0 {
+      let node = queue[0]
+      let rest = []
+      for let i = 1; i < len(queue); i++ { push(rest, queue[i]) }
+      queue = rest
+      if node.depth < 5 {
+        let area = node.w * node.h
+        let skip = false
+        if area < 7 * 7 * 2 and not drng.bool(0.92) { skip = true }
+        if not skip {
+          let can_h = node.h >= 15
+          let can_v = node.w >= 15
+          if can_h or can_v {
+            let horizontal = can_h
+            if can_h and can_v {
+              let ratio = node.w / node.h
+              if ratio > 1.25 { horizontal = false }
+              else if ratio < 0.8 { horizontal = true }
+              else { horizontal = drng.bool() }
+            }
+            if horizontal {
+              let cut = drng.int(7, node.h - 8)
+              node.left = { x: node.x, y: node.y, w: node.w, h: cut,
+                            depth: node.depth + 1, left: none, right: none, cx: 0, cy: 0 }
+              node.right = { x: node.x, y: node.y + cut, w: node.w, h: node.h - cut,
+                             depth: node.depth + 1, left: none, right: none, cx: 0, cy: 0 }
+            } else {
+              let cut = drng.int(7, node.w - 8)
+              node.left = { x: node.x, y: node.y, w: cut, h: node.h,
+                            depth: node.depth + 1, left: none, right: none, cx: 0, cy: 0 }
+              node.right = { x: node.x + cut, y: node.y, w: node.w - cut, h: node.h,
+                             depth: node.depth + 1, left: none, right: none, cx: 0, cy: 0 }
+            }
+            push(queue, node.left)
+            push(queue, node.right)
+          }
+        }
+      }
+    }
+    // pokoje w lisciach: minRoom 3, ksztalty rect70/ellipse12/cross10/lshape8
+    rooms = []
+    fn carve_leaf(node) {
+      if node.left != none {
+        carve_leaf(node.left)
+        carve_leaf(node.right)
+        return none
+      }
+      let max_w = max(3, node.w - 2)
+      let max_h = max(3, node.h - 2)
+      let rw = drng.int(3, max_w)
+      let rh = drng.int(3, max_h)
+      let rx = node.x + drng.int(1, max(1, node.w - rw - 1))
+      let ry = node.y + drng.int(1, max(1, node.h - rh - 1))
+      let cx = floor(rx + rw / 2)
+      let cy = floor(ry + rh / 2)
+      let roll = drng.next() * 100
+      if roll < 70 {
+        carve_rect(rx, ry, rw, rh)
+      } else if roll < 82 {
+        for let yy = ry; yy < ry + rh; yy++ {
+          for let xx = rx; xx < rx + rw; xx++ {
+            let nx = (xx - cx) / (rw / 2)
+            let ny = (yy - cy) / (rh / 2)
+            if nx * nx + ny * ny <= 1.05 { set_tile(xx, yy, TILE_FLOOR) }
+          }
+        }
+        set_tile(cx, cy, TILE_FLOOR)
+      } else if roll < 92 {
+        carve_rect(cx, ry, 1, rh)
+        carve_rect(rx, cy, rw, 1)
+        carve_rect(max(rx, cx - 1), max(ry, cy - 1), 3, 3)
+      } else {
+        carve_rect(rx, ry, rw, ceil(rh / 2))
+        carve_rect(rx, ry, ceil(rw / 2), rh)
+      }
+      node.cx = cx
+      node.cy = cy
+      push(rooms, { x: rx, y: ry, w: rw, h: rh, cx: cx, cy: cy,
+                    kind: "room", visited: false })
+      return none
+    }
+    carve_leaf(root)
+    // laczenie dzieci korytarzami L (+18% drugi korytarz przez srodek)
+    fn connect(node) {
+      if node.left == none { return [node.cx, node.cy] }
+      let lp = connect(node.left)
+      let rp = connect(node.right)
+      carve_l(lp[0], lp[1], rp[0], rp[1], drng.bool())
+      if drng.chance(18) {
+        let mx = floor((lp[0] + rp[0]) / 2)
+        let my = floor((lp[1] + rp[1]) / 2)
+        carve_l(lp[0], lp[1], mx, my, drng.bool())
+        carve_l(mx, my, rp[0], rp[1], drng.bool())
+      }
+      if drng.bool() { return lp }
+      return rp
+    }
+    connect(root)
+    if len(rooms) > 2 and drng.chance(70) {
+      let extra = drng.int(1, max(1, floor(len(rooms) / 4)))
+      for let i = 0; i < extra; i++ {
+        let a = rooms[drng.int(0, len(rooms) - 1)]
+        let b = rooms[drng.int(0, len(rooms) - 1)]
+        if a.cx != b.cx or a.cy != b.cy {
+          carve_l(a.cx, a.cy, b.cx, b.cy, drng.bool())
+        }
+      }
+    }
+    // start = pierwszy pokoj, exit = najdalszy (manhattan srodkow)
+    start_x = rooms[0].cx
+    start_y = rooms[0].cy
+    exit_x = rooms[len(rooms) - 1].cx
+    exit_y = rooms[len(rooms) - 1].cy
+    let best = -1
+    for let i = 0; i < len(rooms); i++ {
+      let d = abs(rooms[0].cx - rooms[i].cx) + abs(rooms[0].cy - rooms[i].cy)
+      if d > best {
+        best = d
+        exit_x = rooms[i].cx
+        exit_y = rooms[i].cy
+      }
+    }
+    // drzwi: waskie przejscia, 55%, z tego 6% secret (placeDoors)
+    for let y = 1; y < h - 1; y++ {
+      for let x = 1; x < w - 1; x++ {
+        if tile_at(x, y) == TILE_FLOOR {
+          let in_room = false
+          for let i = 0; i < len(rooms); i++ {
+            let r = rooms[i]
+            if x > r.x and x < r.x + r.w - 1 and y > r.y and y < r.y + r.h - 1 {
+              in_room = true
+            }
+          }
+          if not in_room {
+            let north = tile_at(x, y - 1) == TILE_WALL
+            let south = tile_at(x, y + 1) == TILE_WALL
+            let west = tile_at(x - 1, y) == TILE_WALL
+            let east = tile_at(x + 1, y) == TILE_WALL
+            let passage = (north and south and not west and not east)
+              or (west and east and not north and not south)
+            if passage and drng.chance(55) {
+              if drng.chance(6) { set_tile(x, y, TILE_SECRET_DOOR) }
+              else { set_tile(x, y, TILE_DOOR_CLOSED) }
+            }
+          }
+        }
+      }
+    }
+    // dekoracje (decorateDungeon): stawy woda/lava, rubble/grass, pulapki
+    for let i = 0; i < len(rooms); i++ {
+      let r = rooms[i]
+      let roll = drng.next()
+      if roll < 0.12 and r.w >= 5 and r.h >= 5 {
+        let px = r.x + drng.int(1, max(1, r.w - 4))
+        let py = r.y + drng.int(1, max(1, r.h - 4))
+        let pw = drng.int(2, 3)
+        let ph = drng.int(2, 3)
+        for let yy = py; yy < py + ph; yy++ {
+          for let xx = px; xx < px + pw; xx++ {
+            if tile_at(xx, yy) == TILE_FLOOR {
+              if drng.chance(12 + depth) { set_tile(xx, yy, TILE_LAVA) }
+              else { set_tile(xx, yy, TILE_WATER) }
+            }
+          }
+        }
+      } else if roll < 0.3 {
+        let count = drng.int(1, max(1, floor(r.w * r.h / 12)))
+        for let k = 0; k < count; k++ {
+          let xx = drng.int(r.x, r.x + r.w - 1)
+          let yy = drng.int(r.y, r.y + r.h - 1)
+          if tile_at(xx, yy) == TILE_FLOOR and not (xx == r.cx and yy == r.cy) {
+            if drng.chance(50) { set_tile(xx, yy, TILE_RUBBLE) }
+            else { set_tile(xx, yy, TILE_GRASS) }
+          }
+        }
+      }
+    }
+    let walkable_count = 0
+    for let i = 0; i < len(tiles); i++ {
+      if WALKABLE[tiles[i]] { walkable_count = walkable_count + 1 }
+    }
+    let trap_count = floor(walkable_count / 220) + drng.int(0, 2 + depth)
+    let placed = 0
+    let guard = 0
+    while placed < trap_count and guard < 500 {
+      guard = guard + 1
+      let p = random_walkable(0)
+      if p != none and tile_at(p[0], p[1]) == TILE_FLOOR {
+        set_tile(p[0], p[1], TILE_TRAP)
+        placed = placed + 1
+      }
+    }
+    // rodzaje pokoi (assignRoomKinds, wagi te same)
+    for let i = 0; i < len(rooms); i++ {
+      if i == 0 { rooms[i].kind = "entrance" }
+      else {
+        let roll = drng.next() * 100
+        if roll < 55 { rooms[i].kind = "normal" }
+        else if roll < 63 { rooms[i].kind = "treasure" }
+        else if roll < 69 { rooms[i].kind = "shrine" }
+        else if roll < 75 { rooms[i].kind = "library" }
+        else if roll < 82 { rooms[i].kind = "armory" }
+        else if roll < 90 { rooms[i].kind = "nest" }
+        else if roll < 95 { rooms[i].kind = "crypt" }
+        else { rooms[i].kind = "shop" }
+      }
+    }
+    set_tile(start_x, start_y, TILE_STAIRS_UP)
+    set_tile(exit_x, exit_y, TILE_STAIRS_DOWN)
+    player.x = start_x
+    player.y = start_y
+    monsters = []
+    ground = []
+    spawn_monsters()
+    spawn_loot()
+    update_visibility()
+    if not first {
+      add_log("descended to depth " + depth + " (bsp)")
+    }
+    return none
+  }
+
+  fn spawn_monsters() {
+    let count = min(28, 6 + depth * 3 + rng.int(0, 4))
+    let keys = monster_keys_for_depth(depth)
+    let spawned = 0
+    let guard = 0
+    while spawned < count and guard < 900 {
+      guard = guard + 1
+      let room = rooms[0]
+      if len(rooms) > 1 { room = rooms[rng.int(1, len(rooms) - 1)] }
+      let x = 0
+      let y = 0
+      if len(rooms) > 1 and rng.chance(70) {
+        x = rng.int(room.x, room.x + room.w - 1)
+        y = rng.int(room.y, room.y + room.h - 1)
+      } else {
+        let p = random_walkable(6)
+        if p == none { break }
+        x = p[0]
+        y = p[1]
+      }
+      if is_walkable(x, y) and not occupied(x, y, "") and cheb(x, y, player.x, player.y) >= 6 {
+        let def = monster_def(keys[rng.int(0, len(keys) - 1)])
+        let scale = 1 + max(0, depth - 1) * 0.12
+        let hp = max(1, round(def[3] * scale * rng.float(0.85, 1.2)))
+        push(monsters, {
+          id: "e" + next_id, kind: "monster", def_id: def[0], name: def[1],
+          glyph: def[2], x: x, y: y, home_x: x, home_y: y,
+          level: max(1, depth + rng.int(-1, 1)),
+          hp: hp, max_hp: hp, xp_value: round(def[11] * scale),
+          str: def[5], dex: def[6], vit: def[7], armor: def[8],
+          dmg_min: def[9], dmg_max: def[10], accuracy: 0, crit_bonus: 0,
+          speed: def[4] + rng.int(-5, 5), energy: 0, sight: def[12],
+          ai: def[13], range: def[14], morale: def[15],
+          alive: true, alerted: false, last_seen_x: -1, last_seen_y: -1,
+          last_seen_turn: -99
+        })
+        next_id = next_id + 1
+        spawned = spawned + 1
+      }
+    }
+    // boss co 5 glebokosci przy schodach (game.mjs spawnMonsters)
+    if depth % 5 == 0 {
+      let boss_id = "troll"
+      if depth >= 10 { boss_id = "dragonWhelp" }
+      let def = monster_def(boss_id)
+      let bx = exit_x
+      let by = max(1, exit_y - 1)
+      if is_walkable(bx, by) and not occupied(bx, by, "") {
+        let scale = 1 + max(0, depth + 1) * 0.12
+        let hp = round(max(1, round(def[3] * scale * rng.float(0.85, 1.2))) * 1.8)
+        push(monsters, {
+          id: "e" + next_id, kind: "monster", def_id: def[0],
+          name: "guardian of depth " + depth, glyph: def[2],
+          x: bx, y: by, home_x: bx, home_y: by, level: depth + 2,
+          hp: hp, max_hp: hp, xp_value: round(def[11] * scale),
+          str: def[5], dex: def[6], vit: def[7], armor: def[8],
+          dmg_min: def[9], dmg_max: def[10], accuracy: 0, crit_bonus: 0,
+          speed: def[4] + rng.int(-5, 5), energy: 0, sight: def[12],
+          ai: def[13], range: def[14], morale: def[15],
+          alive: true, alerted: false, last_seen_x: -1, last_seen_y: -1,
+          last_seen_turn: -99
+        })
+        next_id = next_id + 1
+      }
+    }
+    return spawned
+  }
+
+  fn spawn_loot() {
+    // rdzen loot: gold/potion/ration; treasure 3 rzuty, armory 2,
+    // inaczej 42% na 1 (game.mjs spawnGroundLoot)
+    for let i = 0; i < len(rooms); i++ {
+      let r = rooms[i]
+      let rolls = 0
+      if r.kind == "treasure" { rolls = 3 }
+      else if r.kind == "armory" { rolls = 2 }
+      else if rng.chance(42) { rolls = 1 }
+      for let k = 0; k < rolls; k++ {
+        let x = rng.int(r.x, r.x + r.w - 1)
+        let y = rng.int(r.y, r.y + r.h - 1)
+        if is_walkable(x, y) {
+          let roll = rng.next() * 100
+          if roll < 45 {
+            push(ground, { x: x, y: y, def_id: "gold", name: "gold coins",
+                           qty: rng.int(2, 14) })
+          } else if roll < 65 {
+            push(ground, { x: x, y: y, def_id: "potionHeal",
+                           name: "healing potion", qty: 1 })
+          } else if roll < 90 {
+            push(ground, { x: x, y: y, def_id: "ration",
+                           name: "sata andagi ration", qty: rng.int(1, 2) })
+          }
+        }
+      }
+    }
+    return len(ground)
+  }
+
+  // --- FOV: LOS po linii Bresenhama (grid.mjs linePoints) w promieniu
+  // sight; explored pamieta widziane (VisibilityMap) ---
+  fn has_los(ax, ay, bx, by) {
+    let dx = abs(bx - ax)
+    let dy = abs(by - ay)
+    let sx = 1
+    if ax >= bx { sx = -1 }
+    let sy = 1
+    if ay >= by { sy = -1 }
+    let err = dx - dy
+    let x = ax
+    let y = ay
+    let guard = 0
+    while guard < 200 {
+      guard = guard + 1
+      if x == bx and y == by { return true }
+      if not (x == ax and y == ay) and is_opaque(x, y) { return false }
+      let e2 = 2 * err
+      if e2 > -dy { err = err - dy; x = x + sx }
+      if e2 < dx { err = err + dx; y = y + sy }
+    }
+    return false
+  }
+  fn update_visibility() {
+    for let i = 0; i < len(visible); i++ { visible[i] = false }
+    let r = player.sight
+    for let y = max(0, player.y - r); y <= min(h - 1, player.y + r); y++ {
+      for let x = max(0, player.x - r); x <= min(w - 1, player.x + r); x++ {
+        if cheb(x, y, player.x, player.y) <= r and has_los(player.x, player.y, x, y) {
+          visible[idx(x, y)] = true
+          explored[idx(x, y)] = true
+        }
+      }
+    }
+    for let i = 0; i < len(rooms); i++ {
+      let rm = rooms[i]
+      if player.x >= rm.x and player.x < rm.x + rm.w
+        and player.y >= rm.y and player.y < rm.y + rm.h and not rm.visited {
+        rm.visited = true
+        if rm.kind != "normal" and rm.kind != "entrance" and rm.kind != "room" {
+          add_log("entered a " + rm.kind)
+        }
+      }
+    }
+    return none
+  }
+
+  // --- walka (combat.mjs bez equipment/effects) ---
+  fn dodge_chance(defender) {
+    let base = 5 + stat_mod(defender.dex) * 3
+    let penalty = max(0, defender.armor - 4)
+    return clamp_num(base - penalty, 0, 45)
+  }
+  fn hit_chance(attacker, defender, ranged) {
+    let stat = attacker.str
+    if ranged { stat = attacker.dex }
+    let bonus = stat_mod(stat) * 4 + attacker.level * 2 + attacker.accuracy
+    let chance = 72 + bonus - dodge_chance(defender)
+    if ranged {
+      let dist = cheb(attacker.x, attacker.y, defender.x, defender.y)
+      let range = 6
+      if attacker.kind == "monster" { range = attacker.range }
+      if dist > range { return 0 }
+      if dist > range * 0.66 { chance = chance - 12 }
+      if dist <= 1 { chance = chance - 18 }
+    }
+    return clamp_num(round(chance), 5, 97)
+  }
+  fn melee_attack(attacker, defender) {
+    let chance = hit_chance(attacker, defender, false)
+    let roll = rng.int(1, 100)
+    if roll > chance {
+      return { hit: false, damage: 0, killed: false,
+               log: attacker.name + " misses " + defender.name }
+    }
+    let crit = rng.int(1, 100) <= clamp_num(5 + stat_mod(attacker.dex) + attacker.crit_bonus, 0, 60)
+    let raw = max(1, rng.int(attacker.dmg_min, attacker.dmg_max) + stat_mod(attacker.str))
+    if crit { raw = round(raw * 1.8) }
+    let dealt = max(1, raw - floor(defender.armor * 0.65))
+    defender.hp = defender.hp - dealt
+    let killed = false
+    if defender.hp <= 0 {
+      defender.hp = 0
+      defender.alive = false
+      killed = true
+    }
+    let verb = "hits"
+    if crit { verb = "critically hits" }
+    return { hit: true, critical: crit, damage: dealt, killed: killed,
+             log: attacker.name + " " + verb + " " + defender.name + " for " + dealt }
+  }
+  fn ranged_attack(attacker, defender) {
+    let chance = hit_chance(attacker, defender, true)
+    let roll = rng.int(1, 100)
+    if roll > chance {
+      return { hit: false, damage: 0, killed: false,
+               log: attacker.name + " shoots and misses " + defender.name }
+    }
+    let crit = rng.int(1, 100) <= clamp_num(5 + stat_mod(attacker.dex) + attacker.crit_bonus, 0, 60)
+    let raw = max(1, rng.int(attacker.dmg_min, attacker.dmg_max) + max(0, stat_mod(attacker.dex)))
+    let dist = cheb(attacker.x, attacker.y, defender.x, defender.y)
+    if dist > attacker.range * 0.66 { raw = max(1, round(raw * 0.8)) }
+    if crit { raw = round(raw * 1.7) }
+    let dealt = max(1, raw - floor(defender.armor * 0.65))
+    defender.hp = defender.hp - dealt
+    let killed = false
+    if defender.hp <= 0 {
+      defender.hp = 0
+      defender.alive = false
+      killed = true
+    }
+    return { hit: true, critical: crit, damage: dealt, killed: killed,
+             log: attacker.name + " shoots " + defender.name + " for " + dealt }
+  }
+
+  fn gain_xp(amount) {
+    player.xp = player.xp + max(0, round(amount))
+    while player.xp >= xp_for_level(player.level + 1) and player.level < 50 {
+      player.level = player.level + 1
+      // cloudDreamer: hpPerLevel 5, mpPerLevel 4 (leveling.mjs)
+      let hp_gain = 5 + max(0, floor((player.vit - 10) / 2))
+      let mp_gain = 4 + max(0, floor((player.int_stat - 10) / 2))
+      player.max_hp = player.max_hp + hp_gain
+      player.max_mp = player.max_mp + mp_gain
+      player.hp = min(player.max_hp, player.hp + hp_gain + floor(player.max_hp * 0.25))
+      player.mp = min(player.max_mp, player.mp + mp_gain + floor(player.max_mp * 0.25))
+      if player.level % 2 == 0 {
+        player.wis = player.wis + 1
+        player.cha = player.cha + 1
+      }
+      add_log(player.name + " reached level " + player.level + "!")
+    }
+    return none
+  }
+
+  fn handle_kill(killer, victim) {
+    if victim.alive { return none }
+    if killer != none and killer.kind == "player" and victim.kind == "monster" {
+      kills = kills + 1
+      let diff = victim.level - player.level
+      let mult = clamp_num(1 + diff * 0.18, 0.25, 2.2)
+      gain_xp(max(1, round(victim.xp_value * mult)))
+      if rng.chance(55) {
+        push(ground, { x: victim.x, y: victim.y, def_id: "gold",
+                       name: "gold coins", qty: rng.int(2, 14) })
+      }
+    }
+    if victim.kind == "player" {
+      game_over = true
+      add_log(victim.name + " has fallen on depth " + depth)
+    } else {
+      add_log(victim.name + " dies")
+    }
+    return none
+  }
+
+  fn apply_hazard(actor) {
+    let t = tile_at(actor.x, actor.y)
+    if t == TILE_LAVA {
+      let dmg = rng.int(4, 10)
+      actor.hp = actor.hp - dmg
+      if actor.hp <= 0 { actor.hp = 0; actor.alive = false }
+      return { type: "lava", damage: dmg }
+    }
+    if t == TILE_TRAP and rng.chance(72) {
+      let dmg = rng.int(2, 8)
+      actor.hp = actor.hp - dmg
+      if actor.hp <= 0 { actor.hp = 0; actor.alive = false }
+      set_tile(actor.x, actor.y, TILE_FLOOR)
+      return { type: "trap", damage: dmg }
+    }
+    return none
+  }
+
+  // tryMove z game.mjs: drzwi, secret=wall, occupied, corner-cut
+  fn try_move(actor, dx, dy) {
+    let x = actor.x + dx
+    let y = actor.y + dy
+    if not in_bounds(x, y) { return { ok: false, reason: "out-of-bounds" } }
+    let t = tile_at(x, y)
+    if t == TILE_DOOR_CLOSED {
+      set_tile(x, y, TILE_DOOR_OPEN)
+      return { ok: true, opened_door: true, cost: 60 }
+    }
+    if t == TILE_SECRET_DOOR { return { ok: false, reason: "wall" } }
+    if occupied(x, y, actor.id) { return { ok: false, reason: "occupied" } }
+    if not is_walkable(x, y) { return { ok: false, reason: "blocked" } }
+    if dx != 0 and dy != 0 {
+      if not is_walkable(actor.x + dx, actor.y)
+        and not is_walkable(actor.x, actor.y + dy) {
+        return { ok: false, reason: "corner" }
+      }
+    }
+    actor.x = x
+    actor.y = y
+    let hazard = apply_hazard(actor)
+    let cost = 100
+    if dx != 0 and dy != 0 { cost = 141 }
+    return { ok: true, x: x, y: y, hazard: hazard, cost: cost }
+  }
+
+  // --- AI (ai.mjs rdzen): perceive LOS+sight, chase, ranged, wander,
+  // flee przy niskim morale/hp, lastSeen 12 tur ---
+  fn monster_act(m) {
+    let dist = cheb(m.x, m.y, player.x, player.y)
+    let sees = player.alive and dist <= m.sight and has_los(m.x, m.y, player.x, player.y)
+    if sees {
+      m.last_seen_x = player.x
+      m.last_seen_y = player.y
+      m.last_seen_turn = turn
+      m.alerted = true
+    } else if turn - m.last_seen_turn > 12 {
+      m.last_seen_x = -1
+      m.alerted = false
+    }
+    if sees and m.hp / m.max_hp <= max(0.08, (100 - m.morale) / 220)
+      and m.morale < 100 and rng.chance(60) {
+      // flee: krok zwiekszajacy dystans
+      let best = none
+      let best_d = dist
+      for let i = 0; i < 8; i++ {
+        let nx = m.x + DIRS8[i][0]
+        let ny = m.y + DIRS8[i][1]
+        if is_walkable(nx, ny) and not occupied(nx, ny, m.id) {
+          let d = cheb(nx, ny, player.x, player.y)
+          if d > best_d { best_d = d; best = DIRS8[i] }
+        }
+      }
+      if best != none { try_move(m, best[0], best[1]) }
+      return 100
+    }
+    if not sees and m.last_seen_x < 0 {
+      if m.ai == "guard" and rng.chance(70) { return 100 }
+      if rng.chance(22) { return 100 }
+      let d = DIRS8[rng.int(0, 7)]
+      try_move(m, d[0], d[1])
+      if not m.alive { handle_kill(none, m) }
+      return 100
+    }
+    let tx = player.x
+    let ty = player.y
+    if not sees { tx = m.last_seen_x; ty = m.last_seen_y }
+    let tdist = cheb(m.x, m.y, tx, ty)
+    if sees and (m.ai == "ranged" or m.range > 1) and tdist > 1 and tdist <= m.range {
+      let res = ranged_attack(m, player)
+      if visible[idx(m.x, m.y)] { add_log(res.log) }
+      if res.killed { handle_kill(m, player) }
+      return 100
+    }
+    if sees and tdist <= 1 {
+      let res = melee_attack(m, player)
+      if visible[idx(m.x, m.y)] { add_log(res.log) }
+      if res.killed { handle_kill(m, player) }
+      return 100
+    }
+    if m.ai == "wander" and sees and rng.chance(35) {
+      let d = DIRS8[rng.int(0, 7)]
+      try_move(m, d[0], d[1])
+      return 100
+    }
+    // chase/search: zachlanny krok w strone celu (zamiast A*)
+    let best = none
+    let best_d = tdist
+    for let i = 0; i < 8; i++ {
+      let nx = m.x + DIRS8[i][0]
+      let ny = m.y + DIRS8[i][1]
+      let passable = is_walkable(nx, ny) or tile_at(nx, ny) == TILE_DOOR_CLOSED
+      if passable and not occupied(nx, ny, m.id) {
+        let d = cheb(nx, ny, tx, ty)
+        if d < best_d { best_d = d; best = DIRS8[i] }
+      }
+    }
+    if best != none {
+      let moved = try_move(m, best[0], best[1])
+      if moved.hazard != none and not m.alive { handle_kill(none, m) }
+      if best[0] != 0 and best[1] != 0 { return 141 }
+    }
+    return 100
+  }
+
+  fn advance_world(player_cost) {
+    turn = turn + 1
+    if player.mp < player.max_mp and turn % 4 == 0 { player.mp = player.mp + 1 }
+    if player.hp < player.max_hp and turn % 18 == 0 { player.hp = player.hp + 1 }
+    // scheduler energii: potwor dostaje speed * cost/100, dziala >= 100
+    for let i = 0; i < len(monsters); i++ {
+      let m = monsters[i]
+      if m.alive {
+        m.energy = m.energy + m.speed * player_cost / 100
+        let guard = 0
+        while m.energy >= 100 and m.alive and not game_over and guard < 4 {
+          guard = guard + 1
+          let cost = monster_act(m)
+          m.energy = m.energy - cost
+        }
+      }
+    }
+    let alive = []
+    for let i = 0; i < len(monsters); i++ {
+      if monsters[i].alive { push(alive, monsters[i]) }
+    }
+    monsters = alive
+    update_visibility()
+    return none
+  }
+
+  fn player_action(action, dx, dy) {
+    if game_over { return { ok: false, reason: "game-over" } }
+    let cost = 100
+    if action == "move" {
+      let target = monster_at(player.x + dx, player.y + dy)
+      if target != none {
+        let res = melee_attack(player, target)
+        add_log(res.log)
+        cost = 100
+        if res.killed { handle_kill(player, target) }
+        else {
+          // alertNearby: ta sama frakcja nie istnieje w rdzeniu,
+          // wiec alertujemy samego celu (lastSeen)
+          target.last_seen_x = player.x
+          target.last_seen_y = player.y
+          target.last_seen_turn = turn
+          target.alerted = true
+        }
+      } else {
+        let moved = try_move(player, dx, dy)
+        if not moved.ok { return { ok: false, reason: moved.reason, free: true } }
+        cost = moved.cost
+        if moved.opened_door { add_log("opened a door") }
+        if moved.hazard != none {
+          add_log(player.name + " takes " + moved.hazard.damage + " "
+            + moved.hazard.type + " damage")
+        }
+        if not player.alive { handle_kill(none, player) }
+      }
+    } else if action == "wait" {
+      cost = 100
+    } else if action == "pickup" {
+      let picked = []
+      let rest = []
+      for let i = 0; i < len(ground); i++ {
+        let item = ground[i]
+        if item.x == player.x and item.y == player.y {
+          if item.def_id == "gold" {
+            player.gold = player.gold + item.qty
+            gold_collected = gold_collected + item.qty
+          } else if item.def_id == "potionHeal" {
+            player.potions = player.potions + item.qty
+          } else if item.def_id == "ration" {
+            player.rations = player.rations + item.qty
+          }
+          push(picked, item.name)
+        } else {
+          push(rest, item)
+        }
+      }
+      if len(picked) == 0 {
+        return { ok: false, reason: "nothing-here", free: true }
+      }
+      ground = rest
+      let names = ""
+      for let i = 0; i < len(picked); i++ {
+        if i > 0 { names = names + ", " }
+        names = names + picked[i]
+      }
+      add_log("picked up " + names)
+      cost = 50
+    } else if action == "descend" {
+      if tile_at(player.x, player.y) != TILE_STAIRS_DOWN {
+        return { ok: false, reason: "no-stairs", free: true }
+      }
+      generate_level(depth + 1, false)
+      cost = 100
+    } else if action == "potion" {
+      if player.potions <= 0 {
+        return { ok: false, reason: "no-potion", free: true }
+      }
+      player.potions = player.potions - 1
+      let before = player.hp
+      player.hp = min(player.max_hp, player.hp + 18)
+      add_log(player.name + " drinks healing potion, healing " + (player.hp - before))
+      cost = 80
+    } else if action == "ration" {
+      if player.rations <= 0 {
+        return { ok: false, reason: "no-ration", free: true }
+      }
+      player.rations = player.rations - 1
+      let before = player.hp
+      player.hp = min(player.max_hp, player.hp + 6)
+      add_log(player.name + " eats sata andagi ration (sweet and warm), healing "
+        + (player.hp - before))
+      cost = 80
+    } else {
+      return { ok: false, reason: "unknown-action", free: true }
+    }
+    advance_world(cost)
+    return { ok: true, turn: turn, game_over: game_over }
+  }
+
+  fn render_ascii(omniscient) {
+    let rows = []
+    for let y = 0; y < h; y++ {
+      let row = ""
+      for let x = 0; x < w; x++ {
+        let ch = " "
+        if omniscient or visible[idx(x, y)] {
+          ch = GLYPHS[tile_at(x, y)]
+          for let i = 0; i < len(ground); i++ {
+            if ground[i].x == x and ground[i].y == y { ch = "*" }
+          }
+          let m = monster_at(x, y)
+          if m != none { ch = m.glyph }
+          if player.x == x and player.y == y { ch = "@" }
+        } else if explored[idx(x, y)] {
+          if tile_at(x, y) == TILE_WALL { ch = "#" }
+          else { ch = "." }
+        }
+        row = row + ch
+      }
+      push(rows, row)
+    }
+    let out = ""
+    for let i = 0; i < len(rows); i++ {
+      if i > 0 { out = out + "\n" }
+      out = out + rows[i]
+    }
+    return out
+  }
+
+  // draw(): caly ekran 640x480, kamera za graczem, HUD + log.
+  // Kolory 0-15 TempleOS. Nic headless: to rysuje host w przegladarce.
+  fn draw_screen() {
+    gfx.clear(0)
+    let cell = 16
+    let view_w = 40
+    let view_h = 24
+    let cam_x = clamp_num(player.x - floor(view_w / 2), 0, max(0, w - view_w))
+    let cam_y = clamp_num(player.y - floor(view_h / 2), 0, max(0, h - view_h))
+    for let vy = 0; vy < view_h; vy++ {
+      for let vx = 0; vx < view_w; vx++ {
+        let x = cam_x + vx
+        let y = cam_y + vy
+        if in_bounds(x, y) {
+          let px = vx * cell
+          let py = vy * cell
+          if visible[idx(x, y)] {
+            let t = tile_at(x, y)
+            let bg = 8
+            if t == TILE_WALL or t == TILE_SECRET_DOOR { bg = 7 }
+            if t == TILE_WATER { bg = 1 }
+            if t == TILE_LAVA { bg = 4 }
+            if t == TILE_GRASS { bg = 2 }
+            gfx.rect(px, py, cell, cell, bg)
+            let fg = 15
+            if t == TILE_WALL { fg = 0 }
+            if t == TILE_STAIRS_DOWN { fg = 14 }
+            if t == TILE_DOOR_CLOSED { fg = 6 }
+            gfx.text(px + 4, py + 1, GLYPHS[t], fg)
+            for let i = 0; i < len(ground); i++ {
+              if ground[i].x == x and ground[i].y == y {
+                gfx.text(px + 4, py + 1, "*", 14)
+              }
+            }
+            let m = monster_at(x, y)
+            if m != none { gfx.text(px + 4, py + 1, m.glyph, 12) }
+          } else if explored[idx(x, y)] {
+            gfx.rect(px, py, cell, cell, 0)
+            if tile_at(x, y) == TILE_WALL {
+              gfx.text(px + 4, py + 1, "#", 8)
+            } else {
+              gfx.text(px + 4, py + 1, ".", 8)
+            }
+          }
+        }
+      }
+    }
+    gfx.text((player.x - cam_x) * cell + 4, (player.y - cam_y) * cell + 1, "@", 14)
+    // HUD pod plansza (24*16 = 384)
+    gfx.rect(0, 384, 640, 96, 1)
+    gfx.text(8, 388, "Osaka  hp " + player.hp + "/" + player.max_hp
+      + "  mp " + player.mp + "/" + player.max_mp
+      + "  lvl " + player.level + "  xp " + player.xp + "/" + xp_for_level(player.level + 1)
+      + "  gold " + player.gold + "  depth " + depth + "  turn " + turn
+      + "  kills " + kills, 15)
+    gfx.text(8, 404, "potions(q) " + player.potions
+      + "  sata andagi(e) " + player.rations
+      + "   move: arrows/hjkl/yubn  wait:.  pickup:g  descend:>", 11)
+    let shown = 0
+    for let i = len(log_lines) - 1; i >= 0 and shown < 3; i-- {
+      gfx.text(8, 420 + shown * 16, log_lines[i], 14)
+      shown = shown + 1
+    }
+    if game_over {
+      gfx.rect(160, 180, 320, 80, 4)
+      gfx.text(190, 200, "Osaka has fallen on depth " + depth, 15)
+      gfx.text(190, 224, "press R for a new dream", 14)
+    }
+    return none
+  }
+
+  generate_level(1, true)
+  add_log("Osaka wakes in the dungeon... sata andagi somewhere below")
+
+  return {
+    key: fn(k) {
+      if k == "ArrowUp" or k == "k" { return player_action("move", 0, -1) }
+      if k == "ArrowDown" or k == "j" { return player_action("move", 0, 1) }
+      if k == "ArrowLeft" or k == "h" { return player_action("move", -1, 0) }
+      if k == "ArrowRight" or k == "l" { return player_action("move", 1, 0) }
+      if k == "y" { return player_action("move", -1, -1) }
+      if k == "u" { return player_action("move", 1, -1) }
+      if k == "b" { return player_action("move", -1, 1) }
+      if k == "n" { return player_action("move", 1, 1) }
+      if k == "." or k == " " { return player_action("wait", 0, 0) }
+      if k == "g" { return player_action("pickup", 0, 0) }
+      if k == ">" { return player_action("descend", 0, 0) }
+      if k == "q" { return player_action("potion", 0, 0) }
+      if k == "e" { return player_action("ration", 0, 0) }
+      return { ok: false, reason: "unknown-key", free: true }
+    },
+    move: fn(dx, dy) { return player_action("move", dx, dy) },
+    wait: fn() { return player_action("wait", 0, 0) },
+    pickup: fn() { return player_action("pickup", 0, 0) },
+    descend: fn() { return player_action("descend", 0, 0) },
+    draw: fn() { return draw_screen() },
+    render: fn() { return render_ascii(false) },
+    render_omniscient: fn() { return render_ascii(true) },
+    log: fn() {
+      let out = []
+      for let i = 0; i < len(log_lines); i++ { push(out, log_lines[i]) }
+      return out
+    },
+    tile_at: fn(x, y) { return tile_at(x, y) },
+    visible_at: fn(x, y) {
+      if not in_bounds(x, y) { return false }
+      return visible[idx(x, y)]
+    },
+    explored_at: fn(x, y) {
+      if not in_bounds(x, y) { return false }
+      return explored[idx(x, y)]
+    },
+    state: fn() {
+      let mons = []
+      for let i = 0; i < len(monsters); i++ {
+        let m = monsters[i]
+        push(mons, { id: m.id, def_id: m.def_id, name: m.name, glyph: m.glyph,
+                     x: m.x, y: m.y, hp: m.hp, max_hp: m.max_hp,
+                     level: m.level, alive: m.alive })
+      }
+      let items = []
+      for let i = 0; i < len(ground); i++ {
+        push(items, { x: ground[i].x, y: ground[i].y,
+                      def_id: ground[i].def_id, name: ground[i].name,
+                      qty: ground[i].qty })
+      }
+      let explored_count = 0
+      for let i = 0; i < len(explored); i++ {
+        if explored[i] { explored_count = explored_count + 1 }
+      }
+      return {
+        seed: seed, width: w, height: h, depth: depth, turn: turn,
+        kills: kills, gold: player.gold, gold_collected: gold_collected,
+        game_over: game_over, rooms: len(rooms),
+        start: [start_x, start_y], exit: [exit_x, exit_y],
+        explored: explored_count,
+        player: { x: player.x, y: player.y, hp: player.hp,
+                  max_hp: player.max_hp, mp: player.mp, max_mp: player.max_mp,
+                  level: player.level, xp: player.xp, gold: player.gold,
+                  potions: player.potions, rations: player.rations,
+                  alive: player.alive },
+        monsters: mons, ground: items
+      }
+    },
+    state_string: fn() {
+      let s = "depth=" + depth + " turn=" + turn + " kills=" + kills
+        + " gold=" + player.gold + " hp=" + player.hp + "/" + player.max_hp
+        + " lvl=" + player.level + " xp=" + player.xp
+        + " pos=" + player.x + "," + player.y
+        + " monsters=" + len(monsters) + " rooms=" + len(rooms)
+        + " exit=" + exit_x + "," + exit_y
+      return s
+    }
+  }
+}

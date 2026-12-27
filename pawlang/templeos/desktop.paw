@@ -137,7 +137,105 @@ fn wrap_line(s, max_w) {
   return out
 }
 
-// --- czas: tick(t_ms) albo timer.now(), strefa Europe/Warsaw ---
+// --- MML: parser 1:1 z parseMml w src/browser/audio.mjs ---
+// T<tempo> O<oktawa> L<dlugosc> nuty A-G (#/+ krzyzyk, - bemol,
+// liczba = dlugosc, kropka = x1.5), R/P pauza, > < zmiana oktawy.
+// Nieznane znaki pomijamy jak oryginal. Jedyna roznica: wartosci
+// <= 0 dla T/L/dlugosci ignorujemy (oryginal dawal Infinity beatow
+// i zawiesilby kolejke beepow); reszta semantyki bez zmian.
+
+fn mml_read_number(text, i) {
+  let value = null
+  while i < text.len {
+    let digit = "0123456789".index_of(text[i])
+    if digit < 0 { break }
+    if value == null { value = 0 }
+    value = value * 10 + digit
+    i = i + 1
+  }
+  return [value, i]
+}
+
+fn mml_semitone(ch) {
+  if ch == "C" { return 0 }
+  if ch == "D" { return 2 }
+  if ch == "E" { return 4 }
+  if ch == "F" { return 5 }
+  if ch == "G" { return 7 }
+  if ch == "A" { return 9 }
+  return 11
+}
+
+// -> {tempo, notes: [{rest, freq, start_beats, beats}], total_beats}
+fn parse_mml(source) {
+  let text = "" + source
+  let tempo = 120
+  let octave = 4
+  let default_length = 4
+  let beat = 0
+  let notes = []
+  let i = 0
+  while i < text.len {
+    let ch = upper(text[i])
+    if ch == "T" or ch == "O" or ch == "L" {
+      let read = mml_read_number(text, i + 1)
+      i = read[1]
+      if read[0] != null {
+        if ch == "T" and read[0] > 0 { tempo = read[0] }
+        if ch == "O" { octave = read[0] }
+        if ch == "L" and read[0] > 0 { default_length = read[0] }
+      }
+    } else if ch == ">" {
+      octave = min(8, octave + 1)
+      i = i + 1
+    } else if ch == "<" {
+      octave = max(0, octave - 1)
+      i = i + 1
+    } else if ch == "R" or ch == "P"
+        or (ch >= "A" and ch <= "G") {
+      let semitone = null
+      i = i + 1
+      if ch != "R" and ch != "P" {
+        semitone = mml_semitone(ch)
+        if i < text.len and (text[i] == "#" or text[i] == "+") {
+          semitone = semitone + 1
+          i = i + 1
+        } else if i < text.len and text[i] == "-" {
+          semitone = semitone - 1
+          i = i + 1
+        }
+      }
+      let read = mml_read_number(text, i)
+      i = read[1]
+      let length = default_length
+      if read[0] != null and read[0] > 0 { length = read[0] }
+      let beats = 4 / length
+      if i < text.len and text[i] == "." {
+        beats = beats * 1.5
+        i = i + 1
+      }
+      if semitone == null {
+        notes.push({ rest: true, freq: 0,
+          start_beats: beat, beats: beats })
+      } else {
+        let midi = (octave + 1) * 12 + semitone
+        notes.push({ rest: false,
+          freq: 440 * pow(2, (midi - 69) / 12),
+          start_beats: beat, beats: beats })
+      }
+      beat = beat + beats
+    } else {
+      i = i + 1
+    }
+  }
+  return { tempo: tempo, notes: notes, total_beats: beat }
+}
+
+// --- czas: tick(t_ms) to elapsed, timer.now() to epoch ---
+// Dwa rozne czasy, nie wolno ich mieszac: tick dostaje ms od startu
+// (main/host), wiec nadaje sie tylko do roznic i animacji (now()).
+// Zegar scienny (Clock, taskbar, start menu, DATE) liczy sie wylacznie
+// z epoch timer.now() (epoch_now()), inaczej pokazuje 1970-01-01.
 // Oryginal uzywa czasu lokalnego przegladarki; host nie daje strefy,
 // wiec jak klon oracle liczymy Warszawe (CET/CEST wedlug reguly UE).
 
@@ -221,7 +319,7 @@ fn default_tree() {
   let doc = make_dir("Doc")
   doc.children.push(make_file("Keys.TXT",
     "F1 help        Alt+Tab switch window\n"
-    + "Esc close menu Ctrl+S save in Notepad\n"
+    + "Esc to shell   Ctrl+S save in Notepad\n"
     + "Drag title bars. Drag corners to resize."))
   let apps = make_dir("Apps")
   apps.children.push(make_file("About.TXT",
@@ -297,12 +395,15 @@ export fn create_desktop() {
   let drag = null
   let start_menu_open = false
   let toasts = []
+  let beep_queue = []       // [{at, freq, ms}] epoch ms, jak shell.paw
   let now_ms = 0
   let have_tick = false
   let pointer_x = -1
   let pointer_y = -1
   let pointer_down = false
 
+  // Czas monotoniczny do roznic/animacji: elapsed z tick(t_ms),
+  // a przed pierwszym tickiem timer.now(). NIE do daty/godziny.
   fn now() {
     if have_tick { return now_ms }
     if type(timer) == "object" and type(timer.now) == "fn" {
@@ -312,8 +413,58 @@ export fn create_desktop() {
     return 0
   }
 
+  // Czas scienny: epoch ms z timer.now() (jak Date.now), nigdy
+  // elapsed z ticka. Bez timer.now() zostaje tick jako ostateczny
+  // fallback dla hosta, ktory podaje epoch przez tick(t_ms).
+  fn epoch_now() {
+    if type(timer) == "object" and type(timer.now) == "fn" {
+      let t = timer.now()
+      if type(t) == "number" { return t }
+    }
+    if have_tick { return now_ms }
+    return 0
+  }
+
   fn sound(freq, ms) {
     if type(beep) == "fn" { beep(freq, ms) }
+  }
+
+  // Kolejka tonow PLAY: host ma tylko beep(freq, ms) bez opoznienia,
+  // wiec jak shell.paw trzymamy terminy w epoch ms (epoch_now(),
+  // nigdy elapsed z ticka) i odpalamy je z tick(). Pierwsza nuta
+  // gra od razu, reszta co tick hosta (rAF w przegladarce).
+  fn schedule_beep(delay_ms, freq, ms) {
+    beep_queue.push({ at: epoch_now() + delay_ms, freq: freq, ms: ms })
+  }
+
+  fn process_beeps() {
+    if beep_queue.len == 0 { return }
+    let now = epoch_now()
+    let waiting = []
+    for b in beep_queue {
+      if now >= b.at { sound(b.freq, b.ms) } else { waiting.push(b) }
+    }
+    beep_queue = waiting
+  }
+
+  // playMml z audio.mjs: nuta trwa beats * 60/tempo * 0.92 s
+  // (artykulacja 0.92), pauzy tylko przesuwaja czas. Zwraca tekst
+  // komendy PLAY z apps.mjs: "playing N notes (Xs)".
+  fn play_mml(tune) {
+    let parsed = parse_mml(tune)
+    let ms_per_beat = 60000 / parsed.tempo
+    let count = 0
+    for note in parsed.notes {
+      if not note.rest {
+        count = count + 1
+        schedule_beep(note.start_beats * ms_per_beat, note.freq,
+          note.beats * ms_per_beat * 0.92)
+      }
+    }
+    process_beeps()
+    let tenths = round(parsed.total_beats * ms_per_beat / 100)
+    return "playing " + count + " notes ("
+      + floor(tenths / 10) + "." + (tenths % 10) + "s)"
   }
 
   // --- dysk ---
@@ -855,18 +1006,18 @@ export fn create_desktop() {
         + "used " + acc.bytes + " of " + quota + " bytes (" + percent + "%)\n"
         + "free " + (quota - acc.bytes) + " bytes"
     } else if name == "date" {
-      let t = local_time(now())
+      let t = local_time(epoch_now())
       output = t.year + "-" + pad2(t.month) + "-" + pad2(t.day) + " "
         + pad2(t.hour) + ":" + pad2(t.minute) + ":" + pad2(t.second)
     } else if name == "beep" {
       sound(880, 120)
       output = "beep."
     } else if name == "play" {
-      // oryginal gra MML na glosniku; host ma tylko beep(freq, ms),
-      // wiec gramy jeden ton i uczciwie piszemy to samo co oryginal
-      // o liczbie nut tylko dla domyslnej melodii nie da sie policzyc
-      sound(880, 120)
-      output = "playing (host beep only, no MML player)"
+      // jak apps.mjs: bez argumentow domyslna melodia, inaczej
+      // cale MML z argumentow (tokenizer zjada cudzyslowy)
+      let tune = join(args, " ")
+      if tune == "" { tune = "T140 O5 L8 C E G > C" }
+      output = play_mml(tune)
     } else if name == "clear" or name == "cls" {
       state.lines = []
       output = ""
@@ -1828,7 +1979,7 @@ export fn create_desktop() {
   fn draw_clock(win, cx0, cy0, cw, ch) {
     let state = win.state
     rect(cx0, cy0, cw, ch, 0)
-    let t = local_time(now())
+    let t = local_time(epoch_now())
     let cx = cx0 + floor(cw / 2)
     let cy = cy0 + floor(ch / 2) - 8
     let radius = floor(min(cw, ch) / 2) - 24
@@ -1973,7 +2124,7 @@ export fn create_desktop() {
       text(entry.x + 6, entry.y + 8,
         ellipsize(label, entry.w - 12), entry.active ? 1 : 0)
     }
-    let t = local_time(now())
+    let t = local_time(epoch_now())
     let clock = pad2(t.hour) + ":" + pad2(t.minute) + ":" + pad2(t.second)
     let tray_x = width - text_w(clock) - 18
     bevel(tray_x - 8, y + 4, text_w(clock) + 16, 24, 7, true)
@@ -1986,7 +2137,7 @@ export fn create_desktop() {
     bevel(menu.x, menu.y, menu.w, menu.h, 7, false)
     rect(menu.x + 3, menu.y + 3, menu.w - 6, 30, 1)
     text(menu.x + 10, menu.y + 8, "TempleOS-paw", 15)
-    let t = local_time(now())
+    let t = local_time(epoch_now())
     text(menu.x + 10, menu.y + 19,
       t.year + "-" + pad2(t.month) + "-" + pad2(t.day), 11)
     let i = 0
@@ -2073,16 +2224,13 @@ export fn create_desktop() {
       return true
     }
     if key_name == "escape" {
-      if start_menu_open {
-        start_menu_open = false
-        return true
-      }
-      let win = focused_win()
-      if win != null {
-        minimize_win(win.id)
-        return true
-      }
-      return false
+      // Jak overlaye w templeos.mjs (snake/doldoc): esc wychodzi
+      // z desktopu do shella, niezaleznie od menu i okien. Sygnal
+      // "shell" odbiera main.paw (apply_signal). Menu zamykamy,
+      // zeby po powrocie na desktop nie wisialo otwarte; okno
+      // zostaje jak bylo, esc go nie minimalizuje.
+      start_menu_open = false
+      return "shell"
     }
     if key_name == "ctrl+q" {
       let win = focused_win()
@@ -2132,6 +2280,7 @@ export fn create_desktop() {
       now_ms = t_ms
       have_tick = true
     }
+    process_beeps()
     prune_toasts()
     return true
   }

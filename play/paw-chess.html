@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>templeos-paw chess w pawlang ☁️♟</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100dvh; text-align: center;
+    font-family: ui-rounded, system-ui, sans-serif; color: #4a2c3a;
+    background: linear-gradient(#bfe7ff, #ffe3f0 70%, #fff6df);
+    padding: 12px;
+  }
+  h1 { margin: 6px 0 2px; font-size: clamp(26px, 6vw, 42px); color: #7a2e5a; text-shadow: 2px 2px 0 #fff; }
+  .tagline { margin: 0 0 10px; font-weight: 700; color: #8a4a6a; }
+  main { width: min(96vw, 720px); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  canvas#screen {
+    width: min(100%, 640px); height: auto; aspect-ratio: 4 / 3; display: block;
+    background: #0000AA; border: 4px solid #4a2c3a; border-radius: 20px;
+    box-shadow: 6px 6px 0 #4a2c3a; touch-action: manipulation; cursor: pointer;
+  }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  button {
+    font: inherit; font-weight: 800; color: #4a2c3a; background: #fff;
+    border: 3px solid #4a2c3a; border-radius: 999px;
+    padding: 12px 18px; min-height: 52px; min-width: 52px;
+    box-shadow: 3px 3px 0 #4a2c3a; cursor: pointer; touch-action: manipulation;
+  }
+  button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #4a2c3a; }
+  #promo { display: none; }
+  #promo.show { display: flex; }
+  #promo button { background: #ffe066; font-size: 20px; }
+  #status { min-height: 24px; font-weight: 800; font-size: 17px; color: #7a2e5a; }
+  #moves, #fen {
+    width: 100%; text-align: left; background: #fff; border: 3px solid #4a2c3a;
+    border-radius: 16px; padding: 10px 14px; font-weight: 600; line-height: 1.6;
+    word-break: break-word;
+  }
+  #fen { font-family: "Courier New", ui-monospace, monospace; font-size: 14px; }
+  .hint { line-height: 1.6; max-width: 640px; margin: 4px auto; font-weight: 600; }
+  #error-screen {
+    display: none; width: min(96vw, 640px); margin: 12px auto; background: #fff;
+    border: 4px solid #b51e63; border-radius: 20px; padding: 20px; text-align: left;
+  }
+  #error-screen.show { display: block; }
+  #error-screen pre { white-space: pre-wrap; word-break: break-word; background: #ffe3f0; border-radius: 12px; padding: 12px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>chess ☁️♟</h1>
+    <p class="tagline">logika ruchów z src/chess przepisana do pawlang · gra dla dwojga na jednej planszy</p>
+  </header>
+  <main>
+    <canvas id="screen" width="640" height="480"
+      aria-label="plansza szachowa templeos-paw uruchomiona z pawlang"></canvas>
+    <p id="status" role="status">budzę szachy z pawlang… ☁️</p>
+    <div class="row" id="promo" aria-label="wybór figury promocji">
+      <span>promocja:</span>
+      <button type="button" data-promo="q">Q</button>
+      <button type="button" data-promo="n">N</button>
+      <button type="button" data-promo="r">R</button>
+      <button type="button" data-promo="b">B</button>
+    </div>
+    <div class="row">
+      <button type="button" id="undo">cofnij ↩</button>
+      <button type="button" id="reset">nowa gra ↻</button>
+    </div>
+    <div id="moves" aria-label="historia ruchów">ruchy: —</div>
+    <div id="fen" aria-label="pozycja FEN">FEN: —</div>
+    <p class="hint">
+      tapnij swoją figurę, potem pole docelowe (żółte = zaznaczenie,
+      zielone/czerwone = legalne cele z pawlang). roszada, bicie w
+      przelocie i promocja działają jak w starym JS. silnika/szukania
+      tu nie ma — to samo przepisanie logiki ruchów, grają dwie osoby.
+    </p>
+  </main>
+  <section id="error-screen" role="alert">
+    <h2>ojej… szachy się nie obudziły (´･ω･`)</h2>
+    <pre id="error-detail"></pre>
+    <p>sprawdź, czy strona idzie przez http (nie file://) i czy istnieje
+      <b>../pawlang/games/chess.paw</b> oraz <b>../src/pawlang/index.mjs</b>.</p>
+  </section>
+
+<script type="module">
+// Host przeglądarkowy: interpreter PawLang (../src/pawlang/index.mjs,
+// kopia 1:1 z templeos-pawlang-rewrite) + moduł ../pawlang/games/chess.paw.
+// Cała logika ruchów żyje w .paw; JS tylko rysuje gfx na canvasie,
+// zamienia klik na pole i pyta PawLang o legalne ruchy. Zero headless.
+import { createInterpreter } from "../src/pawlang/index.mjs";
+
+const PALETTE = ["#000000","#0000AA","#00AA00","#00AAAA","#AA0000","#AA00AA",
+  "#AA5500","#AAAAAA","#555555","#5555FF","#55FF55","#55FFFF","#FF5555",
+  "#FF55FF","#FFFF55","#FFFFFF"];
+const CELL = 48, OX = 64, OY = 16; // plansza 384x384 na ekranie 640x480
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+const statusEl = document.getElementById("status");
+const movesEl = document.getElementById("moves");
+const fenEl = document.getElementById("fen");
+const promoEl = document.getElementById("promo");
+
+function showError(err) {
+  document.getElementById("error-detail").textContent =
+    String((err && err.message) || err);
+  document.getElementById("error-screen").classList.add("show");
+  statusEl.textContent = "szachy śpią dalej… zobacz błąd poniżej ☁️";
+}
+
+const host = {
+  handlers: { key: [], tick: [] },
+  print: (line) => console.log("[paw]", line),
+  beep: () => {},
+  gfx: {
+    width: 640, height: 480,
+    clear: (color = 0) => {
+      ctx.fillStyle = PALETTE[((color % 16) + 16) % 16];
+      ctx.fillRect(0, 0, 640, 480);
+    },
+    rect: (x, y, w, h, color = 15) => {
+      ctx.fillStyle = PALETTE[((color % 16) + 16) % 16];
+      ctx.fillRect(x, y, w, h);
+    },
+    pixel: (x, y, color = 15) => host.gfx.rect(x, y, 1, 1, color),
+    line: (x0, y0, x1, y1, color = 15) => {
+      ctx.strokeStyle = PALETTE[((color % 16) + 16) % 16];
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    },
+    text: (x, y, str, color = 15) => {
+      ctx.fillStyle = PALETTE[((color % 16) + 16) % 16];
+      ctx.font = "bold 26px 'Courier New', monospace";
+      ctx.textBaseline = "top";
+      ctx.fillText(String(str), x, y);
+    },
+  },
+  term: { print: () => {}, clear: () => {} },
+  keys: { pressed: () => false, last: () => null },
+  timer: { now: () => Date.now() },
+  storage: { get: () => null, set() {}, remove() {} },
+  loadModule: () => null, // podmieniane po fetchu chess.paw
+};
+
+let interp, game, chess;
+let selected = -1;
+let targets = [];        // pola docelowe zaznaczonej figury
+let pendingPromo = null; // {from, to} gdy promocja czeka na wybór
+
+const cv = (fn, ...args) => interp.callValue(fn, args);
+const sqName = (sq) => "abcdefgh"[sq & 7] + ((sq >> 3) + 1);
+
+function redraw() {
+  cv(game.draw, CELL, OX, OY, selected, targets);
+  const st = cv(game.status);
+  const side = cv(game.turn) === 0 ? "białe" : "czarne";
+  statusEl.textContent = st.checkmate ? `mat! wynik ${st.result} ♟`
+    : st.stalemate ? "pat — remis 1/2-1/2"
+    : st.draw ? "remis 1/2-1/2"
+    : `${side} do ruchu${st.in_check ? " (szach!)" : ""}`;
+  const hist = cv(game.history_uci);
+  movesEl.textContent = "ruchy: " + (hist.length
+    ? hist.map((u, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${u}` : u)).join("  ")
+    : "—");
+  fenEl.textContent = "FEN: " + cv(game.fen);
+}
+
+function select(sq) {
+  selected = sq;
+  targets = cv(game.legal_from, sq).map((m) => cv(chess.move_to, m));
+  redraw();
+}
+
+function tryMove(from, to, promo = "") {
+  const ok = cv(game.make_uci, sqName(from) + sqName(to) + promo);
+  if (ok) { selected = -1; targets = []; pendingPromo = null; promoEl.classList.remove("show"); }
+  redraw();
+  return ok;
+}
+
+canvas.addEventListener("pointerdown", (ev) => {
+  if (!game || pendingPromo) return;
+  const r = canvas.getBoundingClientRect();
+  const x = (ev.clientX - r.left) * 640 / r.width;
+  const y = (ev.clientY - r.top) * 480 / r.height;
+  const file = Math.floor((x - OX) / CELL);
+  const rank = 7 - Math.floor((y - OY) / CELL);
+  if (file < 0 || file > 7 || rank < 0 || rank > 7) return;
+  const sq = rank * 8 + file;
+  if (selected >= 0 && targets.includes(sq)) {
+    // promocja: kilka legalnych ruchów from->to = wybór figury
+    const promos = cv(game.legal_from, selected)
+      .filter((m) => cv(chess.move_to, m) === sq)
+      .map((m) => cv(chess.move_promotion, m));
+    if (promos.length > 1) {
+      pendingPromo = { from: selected, to: sq };
+      promoEl.classList.add("show");
+      statusEl.textContent = "promocja — wybierz figurę ♟";
+      return;
+    }
+    tryMove(selected, sq);
+    return;
+  }
+  const piece = cv(game.piece_at, sq);
+  const mine = piece !== 0 && (piece > 0) === (cv(game.turn) === 0);
+  if (mine) select(sq);
+  else { selected = -1; targets = []; redraw(); }
+});
+
+promoEl.addEventListener("click", (ev) => {
+  const p = ev.target.dataset && ev.target.dataset.promo;
+  if (!p || !pendingPromo) return;
+  tryMove(pendingPromo.from, pendingPromo.to, p);
+});
+document.getElementById("undo").addEventListener("click", () => {
+  if (!game) return;
+  try { cv(game.unmake); } catch { /* brak ruchu do cofnięcia */ }
+  selected = -1; targets = []; pendingPromo = null;
+  promoEl.classList.remove("show");
+  redraw();
+});
+document.getElementById("reset").addEventListener("click", () => {
+  if (!game) return;
+  cv(game.reset);
+  selected = -1; targets = []; pendingPromo = null;
+  promoEl.classList.remove("show");
+  redraw();
+});
+
+try {
+  const res = await fetch("../pawlang/games/chess.paw");
+  if (!res.ok) throw new Error(`fetch chess.paw: HTTP ${res.status}`);
+  const source = await res.text();
+  host.loadModule = (name) => (name === "games/chess" ? source : null);
+  interp = createInterpreter(host);
+  chess = interp.eval('import * as c from "games/chess"\nc').value;
+  game = cv(chess.create_chess);
+  redraw();
+} catch (err) {
+  showError(err);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>roguelike w pawlang ☁️🍩 templeos-paw</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100dvh; text-align: center; color: #4a2c3a;
+    font-family: ui-rounded, system-ui, sans-serif;
+    background: linear-gradient(#bfe7ff, #ffe3f0 70%, #fff6df);
+    padding: calc(12px + env(safe-area-inset-top)) 12px
+             calc(12px + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+  }
+  h1 { margin: 6px 0 2px; font-size: clamp(26px, 6vw, 42px); color: #7a2e5a; text-shadow: 2px 2px 0 #fff; }
+  .tagline { margin: 0 0 10px; font-weight: 700; color: #8a4a6a; }
+  main { width: min(96vw, 760px); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  canvas#screen {
+    width: min(100%, calc((100dvh - 340px) * 4 / 3)); min-width: min(100%, 300px);
+    height: auto; aspect-ratio: 4 / 3; display: block; background: #000;
+    border: 4px solid #4a2c3a; border-radius: 20px;
+    box-shadow: 6px 6px 0 #4a2c3a; image-rendering: pixelated; touch-action: none;
+  }
+  #status { min-height: 24px; font-weight: 800; color: #7a2e5a; }
+  .controls { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 60px); gap: 6px; }
+  .dpad .up { grid-area: 1 / 2; } .dpad .left { grid-area: 2 / 1; }
+  .dpad .mid { grid-area: 2 / 2; display: grid; place-items: center; font-size: 26px; }
+  .dpad .right { grid-area: 2 / 3; } .dpad .down { grid-area: 3 / 2; }
+  .pad { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  button {
+    font: inherit; font-weight: 800; color: #4a2c3a; background: #fff;
+    border: 3px solid #4a2c3a; border-radius: 999px; padding: 12px 18px;
+    min-height: 52px; min-width: 52px; box-shadow: 3px 3px 0 #4a2c3a;
+    cursor: pointer; touch-action: manipulation; user-select: none;
+  }
+  button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #4a2c3a; }
+  .dpad button { padding: 0; font-size: 24px; border-radius: 18px; }
+  button[data-key=">"] { background: #ffe066; }
+  button[data-key="q"] { background: #ffb7d5; }
+  button[data-key="e"] { background: #ffe9b8; }
+  button[data-key="g"] { background: #b7e4a8; }
+  .seedrow { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; font-weight: 700; }
+  .seedrow input {
+    font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 999px;
+    border: 3px solid #4a2c3a; background: #fff; color: #4a2c3a; max-width: 220px;
+  }
+  .hint { line-height: 1.6; max-width: 640px; font-weight: 600; }
+  #error-screen {
+    display: none; width: min(96vw, 640px); margin: 12px auto; background: #fff;
+    border: 4px solid #b51e63; border-radius: 20px; box-shadow: 6px 6px 0 #4a2c3a;
+    padding: 20px; text-align: left;
+  }
+  #error-screen.show { display: block; }
+  #error-screen pre { white-space: pre-wrap; word-break: break-word; background: #ffe3f0;
+    border-radius: 12px; padding: 12px; font-family: ui-monospace, monospace; font-size: 14px; }
+  @media (orientation: landscape) and (max-height: 600px) {
+    header, .hint, .seedrow { display: none; }
+    main { flex-direction: row; width: auto; justify-content: center; }
+    canvas#screen { width: min(100%, calc((100dvh - 24px) * 4 / 3)); }
+    #status { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>roguelike ☁️🍩</h1>
+  <p class="tagline">rdzeń templeos-paw roguelike przepisany do pawlang · 640×480 · 16 kolorów</p>
+</header>
+<main>
+  <canvas id="screen" width="640" height="480"
+    aria-label="ekran roguelike uruchomionego z pawlang"></canvas>
+  <p id="status" role="status">budzę Osakę w lochu… ☁️</p>
+  <div class="controls">
+    <div class="dpad" aria-label="ruch">
+      <button type="button" class="up" data-key="ArrowUp" aria-label="góra">▲</button>
+      <button type="button" class="left" data-key="ArrowLeft" aria-label="lewo">◀</button>
+      <span class="mid" aria-hidden="true">🍩</span>
+      <button type="button" class="right" data-key="ArrowRight" aria-label="prawo">▶</button>
+      <button type="button" class="down" data-key="ArrowDown" aria-label="dół">▼</button>
+    </div>
+    <div class="pad">
+      <button type="button" data-key=".">czekaj .</button>
+      <button type="button" data-key="g">podnieś g</button>
+      <button type="button" data-key=">">schodź &gt;</button>
+      <button type="button" data-key="q">mikstura q</button>
+      <button type="button" data-key="e">sata andagi e</button>
+      <button type="button" id="restart">nowy sen R</button>
+    </div>
+  </div>
+  <div class="seedrow">
+    <label for="seed">seed</label>
+    <input id="seed" type="text" value="sata-andagi" autocomplete="off" spellcheck="false">
+    <button type="button" id="apply-seed">zacznij z tym seedem</button>
+  </div>
+  <p class="hint">
+    ruch: strzałki albo <b>hjkl</b>, skosy <b>yubn</b> — wejście w potwora to atak.
+    <b>.</b> czekaj · <b>g</b> podnieś · <b>&gt;</b> schodź po schodach ·
+    <b>q</b> mikstura · <b>e</b> sata andagi · <b>R</b> nowy sen.
+    na telefonie: duże przyciski albo swipe po ekranie 🐾
+  </p>
+</main>
+<section id="error-screen" role="alert">
+  <h2>ojej… Osaka nie obudziła się w lochu (´･ω･`)</h2>
+  <pre id="error-detail"></pre>
+  <p>sprawdź, czy strona idzie przez http (nie file://) i czy obok leżą
+     <b>pawlang/games/roguelike.paw</b> oraz interpreter PawLang.</p>
+  <button type="button" onclick="location.reload()">spróbuj jeszcze raz ↻</button>
+</section>
+
+<script type="module">
+// Host przeglądarkowy: fetch roguelike.paw + interpreter PawLang
+// (../src/pawlang/index.mjs, kopia 1:1 z templeos-pawlang-rewrite).
+// Cała gra jest w .paw; tu tylko canvas, klawiatura, dotyk i paleta.
+import { createInterpreter } from "../src/pawlang/index.mjs";
+const PALETTE = ["#000000","#0000AA","#00AA00","#00AAAA","#AA0000","#AA00AA",
+  "#AA5500","#AAAAAA","#555555","#5555FF","#55FF55","#55FFFF","#FF5555",
+  "#FF55FF","#FFFF55","#FFFFFF"];
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+const statusEl = document.getElementById("status");
+const color = (c) => PALETTE[((Math.round(Number(c) || 0) % 16) + 16) % 16];
+
+function showError(err) {
+  document.getElementById("error-detail").textContent =
+    String((err && err.message) || err);
+  document.getElementById("error-screen").classList.add("show");
+  statusEl.textContent = "lochu nie widać… zobacz błąd poniżej ☁️";
+  console.error("[paw-roguelike]", err);
+}
+
+let interp = null;
+let createRoguelike = null;
+let game = null;
+
+
+function makeHost(source) {
+  return {
+    handlers: { key: [], tick: [] },
+    print(line) { console.log("[paw]", line); },
+    beep() {},
+    gfx: {
+      width: 640, height: 480,
+      clear(c) { ctx.fillStyle = color(c); ctx.fillRect(0, 0, 640, 480); },
+      rect(x, y, w, h, c) {
+        ctx.fillStyle = color(c);
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      },
+      pixel(x, y, c) {
+        ctx.fillStyle = color(c);
+        ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+      },
+      line(x0, y0, x1, y1, c) {
+        ctx.strokeStyle = color(c); ctx.beginPath();
+        ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      },
+      text(x, y, str, c) {
+        ctx.fillStyle = color(c);
+        ctx.font = "bold 14px 'Courier New', ui-monospace, monospace";
+        ctx.textBaseline = "top";
+        ctx.fillText(String(str), Math.round(x), Math.round(y));
+      },
+    },
+    term: { print() {}, clear() {} },
+    keys: { pressed: () => false, last: () => null },
+    timer: { now: () => Date.now() },
+    storage: { get: () => null, set() {}, remove() {} },
+    loadModule(name) {
+      if (String(name).replace(/\.paw$/, "").endsWith("games/roguelike")) return source;
+      return null;
+    },
+  };
+}
+
+function draw() {
+  if (!game) return;
+  interp.callValue(game.draw, []);
+  const st = interp.callValue(game.state, []);
+  const log = interp.callValue(game.log, []);
+  statusEl.textContent =
+    `depth ${st.depth} · hp ${st.player.hp}/${st.player.max_hp} · ` +
+    `lvl ${st.player.level} · gold ${st.gold} · turn ${st.turn}` +
+    (log.length ? ` — ${log[log.length - 1]}` : "");
+}
+
+function newGame(seed) {
+  game = interp.callValue(createRoguelike, [seed]);
+  draw();
+  canvas.focus?.();
+}
+
+function sendKey(key) {
+  if (!game) return;
+  if (key === "R") { newGame("sen-" + Date.now()); return; }
+  try {
+    interp.callValue(game.key, [key]);
+    draw();
+  } catch (err) { showError(err); }
+}
+
+async function boot() {
+  const source = await fetch(new URL("../pawlang/games/roguelike.paw", import.meta.url),
+          { cache: "no-cache" }).then(async (res) => {
+      if (!res.ok) throw new Error("roguelike.paw: http " + res.status);
+      return res.text();
+    });
+  interp = createInterpreter(makeHost(source));
+  const mod = interp.eval('import * as r from "games/roguelike"\nr').value;
+  createRoguelike = mod.create_roguelike;
+  newGame(document.getElementById("seed").value || "sata-andagi");
+}
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.target && ev.target.id === "seed") return;
+  const keys = ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight",
+    "h","j","k","l","y","u","b","n",".","g",">","q","e","R"," "];
+  if (keys.includes(ev.key)) { ev.preventDefault(); sendKey(ev.key); }
+});
+document.querySelectorAll("button[data-key]").forEach((btn) => {
+  btn.addEventListener("click", () => sendKey(btn.dataset.key));
+});
+document.getElementById("restart").addEventListener("click", () => sendKey("R"));
+document.getElementById("apply-seed").addEventListener("click", () => {
+  newGame(document.getElementById("seed").value || "sata-andagi");
+});
+// swipe po canvasie = ruch w 8 kierunkach
+let touchStart = null;
+canvas.addEventListener("pointerdown", (ev) => {
+  touchStart = { x: ev.clientX, y: ev.clientY };
+});
+canvas.addEventListener("pointerup", (ev) => {
+  if (!touchStart) return;
+  const dx = ev.clientX - touchStart.x;
+  const dy = ev.clientY - touchStart.y;
+  touchStart = null;
+  if (Math.hypot(dx, dy) < 24) return;
+  const sx = Math.abs(dx) < 18 ? 0 : Math.sign(dx);
+  const sy = Math.abs(dy) < 18 ? 0 : Math.sign(dy);
+  const map = { "0,-1":"ArrowUp","0,1":"ArrowDown","-1,0":"ArrowLeft",
+    "1,0":"ArrowRight","-1,-1":"y","1,-1":"u","-1,1":"b","1,1":"n" };
+  const key = map[sx + "," + sy];
+  if (key) sendKey(key);
+});
+
+boot().catch(showError);
+</script>
+</body>
+</html>

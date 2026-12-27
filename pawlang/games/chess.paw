@@ -1,0 +1,1184 @@
+// chess.paw -- TempleOS-paw chess, logika ruchow przepisana do PawLang.
+//
+// Zrodlo prawdy zachowania: src/chess z templeos-run6, a dokladnie
+// constants.mjs (reprezentacja), move.mjs (packed move + UCI),
+// board.mjs (Position: FEN, make/unmake, walidacja, powtorzenia),
+// movegen.mjs (ataki, generowanie pseudo-legalne i legalne, status
+// gry) i perft.mjs (perft / divide / stats). Zero nowych funkcji gry.
+// Poza zakresem tego przepisania (jak w zadaniu: sama logika ruchow):
+// silnik/search/eval/book/uci/san/pgn/see/tt/time/bitboard/zobrist.
+// Zobrist zastapiony jest kluczem tekstowym pozycji o tej samej
+// semantyce tozsamosci (ep liczy sie tylko, gdy pion moze zbic w
+// przelocie -- jak epKey w zobrist.mjs), bo PawLang nie ma BigInt.
+//
+// Reprezentacja 1:1 z JS: mailbox 64, a1 = 0, h8 = 63,
+// rank = sq >> 3 (0 = rzad 1), file = sq & 7 (0 = linia a).
+// Figury ze znakiem: dodatnie biale, ujemne czarne, abs = typ.
+// Packed move 1:1: bity 0..5 from, 6..11 to, 12..14 promocja,
+// bity 15.. flagi (capture/double/en-passant/castle).
+//
+// Uzycie:
+//   let g = create_chess()            // albo create_chess(fen)
+//   g.legal_uci()                     // ["a2a3", ...] w kolejnosci JS
+//   g.make_uci("e2e4")                // true / false (nielegalny)
+//   g.make(packed) / g.unmake()
+//   g.fen()  g.status()  g.perft(3)  g.draw(cell, ox, oy, sel, targets)
+// Host: tylko gfx w draw(); logika jest czysta.
+
+export const WHITE = 0
+export const BLACK = 1
+export const EMPTY = 0
+export const PAWN = 1
+export const KNIGHT = 2
+export const BISHOP = 3
+export const ROOK = 4
+export const QUEEN = 5
+export const KING = 6
+export const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+export const CASTLE_WHITE_KING = 1
+export const CASTLE_WHITE_QUEEN = 2
+export const CASTLE_BLACK_KING = 4
+export const CASTLE_BLACK_QUEEN = 8
+export const CASTLE_ALL = 15
+
+export const FLAG_CAPTURE = 1
+export const FLAG_DOUBLE_PUSH = 2
+export const FLAG_EN_PASSANT = 4
+export const FLAG_CASTLE_KING = 8
+export const FLAG_CASTLE_QUEEN = 16
+export const FLAG_CASTLE = 24
+export const NULL_MOVE = 0
+
+const PIECE_LETTERS = ["", "P", "N", "B", "R", "Q", "K"]
+const PROMOTIONS = [QUEEN, KNIGHT, ROOK, BISHOP]
+const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1],
+                    [1, 1], [1, -1], [-1, 1], [-1, -1]]
+const KNIGHT_DELTAS = [[1, 2], [2, 1], [2, -1], [1, -2],
+                       [-1, -2], [-2, -1], [-2, 1], [-1, 2]]
+
+// castling &= CASTLE_MASK[sq] przy ruchu z sq / biciu na sq (jak JS)
+const CASTLE_MASK = []
+for let i = 0; i < 64; i++ { push(CASTLE_MASK, CASTLE_ALL) }
+// PawLang nie ma ~, wiec maski policzone: e1 15&~3, h1 15&~1, a1 15&~2,
+// e8 15&~12, h8 15&~4, a8 15&~8
+CASTLE_MASK[4] = 12
+CASTLE_MASK[7] = 14
+CASTLE_MASK[0] = 13
+CASTLE_MASK[60] = 3
+CASTLE_MASK[63] = 11
+CASTLE_MASK[56] = 7
+
+export fn file_of(sq) { return sq & 7 }
+export fn rank_of(sq) { return sq >> 3 }
+export fn make_square(file, rank) { return rank * 8 + file }
+export fn on_board(file, rank) {
+  return file >= 0 and file < 8 and rank >= 0 and rank < 8
+}
+export fn opponent(color) { return color ^ 1 }
+export fn piece_type(piece) { return abs(piece) }
+export fn piece_color(piece) {
+  if piece > 0 { return WHITE }
+  return BLACK
+}
+export fn make_piece(color, type) {
+  if color == WHITE { return type }
+  return -type
+}
+export fn square_name(sq) {
+  return slice("abcdefgh", file_of(sq), file_of(sq) + 1) + (rank_of(sq) + 1)
+}
+export fn parse_square(name) {
+  if type(name) != "string" or len(name) != 2 {
+    throw "invalid square: " + name
+  }
+  let file = index_of("abcdefgh", lower(slice(name, 0, 1)))
+  let rank = ord(slice(name, 1, 2)) - 49
+  if not on_board(file, rank) { throw "invalid square: " + name }
+  return make_square(file, rank)
+}
+
+// --- tablice skoczkow/krola/promieni/bic pionow, jak w constants.mjs ---
+fn build_leaper(deltas) {
+  let table = []
+  for let sq = 0; sq < 64; sq++ {
+    let targets = []
+    for d in deltas {
+      let f = file_of(sq) + d[0]
+      let r = rank_of(sq) + d[1]
+      if on_board(f, r) { push(targets, make_square(f, r)) }
+    }
+    push(table, targets)
+  }
+  return table
+}
+const KNIGHT_MOVES = build_leaper(KNIGHT_DELTAS)
+const KING_MOVES = build_leaper(DIRECTIONS)
+
+fn build_rays() {
+  let rays = []
+  for let sq = 0; sq < 64; sq++ {
+    let per_square = []
+    for d in DIRECTIONS {
+      let ray = []
+      let f = file_of(sq) + d[0]
+      let r = rank_of(sq) + d[1]
+      while on_board(f, r) {
+        push(ray, make_square(f, r))
+        f = f + d[0]
+        r = r + d[1]
+      }
+      push(per_square, ray)
+    }
+    push(rays, per_square)
+  }
+  return rays
+}
+const RAYS = build_rays()
+
+fn build_pawn_attacks() {
+  let by_color = []
+  for color in [WHITE, BLACK] {
+    let dr = 1
+    if color == BLACK { dr = -1 }
+    let table = []
+    for let sq = 0; sq < 64; sq++ {
+      let targets = []
+      for df in [-1, 1] {
+        let f = file_of(sq) + df
+        let r = rank_of(sq) + dr
+        if on_board(f, r) { push(targets, make_square(f, r)) }
+      }
+      push(table, targets)
+    }
+    push(by_color, table)
+  }
+  return by_color
+}
+const PAWN_ATTACKS = build_pawn_attacks()
+
+// --- packed move, 1:1 z move.mjs ---
+export fn encode_move(from, to, promotion = 0, flags = 0) {
+  return from | (to << 6) | (promotion << 12) | (flags << 15)
+}
+export fn move_from(move) { return move & 63 }
+export fn move_to(move) { return (move >> 6) & 63 }
+export fn move_promotion(move) { return (move >> 12) & 7 }
+export fn move_flags(move) { return move >> 15 }
+export fn is_capture(move) { return (move_flags(move) & FLAG_CAPTURE) != 0 }
+export fn is_en_passant(move) {
+  return (move_flags(move) & FLAG_EN_PASSANT) != 0
+}
+export fn is_castle(move) { return (move_flags(move) & FLAG_CASTLE) != 0 }
+export fn is_double_push(move) {
+  return (move_flags(move) & FLAG_DOUBLE_PUSH) != 0
+}
+export fn is_promotion(move) { return move_promotion(move) != 0 }
+export fn is_quiet(move) {
+  return not is_capture(move) and not is_promotion(move)
+}
+export fn move_to_uci(move) {
+  let suffix = ""
+  if move_promotion(move) != 0 {
+    suffix = lower(PIECE_LETTERS[move_promotion(move)])
+  }
+  return square_name(move_from(move)) + square_name(move_to(move)) + suffix
+}
+export fn parse_uci(text) {
+  if type(text) != "string" { throw "invalid UCI move: " + text }
+  let t = lower(trim(text))
+  let ok = len(t) == 4 or len(t) == 5
+  if ok {
+    ok = index_of("abcdefgh", slice(t, 0, 1)) >= 0
+      and index_of("12345678", slice(t, 1, 2)) >= 0
+      and index_of("abcdefgh", slice(t, 2, 3)) >= 0
+      and index_of("12345678", slice(t, 3, 4)) >= 0
+  }
+  let promotion = 0
+  if ok and len(t) == 5 {
+    let p = slice(t, 4, 5)
+    if p == "n" { promotion = KNIGHT }
+    else if p == "b" { promotion = BISHOP }
+    else if p == "r" { promotion = ROOK }
+    else if p == "q" { promotion = QUEEN }
+    else { ok = false }
+  }
+  if not ok { throw "invalid UCI move: " + text }
+  return {
+    from: parse_square(slice(t, 0, 2)),
+    to: parse_square(slice(t, 2, 4)),
+    promotion: promotion
+  }
+}
+
+// podzial na pola po dowolnych bialych znakach (odpowiednik split(/\s+/))
+fn split_ws(s) {
+  let out = []
+  let cur = ""
+  for let i = 0; i < len(s); i++ {
+    let ch = slice(s, i, i + 1)
+    if ch == " " or ch == "\t" or ch == "\n" or ch == "\r" {
+      if len(cur) > 0 { push(out, cur) }
+      cur = ""
+    } else {
+      cur = cur + ch
+    }
+  }
+  if len(cur) > 0 { push(out, cur) }
+  return out
+}
+
+fn fen_piece(ch) {
+  let letters = "pnbrqkPNBRQK"
+  let idx = index_of(letters, ch)
+  if idx < 0 { return none }
+  if idx < 6 { return -(idx + 1) }
+  return idx - 5
+}
+
+export fn create_chess(fen = START_FEN) {
+  let squares = []
+  for let i = 0; i < 64; i++ { push(squares, EMPTY) }
+  let king_sq = [4, 60]
+  let turn_v = WHITE
+  let castling_v = 0
+  let ep_v = -1
+  let halfmove_v = 0
+  let fullmove_v = 1
+  let undo_stack = []
+  let history = []
+  let rep_keys = []
+  let rep_counts = []
+  // ruchy wewnetrzne (test legalnosci / perft) zawsze robia make+unmake,
+  // wiec ich wklad w powtorzenia i historie jest zerowy; pomijamy go,
+  // bo klucz pozycji jest tekstowy (JS ma tani hash przyrostowy)
+  let internal_depth = 0
+
+  fn rebuild_kings() {
+    for let sq = 0; sq < 64; sq++ {
+      if squares[sq] == KING { king_sq[WHITE] = sq }
+      if squares[sq] == -KING { king_sq[BLACK] = sq }
+    }
+  }
+
+  fn ep_usable() {
+    if ep_v < 0 { return false }
+    let pawn = make_piece(turn_v, PAWN)
+    let off = -8
+    if turn_v == BLACK { off = 8 }
+    let f = file_of(ep_v)
+    if f > 0 and squares[ep_v + off - 1] == pawn { return true }
+    if f < 7 and squares[ep_v + off + 1] == pawn { return true }
+    return false
+  }
+
+  fn fen_string() {
+    let rows = []
+    for let rank = 7; rank >= 0; rank-- {
+      let row = ""
+      let empty = 0
+      for let file = 0; file < 8; file++ {
+        let piece = squares[make_square(file, rank)]
+        if piece == EMPTY {
+          empty = empty + 1
+        } else {
+          if empty > 0 { row = row + empty }
+          empty = 0
+          let letter = PIECE_LETTERS[piece_type(piece)]
+          if piece > 0 { row = row + letter }
+          else { row = row + lower(letter) }
+        }
+      }
+      if empty > 0 { row = row + empty }
+      push(rows, row)
+    }
+    let castling = ""
+    if (castling_v & CASTLE_WHITE_KING) != 0 { castling = castling + "K" }
+    if (castling_v & CASTLE_WHITE_QUEEN) != 0 { castling = castling + "Q" }
+    if (castling_v & CASTLE_BLACK_KING) != 0 { castling = castling + "k" }
+    if (castling_v & CASTLE_BLACK_QUEEN) != 0 { castling = castling + "q" }
+    if castling == "" { castling = "-" }
+    let side = "w"
+    if turn_v == BLACK { side = "b" }
+    let ep_s = "-"
+    if ep_v >= 0 { ep_s = square_name(ep_v) }
+    return join(rows, "/") + " " + side + " " + castling + " " + ep_s
+      + " " + halfmove_v + " " + fullmove_v
+  }
+
+  // tozsamosc pozycji do powtorzen: jak hash JS (ep tylko gdy uzywalne)
+  fn position_key() {
+    let parts = split_ws(fen_string())
+    let ep_s = "-"
+    if ep_usable() { ep_s = square_name(ep_v) }
+    return parts[0] + " " + parts[1] + " " + parts[2] + " " + ep_s
+  }
+
+  fn rep_add(key, delta) {
+    for let i = 0; i < len(rep_keys); i++ {
+      if rep_keys[i] == key {
+        rep_counts[i] = rep_counts[i] + delta
+        return rep_counts[i]
+      }
+    }
+    push(rep_keys, key)
+    push(rep_counts, delta)
+    return delta
+  }
+  fn repetition_count() {
+    let key = position_key()
+    for let i = 0; i < len(rep_keys); i++ {
+      if rep_keys[i] == key { return rep_counts[i] }
+    }
+    return 0
+  }
+
+  fn is_square_attacked(sq, by) {
+    let pawn = make_piece(by, PAWN)
+    for from in PAWN_ATTACKS[opponent(by)][sq] {
+      if squares[from] == pawn { return true }
+    }
+    let knight = make_piece(by, KNIGHT)
+    for from in KNIGHT_MOVES[sq] {
+      if squares[from] == knight { return true }
+    }
+    let king = make_piece(by, KING)
+    for from in KING_MOVES[sq] {
+      if squares[from] == king { return true }
+    }
+    let bishop = make_piece(by, BISHOP)
+    let rook = make_piece(by, ROOK)
+    let queen = make_piece(by, QUEEN)
+    for let dir = 0; dir < 8; dir++ {
+      for from in RAYS[sq][dir] {
+        let piece = squares[from]
+        if piece != EMPTY {
+          let slider = rook
+          if dir >= 4 { slider = bishop }
+          if piece == queen or piece == slider { return true }
+          break
+        }
+      }
+    }
+    return false
+  }
+
+  fn attackers_to(sq, by) {
+    let result = []
+    let pawn = make_piece(by, PAWN)
+    for from in PAWN_ATTACKS[opponent(by)][sq] {
+      if squares[from] == pawn { push(result, from) }
+    }
+    let knight = make_piece(by, KNIGHT)
+    for from in KNIGHT_MOVES[sq] {
+      if squares[from] == knight { push(result, from) }
+    }
+    let king = make_piece(by, KING)
+    for from in KING_MOVES[sq] {
+      if squares[from] == king { push(result, from) }
+    }
+    let bishop = make_piece(by, BISHOP)
+    let rook = make_piece(by, ROOK)
+    let queen = make_piece(by, QUEEN)
+    for let dir = 0; dir < 8; dir++ {
+      for from in RAYS[sq][dir] {
+        let piece = squares[from]
+        if piece != EMPTY {
+          let slider = rook
+          if dir >= 4 { slider = bishop }
+          if piece == queen or piece == slider { push(result, from) }
+          break
+        }
+      }
+    }
+    return result
+  }
+
+  fn in_check(color) {
+    return is_square_attacked(king_sq[color], opponent(color))
+  }
+
+  // walidacja strukturalna 1:1 z board.mjs validate()
+  fn validate() {
+    let errors = []
+    let white_kings = 0
+    let black_kings = 0
+    let counts = [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]]
+    for let sq = 0; sq < 64; sq++ {
+      let piece = squares[sq]
+      if piece != EMPTY {
+        let t = piece_type(piece)
+        let c = piece_color(piece)
+        counts[c][t] = counts[c][t] + 1
+        if piece == KING { white_kings = white_kings + 1 }
+        if piece == -KING { black_kings = black_kings + 1 }
+        if t == PAWN and (rank_of(sq) == 0 or rank_of(sq) == 7) {
+          push(errors, "pawn on back rank at " + square_name(sq))
+        }
+      }
+    }
+    if white_kings != 1 {
+      push(errors, "expected 1 white king, found " + white_kings)
+    }
+    if black_kings != 1 {
+      push(errors, "expected 1 black king, found " + black_kings)
+    }
+    for color in [WHITE, BLACK] {
+      if counts[color][PAWN] > 8 {
+        let name = "white"
+        if color == BLACK { name = "black" }
+        push(errors, "too many " + name + " pawns")
+      }
+      let total = 0
+      for let t = 0; t < 7; t++ { total = total + counts[color][t] }
+      if total > 16 { push(errors, "too many pieces for one side") }
+    }
+    if white_kings == 1 and black_kings == 1 {
+      let wk = king_sq[WHITE]
+      let bk = king_sq[BLACK]
+      if abs(file_of(wk) - file_of(bk)) <= 1
+          and abs(rank_of(wk) - rank_of(bk)) <= 1 {
+        push(errors, "kings are adjacent")
+      }
+    }
+    let checks = [
+      [CASTLE_WHITE_KING, 4, KING, 7, ROOK],
+      [CASTLE_WHITE_QUEEN, 4, KING, 0, ROOK],
+      [CASTLE_BLACK_KING, 60, -KING, 63, -ROOK],
+      [CASTLE_BLACK_QUEEN, 60, -KING, 56, -ROOK]
+    ]
+    for chk in checks {
+      if (castling_v & chk[0]) != 0 {
+        if squares[chk[1]] != chk[2] or squares[chk[3]] != chk[4] {
+          push(errors, "castling right without king/rook in place")
+        }
+      }
+    }
+    if white_kings == 1 and black_kings == 1
+        and is_square_attacked(king_sq[opponent(turn_v)], turn_v) {
+      push(errors, "side not to move is in check")
+    }
+    if ep_v >= 0 {
+      let off = -8
+      if turn_v == BLACK { off = 8 }
+      let expected = make_piece(opponent(turn_v), PAWN)
+      if squares[ep_v] != EMPTY or squares[ep_v + off] != expected {
+        push(errors, "en-passant square without the pawn that double-pushed")
+      }
+    }
+    return errors
+  }
+
+  fn set_fen(fen_in) {
+    if type(fen_in) != "string" { throw "FEN must be a string" }
+    let fields = split_ws(trim(fen_in))
+    if len(fields) < 2 or len(fields) > 6 {
+      throw "invalid FEN (field count): " + fen_in
+    }
+    let placement = fields[0]
+    let active = fields[1]
+    let castling_field = "-"
+    let ep_field = "-"
+    let halfmove_field = "0"
+    let fullmove_field = "1"
+    if len(fields) > 2 { castling_field = fields[2] }
+    if len(fields) > 3 { ep_field = fields[3] }
+    if len(fields) > 4 { halfmove_field = fields[4] }
+    if len(fields) > 5 { fullmove_field = fields[5] }
+    let rows = split(placement, "/")
+    if len(rows) != 8 { throw "invalid FEN (ranks): " + fen_in }
+    for let i = 0; i < 64; i++ { squares[i] = EMPTY }
+    for let row = 0; row < 8; row++ {
+      let rank = 7 - row
+      let file = 0
+      for let ci = 0; ci < len(rows[row]); ci++ {
+        let ch = slice(rows[row], ci, ci + 1)
+        if ch >= "1" and ch <= "8" {
+          file = file + ord(ch) - 48
+        } else {
+          let piece = fen_piece(ch)
+          if piece == none {
+            throw "invalid FEN (piece '" + ch + "'): " + fen_in
+          }
+          if file > 7 { throw "invalid FEN (rank overflow): " + fen_in }
+          squares[make_square(file, rank)] = piece
+          file = file + 1
+        }
+      }
+      if file != 8 { throw "invalid FEN (rank width): " + fen_in }
+    }
+    if active != "w" and active != "b" {
+      throw "invalid FEN (active colour): " + fen_in
+    }
+    turn_v = WHITE
+    if active == "b" { turn_v = BLACK }
+    castling_v = 0
+    if castling_field != "-" {
+      for let ci = 0; ci < len(castling_field); ci++ {
+        let ch = slice(castling_field, ci, ci + 1)
+        if ch == "K" { castling_v = castling_v | CASTLE_WHITE_KING }
+        else if ch == "Q" { castling_v = castling_v | CASTLE_WHITE_QUEEN }
+        else if ch == "k" { castling_v = castling_v | CASTLE_BLACK_KING }
+        else if ch == "q" { castling_v = castling_v | CASTLE_BLACK_QUEEN }
+        else { throw "invalid FEN (castling '" + ch + "'): " + fen_in }
+      }
+    }
+    if ep_field == "-" {
+      ep_v = -1
+    } else {
+      ep_v = parse_square(ep_field)
+      let expected_rank = 5
+      if turn_v == BLACK { expected_rank = 2 }
+      if rank_of(ep_v) != expected_rank {
+        throw "invalid FEN (en-passant square): " + fen_in
+      }
+    }
+    halfmove_v = int(halfmove_field)
+    fullmove_v = int(fullmove_field)
+    if halfmove_v == none or halfmove_v < 0
+        or fullmove_v == none or fullmove_v < 1 {
+      throw "invalid FEN (move counters): " + fen_in
+    }
+    rebuild_kings()
+    let errors = validate()
+    if len(errors) > 0 {
+      throw "invalid position: " + join(errors, "; ")
+    }
+    undo_stack = []
+    history = []
+    rep_keys = []
+    rep_counts = []
+    rep_add(position_key(), 1)
+    return fen_string()
+  }
+
+  // make/unmake 1:1 z board.mjs (bez hash/bitboard: mailbox + klucz)
+  fn make_move(move) {
+    let from = move_from(move)
+    let to = move_to(move)
+    let promotion = move_promotion(move)
+    let flags = move_flags(move)
+    let us = turn_v
+    let piece = squares[from]
+    if piece == EMPTY or piece_color(piece) != us {
+      let name = "white"
+      if us == BLACK { name = "black" }
+      throw "no " + name + " piece on " + square_name(from)
+    }
+    let t = piece_type(piece)
+    let captured_sq = to
+    if (flags & FLAG_EN_PASSANT) != 0 {
+      if us == WHITE { captured_sq = to - 8 }
+      else { captured_sq = to + 8 }
+    }
+    let captured = squares[captured_sq]
+    if captured != EMPTY and piece_color(captured) == us {
+      throw "cannot capture own piece on " + square_name(to)
+    }
+    if promotion != 0 and t != PAWN {
+      throw "only pawns can promote"
+    }
+    // undo jako tablica [move, captured, captured_sq, castling, ep,
+    // halfmove, fullmove, null_move] -- obiekt byl drozszy w interpreterze
+    push(undo_stack, [move, captured, captured_sq, castling_v, ep_v,
+      halfmove_v, fullmove_v, false])
+    if captured != EMPTY { squares[captured_sq] = EMPTY }
+    squares[from] = EMPTY
+    let placed_type = t
+    if promotion != 0 { placed_type = promotion }
+    squares[to] = make_piece(us, placed_type)
+    if t == KING { king_sq[us] = to }
+    if (flags & FLAG_CASTLE) != 0 {
+      let home = 0
+      if us == BLACK { home = 56 }
+      let rook_from = home
+      let rook_to = home + 3
+      if (flags & FLAG_CASTLE_KING) != 0 {
+        rook_from = home + 7
+        rook_to = home + 5
+      }
+      squares[rook_from] = EMPTY
+      squares[rook_to] = make_piece(us, ROOK)
+    }
+    castling_v = castling_v & CASTLE_MASK[from] & CASTLE_MASK[to]
+    ep_v = -1
+    if (flags & FLAG_DOUBLE_PUSH) != 0 { ep_v = floor((from + to) / 2) }
+    if t == PAWN or captured != EMPTY { halfmove_v = 0 }
+    else { halfmove_v = halfmove_v + 1 }
+    if us == BLACK { fullmove_v = fullmove_v + 1 }
+    turn_v = opponent(us)
+    if internal_depth == 0 {
+      rep_add(position_key(), 1)
+      push(history, move)
+    }
+    return move
+  }
+
+  fn unmake_move() {
+    if len(undo_stack) == 0 { throw "no move to take back" }
+    if internal_depth == 0 { rep_add(position_key(), -1) }
+    let undo = pop(undo_stack)
+    turn_v = opponent(turn_v)
+    let us = turn_v
+    if undo[7] {
+      castling_v = undo[3]
+      ep_v = undo[4]
+      halfmove_v = undo[5]
+      fullmove_v = undo[6]
+      return undo[0]
+    }
+    let move = undo[0]
+    let from = move_from(move)
+    let to = move_to(move)
+    let promotion = move_promotion(move)
+    let flags = move_flags(move)
+    if (flags & FLAG_CASTLE) != 0 {
+      let home = 0
+      if us == BLACK { home = 56 }
+      let rook_from = home
+      let rook_to = home + 3
+      if (flags & FLAG_CASTLE_KING) != 0 {
+        rook_from = home + 7
+        rook_to = home + 5
+      }
+      squares[rook_to] = EMPTY
+      squares[rook_from] = make_piece(us, ROOK)
+    }
+    let placed = squares[to]
+    squares[to] = EMPTY
+    let original_type = piece_type(placed)
+    if promotion != 0 { original_type = PAWN }
+    squares[from] = make_piece(us, original_type)
+    if original_type == KING { king_sq[us] = from }
+    if undo[1] != EMPTY { squares[undo[2]] = undo[1] }
+    castling_v = undo[3]
+    ep_v = undo[4]
+    halfmove_v = undo[5]
+    fullmove_v = undo[6]
+    if internal_depth == 0 and len(history) > 0 { pop(history) }
+    return move
+  }
+
+  fn make_null_move() {
+    push(undo_stack, [0, EMPTY, -1, castling_v, ep_v,
+      halfmove_v, fullmove_v, true])
+    ep_v = -1
+    halfmove_v = halfmove_v + 1
+    if turn_v == BLACK { fullmove_v = fullmove_v + 1 }
+    turn_v = opponent(turn_v)
+    rep_add(position_key(), 1)
+    return 0
+  }
+
+  // --- generowanie ruchow 1:1 z movegen.mjs (kolejnosc ta sama) ---
+  fn add_pawn_move(moves, from, to, flags, promotes) {
+    if promotes {
+      for promo in PROMOTIONS {
+        push(moves, encode_move(from, to, promo, flags))
+      }
+    } else {
+      push(moves, encode_move(from, to, 0, flags))
+    }
+  }
+
+  fn gen_pawn_moves(moves, captures_only, pawn_squares) {
+    let us = turn_v
+    let forward = 8
+    let start_rank = 1
+    let promo_rank = 7
+    if us == BLACK {
+      forward = -8
+      start_rank = 6
+      promo_rank = 0
+    }
+    for from in pawn_squares {
+      if true {
+        for to in PAWN_ATTACKS[us][from] {
+          let target = squares[to]
+          if target != EMPTY and (target > 0) != (us == WHITE) {
+            add_pawn_move(moves, from, to, FLAG_CAPTURE,
+              rank_of(to) == promo_rank)
+          } else if to == ep_v {
+            push(moves, encode_move(from, to, 0,
+              FLAG_CAPTURE | FLAG_EN_PASSANT))
+          }
+        }
+        let one = from + forward
+        if one >= 0 and one < 64 and squares[one] == EMPTY {
+          let promotes = rank_of(one) == promo_rank
+          if not captures_only or promotes {
+            add_pawn_move(moves, from, one, 0, promotes)
+          }
+          let two = from + 2 * forward
+          if not captures_only and rank_of(from) == start_rank
+              and squares[two] == EMPTY {
+            push(moves, encode_move(from, two, 0, FLAG_DOUBLE_PUSH))
+          }
+        }
+      }
+    }
+  }
+
+  fn gen_leaper_moves(moves, from_squares, table, captures_only) {
+    let us = turn_v
+    for from in from_squares {
+      if true {
+        for to in table[from] {
+          let target = squares[to]
+          if target == EMPTY {
+            if not captures_only { push(moves, encode_move(from, to)) }
+          } else if (target > 0) != (us == WHITE) {
+            push(moves, encode_move(from, to, 0, FLAG_CAPTURE))
+          }
+        }
+      }
+    }
+  }
+
+  fn gen_slider_moves(moves, from_squares, dirs, captures_only) {
+    let us = turn_v
+    for from in from_squares {
+      if true {
+        for dir in dirs {
+          for to in RAYS[from][dir] {
+            let target = squares[to]
+            if target == EMPTY {
+              if not captures_only { push(moves, encode_move(from, to)) }
+            } else {
+              if (target > 0) != (us == WHITE) {
+                push(moves, encode_move(from, to, 0, FLAG_CAPTURE))
+              }
+              break
+            }
+          }
+        }
+      }
+    }
+  }
+
+  fn gen_castling(moves) {
+    let us = turn_v
+    let them = opponent(us)
+    let home = 0
+    if us == BLACK { home = 56 }
+    let king_home = home + 4
+    if squares[king_home] != make_piece(us, KING) { return none }
+    let king_right = CASTLE_WHITE_KING
+    let queen_right = CASTLE_WHITE_QUEEN
+    if us == BLACK {
+      king_right = CASTLE_BLACK_KING
+      queen_right = CASTLE_BLACK_QUEEN
+    }
+    let rook = make_piece(us, ROOK)
+    if (castling_v & king_right) != 0
+        and squares[home + 7] == rook
+        and squares[home + 5] == EMPTY and squares[home + 6] == EMPTY
+        and not is_square_attacked(king_home, them)
+        and not is_square_attacked(home + 5, them)
+        and not is_square_attacked(home + 6, them) {
+      push(moves, encode_move(king_home, home + 6, 0, FLAG_CASTLE_KING))
+    }
+    if (castling_v & queen_right) != 0
+        and squares[home] == rook
+        and squares[home + 1] == EMPTY and squares[home + 2] == EMPTY
+        and squares[home + 3] == EMPTY
+        and not is_square_attacked(king_home, them)
+        and not is_square_attacked(home + 3, them)
+        and not is_square_attacked(home + 2, them) {
+      push(moves, encode_move(king_home, home + 2, 0, FLAG_CASTLE_QUEEN))
+    }
+    return none
+  }
+
+  fn gen_pseudo(captures_only) {
+    // jeden skan planszy do kubelkow wg typu (JS skanuje 64 pola na typ;
+    // kolejnosc ruchow ta sama: piony, skoczki, goniec, wieza, hetman,
+    // krol, roszada; w kubelku pola rosnaco jak w skanie JS)
+    let buckets = [[], [], [], [], [], [], []]
+    let us_white = turn_v == WHITE
+    for let sq = 0; sq < 64; sq++ {
+      let piece = squares[sq]
+      if piece != EMPTY and (piece > 0) == us_white {
+        push(buckets[abs(piece)], sq)
+      }
+    }
+    let moves = []
+    gen_pawn_moves(moves, captures_only, buckets[PAWN])
+    gen_leaper_moves(moves, buckets[KNIGHT], KNIGHT_MOVES, captures_only)
+    gen_slider_moves(moves, buckets[BISHOP], [4, 5, 6, 7], captures_only)
+    gen_slider_moves(moves, buckets[ROOK], [0, 1, 2, 3], captures_only)
+    gen_slider_moves(moves, buckets[QUEEN],
+      [0, 1, 2, 3, 4, 5, 6, 7], captures_only)
+    gen_leaper_moves(moves, buckets[KING], KING_MOVES, captures_only)
+    if not captures_only { gen_castling(moves) }
+    return moves
+  }
+
+  fn is_legal(move) {
+    let us = turn_v
+    internal_depth = internal_depth + 1
+    make_move(move)
+    let ok = not is_square_attacked(king_sq[us], opponent(us))
+    unmake_move()
+    internal_depth = internal_depth - 1
+    return ok
+  }
+
+  fn gen_legal(captures_only) {
+    let legal = []
+    for move in gen_pseudo(captures_only) {
+      if is_legal(move) { push(legal, move) }
+    }
+    return legal
+  }
+
+  fn has_legal() {
+    for move in gen_pseudo(false) {
+      if is_legal(move) { return true }
+    }
+    return false
+  }
+
+  fn insufficient_material() {
+    let minors = []
+    for let sq = 0; sq < 64; sq++ {
+      let piece = squares[sq]
+      if piece != EMPTY {
+        let t = piece_type(piece)
+        if t == PAWN or t == ROOK or t == QUEEN { return false }
+        if t == KNIGHT or t == BISHOP {
+          push(minors, { type: t, color: piece_color(piece), sq: sq })
+        }
+      }
+    }
+    if len(minors) <= 1 { return true }
+    if len(minors) == 2
+        and minors[0].type == BISHOP and minors[1].type == BISHOP
+        and minors[0].color != minors[1].color
+        and ((file_of(minors[0].sq) + rank_of(minors[0].sq)) & 1)
+          == ((file_of(minors[1].sq) + rank_of(minors[1].sq)) & 1) {
+      return true
+    }
+    return false
+  }
+
+  fn status() {
+    let check = in_check(turn_v)
+    let legal = gen_legal(false)
+    let checkmate = check and len(legal) == 0
+    let stalemate = not check and len(legal) == 0
+    let fifty = halfmove_v >= 100
+    let insufficient = insufficient_material()
+    let repetition = repetition_count() >= 3
+    let draw = stalemate or fifty or insufficient or repetition
+    let winner = none
+    if checkmate { winner = opponent(turn_v) }
+    let result = "*"
+    if checkmate {
+      if turn_v == WHITE { result = "0-1" }
+      else { result = "1-0" }
+    } else if draw {
+      result = "1/2-1/2"
+    }
+    return {
+      in_check: check, legal_move_count: len(legal),
+      checkmate: checkmate, stalemate: stalemate,
+      fifty_move: fifty, insufficient_material: insufficient,
+      threefold_repetition: repetition, draw: draw,
+      over: checkmate or draw, winner: winner, result: result
+    }
+  }
+
+  fn perft(depth) {
+    if depth < 0 { throw "perft depth must be >= 0" }
+    if depth == 0 { return 1 }
+    let moves = gen_legal(false)
+    if depth == 1 { return len(moves) }
+    let nodes = 0
+    internal_depth = internal_depth + 1
+    for move in moves {
+      make_move(move)
+      nodes = nodes + perft(depth - 1)
+      unmake_move()
+    }
+    internal_depth = internal_depth - 1
+    return nodes
+  }
+
+  fn describe(move) {
+    let from = move_from(move)
+    let to = move_to(move)
+    let piece = squares[from]
+    let flags = move_flags(move)
+    let captured = squares[to]
+    if (flags & FLAG_EN_PASSANT) != 0 {
+      if piece > 0 { captured = squares[to - 8] }
+      else { captured = squares[to + 8] }
+    }
+    let castle = none
+    if (flags & FLAG_CASTLE_KING) != 0 { castle = "K" }
+    else if (flags & FLAG_CASTLE_QUEEN) != 0 { castle = "Q" }
+    return {
+      move: move, from: from, to: to,
+      from_name: square_name(from), to_name: square_name(to),
+      piece: abs(piece), color: piece_color(piece),
+      captured: abs(captured), promotion: move_promotion(move),
+      capture: (flags & FLAG_CAPTURE) != 0,
+      en_passant: (flags & FLAG_EN_PASSANT) != 0,
+      double_push: (flags & FLAG_DOUBLE_PUSH) != 0,
+      castle: castle, uci: move_to_uci(move)
+    }
+  }
+
+  fn ascii_board() {
+    let lines = []
+    for let rank = 7; rank >= 0; rank-- {
+      let line = (rank + 1) + " "
+      for let file = 0; file < 8; file++ {
+        let piece = squares[make_square(file, rank)]
+        if piece == EMPTY {
+          line = line + ". "
+        } else if piece > 0 {
+          line = line + PIECE_LETTERS[piece_type(piece)] + " "
+        } else {
+          line = line + lower(PIECE_LETTERS[piece_type(piece)]) + " "
+        }
+      }
+      push(lines, trim(line))
+    }
+    push(lines, "  a b c d e f g h")
+    push(lines, fen_string())
+    return join(lines, "\n")
+  }
+
+  // rysowanie przez host gfx (paleta 0-15): jasne pole 7, ciemne 2,
+  // zaznaczenie 14, cele 10/12, biale figury 15 na ciemnym obrysie,
+  // czarne 0 na jasnym; litera figury jak w PIECE_LETTERS.
+  fn draw_board(cell_px, ox, oy, selected, targets) {
+    let cell = cell_px
+    if cell == none or cell < 1 { cell = 48 }
+    if ox == none { ox = 0 }
+    if oy == none { oy = 0 }
+    if selected == none { selected = -1 }
+    if targets == none { targets = [] }
+    gfx.clear(1)
+    for let rank = 7; rank >= 0; rank-- {
+      for let file = 0; file < 8; file++ {
+        let sq = make_square(file, rank)
+        let x = ox + file * cell
+        let y = oy + (7 - rank) * cell
+        let color = 2
+        if (file + rank) % 2 == 1 { color = 7 }
+        if sq == selected { color = 14 }
+        gfx.rect(x, y, cell, cell, color)
+        for t in targets {
+          if t == sq {
+            let pad = floor(cell / 3)
+            let mark = 10
+            if squares[sq] != EMPTY { mark = 12 }
+            gfx.rect(x + pad, y + pad, cell - pad * 2, cell - pad * 2, mark)
+          }
+        }
+        let piece = squares[sq]
+        if piece != EMPTY {
+          let letter = PIECE_LETTERS[piece_type(piece)]
+          let fg = 15
+          let bg = 0
+          if piece < 0 {
+            fg = 0
+            bg = 15
+            letter = lower(letter)
+          }
+          let tx = x + floor(cell / 2) - 8
+          let ty = y + floor(cell / 2) - 12
+          gfx.text(tx - 1, ty, letter, bg)
+          gfx.text(tx + 1, ty, letter, bg)
+          gfx.text(tx, ty - 1, letter, bg)
+          gfx.text(tx, ty + 1, letter, bg)
+          gfx.text(tx, ty, letter, fg)
+        }
+      }
+    }
+    for let file = 0; file < 8; file++ {
+      gfx.text(ox + file * cell + floor(cell / 2) - 8,
+        oy + 8 * cell + 4, slice("abcdefgh", file, file + 1), 15)
+    }
+    for let rank = 0; rank < 8; rank++ {
+      gfx.text(ox - 22, oy + (7 - rank) * cell + floor(cell / 2) - 12,
+        "" + (rank + 1), 15)
+    }
+    let side = "white to move"
+    if turn_v == BLACK { side = "black to move" }
+    let st = status()
+    if st.checkmate {
+      side = "checkmate " + st.result
+    } else if st.stalemate {
+      side = "stalemate 1/2-1/2"
+    } else if st.draw {
+      side = "draw 1/2-1/2"
+    } else if st.in_check {
+      side = side + " (check)"
+    }
+    gfx.text(ox, oy + 8 * cell + 24, side, 14)
+    return none
+  }
+
+  if fen != none { set_fen(fen) }
+
+  return {
+    fen: fn() { return fen_string() },
+    set_fen: fn(f) { return set_fen(f) },
+    reset: fn(f = START_FEN) { return set_fen(f) },
+    turn: fn() { return turn_v },
+    turn_name: fn() {
+      if turn_v == WHITE { return "w" }
+      return "b"
+    },
+    castling: fn() { return castling_v },
+    ep: fn() { return ep_v },
+    halfmove: fn() { return halfmove_v },
+    fullmove: fn() { return fullmove_v },
+    king_square: fn(color) { return king_sq[color] },
+    piece_at: fn(sq) { return squares[sq] },
+    squares: fn() {
+      let out = []
+      for let i = 0; i < 64; i++ { push(out, squares[i]) }
+      return out
+    },
+    validate: fn() { return validate() },
+    ascii: fn() { return ascii_board() },
+    is_square_attacked: fn(sq, by) { return is_square_attacked(sq, by) },
+    attackers_to: fn(sq, by) { return attackers_to(sq, by) },
+    in_check: fn(color = none) {
+      if color == none { color = turn_v }
+      return in_check(color)
+    },
+    checking_pieces: fn(color = none) {
+      if color == none { color = turn_v }
+      return attackers_to(king_sq[color], opponent(color))
+    },
+    pseudo_moves: fn(captures_only = false) {
+      return gen_pseudo(captures_only)
+    },
+    legal_moves: fn(captures_only = false) {
+      return gen_legal(captures_only)
+    },
+    legal_captures: fn() { return gen_legal(true) },
+    legal_uci: fn() {
+      let out = []
+      for move in gen_legal(false) { push(out, move_to_uci(move)) }
+      return out
+    },
+    legal_from: fn(from) {
+      let out = []
+      for move in gen_legal(false) {
+        if move_from(move) == from { push(out, move) }
+      }
+      return out
+    },
+    is_legal: fn(move) {
+      for m in gen_legal(false) {
+        if m == move { return true }
+      }
+      return false
+    },
+    describe: fn(move) { return describe(move) },
+    make: fn(move) { return make_move(move) },
+    unmake: fn() { return unmake_move() },
+    make_null: fn() { return make_null_move() },
+    // ruch po UCI; false = nielegalny (stan bez zmian), jak matchMove w JS
+    make_uci: fn(text) {
+      let parsed = parse_uci(text)
+      for move in gen_legal(false) {
+        if move_from(move) == parsed.from and move_to(move) == parsed.to
+            and move_promotion(move) == parsed.promotion {
+          make_move(move)
+          return true
+        }
+      }
+      return false
+    },
+    history: fn() {
+      let out = []
+      for move in history { push(out, move) }
+      return out
+    },
+    history_uci: fn() {
+      let out = []
+      for move in history { push(out, move_to_uci(move)) }
+      return out
+    },
+    repetition_count: fn() { return repetition_count() },
+    is_threefold: fn() { return repetition_count() >= 3 },
+    is_fifty_move_draw: fn() { return halfmove_v >= 100 },
+    has_insufficient_material: fn() { return insufficient_material() },
+    is_checkmate: fn() {
+      return in_check(turn_v) and not has_legal()
+    },
+    is_stalemate: fn() {
+      return not in_check(turn_v) and not has_legal()
+    },
+    status: fn() { return status() },
+    perft: fn(depth) { return perft(depth) },
+    perft_divide: fn(depth) {
+      if depth < 1 { throw "perftDivide depth must be >= 1" }
+      let out = []
+      internal_depth = internal_depth + 1
+      for move in gen_legal(false) {
+        make_move(move)
+        push(out, { uci: move_to_uci(move), nodes: perft(depth - 1) })
+        unmake_move()
+      }
+      internal_depth = internal_depth - 1
+      return out
+    },
+    perft_stats: fn(depth) {
+      let stats = {
+        depth: depth, nodes: 0, captures: 0, en_passants: 0,
+        castles: 0, promotions: 0, checks: 0, checkmates: 0
+      }
+      if depth == 0 {
+        stats.nodes = 1
+        return stats
+      }
+      fn walk(remaining) {
+        let moves = gen_legal(false)
+        if remaining == 1 {
+          for move in moves {
+            stats.nodes = stats.nodes + 1
+            if is_capture(move) { stats.captures = stats.captures + 1 }
+            if is_en_passant(move) {
+              stats.en_passants = stats.en_passants + 1
+            }
+            if is_castle(move) { stats.castles = stats.castles + 1 }
+            if is_promotion(move) {
+              stats.promotions = stats.promotions + 1
+            }
+            make_move(move)
+            if in_check(turn_v) {
+              stats.checks = stats.checks + 1
+              if len(gen_legal(false)) == 0 {
+                stats.checkmates = stats.checkmates + 1
+              }
+            }
+            unmake_move()
+          }
+          return none
+        }
+        for move in moves {
+          make_move(move)
+          walk(remaining - 1)
+          unmake_move()
+        }
+        return none
+      }
+      internal_depth = internal_depth + 1
+      walk(depth)
+      internal_depth = internal_depth - 1
+      return stats
+    },
+    draw: fn(cell_px = 48, ox = 24, oy = 24, selected = -1, targets = none) {
+      return draw_board(cell_px, ox, oy, selected, targets)
+    }
+  }
+}

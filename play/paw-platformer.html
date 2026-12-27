@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>platformer w pawlang ☁️🍩</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; min-height: 100dvh; text-align: center;
+    font-family: ui-rounded, system-ui, sans-serif; color: #4a2c3a;
+    background: linear-gradient(#bfe7ff, #ffe3f0 70%, #fff6df);
+    padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); }
+  h1 { margin: 4px 0 2px; font-size: clamp(24px, 6vw, 40px); color: #7a2e5a; text-shadow: 2px 2px 0 #fff; }
+  .tagline { margin: 0 0 8px; font-weight: 700; color: #8a4a6a; }
+  main { width: min(96vw, 720px); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  canvas#screen { width: min(100%, calc((100dvh - 330px) * 4 / 3)); min-width: min(100%, 300px);
+    height: auto; aspect-ratio: 4 / 3; display: block; background: #55ffff;
+    border: 4px solid #4a2c3a; border-radius: 20px; box-shadow: 6px 6px 0 #4a2c3a;
+    image-rendering: pixelated; touch-action: none; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  button { font: inherit; font-weight: 800; color: #4a2c3a; background: #fff;
+    border: 3px solid #4a2c3a; border-radius: 999px; padding: 10px 16px;
+    min-height: 50px; min-width: 50px; box-shadow: 3px 3px 0 #4a2c3a; cursor: pointer;
+    touch-action: none; user-select: none; -webkit-user-select: none; }
+  button:active, button.held { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #4a2c3a; background: #ffe066; }
+  button[data-level].current { background: #ffb7d5; }
+  #status { min-height: 24px; font-weight: 800; color: #7a2e5a; }
+  #error { display: none; width: min(96vw, 640px); background: #fff; border: 4px solid #b51e63;
+    border-radius: 20px; padding: 16px; text-align: left; white-space: pre-wrap; word-break: break-word; }
+  #error.show { display: block; }
+  .hint { line-height: 1.6; max-width: 640px; font-weight: 600; }
+  @media (orientation: landscape) and (max-height: 600px) {
+    header, .hint { display: none; }
+    canvas#screen { width: min(100%, calc((100dvh - 170px) * 4 / 3)); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>platformer ☁️🍩</h1>
+  <p class="tagline">src/platformer przepisany do pawlang · cała gra w pawlang/games/platformer.paw</p>
+</header>
+<main>
+  <canvas id="screen" width="640" height="480"
+    aria-label="gra platformer uruchomiona z pawlang"></canvas>
+  <p id="status" role="status">budzę platformera z pawlang… ☁️</p>
+  <div class="row" id="levels" aria-label="poziomy"></div>
+  <div class="row">
+    <button type="button" data-hold="left" aria-label="lewo">◀</button>
+    <button type="button" data-hold="right" aria-label="prawo">▶</button>
+    <button type="button" data-hold="up" aria-label="góra / drabina">▲</button>
+    <button type="button" data-hold="down" aria-label="dół">▼</button>
+    <button type="button" data-hold="jump">skok 🍩</button>
+    <button type="button" data-hold="dash">dash 💨</button>
+    <button type="button" id="pause">pauza</button>
+    <button type="button" id="restart">od nowa</button>
+  </div>
+  <section id="error" role="alert"></section>
+  <p class="hint">
+    strzałki / A D — ruch, spacja / W / ↑ — skok (dwa razy = podwójny),
+    shift / X — dash, ↓ + skok — zejście z półki, P — pauza, R — od nowa,
+    1–6 — poziom. zbieraj sata andagi i dojdź do GOAL 🐾
+  </p>
+</main>
+<script type="module">
+// Host strony: canvas 640x480 (paleta 16 kolorów), klawiatura i przyciski
+// dotykowe. Cała logika gry żyje w ../pawlang/games/platformer.paw
+// i działa przez interpreter ../src/pawlang. Wymaga http (nie file://).
+import { createInterpreter } from "../src/pawlang/index.mjs";
+
+const PALETTE = ["#000000", "#0000AA", "#00AA00", "#00AAAA", "#AA0000",
+  "#AA00AA", "#AA5500", "#AAAAAA", "#555555", "#5555FF", "#55FF55",
+  "#55FFFF", "#FF5555", "#FF55FF", "#FFFF55", "#FFFFFF"];
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+const status = document.getElementById("status");
+const errorBox = document.getElementById("error");
+const color = (c) => PALETTE[((Math.round(c) % 16) + 16) % 16];
+
+const host = {
+  handlers: { key: [], tick: [] },
+  gfx: {
+    width: 640, height: 480,
+    clear(c) { ctx.fillStyle = color(c ?? 0); ctx.fillRect(0, 0, 640, 480); },
+    rect(x, y, w, h, c) { ctx.fillStyle = color(c ?? 15);
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
+    pixel(x, y, c) { ctx.fillStyle = color(c ?? 15);
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 1); },
+    line(x1, y1, x2, y2, c) { ctx.strokeStyle = color(c ?? 15);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); },
+    text(x, y, str, c) { ctx.fillStyle = color(c ?? 15);
+      ctx.font = "bold 16px ui-rounded, system-ui, sans-serif";
+      ctx.textBaseline = "top"; ctx.fillText(String(str), Math.round(x), Math.round(y)); },
+  },
+  beep(freq = 880, ms = 80) {
+    try {
+      const ac = host._ac ??= new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = freq; g.gain.value = 0.04;
+      o.connect(g).connect(ac.destination); o.start();
+      o.stop(ac.currentTime + ms / 1000);
+    } catch { /* cisza też jest ok ☁️ */ }
+  },
+};
+
+let interp, exports_, game, level = 0, paused = false;
+const held = { left: false, right: false, up: false, down: false, jump: false, dash: false };
+let jumpPressed = false, dashPressed = false;
+
+function startLevel(n) {
+  level = n; paused = false;
+  game = interp.callValue(exports_.create_platformer, [n]);
+  document.querySelectorAll("[data-level]").forEach((b) =>
+    b.classList.toggle("current", Number(b.dataset.level) === n));
+  const h = interp.callValue(game.hud, []);
+  status.textContent = `poziom ${n + 1}: ${h.level_name} ☁️🍩`;
+}
+function press(name, down) {
+  if (down && name === "jump" && !held.jump) jumpPressed = true;
+  if (down && name === "dash" && !held.dash) dashPressed = true;
+  held[name] = down;
+}
+const KEYMAP = { ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right",
+  ArrowUp: "up", w: "up", ArrowDown: "down", s: "down",
+  " ": "jump", z: "jump", Shift: "dash", x: "dash" };
+addEventListener("keydown", (e) => {
+  if (e.key >= "1" && e.key <= "6") { startLevel(Number(e.key) - 1); return; }
+  if (e.key === "p" || e.key === "P" || e.key === "Escape") { togglePause(); return; }
+  if (e.key === "r" || e.key === "R") { startLevel(level); return; }
+  const name = KEYMAP[e.key] ?? KEYMAP[e.key.toLowerCase()];
+  if (name) { e.preventDefault(); if (!e.repeat) press(name, true); }
+});
+addEventListener("keyup", (e) => {
+  const name = KEYMAP[e.key] ?? KEYMAP[e.key.toLowerCase()];
+  if (name) press(name, false);
+});
+document.querySelectorAll("[data-hold]").forEach((b) => {
+  const name = b.dataset.hold;
+  const on = (e) => { e.preventDefault(); b.classList.add("held"); press(name, true); };
+  const off = (e) => { e.preventDefault(); b.classList.remove("held"); press(name, false); };
+  b.addEventListener("pointerdown", on);
+  b.addEventListener("pointerup", off);
+  b.addEventListener("pointercancel", off);
+  b.addEventListener("pointerleave", off);
+});
+function togglePause() {
+  if (!game) return;
+  paused = !paused;
+  interp.callValue(paused ? game.pause : game.resume, []);
+  status.textContent = paused ? "pauza ☁️" : "gramy dalej 🍩";
+}
+document.getElementById("pause").addEventListener("click", togglePause);
+document.getElementById("restart").addEventListener("click", () => startLevel(level));
+
+try {
+  const res = await fetch("../pawlang/games/platformer.paw");
+  if (!res.ok) throw new Error(`nie mogę wczytać platformer.paw (${res.status})`);
+  interp = createInterpreter(host);
+  exports_ = interp.eval(await res.text()).exports;
+  const levelsBox = document.getElementById("levels");
+  for (const s of interp.callValue(exports_.level_summaries, [])) {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.level = s.index;
+    b.textContent = `${s.index + 1}. ${s.name}`;
+    b.addEventListener("click", () => startLevel(s.index));
+    levelsBox.appendChild(b);
+  }
+  startLevel(0);
+  // stały krok 1/60 jak FIXED_DT oryginału, niezależny od odświeżania
+  let acc = 0, last = performance.now();
+  const frame = (now) => {
+    acc += Math.min(250, now - last); last = now;
+    let steps = 0;
+    while (acc >= 1000 / 60 && steps < 15) {
+      if (!paused) {
+        interp.callValue(game.step, [{ ...held,
+          jump_pressed: jumpPressed, dash_pressed: dashPressed }]);
+        jumpPressed = dashPressed = false;
+        for (const ev of interp.callValue(game.drain_events, [])) {
+          if (ev.type === "collect" || ev.type === "checkpoint") host.beep(880, 60);
+          if (ev.type === "playerJump") host.beep(520, 40);
+          if (ev.type === "playerHurt" || ev.type === "playerDied") host.beep(220, 120);
+          if (ev.type === "levelWon") {
+            host.beep(1046, 200);
+            status.textContent = `wygrana! ocena ${ev.grade.grade} — ${ev.grade.label} 🍩✨`;
+          }
+          if (ev.type === "gameOver") status.textContent = "game over… R albo „od nowa” ☁️";
+        }
+      }
+      acc -= 1000 / 60; steps++;
+    }
+    if (steps >= 15) acc = 0;
+    interp.callValue(game.draw, []);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+} catch (err) {
+  errorBox.textContent = `ojej… platformer się nie obudził (´･ω･`)\n${err.message}\n` +
+    "sprawdź, czy strona idzie przez http i czy istnieje " +
+    "../pawlang/games/platformer.paw oraz ../src/pawlang/index.mjs";
+  errorBox.classList.add("show");
+  status.textContent = "platformer śpi dalej… ☁️";
+}
+</script>
+</body>
+</html>

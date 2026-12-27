@@ -290,3 +290,83 @@ test("host: main boot finishes on tick alone (no key needed)", () => {
   interp.callValue(os.tick, [60_000]); // dużo po (linie+1)*260 ms
   assert.equal(interp.callValue(os.mode, []), "shell");
 });
+
+test("host desktop clock: tick elapsed does not poison epoch wall time", () => {
+  const host = fakeHost();
+  // timer.now() = epoch ms (kontrakt hosta); 01:38:12 UTC = 02:38:12
+  // Europe/Warsaw (CET) w niedziele 2026-12-27.
+  host.timer.now = () => Date.UTC(2026, 11, 27, 1, 38, 12);
+  const interp = createInterpreter(host);
+  const desktop = importModule(interp, "templeos/desktop");
+  const desk = interp.callValue(desktop.create_desktop, []);
+  interp.callValue(desk.open_app, ["clock"]);
+  // main/host podaja tickowi elapsed (ms od startu), nie epoch:
+  // zegar/taskbar nie moga przez to pokazac 1970-01-01 01:00:05.
+  interp.callValue(desk.tick, [5000]);
+  host.calls.length = 0;
+  interp.callValue(desk.draw, []);
+  const texts = gfxCalls(host).filter(([n]) => n === "gfx.text").map((c) => c[3]);
+  assert.ok(texts.includes("02:38:12"), texts.join("|"));
+  assert.ok(texts.includes("Sun 27 Dec 2026"), texts.join("|"));
+  assert.ok(!texts.some((t) => String(t).includes("1970")), texts.join("|"));
+});
+
+test("host: desktop Escape exits to shell like the original overlays", () => {
+  const host = fakeHost();
+  let interp;
+  host.globals = {
+    paw_eval: (code) => {
+      try {
+        const r = interp.eval(String(code));
+        return { value: r.value, output: r.output, error: null };
+      } catch (e) {
+        return { value: null, output: [], error: e.message };
+      }
+    },
+  };
+  interp = createInterpreter(host);
+  const main = importModule(interp, "templeos/main");
+  const os = interp.callValue(main.create_templeos, []);
+  const mode = () => interp.callValue(os.mode, []);
+  interp.callValue(os.start, []);
+  interp.callValue(os.key, ["Enter"]); // pomija boot
+  assert.equal(mode(), "shell");
+
+  // pusty desktop: esc wraca do shella (wczesniej zostawal w desktopie)
+  interp.callValue(os.submit, ["desktop"]);
+  assert.equal(mode(), "desktop");
+  interp.callValue(os.key, ["Escape"]);
+  assert.equal(mode(), "shell");
+
+  // otwarte, sfokusowane okno: esc wychodzi, nie minimalizuje okna
+  interp.callValue(os.submit, ["desktop"]);
+  assert.equal(mode(), "desktop");
+  const desk = interp.callValue(os.desktop, []);
+  interp.callValue(desk.open_app, ["terminal"]);
+  interp.callValue(os.key, ["Escape"]);
+  assert.equal(mode(), "shell");
+  const wins = interp.callValue(desk.windows, []);
+  assert.equal(wins.length, 1);
+  assert.equal(wins[0].focused, true, "Escape must not minimize the window");
+
+  // otwarte menu start: esc tez wychodzi do shella, a po powrocie
+  // menu nie wisi otwarte (brak naglowka menu w rysunku)
+  interp.callValue(os.submit, ["desktop"]);
+  assert.equal(mode(), "desktop");
+  interp.callValue(os.pointer, [50, 464, true]); // przycisk Temple
+  interp.callValue(os.pointer, [50, 464, false]);
+  interp.callValue(os.key, ["Escape"]);
+  assert.equal(mode(), "shell");
+  interp.callValue(os.submit, ["desktop"]);
+  host.calls.length = 0;
+  interp.callValue(os.draw, []);
+  const texts = gfxCalls(host).filter(([n]) => n === "gfx.text").map((c) => c[3]);
+  assert.ok(!texts.includes("TempleOS-paw"), texts.join("|"));
+
+  // sam desktop sygnalizuje wyjscie wartoscia "shell" dla main.paw
+  const desktop = importModule(interp, "templeos/desktop");
+  const lone = interp.callValue(desktop.create_desktop, []);
+  interp.callValue(lone.open_app, ["clock"]);
+  assert.equal(interp.callValue(lone.key, ["Escape"]), "shell");
+  assert.equal(interp.callValue(lone.key, ["esc"]), "shell");
+});

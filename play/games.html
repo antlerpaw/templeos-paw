@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>mini gierki ☁️ templeos-paw</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:ui-rounded,system-ui,sans-serif;color:#4a2c3a;text-align:center;
+background:linear-gradient(#bfe7ff,#ffe3f0 70%,#fff6df);min-height:100dvh;padding:12px}
+h1{margin:6px 0;font-size:clamp(26px,6vw,42px);color:#7a2e5a;text-shadow:2px 2px 0 #fff}
+a{color:#b51e63;font-weight:800}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:760px;margin:10px auto}
+.tabs button,.ctl button{font:inherit;font-weight:800;color:#4a2c3a;background:#fff;border:3px solid #4a2c3a;
+border-radius:999px;padding:10px 14px;min-height:48px;box-shadow:3px 3px 0 #4a2c3a;cursor:pointer;touch-action:manipulation}
+.tabs button.on{background:#ff8fbf;color:#fff}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
+.wrap{width:min(96vw,640px);margin:auto}
+canvas{width:100%;height:auto;aspect-ratio:4/3;display:block;background:#cfefff;border:4px solid #4a2c3a;
+border-radius:20px;box-shadow:6px 6px 0 #4a2c3a;touch-action:none}
+#hud{font-weight:800;font-size:18px;margin:10px;min-height:26px}
+.ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.ctl button{font-size:20px;padding:14px 4px}
+.ctl #act{background:#ffe066}
+.hint{line-height:1.6;max-width:640px;margin:12px auto}
+</style>
+</head>
+<body>
+<h1>mini gierki ☁️🍩</h1>
+<div><a href="../">← strona główna</a> · <a href="./?state=snake">snake wasm</a> · <a href="./">terminal</a> · <a href="desktop.html">desktop</a></div>
+<nav class="tabs" id="tabs" aria-label="wybierz gierkę"></nav>
+<div class="wrap">
+<canvas id="cv" width="480" height="360" aria-label="ekran gierki"></canvas>
+<div id="hud"></div>
+<div class="ctl">
+<button id="left" aria-label="lewo">◀</button>
+<button id="right" aria-label="prawo">▶</button>
+<button id="up" aria-label="góra">▲</button>
+<button id="act">● start</button>
+</div>
+<p class="hint" id="hint"></p>
+</div>
+<script>
+"use strict";
+const cv=document.getElementById("cv"),x=cv.getContext("2d"),hud=document.getElementById("hud"),hint=document.getElementById("hint");
+const W=480,H=360;let game="snake",score=0,msg="",t=0,keys={},S={};
+const GAMES={snake:["🐍 snake","strzałki / swipe / przyciski. jabłko +10, sata andagi +50 🍩"],
+platformer:["☁️ platformer","◀ ▶ ruch, ▲ skok. zbieraj sata andagi na chmurach"],
+rhythm:["🎵 rytm","nutka spada do linii: naciśnij ● dokładnie w kółku. ◀ ▶ zmienia tor"],
+fishing:["🎣 łowienie","● zarzuć, potem ● gdy znacznik jest w zielonym polu"],
+cooking:["🍩 gotowanie","klikaj składniki na ekranie w kolejności zamówienia"],
+pet:["🐾 zwierzak","◀ nakarm sata, ▶ pogłaszcz, ▲ zabawa, ● drzemka. dbaj o paski"],
+school:["🏫 szkoła","◀ ▶ łap spadające pieczątki do plecaka, omijaj deszcz"],
+train:["🚃 pociąg","▲ ▼ tor (przyciski ◀ ▶ też), zbieraj pasażerów, omijaj chmury burzowe"]};
+const tabs=document.getElementById("tabs");
+for(const k in GAMES){const b=document.createElement("button");b.textContent=GAMES[k][0];b.dataset.g=k;
+b.onclick=()=>start(k);tabs.appendChild(b)}
+function rnd(a,b){return a+Math.random()*(b-a)}function ri(a,b){return Math.floor(rnd(a,b+1))}
+function start(g){game=g;score=0;msg="";t=0;location.hash=g;
+document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.g===g));
+hint.textContent=GAMES[g][1]+" · pełny silnik: github.com/antlerpaw/templeos-paw/tree/main/src/"+({rhythm:"rhythm2"}[g]||g);
+if(g==="snake")S={body:[[10,9],[9,9],[8,9]],dir:[1,0],next:[1,0],food:[16,9],sata:[5,4],dead:false,step:0};
+if(g==="platformer")S={px:40,py:280,vx:0,vy:0,ground:true,items:Array.from({length:6},(_,i)=>({x:70+i*68,y:250-(i%3)*62,got:false}))};
+if(g==="rhythm")S={lane:1,notes:[],spawn:0,combo:0};
+if(g==="fishing")S={phase:"ready",pos:0,dir:1,zone:[.62,.82],fish:0};
+if(g==="cooking")S={order:[ri(0,3),ri(0,3),ri(0,3)],at:0,done:0};
+if(g==="pet")S={food:70,happy:70,energy:80,bounce:0};
+if(g==="school")S={px:220,items:[],spawn:0,lives:3};
+if(g==="train")S={lane:1,items:[],spawn:0,speed:3,lives:3};
+}
+function bg(){const gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,"#bfe7ff");gr.addColorStop(1,"#ffe3f0");
+x.fillStyle=gr;x.fillRect(0,0,W,H);x.font="34px serif";
+for(let i=0;i<5;i++)x.fillText("☁️",((i*137+t*.25)%560)-50,42+(i%3)*34);
+x.fillStyle="#b7e4a8";x.fillRect(0,322,W,38)}
+function txt(s,px,py,size=20,color="#4a2c3a",align="left"){x.fillStyle=color;x.font="800 "+size+"px system-ui";x.textAlign=align;x.fillText(s,px,py);x.textAlign="left"}
+function emoji(e,px,py,size=30){x.font=size+"px serif";x.textAlign="center";x.fillText(e,px,py);x.textAlign="left"}
+function press(k){
+if(game==="snake"){const d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[k];
+if(d&&!(d[0]===-S.dir[0]&&d[1]===-S.dir[1]))S.next=d;if(k==="act"&&S.dead)start(game)}
+else if(game==="platformer"&&k==="up"&&S.ground){S.vy=-11;S.ground=false}
+else if(game==="rhythm"){if(k==="left")S.lane=Math.max(0,S.lane-1);if(k==="right")S.lane=Math.min(3,S.lane+1);
+if(k==="act"){let best=null;for(const n of S.notes)if(n.lane===S.lane&&Math.abs(n.y-300)<42)best=n;
+if(best){S.notes=S.notes.filter(n=>n!==best);S.combo++;score+=10+S.combo;msg="brawo! combo "+S.combo+" 🎵"}else{S.combo=0;msg="ojej... za wcześnie ☁️"}}}
+else if(game==="fishing"&&k==="act"){if(S.phase==="ready"){S.phase="wait";msg="czekaj na zielone..."}
+else{const p=S.pos;if(p>S.zone[0]&&p<S.zone[1]){S.fish++;score+=25;msg="złapana! 🐟 x"+S.fish}else msg="uciekła... powoli, jeszcze raz";
+S.phase="ready";S.zone=[rnd(.1,.7),0];S.zone[1]=S.zone[0]+.2}}
+else if(game==="pet"){if(k==="left"){S.food=Math.min(100,S.food+22);score+=5;msg="mniam, sata andagi 🍩"}
+if(k==="right"){S.happy=Math.min(100,S.happy+20);score+=5;msg="mrrr... (´꒳`)♡"}
+if(k==="up"){S.happy=Math.min(100,S.happy+14);S.energy=Math.max(0,S.energy-10);score+=5;msg="zabawa!"}
+if(k==="act"){S.energy=Math.min(100,S.energy+30);score+=5;msg="drzemka... dobranoc ☁️"}S.bounce=12}
+else if(game==="train"){if(k==="left"||k==="up")S.lane=Math.max(0,S.lane-1);if(k==="right"||k==="down")S.lane=Math.min(2,S.lane+1)}
+}
+function tap(px,py){const r=cv.getBoundingClientRect(),cx=(px-r.left)*W/r.width,cy=(py-r.top)*H/r.height;
+if(game==="cooking"){const i=Math.floor(cx/120);if(i<0||i>3)return;
+if(i===S.order[S.at]){S.at++;score+=10;msg="dobrze!";if(S.at>=S.order.length){S.done++;score+=30;msg="zamówienie gotowe! 🍩 x"+S.done;S.order=[ri(0,3),ri(0,3),ri(0,3),ri(0,3)];S.at=0}}
+else{score=Math.max(0,score-5);msg="ojej, nie ten składnik"}}
+else if(game==="rhythm"){S.lane=Math.min(3,Math.floor(cx/120));press("act")}
+else press("act")}
+function update(){t++;
+if(game==="snake"&&!S.dead){if(++S.step%9===0){S.dir=S.next;const h=[S.body[0][0]+S.dir[0],S.body[0][1]+S.dir[1]];
+if(h[0]<0||h[1]<0||h[0]>23||h[1]>17||S.body.some(b=>b[0]===h[0]&&b[1]===h[1])){S.dead=true;msg="koniec gry. wąż śpi. sata bezpieczne. ● jeszcze raz"}
+else{S.body.unshift(h);
+if(h[0]===S.food[0]&&h[1]===S.food[1]){score+=10;S.food=[ri(0,23),ri(0,17)]}
+else if(h[0]===S.sata[0]&&h[1]===S.sata[1]){score+=50;S.sata=[ri(0,23),ri(0,17)];msg="sata andagi +50 🍩"}
+else S.body.pop()}}}
+if(game==="platformer"){S.vx=(keys.left?-3.4:0)+(keys.right?3.4:0);S.px=Math.max(10,Math.min(W-10,S.px+S.vx));
+S.vy+=.55;S.py+=S.vy;S.ground=false;const plats=[[0,322,480],[40,272,110],[190,222,110],[330,172,110],[120,122,110]];
+for(const p of plats)if(S.vy>=0&&S.px>p[0]&&S.px<p[0]+p[2]&&S.py>p[1]-24&&S.py<p[1]+8){S.py=p[1]-24;S.vy=0;S.ground=true}
+if(S.py>H){S.px=40;S.py=280;S.vy=0}
+for(const it of S.items)if(!it.got&&Math.abs(it.x-S.px)<26&&Math.abs(it.y-S.py)<30){it.got=true;score+=20;msg="sata andagi! 🍩"}
+if(S.items.every(i=>i.got)){msg="wszystkie zebrane! pieczątka ☁️";S.items.forEach(i=>i.got=false)}}
+if(game==="rhythm"){if(++S.spawn>55){S.spawn=0;S.notes.push({lane:ri(0,3),y:-20})}
+for(const n of S.notes)n.y+=2.6;const missed=S.notes.filter(n=>n.y>345);
+if(missed.length){S.combo=0;msg="nutka uciekła..."}S.notes=S.notes.filter(n=>n.y<=345)}
+if(game==="fishing"&&S.phase==="wait"){S.pos+=.012*S.dir;if(S.pos>1||S.pos<0)S.dir*=-1}
+if(game==="pet"){if(t%45===0){S.food=Math.max(0,S.food-2);S.happy=Math.max(0,S.happy-1);S.energy=Math.max(0,S.energy-1)}
+if(S.bounce>0)S.bounce--}
+if(game==="school"){if(keys.left)S.px-=5;if(keys.right)S.px+=5;S.px=Math.max(24,Math.min(W-24,S.px));
+if(++S.spawn>42){S.spawn=0;S.items.push({x:rnd(24,W-24),y:-20,bad:Math.random()<.25})}
+for(const i of S.items)i.y+=3.2;
+S.items=S.items.filter(i=>{if(i.y>300&&Math.abs(i.x-S.px)<42){if(i.bad){S.lives--;msg="deszcz! życia "+S.lives}else{score+=15;msg="pieczątka! 🌸"}return false}
+if(i.y>350){if(!i.bad)msg="pieczątka uciekła...";return false}return true});
+if(S.lives<=0){msg="koniec, drzemka w szkole ☁️ wynik "+score;S.lives=3;score=0}}
+if(game==="train"){if(++S.spawn>50){S.spawn=0;S.items.push({x:W+30,lane:ri(0,2),bad:Math.random()<.3})}
+for(const i of S.items)i.x-=S.speed+.02;
+S.items=S.items.filter(i=>{if(i.x<92&&i.x>40&&i.lane===S.lane){if(i.bad){S.lives--;msg="burzowa chmura! życia "+S.lives}else{score+=15;msg="pasażer wsiadł 🚃"}return false}
+return i.x>-40});
+if(S.lives<=0){msg="pociąg śpi na stacji ☁️ wynik "+score;S.lives=3;score=0;S.speed=3}}
+}
+function draw(){bg();
+if(game==="snake"){x.fillStyle="#ffffff55";for(let i=0;i<24;i++)for(let j=0;j<18;j++)if((i+j)%2)x.fillRect(i*20,j*20,20,20);
+emoji("🍎",S.food[0]*20+10,S.food[1]*20+16,20);emoji("🍩",S.sata[0]*20+10,S.sata[1]*20+16,20);
+S.body.forEach((b,i)=>{x.fillStyle=i?"#55aa55":"#2e7d32";x.beginPath();x.roundRect(b[0]*20+2,b[1]*20+2,16,16,6);x.fill()});
+emoji("👀",S.body[0][0]*20+10,S.body[0][1]*20+15,14)}
+if(game==="platformer"){const plats=[[0,322,480],[40,272,110],[190,222,110],[330,172,110],[120,122,110]];
+for(const p of plats){x.fillStyle="#fff";x.beginPath();x.roundRect(p[0],p[1],p[2],20,10);x.fill()}
+for(const i of S.items)if(!i.got)emoji("🍩",i.x,i.y,30);emoji("🌸",S.px,S.py+8,38)}
+if(game==="rhythm"){for(let i=0;i<4;i++){x.strokeStyle=i===S.lane?"#e7548c":"#ffffff";x.lineWidth=i===S.lane?6:3;
+x.beginPath();x.moveTo(60+i*120,20);x.lineTo(60+i*120,330);x.stroke();
+x.beginPath();x.arc(60+i*120,300,30,0,7);x.stroke()}
+for(const n of S.notes)emoji("🎵",60+n.lane*120,n.y,36)}
+if(game==="fishing"){emoji("🎣",90,250,64);x.strokeStyle="#4a2c3a";x.beginPath();x.moveTo(120,215);x.lineTo(330,285);x.stroke();
+x.fillStyle="#7ec8e3";x.fillRect(240,290,230,44);emoji("🐟",330+Math.sin(t/18)*36,318,36);
+x.fillStyle="#fff";x.fillRect(60,60,360,24);x.fillStyle="#55aa55";x.fillRect(60+S.zone[0]*360,60,(S.zone[1]-S.zone[0])*360,24);
+x.fillStyle="#e7548c";x.fillRect(58+S.pos*360,52,6,40);txt(S.phase==="ready"?"● zarzuć wędkę":"● złap w zielonym!",240,44,20,"#4a2c3a","center")}
+if(game==="cooking"){const ing=["🍩","🍓","🍵","🍯"],names=["sata","truskawka","matcha","miód"];
+txt("zamówienie:",240,52,22,"#4a2c3a","center");
+S.order.forEach((o,i)=>{x.globalAlpha=i<S.at?.3:1;emoji(ing[o],180+i*44,105,38);x.globalAlpha=1});
+ing.forEach((e,i)=>{x.fillStyle="#fff";x.beginPath();x.roundRect(14+i*120,190,104,104,18);x.fill();
+x.strokeStyle="#4a2c3a";x.lineWidth=3;x.stroke();emoji(e,66+i*120,248,54);txt(names[i],66+i*120,284,16,"#4a2c3a","center")})}
+if(game==="pet"){emoji("🦌",240,238-(S.bounce?Math.sin(S.bounce)*8:0),110);emoji("🍩",150,300,40);emoji("☁️",345,285,44);
+[["jedzenie",S.food,"#ff8fbf"],["radość",S.happy,"#ffe066"],["energia",S.energy,"#7ec8e3"]].forEach((b,i)=>{
+txt(b[0],40,58+i*36,17);x.fillStyle="#fff";x.fillRect(140,42+i*36,260,20);x.fillStyle=b[2];x.fillRect(140,42+i*36,2.6*b[1],20)})}
+if(game==="school"){emoji("🏫",240,86,72);for(const i of S.items)emoji(i.bad?"🌧️":"🌸",i.x,i.y,34);
+emoji("🎒",S.px,322,52);txt("życia "+"💗".repeat(Math.max(0,S.lives)),16,34,19)}
+if(game==="train"){for(let l=0;l<3;l++){const y=150+l*72;x.strokeStyle="#8a6d5a";x.lineWidth=5;
+x.beginPath();x.moveTo(0,y+22);x.lineTo(W,y+22);x.stroke();
+for(let i=0;i<12;i++){x.beginPath();x.moveTo(i*44-(t*2%44),y+14);x.lineTo(i*44-(t*2%44),y+30);x.stroke()}}
+for(const i of S.items)emoji(i.bad?"⛈️":"🧑",i.x,150+i.lane*72,38);
+emoji("🚃",66,158+S.lane*72,58);txt("życia "+"💗".repeat(Math.max(0,S.lives)),16,34,19)}
+hud.textContent=GAMES[game][0]+" · wynik "+score+(msg?" · "+msg:"");
+}
+function loop(){update();draw();requestAnimationFrame(loop)}
+const bind=(id,k)=>{const b=document.getElementById(id);
+b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true;press(k)});
+b.addEventListener("pointerup",()=>keys[k]=false);b.addEventListener("pointerleave",()=>keys[k]=false)};
+bind("left","left");bind("right","right");bind("up","up");bind("act","act");
+addEventListener("keydown",e=>{const m={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",a:"left",d:"right",w:"up",s:"down"," ":"act",Enter:"act"};
+if(m[e.key]){e.preventDefault();keys[m[e.key]]=true;press(m[e.key])}});
+addEventListener("keyup",e=>{const m={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",a:"left",d:"right",w:"up",s:"down"};
+if(m[e.key])keys[m[e.key]]=false});
+let tx=0,ty=0;cv.addEventListener("pointerdown",e=>{tx=e.clientX;ty=e.clientY});
+cv.addEventListener("pointerup",e=>{const dx=e.clientX-tx,dy=e.clientY-ty;
+if(Math.hypot(dx,dy)>36)press(Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up"));else tap(e.clientX,e.clientY)});
+const first=(location.hash||"#snake").slice(1);start(GAMES[first]?first:"snake");loop();
+</script>
+</body>
+</html>

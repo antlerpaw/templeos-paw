@@ -1,13 +1,98 @@
 <!doctype html>
-<html lang="en">
+<html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>templeos-paw</title>
-<meta http-equiv="refresh" content="0; url=play/">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>templeos-paw ☁️ gierki!</title>
+<meta name="description" content="templeos-paw: snake wasm, terminal paw>, desktop i cute mini gierki. sata andagi, chmury i pieczątki (´꒳`)♡">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif;color:#4a2c3a;
+background:linear-gradient(#bfe7ff 0 38%,#ffe3f0 72%,#fff6df);min-height:100dvh;overflow-x:hidden}
+.cloud{position:fixed;font-size:64px;opacity:.75;pointer-events:none;animation:drift 26s linear infinite}
+.cloud.a{top:18px;left:-80px}.cloud.b{top:110px;left:-140px;animation-duration:38s;font-size:44px}
+@keyframes drift{to{transform:translateX(115vw)}}
+header,main,footer{width:min(1060px,100%);margin:auto;padding:16px}
+header{text-align:center;padding-top:34px}
+h1{margin:0;font-size:clamp(34px,8vw,64px);letter-spacing:1px;color:#7a2e5a;text-shadow:3px 3px 0 #fff}
+h1 .paw{color:#e7548c}
+.tag{font-size:clamp(15px,3.6vw,20px);background:#ffffffcc;display:inline-block;padding:8px 16px;border:3px solid #4a2c3a;border-radius:999px;box-shadow:3px 3px 0 #4a2c3a}
+h2{font-size:clamp(22px,5vw,32px);margin:28px 4px 12px;color:#7a2e5a}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.card{display:block;text-decoration:none;color:inherit;background:#fffdf7;border:3px solid #4a2c3a;border-radius:22px;
+padding:18px;box-shadow:5px 5px 0 #4a2c3a;min-height:150px}
+.card:active{transform:translate(3px,3px);box-shadow:2px 2px 0 #4a2c3a}
+.card .ico{font-size:46px;line-height:1}
+.card b{display:block;font-size:23px;margin:8px 0 4px}
+.card span{line-height:1.45}
+.play{display:inline-block;margin-top:12px;background:#ff8fbf;color:#fff;font-weight:800;padding:10px 18px;
+border:3px solid #4a2c3a;border-radius:999px;box-shadow:3px 3px 0 #4a2c3a}
+.big .card{min-height:190px}.big .ico{font-size:60px}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.mini a{text-decoration:none;color:inherit;text-align:center;background:#fff;border:3px solid #4a2c3a;border-radius:20px;
+padding:16px 8px;box-shadow:4px 4px 0 #4a2c3a;font-weight:800;font-size:18px}
+.mini a:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #4a2c3a}
+.mini .ico{display:block;font-size:42px;margin-bottom:6px}
+.mini small{display:block;font-weight:500;margin-top:4px}
+.note{background:#ffffffd9;border:3px dashed #e7548c;border-radius:20px;padding:16px;line-height:1.6}
+.note a{color:#b51e63;font-weight:700}
+footer{text-align:center;padding-bottom:36px;line-height:1.7}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.mini{grid-template-columns:repeat(2,1fr)}}
+</style>
 </head>
 <body>
-<p><a href="play/">Play templeos-paw</a></p>
-<script>location.replace("play/" + location.search);</script>
+<div class="cloud a" aria-hidden="true">☁️</div><div class="cloud b" aria-hidden="true">☁️</div>
+<header>
+<h1>templeos<span class="paw">-paw</span> ☁️</h1>
+<p class="tag">gierki są tutaj... (´꒳`)♡ sata andagi, chmury, pieczątki i drzemki</p>
+</header>
+<main>
+<h2>▶ graj od razu</h2>
+<section class="grid big">
+<a class="card" href="play/?state=snake"><span class="ico">🐍🍩</span><b>snake wasm</b>
+<span>prawdziwy snake z webassembly. zbieraj jabłka i sata andagi, swipe albo strzałki.</span><br><span class="play">▶ graj</span></a>
+<a class="card" href="play/games.html"><span class="ico">🎮☁️</span><b>mini gierki</b>
+<span>platformer, rytm, łowienie, gotowanie, zwierzak, szkoła i pociąg. wszystko grywalne na telefonie.</span><br><span class="play">▶ graj</span></a>
+<a class="card" href="play/"><span class="ico">⌨️🐾</span><b>terminal paw&gt;</b>
+<span>świątynia 640×480, 16 kolorów. wpisz help, snake, oracle albo sata.</span><br><span class="play">▶ otwórz</span></a>
+<a class="card" href="play/desktop.html"><span class="ico">🖥️🌸</span><b>desktop</b>
+<span>pulpit z oknami i aplikacjami templeos-paw.</span><br><span class="play">▶ otwórz</span></a>
+</section>
+
+<h2>🌸 wybierz gierkę</h2>
+<nav class="mini" aria-label="mini gierki">
+<a href="play/games.html#snake"><span class="ico">🐍</span>snake<small>sata andagi +50</small></a>
+<a href="play/games.html#platformer"><span class="ico">☁️</span>platformer<small>skacz po chmurach</small></a>
+<a href="play/games.html#rhythm"><span class="ico">🎵</span>rytm<small>mofumofu nutki</small></a>
+<a href="play/games.html#fishing"><span class="ico">🎣</span>łowienie<small>złap rybkę</small></a>
+<a href="play/games.html#cooking"><span class="ico">🍩</span>gotowanie<small>zamówienie sata</small></a>
+<a href="play/games.html#pet"><span class="ico">🐾</span>zwierzak<small>nakarm i pogłaszcz</small></a>
+<a href="play/games.html#school"><span class="ico">🏫</span>szkoła<small>zbieraj pieczątki</small></a>
+<a href="play/games.html#train"><span class="ico">🚃</span>pociąg<small>powolny ekspres</small></a>
+</nav>
+
+<h2>🐝 wielkie moduły z runów</h2>
+<p class="note">pod spodem świątynia ma ogromne silniki gier z kolejnych runów swarmu. większość działa headless
+i ma testy, więc na tej stronie mają grywalne mini wersje powyżej, a pełny kod jest tutaj:
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/platformer">platformer</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/rhythm2">rhythm2</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/fishing">fishing</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/cooking">cooking</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/pet">pet</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/school">school</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/train">train</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/racing">racing</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/farmsim">farmsim</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/citybuilder">citybuilder</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/towerdefense">tower defense</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/roguelike">roguelike</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/chess">chess</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/games">games</a> ·
+<a href="https://github.com/antlerpaw/templeos-paw/tree/main/wasm">snake wasm</a>
+</p>
+</main>
+<footer>antler &amp; paw labs 🐾 powoli, powoli... chmura dumna (˶ᵔᵕᵔ˶)<br>
+<a href="https://github.com/antlerpaw/templeos-paw">kod na githubie</a></footer>
 </body>
 </html>

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ml: autograd i klasyki 🧠 templeos-paw</title>
+<meta name="description" content="tensory, autograd, mlp, drzewa, las losowy, k-means, regresje i metryki — mały framework ml liczony prawdziwym silnikiem, z krzywymi loss">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/ml/index.mjs";
+
+const PAL = ["#e75480", "#4a90d9", "#3cb371", "#f39c12", "#9b59b6", "#e74c3c", "#16a085", "#7a2e5a"];
+const fmt = (v, d = 3) => Number.isFinite(v) ? Number(v).toFixed(d) : String(v);
+const smooth = (a, win = 10) => a.map((_, i) => { const s = a.slice(Math.max(0, i - win + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; });
+const cum = (a) => { let s = 0; return a.map((v) => (s += v)); };
+function ttl(ctx, s, x = 320, y = 26, size = 19) { ctx.fillStyle = "#7a2e5a"; ctx.font = "bold " + size + "px system-ui"; ctx.textAlign = "center"; ctx.fillText(s, x, y); }
+function frame(ctx, x, y, w, h) { ctx.strokeStyle = "#c98aa9"; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); }
+function plot(ctx, series, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 175;
+  const tr = o.log ? (v) => Math.log10(Math.max(v, 1e-9)) : (v) => v;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of series) for (const v of s.data) { const t = tr(v); if (Number.isFinite(t)) { lo = Math.min(lo, t); hi = Math.max(hi, t); } }
+  if (o.ymin !== undefined) lo = tr(o.ymin); if (o.ymax !== undefined) hi = tr(o.ymax);
+  if (!(hi > lo)) { hi = lo + 1; }
+  frame(ctx, x, y, w, h);
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "12px system-ui"; ctx.textAlign = "right";
+  ctx.fillText(fmt(o.log ? 10 ** hi : hi, 2), x - 5, y + 12);
+  ctx.fillText(fmt(o.log ? 10 ** lo : lo, 2), x - 5, y + h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  series.forEach((s, si) => {
+    ctx.strokeStyle = s.color || PAL[si % PAL.length]; ctx.lineWidth = 2.5; ctx.beginPath();
+    s.data.forEach((v, i) => { const px = x + (s.data.length < 2 ? 0 : i / (s.data.length - 1) * w); const py = y + h - (tr(v) - lo) / (hi - lo) * h; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke();
+    if (s.label) { ctx.fillStyle = s.color || PAL[si % PAL.length]; ctx.font = "bold 13px system-ui"; ctx.textAlign = "left"; ctx.fillText(s.label, x + 8 + si * 150, y + 16); }
+  });
+}
+function scatter(ctx, pts, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 270, w = o.w ?? 530, h = o.h ?? 180;
+  let x0 = o.x0 ?? Math.min(...pts.map(p => p.x)), x1 = o.x1 ?? Math.max(...pts.map(p => p.x));
+  let y0 = o.y0 ?? Math.min(...pts.map(p => p.y)), y1 = o.y1 ?? Math.max(...pts.map(p => p.y));
+  if (x1 - x0 < 1e-9) { x1 = x0 + 1; } if (y1 - y0 < 1e-9) { y1 = y0 + 1; }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  for (const p of pts) { ctx.fillStyle = p.c || PAL[0]; ctx.beginPath(); ctx.arc(x + (p.x - x0) / (x1 - x0) * w, y + h - (p.y - y0) / (y1 - y0) * h, p.r || 3, 0, 7); ctx.fill(); }
+  return { x, y, w, h, x0, x1, y0, y1 };
+}
+function heat(ctx, grid, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 300;
+  const rows = grid.length, cols = grid[0].length;
+  let lo = o.min ?? Infinity, hi = o.max ?? -Infinity;
+  if (o.min === undefined) for (const r of grid) for (const v of r) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (!(hi > lo)) hi = lo + 1;
+  const cw = w / cols, ch = h / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const t = Math.max(0, Math.min(1, (grid[r][c] - lo) / (hi - lo)));
+    const a = t < 0.5 ? [255, 246, 223] : [231, 84, 128], b = t < 0.5 ? [231, 84, 128] : [74, 44, 58], k = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+    ctx.fillStyle = "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",") + ")";
+    ctx.fillRect(x + c * cw, y + r * ch, cw + 1, ch + 1);
+  }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+}
+function wave(ctx, samples, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 150;
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  let peak = 0; for (const v of samples) peak = Math.max(peak, Math.abs(v)); if (!peak) peak = 1;
+  ctx.strokeStyle = o.color || PAL[0]; ctx.lineWidth = 1.6; ctx.beginPath();
+  const step = Math.max(1, Math.floor(samples.length / w));
+  for (let px = 0; px < w; px++) { const v = samples[Math.min(samples.length - 1, px * step)] / peak; const py = y + h / 2 - v * h / 2; px ? ctx.lineTo(x + px, py) : ctx.moveTo(x + px, py); }
+  ctx.stroke();
+}
+
+mount({ title:"ml: autograd i klasyki", emoji:"🧠", desc:"tensory, autograd, mlp, drzewa, las losowy, k-means, regresje i metryki — mały framework ml liczony prawdziwym silnikiem, z krzywymi loss",
+  source:"src/ml", engine,
+  demos:[
+
+    {label:"▶ xor: mlp uczy się z autogradem", run:(e,ui)=>{
+      const {X,y} = e.xorDataset();
+      const model = e.mlp([2,8,2], {seed:7, hiddenActivation:"tanh"});
+      const {history} = e.trainModel(model, X, y, {optimizer:new e.Adam(model.params(),{lr:0.05}), epochs:150, batchSize:4, seed:1});
+      ttl(ui.ctx, "xor: sieć 2-8-2, adam, seed 7 (◕‿◕)");
+      plot(ui.ctx, [{data:history.loss, label:"loss", color:PAL[0]}], {y:52, h:150, log:true, title:"krzywa loss (log)"});
+      const grid = [], nx = 36, ny = 24;
+      for (let j=0;j<ny;j++) for (let i=0;i<nx;i++) grid.push([-0.4+1.8*i/(nx-1), 1.4-1.8*j/(ny-1)]);
+      const probs = e.predictProbabilities(model, grid);
+      const rows = []; for (let j=0;j<ny;j++) rows.push(probs.slice(j*nx,(j+1)*nx).map(p=>p[1]));
+      heat(ui.ctx, rows, {x:170, y:245, w:300, h:200, min:0, max:1, title:"p(klasa 1) na płaszczyźnie xor"});
+      const pts = X.map((p,i)=>({x:p[0], y:p[1], c:y[i]?"#fff":"#2b1a26", r:7}));
+      scatter(ui.ctx, pts, {x:170, y:245, w:300, h:200, x0:-0.4, x1:1.4, y0:-0.4, y1:1.4});
+      ui.bars([{label:"accuracy", value:history.accuracy.at(-1)}, {label:"loss start", value:history.loss[0]}, {label:"loss koniec", value:history.loss.at(-1)}]);
+      return "predykcje xor: " + e.predictClasses(model, X).join(", ") + " (prawda: " + y.join(", ") + ")\nloss " + fmt(history.loss[0]) + " -> " + fmt(history.loss.at(-1),5);
+    }},
+    {label:"▶ moons: drzewo kontra las losowy", run:(e,ui)=>{
+      const {X,y} = e.moonsDataset(200, {seed:8, noise:0.08});
+      const sp = e.trainTestSplit(X, y, {testRatio:0.3, seed:9});
+      const tree = new e.DecisionTreeClassifier({maxDepth:6}).fit(sp.XTrain, sp.yTrain);
+      const forest = new e.RandomForestClassifier({nEstimators:15, seed:10}).fit(sp.XTrain, sp.yTrain);
+      const accTree = e.accuracyScore(sp.yTest, tree.predict(sp.XTest));
+      const accForest = e.accuracyScore(sp.yTest, forest.predict(sp.XTest));
+      ttl(ui.ctx, "dwa księżyce i granica lasu losowego ☾");
+      const nx=56, ny=40, grid=[];
+      for (let j=0;j<ny;j++) for (let i=0;i<nx;i++) grid.push([-1.6+3.4*i/(nx-1), 1.6-2.6*j/(ny-1)]);
+      const pred = forest.predict(grid);
+      const rows=[]; for (let j=0;j<ny;j++) rows.push(pred.slice(j*nx,(j+1)*nx));
+      heat(ui.ctx, rows, {x:70, y:55, w:500, h:330, min:0, max:1, title:"granica decyzyjna lasu (15 drzew)"});
+      scatter(ui.ctx, sp.XTest.map((p,i)=>({x:p[0],y:p[1],c:sp.yTest[i]?"#fff":"#2b1a26",r:4})), {x:70,y:55,w:500,h:330,x0:-1.6,x1:1.8,y0:-1.0,y1:1.6});
+      ui.bars([{label:"drzewo acc (test)", value:accTree}, {label:"las acc (test)", value:accForest}, {label:"las oob", value:forest.oobScore}, {label:"liście drzewa", value:tree.countLeaves()}]);
+      return "test: drzewo " + fmt(accTree) + ", las " + fmt(accForest) + ", oob lasu " + fmt(forest.oobScore) + "\nważności cech lasu: " + forest.featureImportances.map(v=>fmt(v)).join(", ");
+    }},
+    {label:"▶ regresja gradientowa: loss i współczynniki", run:(e,ui)=>{
+      const reg = e.syntheticRegression(120, 3, {seed:5, noise:0.1});
+      const gd = new e.GradientDescentRegressor({lr:0.05, epochs:300}).fit(reg.X, reg.y);
+      ttl(ui.ctx, "regresja liniowa schodzi po gradiencie… powoli");
+      plot(ui.ctx, [{data:gd.history, label:"loss", color:PAL[1]}], {y:60, h:230, log:true, title:"krzywa loss, 300 epok (log)"});
+      const bars = [];
+      gd.coefficients.forEach((c,i)=>{ bars.push({label:"w"+i+" nauczony", value:c}); bars.push({label:"w"+i+" prawdziwy", value:reg.coefficients[i]}); });
+      ui.bars(bars);
+      return "loss " + fmt(gd.history[0]) + " -> " + fmt(gd.history.at(-1),5) + "\nwspółczynniki prawie jak prawdziwe (◡‿◡)";
+    }},
+    {label:"▶ k-means: trzy chmurki blobów", run:(e,ui)=>{
+      const {X,y} = e.blobsDataset(50, [[-3,-3],[3,3],[3,-3]], {seed:2, std:0.5});
+      const km = new e.KMeans(3, {seed:42});
+      const labels = km.fitPredict(X);
+      ttl(ui.ctx, "k-means szuka środków chmurek ☁");
+      scatter(ui.ctx, X.map((p,i)=>({x:p[0],y:p[1],c:PAL[labels[i]%3],r:4})), {x:90,y:60,w:460,h:340,x0:-5,x1:5,y0:-5,y1:5,title:"punkty pokolorowane klastrem"});
+      const m = scatter(ui.ctx, km.centroids.map(p=>({x:p[0],y:p[1],c:"#2b1a26",r:9})), {x:90,y:60,w:460,h:340,x0:-5,x1:5,y0:-5,y1:5});
+      ui.bars([{label:"inertia", value:km.inertia}, {label:"silhouette", value:e.silhouetteScore(X, labels)}, {label:"iteracje", value:km.iterations}]);
+      return "centroidy: " + km.centroids.map(c=>"["+c.map(v=>fmt(v,2)).join(", ")+"]").join(" ") + "\nsilhouette " + fmt(e.silhouetteScore(X, labels));
+    }},
+
+  ]});
+</script></body></html>

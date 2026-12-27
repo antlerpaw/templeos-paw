@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net15 xmpp ☁️ templeos-paw</title>
+<meta name="description" content="xmpp w symulacji: jid, stanza message/presence/iq, pokoje muc, roster i presence, wszystko jako prawdziwe obiekty silnika (・ω・)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net15/index.mjs";
+mount({ title:"net15 xmpp", emoji:"💬", desc:"xmpp w symulacji: jid, stanza message/presence/iq, pokoje muc, roster i presence, wszystko jako prawdziwe obiekty silnika (・ω・)",
+  source:"src/net15", engine,
+  input:{label:"wiadomość czatu", value:"sata andagi!"},
+  demos:[
+    {label:"▶ stanza message: zbuduj, serializuj, sparsuj", run:(e,ui)=>{
+  const msg=e.buildMessage({from:"osaka@paw.example/phone",to:"chiyo@paw.example",type:"chat",body:ui.input()});
+  ui.log(e.serialize(msg));
+  const p=e.parseMessage(msg);
+  ui.log("jid nadawcy:",JSON.stringify(e.parseJid(p.from)));
+  return {typ:p.type,body:p.body,do:p.to};
+}},
+    {label:"▶ pokój muc: join, temat, wiadomość", run:(e,ui)=>{
+  const room=new e.MucRoom({jid:"sata@conference.paw.example",owner:"osaka@paw.example",locked:false});
+  room.join({nick:"osaka",jid:"osaka@paw.example/phone"});
+  room.join({nick:"chiyo",jid:"chiyo@paw.example/phone"});
+  room.setSubject("osaka","sata andagi party");
+  room.postMessage("chiyo","hello room");
+  ui.log("info pokoju:",JSON.stringify(room.info()));
+  return room.info();
+}},
+    {label:"▶ presence i roster", run:(e,ui)=>{
+  const pres=new e.PresenceTracker();
+  pres.update(e.buildPresence({from:"chiyo@paw.example/phone",show:"away",priority:5}));
+  pres.update(e.buildPresence({from:"chiyo@paw.example/laptop",priority:10,status:"here"}));
+  ui.log("najlepszy zasób chiyo:",pres.bestResource("chiyo@paw.example"),"show:",pres.showFor("chiyo@paw.example"));
+  const roster=new e.Roster("osaka@paw.example");
+  roster.add("chiyo@paw.example",{name:"Chiyo",groups:["class"]});
+  ui.table(roster.list().map(r=>({jid:r.jid||String(r),nazwa:r.name||""})));
+  return {dostepni:pres.availableJids()};
+}}
+  ]});
+</script></body></html>

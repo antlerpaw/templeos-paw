@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>gis ☁️ templeos-paw</title>
+<meta name="description" content="gis: wielkie koło warszawa-kraków, geohash, routing a* po siatce ulic">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/gis/index.mjs";
+const WARSAW = {lat:52.2297, lon:21.0122};
+const KRAKOW = {lat:50.0647, lon:19.945};
+mount({ title:"gis", emoji:"🗺️", desc:"system informacji geograficznej (´꒳)♡ odległości i azymuty na elipsoidzie, projekcje i utm, geohash, kafelki xyz, geojson i gpx, indeksy przestrzenne, routing dijkstra/a* i klastrowanie — współrzędne liczy silnik, strona tylko je rysuje",
+  source:"src/gis", engine,
+  demos:[
+    {label:"▶ warszawa → kraków po wielkim kole", run:(e, ui)=>{
+      const pts = e.greatCirclePoints(WARSAW, KRAKOW, 40);
+      const ctx = ui.ctx;
+      const px = lon => 90 + (lon - 19.4) * 250, py = lat => 430 - (lat - 49.7) * 145;
+      ctx.strokeStyle = "#e5b8cf"; ctx.lineWidth = 2;
+      for (let lon = 19.5; lon <= 21.5; lon += 0.5) { ctx.beginPath(); ctx.moveTo(px(lon), 55); ctx.lineTo(px(lon), 445); ctx.stroke(); }
+      for (let lat = 50; lat <= 52.5; lat += 0.5) { ctx.beginPath(); ctx.moveTo(70, py(lat)); ctx.lineTo(590, py(lat)); ctx.stroke(); }
+      ctx.strokeStyle = "#b51e63"; ctx.lineWidth = 4; ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(px(p.lon), py(p.lat)) : ctx.moveTo(px(p.lon), py(p.lat)));
+      ctx.stroke();
+      for (const [p, label] of [[WARSAW, "warszawa"], [KRAKOW, "kraków"]]) {
+        ctx.fillStyle = "#7a2e5a"; ctx.beginPath(); ctx.arc(px(p.lon), py(p.lat), 8, 0, 7); ctx.fill();
+        ctx.font = "bold 17px system-ui"; ctx.textAlign = "center";
+        ctx.fillText(label, px(p.lon), py(p.lat) - 16);
+      }
+      const d = e.haversineMeters(WARSAW, KRAKOW);
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui";
+      ctx.fillText("wielkie koło: " + (d / 1000).toFixed(1) + " km, azymut " +
+        e.initialBearingDeg(WARSAW, KRAKOW).toFixed(1) + "°", 320, 34);
+      ui.bars([
+        {label:"haversine [km]", value:d / 1000},
+        {label:"vincenty (elipsoida) [km]", value:e.vincentyMeters(WARSAW, KRAKOW) / 1000},
+        {label:"loksodroma [km]", value:e.rhumbDistanceMeters(WARSAW, KRAKOW) / 1000},
+      ]);
+      return {haversineKm:d / 1000, vincentyKm:e.vincentyMeters(WARSAW, KRAKOW) / 1000,
+        azymutStopnie:e.initialBearingDeg(WARSAW, KRAKOW),
+        środekTrasy:e.midpoint(WARSAW, KRAKOW)};
+    }},
+    {label:"▶ geohash warszawy i jego 8 sąsiadów", run:(e, ui)=>{
+      const hash = e.geohashEncode(WARSAW.lat, WARSAW.lon, 7);
+      const neighbors = e.geohashNeighbors(hash);
+      const cells = [
+        [neighbors.nw, neighbors.n, neighbors.ne],
+        [neighbors.w, hash, neighbors.e],
+        [neighbors.sw, neighbors.s, neighbors.se],
+      ];
+      const ctx = ui.ctx, size = 128, ox = 128, oy = 70;
+      cells.forEach((row, j) => row.forEach((h, i) => {
+        const center = j === 1 && i === 1;
+        ctx.fillStyle = center ? "#ff9ec7" : "#e8f6ff";
+        ctx.fillRect(ox + i * size, oy + j * size, size - 4, size - 4);
+        ctx.strokeStyle = "#7a2e5a"; ctx.lineWidth = center ? 4 : 2;
+        ctx.strokeRect(ox + i * size, oy + j * size, size - 4, size - 4);
+        ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 19px ui-monospace, monospace"; ctx.textAlign = "center";
+        ctx.fillText(h, ox + i * size + size / 2, oy + j * size + size / 2);
+      }));
+      const cell = e.geohashCellSizeMeters(7, WARSAW.lat);
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui";
+      ctx.fillText("geohash-7 warszawy: " + hash, 320, 40);
+      ctx.font = "16px system-ui";
+      ctx.fillText("komórka ≈ " + cell.widthM.toFixed(0) + " × " + cell.heightM.toFixed(0) + " m", 320, 462);
+      ui.bars([
+        {label:"szerokość komórki [m]", value:cell.widthM},
+        {label:"wysokość komórki [m]", value:cell.heightM},
+      ]);
+      return {geohash:hash, dekodowanie:e.geohashDecode(hash), sąsiedzi:neighbors};
+    }},
+    {label:"▶ routing a* po siatce ulic 8×8", run:(e, ui)=>{
+      const graph = e.gridGraph(8, 8, 52.0, 21.0, 500);
+      const route = e.aStar(graph, "0,0", "7,7", "distance");
+      const dij = e.dijkstra(graph, "0,0", "7,7", "distance");
+      const ctx = ui.ctx, px = lon => 80 + (lon - 21.0) * 8200, py = lat => 430 - (lat - 52.0) * 11200;
+      ctx.strokeStyle = "#e5b8cf"; ctx.lineWidth = 3;
+      for (const edge of graph.edges) {
+        const a = graph.nodes.get(edge.from), b = graph.nodes.get(edge.to);
+        ctx.beginPath(); ctx.moveTo(px(a.lon), py(a.lat)); ctx.lineTo(px(b.lon), py(b.lat)); ctx.stroke();
+      }
+      ctx.strokeStyle = "#b51e63"; ctx.lineWidth = 6; ctx.lineJoin = "round"; ctx.beginPath();
+      route.coordinates.forEach(([lon, lat], i) => i ? ctx.lineTo(px(lon), py(lat)) : ctx.moveTo(px(lon), py(lat)));
+      ctx.stroke();
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("a* z (0,0) do (7,7): " + (route.distanceMeters / 1000).toFixed(2) + " km", 320, 34);
+      ui.bars([
+        {label:"dystans a* [m]", value:route.distanceMeters},
+        {label:"dystans dijkstry [m]", value:dij.distanceMeters},
+        {label:"czas przejazdu [min]", value:route.durationSeconds / 60},
+        {label:"odwiedzone węzły a*", value:route.explored},
+      ]);
+      return {ścieżka:route.path, dystansM:route.distanceMeters,
+        czasMin:route.durationSeconds / 60, dijkstraTenSamKoszt:Math.abs(dij.cost - route.cost) < 1e-6};
+    }},
+  ]});
+</script></body></html>

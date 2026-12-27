@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>voxel · świat z klocków ☁️ templeos-paw</title>
+<meta name="description" content="generator terenu z seedem, chunk 16×16, oświetlenie słoneczne i blokowe, greedy meshing kontra naive oraz raycast DDA">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/voxel/index.mjs";
+
+const F=(v,n=2)=>Number(v).toFixed(n);
+function bg(ui,t){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 21px system-ui";c.textAlign="left";c.fillText(t,18,32);}
+function txt(ui,t,x,y,col="#4a2c3a",size=15){const c=ui.ctx;c.fillStyle=col;c.font=size+"px system-ui";c.textAlign="left";c.fillText(t,x,y);}
+function plot(ui,series,xlab,ylab){const c=ui.ctx,X=74,Y=58,W=520,Hh=336;
+ const xs=series.flatMap(s=>s.pts.map(p=>p[0])),ys=series.flatMap(s=>s.pts.map(p=>p[1]));
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys);
+ if(y1===y0)y1=y0+1; if(x1===x0)x1=x0+1;
+ c.strokeStyle="#4a2c3a";c.lineWidth=2;c.strokeRect(X,Y,W,Hh);
+ txt(ui,ylab,14,Y+14);txt(ui,F(y1),14,Y+34);txt(ui,F(y0),14,Y+Hh);
+ txt(ui,xlab,X+W-150,Y+Hh+30);txt(ui,F(x0),X,Y+Hh+30);txt(ui,F(x1),X+W-44,Y+Hh+30);
+ for(const s of series){c.strokeStyle=s.color;c.lineWidth=3;c.beginPath();
+  s.pts.forEach((p,i)=>{const px=X+(p[0]-x0)/(x1-x0)*W,py=Y+Hh-(p[1]-y0)/(y1-y0)*Hh;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();}
+ series.forEach((s,i)=>{c.fillStyle=s.color;c.fillRect(X+12,Y+10+i*21,18,8);txt(ui,s.label,X+36,Y+19+i*21);});
+}
+function blit(ui,rgba,w,h,dx,dy,dw,dh){const c=document.createElement("canvas");c.width=w;c.height=h;
+ const x=c.getContext("2d"),im=x.createImageData(w,h);im.data.set(rgba);x.putImageData(im,0,0);
+ ui.ctx.imageSmoothingEnabled=false;ui.ctx.drawImage(c,dx,dy,dw,dh);}
+
+function colOf(e,id,shade){const d=e.registry.get(id),c=(d&&d.color)||[0.5,0.5,0.5];
+ return "rgb("+Math.round(255*c[0]*shade)+","+Math.round(255*c[1]*shade)+","+Math.round(255*c[2]*shade)+")";}
+mount({title:"voxel · świat z klocków",emoji:"⛏️",desc:"teren z seeda, chunk, oświetlenie, greedy meshing i raycast DDA",source:"src/voxel",engine,demos:[
+{label:"▶ mapa wysokości chunka (seed 42)",run:(e,ui)=>{bg(ui,"chunk 16×16 z góry: kolor = blok powierzchni");
+ const chunk=new e.TerrainGenerator(42).generateChunk(0,0),c=ui.ctx,cell=24;
+ for(let z=0;z<16;z++)for(let x=0;x<16;x++){const h=chunk.heightAt(x,z),id=chunk.get(x,h,z);
+  c.fillStyle=colOf(e,id,0.55+Math.min(0.45,(h-28)/30));c.fillRect(80+x*cell,60+z*cell,cell-1,cell-1);
+  txt(ui,String(h),84+x*cell,76+z*cell,"#ffffff",10);}
+ const hist=[...chunk.histogram()].filter(([id])=>id!==e.BLOCK.AIR).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ ui.bars(hist.map(([id,n])=>({label:e.registry.get(id).name,value:n})));
+ return {niepowietrznychBlokow:chunk.nonAirCount,rodzajowBlokow:e.registry.count()};}},
+{label:"▶ przekrój chunka + światło",run:(e,ui)=>{bg(ui,"przekrój z=8, jasność = światło słoneczne");
+ const chunk=new e.TerrainGenerator(42).generateChunk(0,0);
+ chunk.set(8,40,8,e.BLOCK.GLOWSTONE);e.computeChunkLighting(chunk);
+ const c=ui.ctx;for(let y=18;y<48;y++)for(let x=0;x<16;x++){const id=chunk.get(x,y,8);
+  if(id===e.BLOCK.AIR)continue;const sun=chunk.getSunLight(x,y,8),blk=chunk.getBlockLight(x,y,8);
+  c.fillStyle=colOf(e,id,0.25+0.75*Math.max(sun,blk)/15);
+  c.fillRect(90+x*28,450-(y-17)*13,27,12);}
+ txt(ui,"glowstone na (8,40,8) świeci 15, obok "+chunk.getBlockLight(9,40,8),90,60,"#7a2e5a",15);
+ return {swiatloSloneczneNadPowierzchnia:chunk.getSunLight(8,47,8),podZiemia:chunk.getSunLight(8,20,8),
+  blokowePrzyGlowstone:chunk.getBlockLight(10,40,8)};}},
+{label:"▶ greedy vs naive mesh + serializacja",run:(e,ui)=>{bg(ui,"meshing chunka: greedy łączy ściany");
+ const chunk=new e.TerrainGenerator(42).generateChunk(0,0);
+ const world=new e.VoxelWorld(42);world.loadChunk(chunk);
+ const getB=(x,y,z)=>chunk.get(x,y,z);
+ const naive=e.buildNaiveMesh(chunk,getB),greedy=e.buildGreedyMesh(chunk,getB);
+ const ns=e.meshStats(naive),gs=e.meshStats(greedy);
+ ui.bars([{label:"naive quady",value:ns.totalQuads},{label:"greedy quady",value:gs.totalQuads},
+  {label:"naive wierzchołki",value:ns.totalVertices},{label:"greedy wierzchołki",value:gs.totalVertices}]);
+ const bytes=e.serializeChunk(chunk),back=e.deserializeChunk(bytes);
+ const hit=world.raycast({x:8.5,y:55,z:8.5},{x:0,y:-1,z:0},40);
+ txt(ui,"serializacja: "+bytes.length+" B, roundtrip równy: "+chunk.equals(back),70,130,"#7a2e5a",16);
+ txt(ui,"raycast w dół trafia y="+hit.y+" ("+e.registry.get(hit.blockId??chunk.get(hit.x,hit.y,hit.z)).name+")",70,165);
+ return {naive:ns,greedy:gs,bajtySerializacji:bytes.length,trafienie:hit};}},
+]});
+</script></body></html>

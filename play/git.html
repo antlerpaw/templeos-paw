@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>git ☁️ templeos-paw</title>
+<meta name="description" content="git: hashe blob/tree/commit, diff, merge (zapis bez inflate)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/git/index.mjs";
+
+const IDENT = { name:"Osaka", email:"osaka@example.com", timestamp:1700000000, tz:"+0100" };
+
+mount({ title:"git — obiekty i commity", emoji:"🐙",
+  desc:"prawdziwy git w js: bloby, drzewa, commity o hashach zgodnych z gitem, diff myersa i merge. uwaga: odczyt loose obiektów wymaga zlib inflate, którego shim nie ma, więc demo pisze commity i liczy hashe, bez log/status (・_・)",
+  source:"src/git", engine,
+  input:{label:"treść pliku hello.txt do commita", value:"hello world\n"},
+  demos:[
+ {label:"▶ init + add + commit treści z pola", run:(e,ui)=>{
+   const fs = new e.MemoryFS();
+   const repo = e.Repository.init(fs, "/repo", { ident: IDENT });
+   const blob = repo.addContent("hello.txt", ui.input());
+   repo.addContent("dir/nested.txt", "nested\n");
+   const oid = repo.commit("initial", { author: IDENT, committer: IDENT });
+   ui.table([
+     {co:"branch", wartosc: repo.currentBranch()},
+     {co:"blob hello.txt", wartosc: blob},
+     {co:"commit", wartosc: oid},
+     {co:"head", wartosc: repo.headOid()},
+   ]);
+   ui.log("dla 'hello world\\n' commit to znany wektor 724a8fc5… (jak prawdziwy git)");
+ }},
+ {label:"▶ hashe obiektów jak w prawdziwym gicie", run:(e,ui)=>{
+   const entries = [
+     { mode:0o100644, name:"hello.txt", oid:e.blobOid("hello world\n") },
+     { mode:0o040000, name:"dir", oid:e.EMPTY_TREE_OID },
+     { mode:0o100755, name:"run.sh", oid:e.blobOid("#!/bin/sh\n") },
+   ];
+   const parsed = e.parseTree(e.serializeTree(entries));
+   ui.table([
+     {obiekt:"pusty blob", oid:e.EMPTY_BLOB_OID},
+     {obiekt:"blob 'hello\\n'", oid:e.blobOid("hello\n")},
+     {obiekt:"puste drzewo", oid:e.EMPTY_TREE_OID},
+     {obiekt:"drzewo z wpisami", oid:e.treeOid(entries)},
+   ]);
+   ui.log("kolejność w drzewie:", parsed.map(x=>x.name).join(", "), "(dir/ sortuje się jak katalog)");
+ }},
+ {label:"▶ diff myersa + merge trzech wersji", run:(e,ui)=>{
+   const before = "linia a\nlinia b\nlinia c\n", after = "linia a\nlinia B zmieniona\nlinia c\nlinia d nowa\n";
+   const diff = e.formatUnifiedDiff ? e.formatUnifiedDiff(before, after, { fromFile:"a.txt", toFile:"b.txt" }) : JSON.stringify(e.diffLines(before, after));
+   ui.log(String(diff));
+   const merged = e.threeWayMergeText("a\nb\nc\n", "A nasze\nb\nc\n", "a\nb\nC ich\n");
+   ui.table([{merge_ok: merged.clean ?? !merged.conflicts?.length, wynik: String(merged.text ?? merged.merged ?? merged).replace(/\n/g," / ")}]);
+ }},
+]});
+</script></body></html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>run10e2e ☁️ templeos-paw</title>
+<meta name="description" content="scenariusze e2e łączące moduły run10: daw2, ml2, net3, security2, browser2 i inne">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/run10e2e/index.mjs";
+const runOne=async(e,ui,id)=>{
+  const sc=e.scenarioById(id);
+  ui.log("scenariusz "+id+" wymaga: "+sc.requires.join(", "));
+  const registry=await e.loadAllModules(sc.requires);
+  const r=await e.runScenario(registry,sc);
+  ui.table(Object.entries(r.metrics).map(([k,v])=>({metryka:k,wartość:Array.isArray(v)?v.join(","):String(v)})));
+  ui.bars([{label:"czas ms",value:Math.max(r.durationMs,0.01)}]);
+  return {id:r.id,status:r.status,digest:r.digest,metrics:r.metrics};
+};
+mount({ title:"run10e2e", emoji:"🔗", desc:"scenariusze łączące silniki run10 w jeden przepływ: sieć z haszami, tokenizer z melodią, skrypt przeglądarki z grą; każdy wynik ma digest ☁️",
+  source:"src/run10e2e", engine,
+  demos:[
+    {label:"▶ scenariusz: net3 varint + security2 digest", run:(e,ui)=>runOne(e,ui,"net-varint-security-digest")},
+    {label:"▶ scenariusz: ml2 tokenizer → daw2 melodia", run:(e,ui)=>runOne(e,ui,"ml-tokenizer-daw-melody")},
+    {label:"▶ scenariusz: browser2 skrypt → platformer + daw2", run:(e,ui)=>runOne(e,ui,"browser2-script-bridge")},
+  ]});
+</script></body></html>

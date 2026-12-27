@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>dreamcast ☁️ templeos-paw</title>
+<meta name="description" content="emulator dreamcasta: cpu sh-4 z fpu, gpu powervr (trójkąty, tekstury, z-buffer), dźwięk aica 64 głosy, gd-rom, maple bus i asembler sh-4 (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/dreamcast/index.mjs";
+
+const hex = (v, n) => "0x" + (v >>> 0).toString(16).padStart(n || 4, "0");
+function blitRgba(ui, w, h, rgba) {
+  const off = document.createElement("canvas"); off.width = w; off.height = h;
+  off.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
+  const ctx = ui.ctx; ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#2b1a26"; ctx.fillRect(0, 0, 640, 480);
+  const s = Math.min(640 / w, 480 / h), dw = Math.floor(w * s), dh = Math.floor(h * s);
+  ctx.drawImage(off, Math.floor((640 - dw) / 2), Math.floor((480 - dh) / 2), dw, dh);
+  return dw + "x" + dh;
+}
+function blit32(ui, w, h, fb, argb) {
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const p = fb[i] >>> 0;
+    rgba[i * 4] = argb ? (p >> 16) & 255 : p & 255;
+    rgba[i * 4 + 1] = (p >> 8) & 255;
+    rgba[i * 4 + 2] = argb ? p & 255 : (p >> 16) & 255;
+    rgba[i * 4 + 3] = 255;
+  }
+  return blitRgba(ui, w, h, rgba);
+}
+function nonBlack(fb) { let n = 0; for (const p of fb) if ((p & 0xffffff) !== 0) n++; return n; }
+
+function wave(ui, samples) {
+  const ctx = ui.ctx; ctx.fillStyle = "#2b1a26"; ctx.fillRect(0, 0, 640, 480);
+  ctx.strokeStyle = "#ff9ec7"; ctx.lineWidth = 3; ctx.beginPath();
+  const step = Math.max(1, Math.floor(samples.length / 640));
+  for (let x = 0; x < 640; x++) {
+    const v = samples[Math.min(samples.length - 1, x * step)] || 0;
+    const y = 240 - v * 200;
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function regRows(dc) {
+  return Array.from({ length: 6 }, (_, i) => ({ rejestr: "r" + i, hex: hex(dc.cpu.r[i], 8), dec: dc.cpu.r[i] >>> 0 }))
+    .concat([{ rejestr: "pc", hex: hex(dc.cpu.pc, 8), dec: dc.cpu.pc >>> 0 }]);
+}
+mount({ title: "dreamcast", emoji: "🌀", source: "src/dreamcast", engine,
+  desc: "emulator dreamcasta: cpu sh-4 z fpu, gpu powervr (trójkąty, tekstury, z-buffer), dźwięk aica 64 głosy, gd-rom, maple bus i asembler sh-4 (´꒳)♡",
+  input: { label: "program sh-4 (asembler silnika, 0x8c010000)", value: "mov #0, r1\nmov #1, r2\nmov #11, r3\nloop:\n  add r2, r1\n  add #1, r2\n  cmp/ge r3, r2\n  bf loop\n  nop\ndone:\n  bra done\n  nop\n" },
+  demos: [
+    { label: "▶ uruchom program sh-4 z pola", run: (e, ui) => {
+      const dc = new e.Dreamcast({ gpu: { width: 320, height: 240 } });
+      const result = dc.loadAssembly(ui.input());
+      const cycles = dc.runInstructions(100);
+      ui.table(regRows(dc));
+      return "złożono " + result.bytes.length + " bajtów sh-4, 100 instrukcji = " + cycles + " cykli\n" +
+        "r1 = " + dc.cpu.r[1] + " (suma 1..10), r2 = " + dc.cpu.r[2] + ", pc = " + hex(dc.cpu.pc, 8);
+    }},
+    { label: "▶ krok x12 (ślad pc)", run: (e, ui) => {
+      const dc = new e.Dreamcast({ gpu: { width: 320, height: 240 } });
+      dc.loadAssembly(ui.input()); const rows = [];
+      for (let i = 0; i < 12; i++) {
+        const pc = dc.cpu.pc;
+        const text = e.disassemble(dc.memory.read16(pc), pc);
+        const cycles = dc.step();
+        rows.push({ krok: i + 1, pc: hex(pc, 8), instrukcja: text, cykle: cycles, r1: dc.cpu.r[1], r2: dc.cpu.r[2] });
+      }
+      ui.table(rows);
+      return "12 kroków sh-4, pc teraz " + hex(dc.cpu.pc, 8) + ", r1 = " + dc.cpu.r[1];
+    }},
+    { label: "▶ klatka powervr (trójkąty + tekstura)", run: (e, ui) => {
+      const dc = new e.Dreamcast({ gpu: { width: 320, height: 240 } });
+      const gpu = dc.gpu;
+      const texId = gpu.uploadTexture(99, e.Texture.checker(16, 16, e.packRGBA(255, 120, 180, 255), e.packRGBA(120, 220, 255, 255), 4));
+      gpu.submitTriangle([
+        { x: 30, y: 210, z: 0.5, u: 0, v: 1, color: 0xffffffff, screen: true },
+        { x: 160, y: 30, z: 0.5, u: 0.5, v: 0, color: 0xffffffff, screen: true },
+        { x: 290, y: 210, z: 0.5, u: 1, v: 1, color: 0xffffffff, screen: true },
+      ], { textureId: texId });
+      gpu.submitTriangle([
+        { x: 110, y: 190, z: 0.4, color: e.packRGBA(255, 220, 80, 255), screen: true },
+        { x: 210, y: 190, z: 0.4, color: e.packRGBA(255, 120, 180, 255), screen: true },
+        { x: 160, y: 110, z: 0.4, color: e.packRGBA(140, 255, 190, 255), screen: true },
+      ]);
+      gpu.render();
+      const size = blit32(ui, gpu.width, gpu.height, gpu.framebuffer, true);
+      ui.table(regRows(dc).slice(0, 4));
+      const center = e.unpackRGBA(gpu.getPixel(160, 160));
+      return "powervr: 2 trójkąty (tekstura checker + gradient wierzchołków), klatka " +
+        gpu.width + "x" + gpu.height + " powiększona do " + size +
+        "\nnarysowanych pikseli: " + gpu.pixelsDrawn + ", środek rgba = " +
+        [center.r, center.g, center.b, center.a].join(",");
+    }},
+    { label: "▶ dźwięk aica (gra i rysuje falę)", run: async (e, ui) => {
+      const dc = new e.Dreamcast({ gpu: { width: 320, height: 240 } });
+      dc.audio.playTone(0, 440, 22050, { volume: 0.8, pan: -0.3 });
+      dc.audio.playTone(1, 880, 22050, { volume: 0.4, pan: 0.3 });
+      const out = dc.audio.render(22050);
+      wave(ui, out.left);
+      await ui.beep(out.left, 44100);
+      return "aica: 2 głosy z 64 (440 hz + 880 hz), " + out.left.length + " próbek na kanał\n" +
+        "aktywnych głosów: " + dc.audio.activeVoiceCount();
+    }},
+  ]});
+
+</script></body></html>

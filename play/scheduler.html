@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>scheduler ☁️ templeos-paw</title>
+<meta name="description" content="kalendarz: reguły RRULE, konflikty, wolne sloty, solver spotkań i iCalendar">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/scheduler/index.mjs";
+const D=s=>new Date(s);
+mount({ title:"scheduler", emoji:"📅", desc:"rozwija reguły powtarzania RRULE, wykrywa konflikty w kalendarzu, szuka wolnych slotów i układa spotkania solverem z salami ☁️",
+  source:"src/scheduler", engine,
+  input:{label:"reguła RRULE (start: pon 2026-12-21 09:00 UTC)", value:"FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=6"},
+  demos:[
+    {label:"▶ rozwiń RRULE z pola powyżej", run:(e,ui)=>{
+      const dates=e.expandRRule(ui.input().trim(),D("2026-12-21T09:00:00Z"));
+      ui.table(dates.map((d,i)=>({wystąpienie:i+1,data:d.toISOString().slice(0,10),godzina_utc:d.toISOString().slice(11,16)})));
+      return dates.length+" wystąpień (´꒳)♡";
+    }},
+    {label:"▶ konflikty i wolne sloty", run:(e,ui)=>{
+      const ev=[
+        {id:"a",start:D("2026-01-05T09:00:00Z"),end:D("2026-01-05T10:00:00Z"),attendees:["osaka","cwel"],roomId:"r1"},
+        {id:"b",start:D("2026-01-05T09:30:00Z"),end:D("2026-01-05T10:30:00Z"),attendees:["osaka"],roomId:"r1"},
+        {id:"c",start:D("2026-01-05T13:00:00Z"),end:D("2026-01-05T14:00:00Z"),attendees:["pedal"],roomId:"r2"},
+      ];
+      const conflicts=e.detectConflicts(ev,{rooms:[{id:"r1",capacity:1},{id:"r2",capacity:4}]});
+      const slots=e.findFreeSlots(ev,{windowStart:D("2026-01-05T08:00:00Z"),windowEnd:D("2026-01-05T17:00:00Z"),durationMinutes:60,granularityMinutes:30});
+      ui.table(conflicts.map(c=>({konflikt:c.type,osoba:c.person??"—",szczegóły:c.overlapMinutes?c.overlapMinutes+" min nakładki":(c.resourceId??"")})));
+      ui.log("pierwsze wolne godziny: "+slots.slice(0,4).map(s=>s.start.toISOString().slice(11,16)).join(", "));
+      return {konfliktów:conflicts.length,wolnych_slotów_60min:slots.length};
+    }},
+    {label:"▶ solver: ułóż spotkania i eksportuj ical", run:(e,ui)=>{
+      const problem={
+        windowStart:D("2026-01-05T00:00:00Z"),windowEnd:D("2026-01-09T23:59:00Z"),granularityMinutes:30,
+        workingHours:{workStartMinute:540,workEndMinute:1020,workDays:[1,2,3,4,5]},
+        participants:{osaka:{busy:[{start:D("2026-01-05T09:00:00Z"),end:D("2026-01-05T12:00:00Z")}]},cwel:{busy:[]},
+          pedal:{busy:[{start:D("2026-01-05T09:00:00Z"),end:D("2026-01-05T17:00:00Z")}]}},
+        rooms:[{id:"small",capacity:2,features:[]},{id:"big",capacity:8,features:["whiteboard"]}],
+        meetings:[{id:"planning",durationMinutes:60,attendees:["osaka","cwel"],requiredFeatures:["whiteboard"]},
+          {id:"review",durationMinutes:60,attendees:["osaka","pedal"],dependsOn:["planning"]}],
+      };
+      const r=e.solveSchedule(problem,{maxSolutions:2});
+      const rows=Object.entries(r.best.assignments).map(([id,a])=>({spotkanie:id,start:a.start.toISOString().slice(0,16).replace("T"," "),koniec:a.end.toISOString().slice(11,16),sala:a.roomId}));
+      ui.table(rows);
+      const a=r.best.assignments.planning;
+      const txt=e.toICalendar([{id:"planning",title:"sata andagi planning",start:a.start,end:a.end,attendees:["osaka","cwel"]}]);
+      const back=e.parseICalendar(txt);
+      ui.log("ical roundtrip: "+back.events[0].summary+" @ "+back.events[0].start.toISOString());
+      return {spełnialne:r.satisfiable,węzłów_szukania:r.stats.nodes};
+    }},
+  ]});
+</script></body></html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>compiler: pawlang do wasm ☁️ templeos-paw</title>
+<meta name="description" content="kompilator pawlang do wasm z typami, ir i optymalizatorem">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler/index.mjs";
+mount({ title:"compiler: pawlang do wasm", emoji:"🕸️", desc:"prawdziwy kompilator pawlang do webassembly: inferencja typów, ir, optymalizator i encoder wasm, a wynik odpala się od razu w przeglądarce (´꒳)♡",
+  source:"src/compiler", engine,
+  input:{label:"program pawlang", value:"fn fib(n) {\n  if n < 2 { return n }\n  return fib(n - 1) + fib(n - 2)\n}\nprint(fib(15))\nreturn fib(10)"},
+  demos:[
+    {label:"▶ kompiluj do wasm i uruchom", run:(e, ui) => {
+      const c = e.compile(ui.input());
+      const r = e.runMainSync(c.wasm);
+      const info = e.moduleInfo(c.wasm);
+      ui.table(info.sections.map((s) => ({ sekcja: s.name, bajty: s.size, offset: s.offset })));
+      return "output: " + r.output.join(" | ") + "\nvalue: " + r.value +
+        "\nwasm: " + c.wasm.length + " B, validate=" + e.validateWasm(c.wasm) +
+        "\nir nodes: " + c.irNodesBefore + " -> " + c.irNodesAfter +
+        "\nexports: " + c.exports.join(", ") + "\nimports: " + c.imports.join(", ");
+    }},
+    {label:"▶ typy i ir", run:(e, ui) => {
+      const chk = e.checkSource(ui.input());
+      const rows = Object.entries(chk.signatures).map(([name, s]) => ({
+        funkcja: name,
+        parametry: s.params.map((p) => p.name + ": " + p.type).join(", "),
+        zwraca: s.returnType,
+      }));
+      ui.table(rows.length ? rows : [{ funkcja: "(brak funkcji)", parametry: "", zwraca: "" }]);
+      if (chk.errors.length) return "błędy typów:\n" + chk.errors.map((x) => x.message).join("\n");
+      const c = e.compile(ui.input());
+      return "błędów typów: 0\n--- ir ---\n" + c.irText.slice(0, 1800);
+    }},
+    {label:"▶ fib z hosta i wykres", run:(e, ui) => {
+      const src = "fn fib(n) { if n < 2 { return n } return fib(n - 1) + fib(n - 2) }\n" +
+        "fn fact(n) { let r = 1\n for i in 1..n { r *= i }\n return r }\n" +
+        "fn make() { return [10, 20, 30] }\nfn label() { return \"sata andagi\" }";
+      const c = e.compile(src);
+      const inst = e.instantiateSync(c.wasm);
+      const ex = inst.exports;
+      const vals = Array.from({ length: 13 }, (_, i) => ex.fib(i));
+      const ctx = ui.ctx, max = Math.max(...vals);
+      ctx.fillStyle = "#7a2e5a"; ctx.font = "20px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("fib(0..12) z prawdziwego wasm", 320, 36);
+      vals.forEach((v, i) => {
+        const h = 20 + (v / max) * 360;
+        ctx.fillStyle = i % 2 ? "#ff9ec7" : "#7ad9c2";
+        ctx.fillRect(30 + i * 46, 440 - h, 34, h);
+        ctx.fillStyle = "#4a2c3a"; ctx.font = "13px system-ui";
+        ctx.fillText(String(v), 47 + i * 46, 462);
+      });
+      return "fib(15)=" + ex.fib(15) + " fact(10)=" + ex.fact(10) +
+        "\nmake()=" + JSON.stringify(e.readArray(ex.memory, ex.make())) +
+        "\nlabel()=" + e.readString(ex.memory, ex.label());
+    }},
+  ]});
+</script></body></html>

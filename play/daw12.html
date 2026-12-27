@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>daw12 · smyczki ☁️ templeos-paw</title>
+<meta name="description" content="orkiestra smyczkowa z fizycznymi strunami, sekcjami i artykulacjami: legato z partytury, pizzicato wiolonczeli i porównanie artykulacji, renderowane na żywo (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/daw12/index.mjs";
+
+const SR = 16000;
+function wave(ui, samples, label) {
+  const ctx = ui.ctx;
+  let peak = 0.001;
+  for (let i = 0; i < samples.length; i += 7) peak = Math.max(peak, Math.abs(samples[i]));
+  ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480);
+  ctx.strokeStyle = "#e5b8cf"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(20, 250); ctx.lineTo(620, 250); ctx.stroke();
+  ctx.fillStyle = "#b51e63";
+  const step = Math.max(1, Math.floor(samples.length / 600));
+  for (let x = 0; x < 600; x++) {
+    let lo = 1, hi = -1;
+    for (let i = 0; i < step; i++) { const v = samples[x * step + i] || 0; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const y1 = 250 - (hi / peak) * 190, y2 = 250 - (lo / peak) * 190;
+    ctx.fillRect(20 + x, y1, 1, Math.max(1, y2 - y1));
+  }
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "22px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(label, 320, 46);
+  ctx.font = "16px system-ui"; ctx.fillText("waveform z prawdziwego renderu silnika ♪", 320, 452);
+}
+
+mount({ title:"daw12 · smyczki", emoji:"🎻", desc:"orkiestra smyczkowa z fizycznymi strunami, sekcjami i artykulacjami: legato z partytury, pizzicato wiolonczeli i porównanie artykulacji, renderowane na żywo (´꒳)♡",
+  source:"src/daw12", engine,
+  input:{label:"partytura smyczków (@artykulacja dynamika nuty)", value:"@legato mf A4:q C5:q E5:q"},
+  demos:[
+    {label:"▶ legato: partytura z pola", run:async(e,ui)=>{
+      const tekst=(ui.input().trim()||"@legato mf A4:q C5:q E5:q").slice(0,120);
+      const score=e.parseScoreText(tekst,{bpm:200});
+      const eng=new e.StringsEngine({sampleRate:SR,hall:false,maxPlayersPerNote:2});
+      const r=eng.renderScore(score,{tailSeconds:0.25,normalize:true});
+      wave(ui,r.left,"smyczki · legato");
+      ui.bars([{label:"peak",value:e.peak(r.left)},{label:"rms",value:e.rms(r.left)}]);
+      await ui.beep(r.left,SR);
+      return {zdarzen:r.compiled.events.length,glosow:r.voiceCount,czas_s:+(r.left.length/SR).toFixed(2),rms:+e.rms(r.left).toFixed(3)};
+    }},
+    {label:"▶ solo cello: pizzicato", run:async(e,ui)=>{
+      const eng=new e.StringsEngine({sampleRate:SR,hall:false});
+      e.applyPresetToEngine(eng,e.getPreset("Solo Cello"));
+      const r=eng.renderNote({midi:48,instrument:"cello",durationSeconds:0.9,articulation:"pizzicato"});
+      wave(ui,r.left,"wiolonczela · pizzicato");
+      ui.table(e.listPresets().slice(0,8).map(p=>({preset:p.name,instrument:p.instrument,artykulacja:p.articulation})));
+      await ui.beep(r.left,SR);
+      return {preset:"Solo Cello",czas_s:+(r.left.length/SR).toFixed(2),rms:+e.rms(r.left).toFixed(3)};
+    }},
+    {label:"▶ legato kontra pizzicato (A4)", run:async(e,ui)=>{
+      const eng=new e.StringsEngine({sampleRate:SR,hall:false});
+      const leg=eng.renderNote({midi:69,durationSeconds:0.55,articulation:"legato"});
+      const pizz=eng.renderNote({midi:69,durationSeconds:0.55,articulation:"pizzicato"});
+      wave(ui,pizz.left,"A4 · pizzicato (gra) vs legato");
+      ui.bars([{label:"legato rms",value:e.rms(leg.left)},{label:"pizzicato rms",value:e.rms(pizz.left)}]);
+      await ui.beep(pizz.left,SR);
+      return {legato_rms:+e.rms(leg.left).toFixed(4),pizzicato_rms:+e.rms(pizz.left).toFixed(4),czas_s:+(pizz.left.length/SR).toFixed(2)};
+    }},
+  ]});
+</script></body></html>

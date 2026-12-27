@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ml9 · rekomendacje ☁️ templeos-paw</title>
+<meta name="description" content="rekomendacje: mf, knn, tf-idf, hybrydy">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/ml9/index.mjs";
+
+function plot(ui,series){const c=ui.ctx;c.fillStyle="#fff7fb";c.fillRect(0,0,640,480);
+ let lo=Infinity,hi=-Infinity,n=0;for(const s of series){n=Math.max(n,(s.offset||0)+s.data.length);for(const v of s.data){lo=Math.min(lo,v);hi=Math.max(hi,v);}}
+ if(hi===lo){hi+=1;lo-=1;}const pad=(hi-lo)*0.08;hi+=pad;lo-=pad;
+ c.strokeStyle="#e8b7cc";c.lineWidth=1;for(let i=0;i<=4;i++){const y=30+i*105;c.beginPath();c.moveTo(45,y);c.lineTo(615,y);c.stroke();}
+ c.fillStyle="#8a5a72";c.font="13px sans-serif";c.fillText(hi.toFixed(2),4,36);c.fillText(lo.toFixed(2),4,455);
+ for(const s of series){c.strokeStyle=s.color||"#e75480";c.lineWidth=2.5;c.beginPath();
+  s.data.forEach((v,i)=>{const x=45+570*((i+(s.offset||0))/Math.max(1,n-1));const y=30+420*(1-(v-lo)/(hi-lo));i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();
+  if(s.label){c.fillStyle=s.color||"#e75480";c.fillText(s.label,55,24+16*(s.row||0));}}
+ return {lo,hi,n};}
+
+mount({ title:"ml9 · rekomendacje", emoji:"🌸",
+  desc:"silnik rekomendacji: faktoryzacja macierzy, knn użytkowników i przedmiotów, treść tf-idf, hybrydy, cold start i metryki rankingowe. demo trenuje na syntetycznych ocenach z seedem (˘ω˘)",
+  source:"src/ml9", engine,
+  input:{label:"tekst zapytania",value:"action cloud river"},
+  demos:[
+{label:"▶ trenuj matrix factorization",run:(e,ui)=>{
+   const synth=e.generateSynthetic({numUsers:50,numItems:40,ratingsPerUser:15,seed:42});
+   const split=e.trainTestSplit(synth.ratings,{testRatio:0.2,seed:1,perUser:true});
+   const mf=new e.MatrixFactorization({factors:12,epochs:30,lr:0.01,reg:0.02,seed:42}).fit(split.train,{validation:split.test});
+   plot(ui,[{data:mf.history.map(h=>h.trainRmse),color:"#e75480",label:"train rmse"}]);
+   const recs=mf.recommend("u0",8);
+   ui.bars(recs.map(r=>({label:r.item,value:r.score})));
+   const ev=e.evaluateModel(mf,split.train,split.test,{ks:[10]});
+   return {rmseStart:+mf.history[0].trainRmse.toFixed(3),rmseEnd:+mf.history.at(-1).trainRmse.toFixed(3),testRmse:+ev.rating.rmse.toFixed(3),recs:recs.map(r=>r.item)};
+ }},
+{label:"▶ knn vs baseline: rmse",run:(e,ui)=>{
+   const synth=e.generateSynthetic({numUsers:50,numItems:40,ratingsPerUser:15,seed:42});
+   const split=e.trainTestSplit(synth.ratings,{testRatio:0.2,seed:1,perUser:true});
+   const models=[["user-knn",new e.UserKNN({k:15,metric:"pearson"}).fit(split.train)],
+     ["item-knn",new e.ItemKNN({k:15}).fit(split.train)],
+     ["slope-one",new e.SlopeOne().fit(split.train)],
+     ["baseline",new e.BaselineModel().fit(split.train)]];
+   const rows=models.map(([name,m])=>({model:name,rmse:+e.evaluateModel(m,split.train,split.test,{ks:[10]}).rating.rmse.toFixed(3)}));
+   ui.bars(rows.map(r=>({label:r.model,value:r.rmse})));
+   ui.table(models[1][1].recommend("u0",6).map(r=>({item:r.item,score:+r.score.toFixed(3)})));
+   return rows;
+ }},
+{label:"▶ rekomendacje z tekstu (tf-idf)",run:(e,ui)=>{
+   const synth=e.generateSynthetic({numUsers:50,numItems:40,ratingsPerUser:15,seed:42});
+   const split=e.trainTestSplit(synth.ratings,{testRatio:0.2,seed:1,perUser:true});
+   const content=new e.ContentRecommender().fit(synth.items,split.train);
+   const recs=content.recommendFromText(ui.input(),8);
+   ui.bars(recs.map(r=>({label:r.item,value:r.score})));
+   ui.log("podobne do i0:",content.similarItems("i0",5).map(r=>r.item).join(", "));
+   return recs.map(r=>({item:r.item,score:+r.score.toFixed(3)}));
+ }}
+  ]});
+</script></body></html>

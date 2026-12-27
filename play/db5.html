@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db5 ☁️ templeos-paw</title>
+<meta name="description" content="kolumnowa: segmenty, kodowania, sql group by">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db5/index.mjs";
+
+function seed(e) {
+  const db = new e.Database("play");
+  db.createTable("sales", [
+    { name: "id", type: "int" }, { name: "region", type: "string" },
+    { name: "product", type: "string" }, { name: "amount", type: "float" },
+    { name: "qty", type: "int" }, { name: "active", type: "bool" },
+  ], { segmentSize: 128 });
+  const regions = ["eu","us","apac","latam"], products = ["sata-andagi","cloud","paw","temple"];
+  const rows = [];
+  for (let i = 0; i < 400; i++) rows.push({ id:i, region:regions[i%4], product:products[(i*7)%4], amount:(i%100)*1.5, qty:i%10, active:i%3!==0 });
+  db.insertBatch("sales", rows, { flush: true });
+  return db;
+}
+
+mount({ title:"db5 — kolumnowa analityka", emoji:"🧮",
+  desc:"kolumnowa baza analityczna: segmenty, kodowania słownikowe/rle/delta, sql z group by na 400 wierszach sprzedaży sata andagi (＾▽＾)",
+  source:"src/db5", engine,
+  input:{label:"zapytanie sql (tabela sales, 400 wierszy)", value:"SELECT region, COUNT(*) AS n, SUM(qty) AS total, AVG(amount) AS avg_amount FROM sales GROUP BY region ORDER BY region"},
+  demos:[
+ {label:"▶ wykonaj sql z pola powyżej", run:(e,ui)=>{
+   const db = seed(e);
+   const r = db.query(ui.input());
+   ui.table(r.rows);
+   const firstNum = r.rows.length ? Object.keys(r.rows[0]).find(k=>typeof r.rows[0][k]==="number" && k!=="n") : null;
+   if (firstNum) ui.bars(r.rows.map(row=>({label:String(row.region ?? row.product ?? "?"), value:row[firstNum]})));
+   ui.log("wierszy wynikowych:", r.rows.length);
+ }},
+ {label:"▶ kodowania kolumn: co silnik wybiera", run:(e,ui)=>{
+   const repeated = new Array(1000).fill("eu");
+   const enc = e.chooseEncoding(repeated, "string");
+   const chunk = new e.ColumnChunk("region", "string", ["eu", null, "us", "eu", "eu", null]);
+   ui.table(chunk.bestEncodingReport().map(r=>({kodowanie:r.encoding, bajty:r.bytes})));
+   ui.log("1000x 'eu' ->", enc.encoding, e.encodedByteSize(enc), "bajtów · chunk nulls:", chunk.stats.nullCount, "min:", chunk.stats.min);
+ }},
+ {label:"▶ filtr + explain planu", run:(e,ui)=>{
+   const db = seed(e);
+   const q = "SELECT id, region, product, amount FROM sales WHERE region = 'eu' AND qty >= 8 ORDER BY id LIMIT 8";
+   ui.table(db.query(q).rows);
+   ui.log(db.explain(q).join("\n"));
+   ui.log("koszt:", JSON.stringify(db.cost(q)));
+ }},
+]});
+</script></body></html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>cad3d ☁️ templeos-paw</title>
+<meta name="description" content="bryły 3d, ekstruzja profilu, csg na sdf i marching cubes">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/cad3d/index.mjs";
+// rzut ukośny siatki silnika na canvas: tylko rysowanie, geometria jest silnika
+function drawMesh(ctx, mesh, scale, color, step = 1) {
+  const px = v => 320 + (v.x + 0.42 * v.z) * scale;
+  const py = v => 250 - (v.y + 0.26 * v.z) * scale;
+  ctx.strokeStyle = color; ctx.lineWidth = 1.4;
+  mesh.faces.forEach((f, i) => {
+    if (i % step) return;
+    ctx.beginPath();
+    f.forEach((vi, j) => j ? ctx.lineTo(px(mesh.vertices[vi]), py(mesh.vertices[vi])) : ctx.moveTo(px(mesh.vertices[vi]), py(mesh.vertices[vi])));
+    ctx.closePath(); ctx.stroke();
+  });
+}
+mount({ title:"cad3d", emoji:"🧊", desc:"cad 3d na siatkach trójkątów (´꒳)♡ prymitywy, profile i ekstruzja, csg przez sdf + marching cubes, szkice z więzami, pomiary i eksport stl/obj — objętości liczy silnik z prawdziwych siatek",
+  source:"src/cad3d", engine,
+  demos:[
+    {label:"▶ prymitywy: objętość siatki vs wzór", run:(e, ui)=>{
+      const parts = [
+        ["box 2×3×4", e.boxMesh(2, 3, 4), e.boxVolume(2, 3, 4)],
+        ["walec r=1 h=3", e.cylinderMesh(1, 3, 64), e.cylinderVolume(1, 3)],
+        ["kula r=1.4", e.sphereMesh(1.4, 48, 32), e.sphereVolume(1.4)],
+        ["stożek r=1.5 h=3", e.coneMesh(1.5, 3, 64), e.coneVolume(1.5, 3)],
+        ["torus R=1.6 r=0.55", e.torusMesh(1.6, 0.55, 48, 24), e.torusVolume(1.6, 0.55)],
+      ];
+      drawMesh(ui.ctx, parts[2][1], 105, "#b51e63", 3);
+      ui.ctx.fillStyle = "#4a2c3a"; ui.ctx.font = "bold 19px system-ui"; ui.ctx.textAlign = "center";
+      ui.ctx.fillText("kula r=1.4 jako siatka silnika", 320, 34);
+      ui.table(parts.map(([nazwa, mesh, wzór]) => ({
+        bryła: nazwa, ścianki: mesh.faces.length,
+        "obj. siatki": mesh.volume().toFixed(4), "obj. ze wzoru": wzór.toFixed(4),
+        "błąd %": (100 * Math.abs(mesh.volume() - wzór) / wzór).toFixed(3),
+      })));
+      return parts.map(([nazwa, mesh]) => ({nazwa, objętość: mesh.volume(), pole: mesh.surfaceArea(), szczelna: mesh.isWatertight()}));
+    }},
+    {label:"▶ ekstruzja profilu w kształcie L", run:(e, ui)=>{
+      const profile = new e.Profile2D([[0,0],[3,0],[3,1],[1,1],[1,3],[0,3]]);
+      const mesh = e.extrudeProfile(profile, 2);
+      const shifted = mesh.transformed(e.Mat4.translation(-1.5, -1.5, -1));
+      drawMesh(ui.ctx, shifted, 92, "#2a9d8f");
+      ui.ctx.fillStyle = "#4a2c3a"; ui.ctx.font = "bold 19px system-ui"; ui.ctx.textAlign = "center";
+      ui.ctx.fillText("profil L (pole 5) wyciągnięty na głębokość 2", 320, 34);
+      ui.bars([
+        {label:"pole profilu", value:e.polygonArea(profile.points)},
+        {label:"objętość bryły", value:mesh.volume()},
+        {label:"pole powierzchni", value:mesh.surfaceArea()},
+        {label:"ścianki", value:mesh.faces.length},
+      ]);
+      return {poleProfilu: e.polygonArea(profile.points), objętość: mesh.volume(),
+        środekCiężkości: mesh.centroid(), szczelna: mesh.isWatertight()};
+    }},
+    {label:"▶ csg: płyta z cylindrycznym otworem (sdf)", run:(e, ui)=>{
+      const box = e.sdfBox(e.Vec3.zero(), new e.Vec3(2, 2, 0.5));
+      const hole = e.sdfCylinder(e.Vec3.zero(), 0.5, 2);
+      const sdf = e.sdfSubtract(box, hole);
+      const mesh = e.marchingCubes(sdf, new e.Vec3(-2.4, -2.4, -1), new e.Vec3(2.4, 2.4, 1), 36);
+      const expected = 4 * 4 * 1 - Math.PI * 0.25 * 1;
+      drawMesh(ui.ctx, mesh, 82, "#7a2e5a", 6);
+      ui.ctx.fillStyle = "#4a2c3a"; ui.ctx.font = "bold 19px system-ui"; ui.ctx.textAlign = "center";
+      ui.ctx.fillText("marching cubes na sdf: box − walec", 320, 34);
+      ui.bars([
+        {label:"obj. siatki csg", value:mesh.volume()},
+        {label:"obj. analityczna", value:expected},
+        {label:"ścianki", value:mesh.faces.length},
+      ]);
+      return {objętośćSiatki: mesh.volume(), objętośćAnalityczna: expected,
+        błądProcent: 100 * Math.abs(mesh.volume() - expected) / expected,
+        jakość: e.estimateMeshQuality(mesh)};
+    }},
+  ]});
+</script></body></html>

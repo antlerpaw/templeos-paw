@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net16 matrix ☁️ templeos-paw</title>
+<meta name="description" content="matrix w symulacji: homeserwery, federacja między nimi, pokoje, sync i renderowanie rozmowy, edukacyjny silnik bez sieci (˘꒳˘)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net16/index.mjs";
+mount({ title:"net16 matrix", emoji:"🏠", desc:"matrix w symulacji: homeserwery, federacja między nimi, pokoje, sync i renderowanie rozmowy, edukacyjny silnik bez sieci (˘꒳˘)",
+  source:"src/net16", engine,
+  demos:[
+    {label:"▶ scenariusz demo silnika: dwa serwery, jeden pokój", run:(e,ui)=>{
+  const s=e.demoScenario();
+  ui.log("pokój:",s.roomId); ui.log("widok alice:\n"+s.aliceView); ui.log("widok boba:\n"+s.bobView);
+  return {roomId:s.roomId};
+}},
+    {label:"▶ własny świat: federacja sakura i umi", run:(e,ui)=>{
+  const world=e.createWorld({serverNames:["sakura.local","umi.local"],seed:7});
+  const alice=world.makeClient("sakura.local"); const bob=world.makeClient("umi.local");
+  alice.register("alice","alice-pass"); bob.register("bob","bob-pass");
+  const room=alice.createRoom({name:"cloud club",preset:"public_chat"});
+  bob.joinRoom(room.roomId);
+  alice.sendText(room.roomId,"ohayo z sakury"); bob.syncOnce();
+  bob.sendText(room.roomId,"ohayo z umi"); alice.syncOnce();
+  ui.log(alice.renderRoom(room.roomId));
+  return {roomId:room.roomId};
+}},
+    {label:"▶ poziomy mocy i drobiazgi protokołu", run:(e,ui)=>{
+  const pl=e.defaultPowerLevels("@osaka:sakura.local");
+  ui.bars([{label:"ban",value:pl.ban},{label:"kick",value:pl.kick},{label:"invite",value:pl.invite},{label:"redact",value:pl.redact}]);
+  ui.log("escapeHtml:",e.escapeHtml("<sata & andagi>"));
+  ui.log("wzmianki:",JSON.stringify(e.extractMentions("hej @alice:sakura.local !")));
+  return {wersja:e.NET16_VERSION,edukacyjny:e.NET16_EDUCATIONAL};
+}}
+  ]});
+</script></body></html>

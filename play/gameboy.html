@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>game boy ☁️ templeos-paw</title>
+<meta name="description" content="emulator dmg: cpu lr35902, ppu 160x144, apu, kartridże mbc, asembler i debugger. program z pola ląduje w prawdziwym rom-ie i leci na silniku (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/gameboy/index.mjs";
+
+const hex = (v, n) => "0x" + (v >>> 0).toString(16).padStart(n || 4, "0");
+function blitRgba(ui, w, h, rgba) {
+  const off = document.createElement("canvas"); off.width = w; off.height = h;
+  off.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
+  const ctx = ui.ctx; ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#2b1a26"; ctx.fillRect(0, 0, 640, 480);
+  const s = Math.min(640 / w, 480 / h), dw = Math.floor(w * s), dh = Math.floor(h * s);
+  ctx.drawImage(off, Math.floor((640 - dw) / 2), Math.floor((480 - dh) / 2), dw, dh);
+  return dw + "x" + dh;
+}
+function blit32(ui, w, h, fb, argb) {
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const p = fb[i] >>> 0;
+    rgba[i * 4] = argb ? (p >> 16) & 255 : p & 255;
+    rgba[i * 4 + 1] = (p >> 8) & 255;
+    rgba[i * 4 + 2] = argb ? p & 255 : (p >> 16) & 255;
+    rgba[i * 4 + 3] = 255;
+  }
+  return blitRgba(ui, w, h, rgba);
+}
+function nonBlack(fb) { let n = 0; for (const p of fb) if ((p & 0xffffff) !== 0) n++; return n; }
+
+function boot(e, src) {
+  const rom = e.makeBlankRom({ title: "PAW QUEST" });
+  const result = e.assemble(src, { origin: 0x0150 });
+  rom.set(result.bytes, 0x0150); e.fixChecksums(rom);
+  const gb = new e.GameBoy(); gb.loadRom(rom);
+  return { gb, rom, result };
+}
+function regRows(gb) {
+  const c = gb.cpu;
+  return [["a", c.a], ["b", c.b], ["c", c.c], ["d", c.d], ["e", c.e], ["h", c.h], ["l", c.l],
+    ["af", c.af], ["bc", c.bc], ["de", c.de], ["hl", c.hl], ["sp", c.sp], ["pc", c.pc]]
+    .map(([r, v]) => ({ rejestr: r, hex: hex(v, r.length > 1 ? 4 : 2), dec: v }));
+}
+mount({ title: "game boy", emoji: "🎮", source: "src/gameboy", engine,
+  desc: "emulator dmg: cpu lr35902, ppu 160x144, apu, kartridże mbc, asembler i debugger. program z pola ląduje w prawdziwym rom-ie i leci na silniku (´꒳)♡",
+  input: { label: "program lr35902 (asembler silnika, origin 0x0150)", value: "ld a, 0\nld b, 10\nloop:\n  add a, b\n  dec b\n  jr nz, loop\n  ld [0xc000], a\ndone: jr done\n" },
+  demos: [
+    { label: "▶ uruchom program z pola", run: (e, ui) => {
+      const { gb, result } = boot(e, ui.input());
+      const cycles = gb.runCycles(6000);
+      ui.table(regRows(gb));
+      return "złożono " + result.bytes.length + " bajtów, wykonano " + cycles + " cykli\n" +
+        "a = " + gb.cpu.a + ", mem[0xc000] = " + gb.readMemory(0xc000) + ", pc = " + hex(gb.cpu.pc);
+    }},
+    { label: "▶ krok x12 (ślad pc)", run: (e, ui) => {
+      const { gb } = boot(e, ui.input()); const rows = [];
+      for (let i = 0; i < 12; i++) {
+        const pc = gb.cpu.pc;
+        const d = e.disassembleOne((a) => gb.readMemory(a), pc);
+        const cycles = gb.step();
+        rows.push({ krok: i + 1, pc: hex(pc), instrukcja: d.text, cykle: cycles, a: gb.cpu.a, b: gb.cpu.b });
+      }
+      ui.table(rows);
+      return "12 kroków prawdziwego cpu, pc teraz " + hex(gb.cpu.pc) + ", a = " + gb.cpu.a;
+    }},
+    { label: "▶ klatka ppu 160x144 (serduszko z kafelków)", run: (e, ui) => {
+      const gb = new e.GameBoy(); gb.loadRom(e.makeBlankRom({ title: "PAW QUEST" }));
+      gb.writeMemory(0xff40, 0x00);
+      for (let i = 0; i < 16; i++) {
+        gb.mmu.writeRaw(0x8010 + i, 0xff);
+        gb.mmu.writeRaw(0x8020 + i, i % 2 ? 0x00 : 0xff);
+        gb.mmu.writeRaw(0x8030 + i, i % 2 ? 0xff : 0x00);
+      }
+      const heart = ["....................","..XX....XX..........",".XXXX..XXXX.........",".XXXXXXXXXX.........",".XXXXXXXXXX.........","..XXXXXXXX..........","...XXXXXX...........","....XXXX............",".....XX.............","...................."];
+      for (let y = 0; y < 18; y++) for (let x = 0; x < 20; x++) {
+        const on = heart[y] && heart[y][x] === "X";
+        gb.mmu.writeRaw(0x9800 + y * 32 + x, on ? 1 : ((x + y) % 2 ? 2 : 3));
+      }
+      gb.ppu.bgp = 0xe4; gb.ppu.lcdc = 0x91; gb.ppu.renderFrame();
+      const size = blitRgba(ui, e.SCREEN_WIDTH, e.SCREEN_HEIGHT, gb.framebufferRgba());
+      ui.table(regRows(gb).slice(0, 8));
+      return "ppu wyrenderowało 160x144, powiększone do " + size + " na canvasie\n" +
+        "piksel (40,32) = odcień " + gb.framebuffer[32 * 160 + 40] + " z 0..3, ciemnych pikseli serduszka: " + gb.framebuffer.filter((v) => v === 3).length;
+    }},
+    { label: "▶ nagłówek kartridża + disasembler", run: (e, ui) => {
+      const { gb, rom } = boot(e, ui.input());
+      const h = e.parseCartridgeHeader(rom);
+      const lines = [];
+      let pc = 0x0150;
+      for (let i = 0; i < 6; i++) { const d = e.disassembleOne((a) => gb.readMemory(a), pc); lines.push(hex(pc) + "  " + d.text); pc += d.length; }
+      ui.table([{ pole: "tytuł", wartość: h.title }, { pole: "mbc", wartość: h.mbc },
+        { pole: "rom", wartość: h.declaredRomSize + " B" }, { pole: "ram", wartość: h.declaredRamSize + " B" },
+        { pole: "checksum nagłówka", wartość: h.headerChecksumValid ? "ok" : "zły" },
+        { pole: "checksum globalny", wartość: h.globalChecksumValid ? "ok" : "zły" }]);
+      return "disasembler silnika:\n" + lines.join("\n");
+    }},
+  ]});
+
+</script></body></html>

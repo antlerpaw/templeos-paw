@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>cad13 · HVAC ☁️ templeos-paw</title>
+<meta name="description" content="psychrometria powietrza, chłodnica i nagrzewnica, obciążenia cieplne budynku, kanały wentylacyjne i punkt pracy wentylatora">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/cad13/index.mjs";
+
+const F=(v,n=2)=>Number(v).toFixed(n);
+function bg(ui,t){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 21px system-ui";c.textAlign="left";c.fillText(t,18,32);}
+function txt(ui,t,x,y,col="#4a2c3a",size=15){const c=ui.ctx;c.fillStyle=col;c.font=size+"px system-ui";c.textAlign="left";c.fillText(t,x,y);}
+function plot(ui,series,xlab,ylab){const c=ui.ctx,X=74,Y=58,W=520,Hh=336;
+ const xs=series.flatMap(s=>s.pts.map(p=>p[0])),ys=series.flatMap(s=>s.pts.map(p=>p[1]));
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys);
+ if(y1===y0)y1=y0+1; if(x1===x0)x1=x0+1;
+ c.strokeStyle="#4a2c3a";c.lineWidth=2;c.strokeRect(X,Y,W,Hh);
+ txt(ui,ylab,14,Y+14);txt(ui,F(y1),14,Y+34);txt(ui,F(y0),14,Y+Hh);
+ txt(ui,xlab,X+W-150,Y+Hh+30);txt(ui,F(x0),X,Y+Hh+30);txt(ui,F(x1),X+W-44,Y+Hh+30);
+ for(const s of series){c.strokeStyle=s.color;c.lineWidth=3;c.beginPath();
+  s.pts.forEach((p,i)=>{const px=X+(p[0]-x0)/(x1-x0)*W,py=Y+Hh-(p[1]-y0)/(y1-y0)*Hh;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();}
+ series.forEach((s,i)=>{c.fillStyle=s.color;c.fillRect(X+12,Y+10+i*21,18,8);txt(ui,s.label,X+36,Y+19+i*21);});
+}
+function blit(ui,rgba,w,h,dx,dy,dw,dh){const c=document.createElement("canvas");c.width=w;c.height=h;
+ const x=c.getContext("2d"),im=x.createImageData(w,h);im.data.set(rgba);x.putImageData(im,0,0);
+ ui.ctx.imageSmoothingEnabled=false;ui.ctx.drawImage(c,dx,dy,dw,dh);}
+
+mount({title:"cad13 · HVAC",emoji:"🌬️",desc:"psychrometria, chłodnica/nagrzewnica, obciążenia budynku, kanały i wentylator",source:"src/cad13",engine,demos:[
+{label:"▶ psychrometria: punkt rosy i mokry termometr",run:(e,ui)=>{bg(ui,"powietrze 30°C: rosy / mokry vs wilgotność");
+ const dew=[],wet=[];for(let rh=0.1;rh<=1.001;rh+=0.1){dew.push([rh*100,e.dewPointC(30,rh)]);wet.push([rh*100,e.wetBulbC(30,rh)]);}
+ plot(ui,[{label:"punkt rosy °C",color:"#2e8ac2",pts:dew},{label:"mokry termometr °C",color:"#e2548a",pts:wet}],"RH %","°C");
+ const inlet=e.makeAirState(28,0.6),coil=e.coolingCoil(inlet,1.5,11,0.1);
+ const heat=e.heatingCoil(e.makeAirState(5,0.8),2,25);
+ return {stan28C60:{entalpia:inlet.enthalpyKjPerKg,gestosc:inlet.densityKgM3},
+  chlodnica:{moc_kW:coil.totalCoolingKw,jawna_kW:coil.sensibleCoolingKw,utajona_kW:coil.latentCoolingKw,kondensat_kg_s:coil.condensateKgS,wyjscie_C:coil.stateOut.tempC},
+  nagrzewnica_kW:heat.powerKw};}},
+{label:"▶ obciążenia cieplne budynku",run:(e,ui)=>{bg(ui,"bilans: ogrzewanie zimą / chłodzenie latem");
+ const heating=e.designHeatingLoadW({envelope:[{name:"wall",uValue:0.2,areaM2:100},{name:"roof",uValue:0.15,areaM2:80}],volumeM3:300,airChangesPerHour:0.5},21,-15);
+ const cooling=e.designCoolingLoadW({floorAreaM2:100,volumeM3:300,occupants:10,lightingWm2:8,
+  envelope:[{name:"wall",uValue:0.2,areaM2:100}],glazing:[{name:"glass",areaM2:20,irradianceWm2:500,shgc:0.4}],
+  equipment:[{count:10,powerW:80}],airChangesPerHour:0.5});
+ const wall=e.uValue([{thicknessM:0.24,conductivityWmK:0.77},{thicknessM:0.15,conductivityWmK:0.035}]);
+ ui.bars([{label:"ogrzewanie transmisja W",value:heating.transmissionW},{label:"ogrzewanie razem W",value:heating.totalW},
+  {label:"chłodzenie słońce W",value:cooling.solarW},{label:"chłodzenie jawne W",value:cooling.sensibleW},{label:"chłodzenie utajone W",value:cooling.latentW}]);
+ txt(ui,"ściana cegła+15 cm wełny: U = "+F(wall,3)+" W/m²K",70,120,"#7a2e5a",18);
+ txt(ui,"słońce Warszawa południe: lato "+F(e.solarPosition(52.23,172,12).altitudeDeg,0)+"°, zima "+F(e.solarPosition(52.23,355,12).altitudeDeg,0)+"°",70,160,"#4a2c3a",16);
+ return {ogrzewanie:heating,chlodzenie:cooling,uSciany:wall};}},
+{label:"▶ wentylator: punkt pracy + kanał",run:(e,ui)=>{bg(ui,"krzywa wentylatora vs opór instalacji");
+ const point=e.fanOperatingPoint(1000,4,100),fan=[],sys=[];
+ for(let q=0;q<=4.01;q+=0.25){fan.push([q,e.fanCurvePressurePa(q,1000,4)]);sys.push([q,e.systemCurvePressurePa(q,100)]);}
+ plot(ui,[{label:"wentylator Pa",color:"#e2548a",pts:fan},{label:"instalacja Pa",color:"#2e8ac2",pts:sys}],"Q m³/s","Pa");
+ txt(ui,"punkt pracy: "+F(point.flowM3s)+" m³/s, "+F(point.pressurePa,0)+" Pa",90,448,"#7a2e5a",16);
+ const run=e.ductRunPressurePa([{name:"main",volumeFlowM3s:1,diameterM:0.4,lengthM:10,fittings:["elbow90Smooth","teeBranch"]}]);
+ const scaled=e.fanAffinity({volumeFlowM3s:2,pressurePa:500,powerW:2000,speedRpm:1450},0.5);
+ return {punktPracy:point,kanal:run,polowaPredkosci:scaled};}},
+]});
+</script></body></html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>cad9 ☁️ templeos-paw</title>
+<meta name="description" content="konstrukcje: rama portalowa, kratownica dachowa, katalog profili stalowych">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/cad9/index.mjs";
+// rysuje model silnika (węzły + elementy n1→n2), opcjonalnie z przeskalowanym ugięciem
+function drawModel(ctx, model, result, scale, ox, oy, exaggeration) {
+  const pos = id => {
+    const n = model.nodes.get(id);
+    const d = result?.displacements.get(id) ?? {ux:0, uy:0};
+    return [ox + (n.x + d.ux * exaggeration) * scale, oy - (n.y + d.uy * exaggeration) * scale];
+  };
+  ctx.lineCap = "round";
+  for (const el of model.elements.values()) {
+    const [x1, y1] = pos(el.n1), [x2, y2] = pos(el.n2);
+    ctx.strokeStyle = "#7a2e5a"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+  ctx.fillStyle = "#b51e63";
+  for (const id of model.nodes.keys()) {
+    const [x, y] = pos(id);
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill();
+  }
+}
+mount({ title:"cad9", emoji:"🌉", desc:"analiza konstrukcji (´꒳)♡ ramy i kratownice 2d/3d, katalog profili stalowych, kombinacje obciążeń eurokodu, p-delta, modalna i sprawdzanie elementów — przemieszczenia, reakcje i siły w prętach liczy solver silnika, ugięcia na rysunku są przeskalowane",
+  source:"src/cad9", engine,
+  demos:[
+    {label:"▶ rama portalowa pod obciążeniem", run:(e, ui)=>{
+      const steel = e.steelGrade("S355");
+      const model = e.portalFrame({span:6, height:4,
+        columnProps:e.elementProps(e.steelSection("HEA240"), steel),
+        beamProps:e.elementProps(e.steelSection("IPE300"), steel)});
+      const lc = model.loadCase("combo");
+      lc.addElement("BEAM", {wy:-15000});
+      lc.addNodal("B", {ux:12000});
+      const r = model.solve("combo");
+      const ctx = ui.ctx;
+      drawModel(ctx, model, null, 62, 125, 420, 0);
+      ctx.globalAlpha = 0.35; drawModel(ctx, model, r, 62, 125, 420, 90); ctx.globalAlpha = 1;
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("rama 6×4 m: słupy hea240, rygiel ipe300", 320, 36);
+      ctx.font = "16px system-ui";
+      ctx.fillText("15 kn/m na ryglu + 12 kn poziomo · przechył węzła b: " +
+        (r.displacements.get("B").ux * 1000).toFixed(2) + " mm", 320, 458);
+      const beam = r.elementResults.get("BEAM");
+      ui.bars([
+        {label:"przechył b [mm]", value:r.displacements.get("B").ux * 1000},
+        {label:"max |moment| rygla [kn·m]", value:beam.maxAbsM / 1000},
+        {label:"max |siła poprzeczna| [kn]", value:beam.maxAbsV / 1000},
+        {label:"siła osiowa rygla [kn]", value:beam.N / 1000},
+      ]);
+      return {przemieszczenia:Object.fromEntries(r.displacements),
+        równowaga:r.equilibrium, maxMomentRyglaNm:beam.maxAbsM};
+    }},
+    {label:"▶ kratownica dachowa pratta pod śniegiem", run:(e, ui)=>{
+      const steel = e.steelGrade("S355");
+      const props = e.elementProps(e.steelSection("SHS80x5"), steel);
+      const model = e.roofTruss({span:12, height:3, panels:6, type:"pratt", chordProps:props});
+      const lc = model.loadCase("snow");
+      for (const id of model.topNodes.slice(1, -1)) lc.addNodal(id, {uy:-6000});
+      const r = model.solve("snow");
+      drawModel(ui.ctx, model, null, 44, 55, 400, 0);
+      ui.ctx.globalAlpha = 0.45; drawModel(ui.ctx, model, r, 44, 55, 400, 120); ui.ctx.globalAlpha = 1;
+      const ctx = ui.ctx;
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("kratownica pratta 12 m, profile shs80x5, 5×6 kn śniegu", 320, 36);
+      ctx.font = "16px system-ui";
+      ctx.fillText("reakcje pionowe: " + (r.reactions.get("B0").uy / 1000).toFixed(1) +
+        " kn + " + (r.reactions.get("B6").uy / 1000).toFixed(1) + " kn", 320, 458);
+      const forces = [...r.elementResults.values()]
+        .map(x => ({id:x.id, N:x.N})).sort((a, b) => Math.abs(b.N) - Math.abs(a.N));
+      ui.bars(forces.slice(0, 7).map(f => ({label:f.id + " [kn]", value:f.N / 1000})));
+      return {reakcjaB0Kn:r.reactions.get("B0").uy / 1000, reakcjaB6Kn:r.reactions.get("B6").uy / 1000,
+        pasDolnyŚrodekKn:r.elementResults.get("BC2").N / 1000,
+        najmocniejszePręty:forces.slice(0, 5).map(f => ({pręt:f.id, siłaKn:f.N / 1000}))};
+    }},
+    {label:"▶ katalog profili: masa vs sztywność", run:(e, ui)=>{
+      const names = ["IPE200", "IPE300", "HEA240", "HEB300"];
+      const secs = names.map(n => ({nazwa:n, s:e.steelSection(n)}));
+      const ctx = ui.ctx, maxIx = Math.max(...secs.map(x => x.s.Ix));
+      secs.forEach((x, i) => {
+        const bx = 80 + i * 135, hgt = (x.s.Ix / maxIx) * 290;
+        ctx.fillStyle = "#a8dcff"; ctx.fillRect(bx, 405 - hgt, 84, hgt);
+        ctx.strokeStyle = "#4361ee"; ctx.lineWidth = 3; ctx.strokeRect(bx, 405 - hgt, 84, hgt);
+        ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 16px system-ui"; ctx.textAlign = "center";
+        ctx.fillText(x.nazwa, bx + 42, 436);
+        ctx.font = "14px system-ui";
+        ctx.fillText(x.s.massPerM.toFixed(1) + " kg/m", bx + 42, 394 - hgt);
+      });
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui";
+      ctx.fillText("moment bezwładności ix profili z katalogu silnika", 320, 36);
+      ui.table(secs.map(x => ({
+        profil:x.nazwa, "masa [kg/m]":x.s.massPerM.toFixed(1),
+        "pole [cm²]":(x.s.A * 1e4).toFixed(1), "ix [cm⁴]":(x.s.Ix * 1e8).toFixed(0),
+        "wpl,x [cm³]":(x.s.WplX * 1e6).toFixed(0),
+      })));
+      const lightest = e.lightestSection(s => s.WplX >= 600e-6, "IPE");
+      return {profile:secs.map(x => x.nazwa),
+        najlżejszyIpeOWplxMin600cm3:{nazwa:lightest.name, masaKgM:lightest.massPerM, wplXCm3:lightest.WplX * 1e6}};
+    }},
+  ]});
+</script></body></html>

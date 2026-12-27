@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>kernel2 ☁️ templeos-paw</title>
+<meta name="description" content="drugie jądro: paging i tlb, procesy i sygnały, mlfq, syscalle, pipe, futex i loader elf, symulacja systemu operacyjnego (˘꒳˘)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/kernel2/index.mjs";
+mount({ title:"kernel2", emoji:"🧠", desc:"drugie jądro: paging i tlb, procesy i sygnały, mlfq, syscalle, pipe, futex i loader elf, symulacja systemu operacyjnego (˘꒳˘)",
+  source:"src/kernel2", engine,
+  demos:[
+    {label:"▶ boot, spawn i konsola", run:(e,ui)=>{
+  const k=new e.Kernel(); k.boot();
+  k.spawn("hello",{program:(proc,kk)=>{ kk.syscall(proc,"write",1,"hi paw\n"); return "exit"; }});
+  k.run(50);
+  ui.log("konsola:",JSON.stringify(k.consoleOutput)); ui.log(k.ps()); ui.log(String(k.meminfo()).split("\n").slice(0,4).join("\n"));
+  return {console:k.consoleOutput};
+}},
+    {label:"▶ syscalle plikowe: open, write, lseek, read", run:(e,ui)=>{
+  const k=new e.Kernel(); k.boot(); const proc=k.spawn("files");
+  const fd=k.syscall(proc,"open","/tmp/note.txt",e.O_RDWR|e.O_CREAT);
+  ui.log("fd:",fd,"zapisano:",k.syscall(proc,"write",fd,"sata andagi"));
+  ui.log("lseek:",k.syscall(proc,"lseek",fd,5,0),"read:",k.syscall(proc,"read",fd,6));
+  ui.log("fstat size:",k.syscall(proc,"fstat",fd).size,"brak pliku errno:",k.syscall(proc,"open","/nope.txt",e.O_RDONLY));
+  ui.log("uname:",JSON.stringify(k.syscall(proc,"uname")));
+  return {fd:fd};
+}},
+    {label:"▶ elf: zbuduj i sparsuj oraz pipe", run:(e,ui)=>{
+  const elf=e.buildElf({entry:0x401000,segments:[{vaddr:0x401000,data:new Uint8Array([0x90,0x90,0xc3]),flags:e.PF_R|e.PF_X}]});
+  const parsed=e.parseElf(elf);
+  ui.log("elf bytes:",elf.length,"isElf:",e.isElf(elf));
+  ui.log("summary:",JSON.stringify(e.elfSummary(parsed)).slice(0,300));
+  const pair=e.createPipePair(); pair.writeEnd.write("przez pipe"); ui.log("pipe read:",new TextDecoder().decode(pair.readEnd.read(20)));
+  return {elfBytes:elf.length,entry:parsed.entry};
+}}
+  ]});
+</script></body></html>

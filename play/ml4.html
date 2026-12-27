@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ml4: uczenie ze wzmocnieniem 🎮 templeos-paw</title>
+<meta name="description" content="rl od zera: q-learning i sarsa w labiryncie lawy, value iteration na lodzie, bandyci ucb i thompson, reinforce i dqn na cartpole">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/ml4/index.mjs";
+
+const PAL = ["#e75480", "#4a90d9", "#3cb371", "#f39c12", "#9b59b6", "#e74c3c", "#16a085", "#7a2e5a"];
+const fmt = (v, d = 3) => Number.isFinite(v) ? Number(v).toFixed(d) : String(v);
+const smooth = (a, win = 10) => a.map((_, i) => { const s = a.slice(Math.max(0, i - win + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; });
+const cum = (a) => { let s = 0; return a.map((v) => (s += v)); };
+function ttl(ctx, s, x = 320, y = 26, size = 19) { ctx.fillStyle = "#7a2e5a"; ctx.font = "bold " + size + "px system-ui"; ctx.textAlign = "center"; ctx.fillText(s, x, y); }
+function frame(ctx, x, y, w, h) { ctx.strokeStyle = "#c98aa9"; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); }
+function plot(ctx, series, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 175;
+  const tr = o.log ? (v) => Math.log10(Math.max(v, 1e-9)) : (v) => v;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of series) for (const v of s.data) { const t = tr(v); if (Number.isFinite(t)) { lo = Math.min(lo, t); hi = Math.max(hi, t); } }
+  if (o.ymin !== undefined) lo = tr(o.ymin); if (o.ymax !== undefined) hi = tr(o.ymax);
+  if (!(hi > lo)) { hi = lo + 1; }
+  frame(ctx, x, y, w, h);
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "12px system-ui"; ctx.textAlign = "right";
+  ctx.fillText(fmt(o.log ? 10 ** hi : hi, 2), x - 5, y + 12);
+  ctx.fillText(fmt(o.log ? 10 ** lo : lo, 2), x - 5, y + h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  series.forEach((s, si) => {
+    ctx.strokeStyle = s.color || PAL[si % PAL.length]; ctx.lineWidth = 2.5; ctx.beginPath();
+    s.data.forEach((v, i) => { const px = x + (s.data.length < 2 ? 0 : i / (s.data.length - 1) * w); const py = y + h - (tr(v) - lo) / (hi - lo) * h; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke();
+    if (s.label) { ctx.fillStyle = s.color || PAL[si % PAL.length]; ctx.font = "bold 13px system-ui"; ctx.textAlign = "left"; ctx.fillText(s.label, x + 8 + si * 150, y + 16); }
+  });
+}
+function scatter(ctx, pts, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 270, w = o.w ?? 530, h = o.h ?? 180;
+  let x0 = o.x0 ?? Math.min(...pts.map(p => p.x)), x1 = o.x1 ?? Math.max(...pts.map(p => p.x));
+  let y0 = o.y0 ?? Math.min(...pts.map(p => p.y)), y1 = o.y1 ?? Math.max(...pts.map(p => p.y));
+  if (x1 - x0 < 1e-9) { x1 = x0 + 1; } if (y1 - y0 < 1e-9) { y1 = y0 + 1; }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  for (const p of pts) { ctx.fillStyle = p.c || PAL[0]; ctx.beginPath(); ctx.arc(x + (p.x - x0) / (x1 - x0) * w, y + h - (p.y - y0) / (y1 - y0) * h, p.r || 3, 0, 7); ctx.fill(); }
+  return { x, y, w, h, x0, x1, y0, y1 };
+}
+function heat(ctx, grid, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 300;
+  const rows = grid.length, cols = grid[0].length;
+  let lo = o.min ?? Infinity, hi = o.max ?? -Infinity;
+  if (o.min === undefined) for (const r of grid) for (const v of r) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (!(hi > lo)) hi = lo + 1;
+  const cw = w / cols, ch = h / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const t = Math.max(0, Math.min(1, (grid[r][c] - lo) / (hi - lo)));
+    const a = t < 0.5 ? [255, 246, 223] : [231, 84, 128], b = t < 0.5 ? [231, 84, 128] : [74, 44, 58], k = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+    ctx.fillStyle = "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",") + ")";
+    ctx.fillRect(x + c * cw, y + r * ch, cw + 1, ch + 1);
+  }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+}
+function wave(ctx, samples, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 150;
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  let peak = 0; for (const v of samples) peak = Math.max(peak, Math.abs(v)); if (!peak) peak = 1;
+  ctx.strokeStyle = o.color || PAL[0]; ctx.lineWidth = 1.6; ctx.beginPath();
+  const step = Math.max(1, Math.floor(samples.length / w));
+  for (let px = 0; px < w; px++) { const v = samples[Math.min(samples.length - 1, px * step)] / peak; const py = y + h / 2 - v * h / 2; px ? ctx.lineTo(x + px, py) : ctx.moveTo(x + px, py); }
+  ctx.stroke();
+}
+
+mount({ title:"ml4: uczenie ze wzmocnieniem", emoji:"🎮", desc:"rl od zera: q-learning i sarsa w labiryncie lawy, value iteration na lodzie, bandyci ucb i thompson, reinforce i dqn na cartpole",
+  source:"src/ml4", engine,
+  demos:[
+
+    {label:"▶ q-learning w labiryncie lawy", run:(e,ui)=>{
+      const env = e.makeLavaMaze({seed:1});
+      const res = e.trainQLearning(env, {episodes:800, seed:1, alpha:0.2, epsilonStart:0.3, epsilonEnd:0.02});
+      const ev = e.evaluateTabularPolicy(e.makeLavaMaze({seed:2}), res.policy, {episodes:20, seed:3});
+      ttl(ui.ctx, "agent uczy się omijać lawę (◕‿◕)");
+      plot(ui.ctx, [{data:smooth(res.returns, 50), label:"zwrot (śr. 50)", color:PAL[0]}], {y:52, h:150, title:"krzywa uczenia: 800 epizodów q-learning"});
+      const cell = 34, ox = 218, oy = 245;
+      const arrows = ["↑","→","↓","←"];
+      for (let r2=0;r2<env.rows;r2++) for (let c=0;c<env.cols;c++) {
+        const kind = env.cellKind(r2,c);
+        ui.ctx.fillStyle = kind==="wall" ? "#4a2c3a" : kind==="lava" ? "#e74c3c" : kind==="goal" ? "#3cb371" : "#ffe3f0";
+        ui.ctx.fillRect(ox+c*cell, oy+r2*cell, cell-2, cell-2);
+        ui.ctx.fillStyle = "#2b1a26"; ui.ctx.font = "bold 17px system-ui"; ui.ctx.textAlign = "center";
+        const label = kind==="goal" ? "★" : kind==="lava" ? "≋" : kind==="wall" ? "" : arrows[res.policy[r2*env.cols+c]];
+        ui.ctx.fillText(label, ox+c*cell+cell/2, oy+r2*cell+23);
+      }
+      ttl(ui.ctx, "polityka po treningu: strzałki omijają lawę ≋ do celu ★", 320, 235, 14);
+      ui.bars([{label:"sukces ewaluacji", value:ev.successRate}, {label:"średni zwrot", value:ev.meanReturn}, {label:"średnia długość", value:ev.meanLength}, {label:"pokrycie q-tablicy", value:res.qTable.coverage()}]);
+      return "ewaluacja 20 epizodów: sukces " + fmt(ev.successRate,2) + ", zwrot " + fmt(ev.meanReturn,2) + ", długość " + fmt(ev.meanLength,1) + " kroków";
+    }},
+    {label:"▶ bandyci: ucb kontra thompson", run:(e,ui)=>{
+      const probs = [0.2, 0.5, 0.8, 0.3];
+      const ucb = new e.UCB1Bandit(4, {seed:1});
+      const a = e.runBandit(ucb, new e.BernoulliBandit(probs, {seed:1}), 500);
+      const ts = new e.ThompsonSamplingBandit(4, {seed:1});
+      const b = e.runBandit(ts, new e.BernoulliBandit(probs, {seed:2}), 500);
+      ttl(ui.ctx, "cztery automaty, jeden płaci najlepiej…");
+      plot(ui.ctx, [
+        {data:cum(a.regrets), label:"ucb regret", color:PAL[1]},
+        {data:cum(b.regrets), label:"thompson regret", color:PAL[0]},
+      ], {y:60, h:220, title:"skumulowany regret przez 500 pociągnięć (mniej = lepiej)"});
+      ui.table(probs.map((p,i)=>({ramię:i, "prawdziwe p":p, "ucb pociągnięcia":ucb.counts[i], "ucb oszacowanie":fmt(ucb.estimates[i])})));
+      return "najlepsze ramię: 2 (p=0.8)\nucb: regret " + fmt(a.cumulativeRegret,1) + ", śr. nagroda " + fmt(a.averageReward) + "\nthompson: regret " + fmt(b.cumulativeRegret,1) + ", śr. nagroda " + fmt(b.averageReward);
+    }},
+    {label:"▶ value iteration na śliskim jeziorze", run:(e,ui)=>{
+      const env = e.makeFrozenLake({seed:1, slip:0.2});
+      const sol = e.valueIteration(env.toMDP());
+      const ev = e.evaluatePolicy(env, (s)=>sol.policy[s], {episodes:200, seed:11});
+      ttl(ui.ctx, "optymalna polityka na lodzie, poślizg 20% ❄");
+      const grid=[]; for (let r2=0;r2<env.rows;r2++) grid.push(sol.values.slice(r2*env.cols,(r2+1)*env.cols));
+      heat(ui.ctx, grid, {x:170, y:70, w:300, h:300, title:"wartość stanu v(s)"});
+      const arrows = ["↑","→","↓","←"], cell = 75;
+      ui.ctx.font = "bold 26px system-ui"; ui.ctx.textAlign = "center";
+      for (let r2=0;r2<env.rows;r2++) for (let c=0;c<env.cols;c++) {
+        const kind = env.cellKind(r2,c);
+        ui.ctx.fillStyle = "#2b1a26";
+        ui.ctx.fillText(kind==="goal" ? "★" : kind==="lava" ? "✕" : arrows[sol.policy[r2*env.cols+c]], 170+c*cell+cell/2, 70+r2*cell+48);
+      }
+      ui.bars([{label:"sukces (200 epizodów)", value:ev.successRate}, {label:"średni zwrot", value:ev.meanReturn}, {label:"residuum bellmana", value:sol.residual}]);
+      return "zbiegło: " + sol.converged + ", residuum " + sol.residual.toExponential(2) + "\nna lodzie nawet optymalna polityka czasem wpada do dziury ✕";
+    }},
+    {label:"▶ reinforce: cartpole uczy się balansować", run:(e,ui)=>{
+      const norm = (o)=>[o[0]/2.4, o[1], o[2]*5, o[3]];
+      const randomMean = e.mean(e.rolloutRandom(new e.CartPole({seed:1}), 30, 7).returns);
+      const trained = e.trainReinforce(new e.CartPole({seed:1, maxSteps:500}), {episodes:150, seed:42, policyLr:0.02, baselineLr:0.01, gamma:0.99, normalizeObservation:norm});
+      const ev = e.evaluatePolicyAgent(new e.CartPole({seed:9, maxSteps:500}), (obs)=>trained.policy.greedyAction(obs), {episodes:20, seed:99, normalizeObservation:norm});
+      ttl(ui.ctx, "wózek, patyk i gradient polityki…");
+      plot(ui.ctx, [{data:smooth(trained.returns, 15), label:"zwrot (śr. 15)", color:PAL[2]}], {y:52, h:170, title:"krzywa uczenia reinforce, 150 epizodów"});
+      const env = new e.CartPole({seed:9, maxSteps:500});
+      let obs = env.reset(99), steps = 0;
+      while (steps < 500) { const r2 = env.step(trained.policy.greedyAction(norm(obs))); obs = r2.state; steps++; if (r2.done) break; }
+      const cx = 320 + Math.max(-2.4, Math.min(2.4, obs[0])) * 90, cy = 400, len = 95;
+      ui.ctx.strokeStyle = "#c98aa9"; ui.ctx.lineWidth = 3; ui.ctx.beginPath(); ui.ctx.moveTo(70, cy+22); ui.ctx.lineTo(570, cy+22); ui.ctx.stroke();
+      ui.ctx.fillStyle = PAL[1]; ui.ctx.fillRect(cx-32, cy-8, 64, 26);
+      ui.ctx.strokeStyle = PAL[0]; ui.ctx.lineWidth = 7; ui.ctx.beginPath(); ui.ctx.moveTo(cx, cy-8);
+      ui.ctx.lineTo(cx + Math.sin(obs[2])*len, cy-8-Math.cos(obs[2])*len); ui.ctx.stroke();
+      ttl(ui.ctx, "jeden zachłanny epizod po treningu: " + steps + " kroków", 320, 262, 14);
+      ui.bars([{label:"losowa polityka", value:randomMean}, {label:"reinforce ewaluacja", value:ev.meanReturn}]);
+      return "średni zwrot: losowo " + fmt(randomMean,1) + " -> reinforce " + fmt(ev.meanReturn,1) + " (20 epizodów ewaluacji)";
+    }},
+
+  ]});
+</script></body></html>

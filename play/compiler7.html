@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>compiler7: scala po łapkach ☁️ templeos-paw</title>
+<meta name="description" content="scalowy język z efektami algebraicznymi i handlerami">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler7/index.mjs";
+mount({ title:"compiler7: scala po łapkach", emoji:"🔴", desc:"język w stylu scali: case class, sealed trait i match, traity, efekty algebraiczne z handlerami i optymalizator (´꒳)♡",
+  source:"src/compiler7", engine,
+  input:{label:"program", value:"def fib(n: Int): Int = if (n < 2) n else fib(n - 1) + fib(n - 2)\nval squares = List(1, 2, 3, 4).filter(x => x % 2 == 0).map(x => x * 10).sum\nprintln(squares)\nfib(15)"},
+  demos:[
+    {label:"▶ uruchom program", run:(e, ui) => {
+      const r = e.runPawScala(ui.input());
+      return "output: " + r.output.join(" | ") + "\nwynik: " + r.shown;
+    }},
+    {label:"▶ efekty i handlery", run:(e, ui) => {
+      const state = e.runPawScala(
+        "handle {\n  val a = perform State.get()\n  perform State.put(a + 10)\n  perform State.get()\n} with stateHandler(5)");
+      const reader = e.runPawScala("handle { val a = perform Reader.ask(); a + 1 } with readerHandler(41)");
+      const exc = e.runPawScala("handle { perform Exception.raise(\"boom\"); 1 } with exceptionHandler()");
+      ui.bars([
+        { label: "state: 5 + 10", value: Number(state.shown) || 0 },
+        { label: "reader: 41 + 1", value: Number(reader.shown) || 0 },
+      ]);
+      return "State handler: " + state.shown + "\nReader handler: " + reader.shown +
+        "\nException handler: " + exc.shown;
+    }},
+    {label:"▶ format, optymalizator, sugestie", run:(e, ui) => {
+      const formatted = e.formatSource(ui.input());
+      const compiled = e.compile("val x = 2 + 3 * 4\nif (true) x else 0", { optimize: true });
+      const bad = e.checkSource("val counter = 1\ncountr + 1");
+      return "--- sformatowane ---\n" + formatted +
+        "\n--- po optymalizacji: val x = 2 + 3 * 4; if (true) x else 0 ---\n" + e.prettyPrint(compiled.program) +
+        "\n--- błąd z sugestią ---\n" + (bad.diagnostics[0] ? bad.diagnostics[0].format() : "brak");
+    }},
+  ]});
+</script></body></html>

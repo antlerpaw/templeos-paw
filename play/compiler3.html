@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>compiler3: backend ir ☁️ templeos-paw</title>
+<meta name="description" content="ssa ir, optymalizacje, alokacja rejestrów i asembler">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler3/index.mjs";
+mount({ title:"compiler3: backend ir", emoji:"🏗️", desc:"backend w stylu llvm: ssa ir z phi, mem2reg, optymalizacje, alokacja rejestrów z spillami, instruction selection i emisja asemblera (´꒳)♡",
+  source:"src/compiler3", engine,
+  input:{label:"tekst ir (define i32 @main)", value:"define i32 @main(i32 %x) {\nentry:\n  %y = add i32 %x, 41\n  ret i32 %y\n}"},
+  demos:[
+    {label:"▶ parsuj ir i interpretuj", run:(e, ui) => {
+      const mod = e.parseModule(ui.input(), "demo");
+      e.assertValidModule(mod);
+      const rows = [0, 1, 41, 100].map((x) => ({ "main(x)": "x=" + x, wynik: e.interpret(mod, "main", [x]) }));
+      ui.table(rows);
+      return "moduł poprawny, main(1)=" + e.interpret(mod, "main", [1]) +
+        "\n--- printModule ---\n" + e.printModule(mod).slice(0, 1600);
+    }},
+    {label:"▶ pętla: builder i optymalizacja", run:(e, ui) => {
+      const mb = new e.ModuleBuilder("sum");
+      const b = mb.defineFunction("main", [{ name: "n", type: "i32" }], "i32");
+      b.entryBlock("entry");
+      const iPtr = b.alloca("i32", { name: "i.ptr" });
+      const sumPtr = b.alloca("i32", { name: "sum.ptr" });
+      b.store(iPtr, e.constValue(0)); b.store(sumPtr, e.constValue(0));
+      const header = b.createBlock("header"), body = b.createBlock("body"), exit = b.createBlock("exit");
+      b.br(header); b.setInsertPoint(header);
+      const i = b.load(iPtr, { name: "i" });
+      b.condbr(b.lt(i, b.param("n"), { name: "cond" }), body, exit);
+      b.setInsertPoint(body);
+      const iBody = b.load(iPtr, { name: "i.body" });
+      const sum = b.load(sumPtr, { name: "sum" });
+      b.store(sumPtr, b.add(sum, iBody, { name: "next.sum" }));
+      b.store(iPtr, b.add(iBody, e.constValue(1), { name: "next.i" }));
+      b.br(header); b.setInsertPoint(exit);
+      b.ret(b.load(sumPtr, { name: "result" })); b.finish();
+      const mod = mb.build();
+      const before = e.interpret(mod, "main", [10]);
+      const checked = e.optimizeAndCheck(mod, [{ fn: "main", args: [10] }, { fn: "main", args: [4] }], { level: "O3" });
+      const after = e.interpret(mod, "main", [10]);
+      ui.bars([
+        { label: "instrukcje przed", value: checked.stats.before.instructions },
+        { label: "instrukcje po O3", value: checked.stats.after.instructions },
+        { label: "suma 0..9", value: after },
+      ]);
+      return "main(10) przed=" + before + " po=" + after +
+        ", differential ok=" + checked.differential.ok +
+        "\n--- asembler ---\n" + e.emitAssembly(mod, { registerCount: 4 }).slice(0, 1400);
+    }},
+    {label:"▶ rejestry, spille i pipeline", run:(e, ui) => {
+      const mb = new e.ModuleBuilder("branch");
+      const b = mb.defineFunction("main", [{ name: "x", type: "i32" }], "i32");
+      b.entryBlock("entry");
+      const cond = b.gt(b.param("x"), e.constValue(10));
+      const picked = b.ifThenElse(cond,
+        (bb) => bb.mul(bb.param("x"), e.constValue(2)),
+        (bb) => bb.add(bb.param("x"), e.constValue(100)));
+      b.ret(picked.result); b.finish();
+      const mod = mb.build();
+      const pmb = new e.ModuleBuilder("pressure");
+      const params = Array.from({ length: 12 }, (_, i) => ({ name: "p" + i, type: "i32" }));
+      const pb = pmb.defineFunction("main", params, "i32");
+      pb.entryBlock("entry");
+      let values = pb.params();
+      values = [pb.copy(values[0], { name: "p0.copy" }), ...values.slice(1)];
+      while (values.length > 1) {
+        const next = [];
+        for (let i = 0; i < values.length; i += 2)
+          next.push(i + 1 < values.length ? pb.add(values[i], values[i + 1]) : values[i]);
+        values = next;
+      }
+      pb.ret(values[0]); pb.finish();
+      const pfn = pmb.build().functionByName("main");
+      const tight = e.allocateRegisters(pfn, { registerCount: 4 });
+      const roomy = e.allocateRegisters(pfn, { registerCount: 16 });
+      ui.bars([
+        { label: "spille przy 4 rejestrach", value: tight.spillSlotCount },
+        { label: "spille przy 16 rejestrach", value: roomy.spillSlotCount },
+        { label: "main(20)", value: e.interpret(mod, "main", [20]) },
+        { label: "main(3)", value: e.interpret(mod, "main", [3]) },
+      ]);
+      const compiled = e.compileModule(mod, { level: "O2", registerCount: 6 });
+      return "main(20)=" + e.interpret(mod, "main", [20]) + " main(3)=" + e.interpret(mod, "main", [3]) +
+        "\nallocationErrors=" + JSON.stringify(compiled.allocationErrors) +
+        "\n--- pipeline ---\n" + e.describePipeline().slice(0, 900) +
+        "\n--- asm ---\n" + compiled.assembly.slice(0, 900);
+    }},
+  ]});
+</script></body></html>

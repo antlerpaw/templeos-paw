@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db4 ☁️ templeos-paw</title>
+<meta name="description" content="tsdb: group by time, gorilla, anomalie, prognoza">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db4/index.mjs";
+
+function seed(e) {
+  const db = new e.TSDB();
+  for (let i = 0; i < 60; i++) {
+    db.write({ metric: "cpu", tags: { host: "a" }, ts: i * 10000, value: Math.round((50 + Math.sin(i / 6) * 30) * 10) / 10 });
+    db.write({ metric: "cpu", tags: { host: "b" }, ts: i * 10000, value: 20 + (i % 5) });
+  }
+  return db;
+}
+function drawSeries(ui, pts, label) {
+  const c = ui.ctx; c.fillStyle = "#fff6df"; c.fillRect(0,0,640,480);
+  const max = Math.max(...pts.map(p=>p.value), 1);
+  c.strokeStyle = "#d63384"; c.lineWidth = 3; c.beginPath();
+  pts.forEach((p,i)=>{ const x = 30 + i * (580 / Math.max(pts.length-1,1)), y = 430 - (p.value / max) * 380; i ? c.lineTo(x,y) : c.moveTo(x,y); });
+  c.stroke(); c.fillStyle = "#7a2e5a"; c.font = "20px system-ui"; c.textAlign = "left"; c.fillText(label, 30, 36);
+}
+
+mount({ title:"db4 — szeregi czasowe", emoji:"📈",
+  desc:"tsdb: punkty cpu w czasie, zapytania z group by time(...), kompresja gorilla i wykrywanie anomalii. silnik liczy, ja patrzę w chmury ☁️",
+  source:"src/db4", engine,
+  input:{label:"zapytanie tsdb (metryka cpu, tag host)", value:"SELECT avg(value), max(value) FROM cpu WHERE host='a' AND time >= 0 AND time < 600000 GROUP BY time(60s)"},
+  demos:[
+ {label:"▶ wykonaj zapytanie z pola powyżej", run:(e,ui)=>{
+   const db = seed(e);
+   const rows = db.query(ui.input());
+   ui.table(rows.map(r=>({czas: r.time ?? r.ts ?? "", ...(r.group || {}), ...r.values})));
+   drawSeries(ui, rows.map(r=>({value: r.values.avg_value ?? r.values.value ?? 0})), "avg cpu host=a (z silnika)");
+   ui.log("kubełków:", rows.length);
+ }},
+ {label:"▶ kompresja gorilla + delta-of-delta", run:(e,ui)=>{
+   const values = [], ts = [];
+   for (let i = 0; i < 1000; i++) { values.push(Math.round((20 + Math.sin(i/50)*0.5)*100)/100); ts.push(i*10000); }
+   const stats = e.compressionStats(values, ts);
+   const enc = e.encodeGorillaFloats(values);
+   const back = e.decodeGorillaFloats(enc.buffer, enc.count, enc.bitLength);
+   ui.table([{punkty: values.length, ratio: +stats.ratio.toFixed(2), bajty_na_punkt: +stats.bytesPerPoint.toFixed(2), roundtrip_ok: back.every((v,i)=>v===values[i])}]);
+   ui.bars([{label:"surowe bajty/punkt", value:16}, {label:"gorilla bajty/punkt", value:+stats.bytesPerPoint.toFixed(2)}]);
+ }},
+ {label:"▶ anomalia spike + prognoza holt-winters", run:(e,ui)=>{
+   const points = Array.from({length:30}, (_,i)=>({ts:i*1000, value:10+(i%3)*0.1}));
+   points.push({ts:30000, value:100});
+   const z = e.detectZScore(points, { threshold: 3 });
+   const values = Array.from({length:28}, (_,i)=>10+i+(i%7));
+   const fc = e.holtWinters(values, 7, { period: 7 });
+   ui.table(fc.map((v,i)=>({dzien:"+ "+(i+1), prognoza:+v.toFixed(1)})));
+   ui.log("anomalie z-score:", JSON.stringify(z));
+   drawSeries(ui, [...values, ...fc].map(v=>({value:v})), "historia + prognoza 7 dni");
+ }},
+]});
+</script></body></html>

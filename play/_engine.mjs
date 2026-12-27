@@ -1,0 +1,292 @@
+// templeos-paw deheadless: shared browser shell for every src/ engine.
+// Import this FIRST in a page (before the engine) so Buffer/process shims
+// exist before engine top-level code runs. No new engine features here:
+// this only renders demos + an export explorer around the real engine.
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+class PawBuffer extends Uint8Array {
+  static from(data, encoding) {
+    if (typeof data === "string") {
+      if (encoding === "hex") {
+        const clean = data.replace(/[^0-9a-fA-F]/g, "");
+        const out = new PawBuffer(clean.length >> 1);
+        for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.substr(i * 2, 2), 16);
+        return out;
+      }
+      if (encoding === "base64") {
+        const bin = atob(data.replace(/\s/g, ""));
+        const out = new PawBuffer(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+      if (encoding === "latin1" || encoding === "binary") {
+        const out = new PawBuffer(data.length);
+        for (let i = 0; i < data.length; i++) out[i] = data.charCodeAt(i) & 0xff;
+        return out;
+      }
+      return new PawBuffer(enc.encode(data));
+    }
+    if (data instanceof ArrayBuffer) return new PawBuffer(new Uint8Array(data));
+    if (ArrayBuffer.isView(data)) return new PawBuffer(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+    return new PawBuffer(Uint8Array.from(data ?? []));
+  }
+  static alloc(size, fill = 0) { const b = new PawBuffer(size); if (fill) b.fill(typeof fill === "number" ? fill : 0); return b; }
+  static allocUnsafe(size) { return new PawBuffer(size); }
+  static concat(list, total) {
+    const len = total ?? list.reduce((a, b) => a + b.length, 0);
+    const out = new PawBuffer(len); let off = 0;
+    for (const b of list) { out.set(b.subarray(0, len - off), off); off += b.length; if (off >= len) break; }
+    return out;
+  }
+  static isBuffer(x) { return x instanceof PawBuffer; }
+  static byteLength(s, encoding) { return PawBuffer.from(s, encoding).length; }
+  static compare(a, b) { const n = Math.min(a.length, b.length); for (let i = 0; i < n; i++) if (a[i] !== b[i]) return a[i] - b[i]; return a.length - b.length; }
+  toString(encoding = "utf8", start = 0, end = this.length) {
+    const view = this.subarray(start, end);
+    if (encoding === "hex") return [...view].map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (encoding === "base64") { let s = ""; for (const b of view) s += String.fromCharCode(b); return btoa(s); }
+    if (encoding === "latin1" || encoding === "binary") { let s = ""; for (const b of view) s += String.fromCharCode(b); return s; }
+    return dec.decode(view);
+  }
+  slice(start, end) { return new PawBuffer(super.slice(start, end)); }
+  subarray(start, end) { return new PawBuffer(super.subarray(start, end)); }
+  equals(other) { return this.length === other.length && this.every((b, i) => b === other[i]); }
+  compare(other) { return PawBuffer.compare(this, other); }
+  write(string, offset = 0, encoding = "utf8") {
+    if (typeof offset === "string") { encoding = offset; offset = 0; }
+    const bytes = PawBuffer.from(string, encoding);
+    const n = Math.min(bytes.length, this.length - offset);
+    this.set(bytes.subarray(0, n), offset); return n;
+  }
+  fill(value, start = 0, end = this.length) {
+    if (typeof value === "string") { const b = PawBuffer.from(value); for (let i = start; i < end; i++) this[i] = b[(i - start) % b.length]; return this; }
+    return super.fill(value, start, end);
+  }
+  indexOf(value, byteOffset = 0) {
+    if (typeof value === "number") return super.indexOf(value, byteOffset);
+    const needle = typeof value === "string" ? PawBuffer.from(value) : value;
+    outer: for (let i = byteOffset; i + needle.length <= this.length; i++) {
+      for (let j = 0; j < needle.length; j++) if (this[i + j] !== needle[j]) continue outer;
+      return i;
+    }
+    return -1;
+  }
+  includes(value, byteOffset) { return this.indexOf(value, byteOffset) !== -1; }
+  copy(target, targetStart = 0, sourceStart = 0, sourceEnd = this.length) {
+    const chunk = this.subarray(sourceStart, sourceEnd);
+    target.set(chunk.subarray(0, target.length - targetStart), targetStart);
+    return Math.min(chunk.length, target.length - targetStart);
+  }
+  #dv() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
+  readUInt8(o = 0) { return this[o]; }
+  readInt8(o = 0) { return this.#dv().getInt8(o); }
+  readUInt16LE(o = 0) { return this.#dv().getUint16(o, true); }
+  readUInt16BE(o = 0) { return this.#dv().getUint16(o, false); }
+  readInt16LE(o = 0) { return this.#dv().getInt16(o, true); }
+  readInt16BE(o = 0) { return this.#dv().getInt16(o, false); }
+  readUInt32LE(o = 0) { return this.#dv().getUint32(o, true); }
+  readUInt32BE(o = 0) { return this.#dv().getUint32(o, false); }
+  readInt32LE(o = 0) { return this.#dv().getInt32(o, true); }
+  readInt32BE(o = 0) { return this.#dv().getInt32(o, false); }
+  readBigUInt64LE(o = 0) { return this.#dv().getBigUint64(o, true); }
+  readBigUInt64BE(o = 0) { return this.#dv().getBigUint64(o, false); }
+  readBigInt64LE(o = 0) { return this.#dv().getBigInt64(o, true); }
+  readBigInt64BE(o = 0) { return this.#dv().getBigInt64(o, false); }
+  readFloatLE(o = 0) { return this.#dv().getFloat32(o, true); }
+  readFloatBE(o = 0) { return this.#dv().getFloat32(o, false); }
+  readDoubleLE(o = 0) { return this.#dv().getFloat64(o, true); }
+  readDoubleBE(o = 0) { return this.#dv().getFloat64(o, false); }
+  writeUInt8(v, o = 0) { this[o] = v; return o + 1; }
+  writeInt8(v, o = 0) { this.#dv().setInt8(o, v); return o + 1; }
+  writeUInt16LE(v, o = 0) { this.#dv().setUint16(o, v, true); return o + 2; }
+  writeUInt16BE(v, o = 0) { this.#dv().setUint16(o, v, false); return o + 2; }
+  writeInt16LE(v, o = 0) { this.#dv().setInt16(o, v, true); return o + 2; }
+  writeInt16BE(v, o = 0) { this.#dv().setInt16(o, v, false); return o + 2; }
+  writeUInt32LE(v, o = 0) { this.#dv().setUint32(o, v, true); return o + 4; }
+  writeUInt32BE(v, o = 0) { this.#dv().setUint32(o, v, false); return o + 4; }
+  writeInt32LE(v, o = 0) { this.#dv().setInt32(o, v, true); return o + 4; }
+  writeInt32BE(v, o = 0) { this.#dv().setInt32(o, v, false); return o + 4; }
+  writeBigUInt64LE(v, o = 0) { this.#dv().setBigUint64(o, BigInt(v), true); return o + 8; }
+  writeBigUInt64BE(v, o = 0) { this.#dv().setBigUint64(o, BigInt(v), false); return o + 8; }
+  writeBigInt64LE(v, o = 0) { this.#dv().setBigInt64(o, BigInt(v), true); return o + 8; }
+  writeBigInt64BE(v, o = 0) { this.#dv().setBigInt64(o, BigInt(v), false); return o + 8; }
+  writeFloatLE(v, o = 0) { this.#dv().setFloat32(o, v, true); return o + 4; }
+  writeFloatBE(v, o = 0) { this.#dv().setFloat32(o, v, false); return o + 4; }
+  writeDoubleLE(v, o = 0) { this.#dv().setFloat64(o, v, true); return o + 8; }
+  writeDoubleBE(v, o = 0) { this.#dv().setFloat64(o, v, false); return o + 8; }
+  toJSON() { return { type: "Buffer", data: [...this] }; }
+}
+if (typeof globalThis.Buffer === "undefined") globalThis.Buffer = PawBuffer;
+if (typeof globalThis.process === "undefined") {
+  globalThis.process = {
+    env: {}, argv: [], platform: "browser", version: "browser", pid: 1,
+    cwd: () => "/", nextTick: (fn, ...a) => queueMicrotask(() => fn(...a)),
+    hrtime: Object.assign((t) => { const now = performance.now() * 1e6; const s = Math.floor(now / 1e9); const ns = Math.floor(now % 1e9); return t ? [s - t[0], ns - t[1]] : [s, ns]; }, { bigint: () => BigInt(Math.floor(performance.now() * 1e6)) }),
+    stdout: { write: (s) => console.log(String(s)) },
+    stderr: { write: (s) => console.error(String(s)) },
+    stdin: { on() {}, resume() {}, pause() {} },
+    exit() {}, on() {}, cpuUsage: () => ({ user: 0, system: 0 }),
+  };
+}
+export { PawBuffer };
+
+const CSS = `
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif;color:#4a2c3a;background:linear-gradient(#bfe7ff 0 30%,#ffe3f0 68%,#fff6df);min-height:100dvh}
+header,main,footer{width:min(980px,100%);margin:auto;padding:14px}
+header{text-align:center;padding-top:24px}
+h1{margin:6px 0;font-size:clamp(28px,7vw,48px);color:#7a2e5a;text-shadow:3px 3px 0 #fff}
+.tag{background:#ffffffcc;display:inline-block;padding:7px 15px;border:3px solid #4a2c3a;border-radius:999px;box-shadow:3px 3px 0 #4a2c3a;line-height:1.45;max-width:100%}
+a.back{color:#b51e63;font-weight:800;text-decoration:none}
+.panel{background:#fffdf7;border:3px solid #4a2c3a;border-radius:22px;box-shadow:5px 5px 0 #4a2c3a;padding:14px;margin:14px 0}
+.panel h2{margin:0 0 10px;font-size:20px;color:#7a2e5a}
+.controls{display:flex;flex-wrap:wrap;gap:9px;margin:10px 0}
+button.act,select{font:inherit;font-weight:800;color:#4a2c3a;background:#ffd9ea;border:3px solid #4a2c3a;border-radius:999px;padding:9px 15px;box-shadow:3px 3px 0 #4a2c3a;cursor:pointer;min-height:48px}
+button.act:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
+button.act:disabled{opacity:.5}
+textarea,input[type=text],input[type=number]{width:100%;font:16px ui-monospace,monospace;border:3px solid #4a2c3a;border-radius:14px;padding:10px;background:#fff;color:#4a2c3a}
+textarea{min-height:84px;resize:vertical}
+label{font-weight:800;display:block;margin:8px 0 4px}
+#out,#log{white-space:pre-wrap;word-break:break-word;font:14px/1.55 ui-monospace,monospace;background:#2b1a26;color:#ffe3f0;border-radius:14px;padding:12px;min-height:90px;max-height:46dvh;overflow:auto}
+canvas#cv{width:100%;max-width:640px;aspect-ratio:4/3;background:#fff6df;border:3px solid #4a2c3a;border-radius:14px;display:block;margin:auto;touch-action:manipulation}
+.exports{display:flex;flex-wrap:wrap;gap:6px;max-height:300px;overflow:auto}
+.exports button{font:13px ui-monospace,monospace;background:#e8f6ff;border:2px solid #4a2c3a;border-radius:999px;padding:6px 10px;cursor:pointer;min-height:36px}
+.exports button.cls{background:#ffe9b8}.exports button.val{background:#e6ffe9}
+.small{font-size:13px;line-height:1.55}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:2px solid #e5b8cf;padding:5px 8px;text-align:left;word-break:break-word}
+.bar-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.bar{height:18px;background:#ffe3f0;border:2px solid #4a2c3a;border-radius:999px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff9ec7,#7ad9c2)}
+footer{text-align:center;font-size:13px;opacity:.85}
+`;
+
+function fmt(v) {
+  if (v === undefined) return "undefined";
+  if (typeof v === "bigint") return v.toString() + "n";
+  if (typeof v === "function") return `[function ${v.name || "anon"}]`;
+  if (v instanceof Uint8Array) return `Uint8Array(${v.length}) [${[...v.subarray(0, 32)].join(",")}${v.length > 32 ? ",…" : ""}]`;
+  if (v instanceof Map) return `Map(${v.size}) ` + fmt([...v.entries()].slice(0, 20));
+  if (v instanceof Set) return `Set(${v.size}) ` + fmt([...v].slice(0, 20));
+  try {
+    const seen = new WeakSet();
+    const s = JSON.stringify(v, (k, val) => {
+      if (typeof val === "bigint") return val.toString() + "n";
+      if (typeof val === "function") return `[fn ${val.name}]`;
+      if (val instanceof Uint8Array) return `bytes(${val.length})`;
+      if (val && typeof val === "object") { if (seen.has(val)) return "[cykl]"; seen.add(val); }
+      return val;
+    }, 2);
+    if (s === undefined) return String(v);
+    return s.length > 6000 ? s.slice(0, 6000) + "\n… (ucięte)" : s;
+  } catch { return String(v); }
+}
+
+export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], input = null, source = "" }) {
+  const style = document.createElement("style"); style.textContent = CSS; document.head.appendChild(style);
+  document.title = `${title} ${emoji} templeos-paw`;
+  const names = Object.keys(engine).sort();
+  document.body.innerHTML = `
+    <header><a class="back" href="../index.html">← templeos-paw</a>
+      <h1>${emoji} ${title}</h1>
+      <div class="tag">${desc}<br><span class="small">prawdziwy silnik z <code>${source}</code> · ${names.length} eksportów · działa w przeglądarce, także na telefonie (´꒳)♡</span></div>
+    </header>
+    <main>
+      <section class="panel"><h2>▶ spróbuj silnika</h2>
+        ${input ? `<label for="inp">${input.label}</label><textarea id="inp">${input.value ?? ""}</textarea>` : ""}
+        <div class="controls" id="demos"></div>
+        <canvas id="cv" width="640" height="480"></canvas>
+        <div id="extra"></div>
+        <h2 style="margin-top:14px">wynik</h2><div id="out">wybierz demo powyżej… powoli, powoli ☁️</div>
+      </section>
+      <section class="panel"><h2>🔍 eksporty silnika (${names.length})</h2>
+        <p class="small">kliknij funkcję/klasę, podaj argumenty jako JSON (np. <code>[1,2]</code> albo <code>["tekst"]</code>), a wywoła się prawdziwy kod z src/. klasy tworzone przez <code>new</code>.</p>
+        <input type="text" id="filter" placeholder="szukaj eksportu…">
+        <div class="controls"><input type="text" id="args" placeholder='argumenty JSON, np. []' value="[]"></div>
+        <div class="exports" id="exports"></div>
+      </section>
+    </main>
+    <footer>templeos-paw · sata andagi bezpieczne 🍩 · <a class="back" href="../index.html">wszystkie silniki</a></footer>`;
+
+  const out = document.getElementById("out");
+  const canvas = document.getElementById("cv");
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480);
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "28px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(`${emoji} ${title}`, 320, 230);
+  ctx.font = "18px system-ui"; ctx.fillText("kliknij demo, a silnik narysuje / policzy coś tu", 320, 266);
+
+  const ui = {
+    canvas, ctx,
+    input: () => document.getElementById("inp")?.value ?? "",
+    log: (...a) => { out.textContent += (out.textContent && !out.textContent.startsWith("wybierz") ? "\n" : "") + a.map((x) => typeof x === "string" ? x : fmt(x)).join(" "); out.scrollTop = out.scrollHeight; },
+    show: (v) => { out.textContent = typeof v === "string" ? v : fmt(v); },
+    clear: () => { out.textContent = ""; document.getElementById("extra").innerHTML = ""; ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480); },
+    table: (rows) => {
+      const extra = document.getElementById("extra");
+      if (!rows?.length) { extra.innerHTML = ""; return; }
+      const keys = Object.keys(rows[0]);
+      extra.innerHTML = `<table><tr>${keys.map((k) => `<th>${k}</th>`).join("")}</tr>${rows.map((r) => `<tr>${keys.map((k) => `<td>${String(r[k] ?? "")}</td>`).join("")}</tr>`).join("")}</table>`;
+    },
+    bars: (items) => {
+      const max = Math.max(...items.map((i) => Math.abs(i.value)), 1e-9);
+      document.getElementById("extra").innerHTML = items.map((i) =>
+        `<div class="bar-row"><span>${i.label}</span><span class="bar"><i style="width:${Math.min(100, Math.abs(i.value) / max * 100)}%"></i></span><b>${typeof i.value === "number" ? i.value.toPrecision(4) : i.value}</b></div>`).join("");
+    },
+    beep: async (samples, sampleRate = 44100) => {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { ui.log("brak WebAudio w tej przeglądarce"); return; }
+      const ac = ui._ac ??= new AC();
+      await ac.resume();
+      const buf = ac.createBuffer(1, samples.length, sampleRate);
+      buf.copyToChannel(Float32Array.from(samples, (s) => Math.max(-1, Math.min(1, s))), 0);
+      const srcNode = ac.createBufferSource(); srcNode.buffer = buf; srcNode.connect(ac.destination); srcNode.start();
+      ui.log(`♪ odtwarzam ${samples.length} próbek @ ${sampleRate} Hz`);
+    },
+  };
+
+  const demoBox = document.getElementById("demos");
+  for (const demo of demos) {
+    const btn = document.createElement("button");
+    btn.className = "act"; btn.textContent = demo.label;
+    btn.onclick = async () => {
+      btn.disabled = true; ui.clear();
+      try { const r = await demo.run(engine, ui); if (r !== undefined) ui.show(r); }
+      catch (e) { ui.show(`oj… błąd silnika: ${e?.message ?? e}\n${e?.stack ?? ""}`); }
+      btn.disabled = false;
+    };
+    demoBox.appendChild(btn);
+  }
+  if (!demos.length) demoBox.innerHTML = `<span class="small">użyj eksploratora eksportów poniżej</span>`;
+
+  const expBox = document.getElementById("exports");
+  const renderExports = (filter = "") => {
+    expBox.innerHTML = "";
+    for (const name of names) {
+      if (filter && !name.toLowerCase().includes(filter.toLowerCase())) continue;
+      const v = engine[name];
+      const btn = document.createElement("button");
+      const isClass = typeof v === "function" && /^class\s/.test(Function.prototype.toString.call(v));
+      btn.className = isClass ? "cls" : typeof v === "function" ? "" : "val";
+      btn.textContent = `${name}${typeof v === "function" ? "()" : ""}`;
+      btn.title = typeof v;
+      btn.onclick = async () => {
+        ui.clear();
+        try {
+          if (typeof v !== "function") { ui.show(`${name} = ${fmt(v)}`); return; }
+          const args = JSON.parse(document.getElementById("args").value || "[]");
+          const r = isClass ? new v(...args) : await v(...args);
+          ui.show(`${isClass ? "new " : ""}${name}(${args.map((a) => JSON.stringify(a)).join(", ")}) =\n${fmt(r)}`);
+          if (r && typeof r === "object") {
+            const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(r)).filter((m) => m !== "constructor");
+            if (methods.length) ui.log(`\nmetody: ${methods.join(", ")}`);
+          }
+        } catch (e) { ui.show(`oj… ${name}: ${e?.message ?? e}`); }
+      };
+      expBox.appendChild(btn);
+    }
+  };
+  renderExports();
+  document.getElementById("filter").addEventListener("input", (e) => renderExports(e.target.value));
+  return ui;
+}

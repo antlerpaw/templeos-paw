@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>daw4 wzmacniacz ☁️ templeos-paw</title>
+<meta name="description" content="gitarowy wzmacniacz: preamp, waveshaper, tonestack, poweramp, cabinet, pedale, presety i morphing">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/daw4/index.mjs";
+
+function stats(s){let p=0,q=0;for(const v of s){p=Math.max(p,Math.abs(v));q+=v*v}return{peak:p,rms:Math.sqrt(q/Math.max(1,s.length))}}
+function wave(ui,samples,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.strokeStyle="#e5b8cf";c.beginPath();c.moveTo(20,240);c.lineTo(620,240);c.stroke();c.strokeStyle="#b51e63";c.lineWidth=2;c.beginPath();const n=samples.length;for(let x=0;x<600;x++){const a=Math.floor(x/600*n),b=Math.max(a+1,Math.floor((x+1)/600*n));let lo=1,hi=-1;for(let i=a;i<b;i++){lo=Math.min(lo,samples[i]);hi=Math.max(hi,samples[i])}c.moveTo(20+x,240-hi*190);c.lineTo(20+x,240-lo*190+1)}c.stroke();c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,42);c.font="15px system-ui";c.fillText("waveform z prawdziwego renderu silnika (´꒳)♡",24,68)}
+async function play(ui,samples,sr,label){wave(ui,samples,label);const st=stats(samples);ui.log(label+": "+samples.length+" próbek @ "+sr+" Hz, "+(samples.length/sr).toFixed(2)+" s, peak "+st.peak.toFixed(3)+", rms "+st.rms.toFixed(4));await ui.beep(samples,sr)}
+function cat(parts){let n=0;for(const p of parts)n+=p.length;const out=new Float32Array(n);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out}
+function roll(ui,notes,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);if(!notes.length)return;const maxT=Math.max(...notes.map(n=>n.start+n.dur),1);const lo=Math.min(...notes.map(n=>n.pitch))-2,hi=Math.max(...notes.map(n=>n.pitch))+2;c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,42);for(const n of notes){const x=30+n.start/maxT*580,w=Math.max(4,n.dur/maxT*580),y=440-(n.pitch-lo)/(hi-lo)*360;c.fillStyle=n.color||"#ff9ec7";c.strokeStyle="#4a2c3a";c.beginPath();c.roundRect(x,y-7,w,14,6);c.fill();c.stroke()}}
+function steps(ui,pattern,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,52);pattern.forEach((v,i)=>{const x=36+i*(568/pattern.length);c.fillStyle=v?"#b51e63":"#ffe3f0";c.strokeStyle="#4a2c3a";c.beginPath();c.roundRect(x,190,568/pattern.length-6,90,12);c.fill();c.stroke();c.fillStyle="#4a2c3a";c.font="14px system-ui";c.textAlign="center";c.fillText(String(i+1),x+(568/pattern.length-6)/2,320)})}
+function curve(ui,values,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,42);const mx=Math.max(...values,0.001);c.strokeStyle="#b51e63";c.lineWidth=3;c.beginPath();values.forEach((v,i)=>{const x=30+i/(values.length-1)*580,y=430-v/mx*340;i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke()}
+
+mount({ title:"daw4 wzmacniacz", emoji:"🎸", desc:"gitarowy wzmacniacz: preamp, waveshaper, tonestack, poweramp, cabinet, pedale, presety i morphing",
+  source:"src/daw4", engine,
+  
+  demos:[
+
+    {label:"▶ british crunch gra akord", run:async(e,ui)=>{
+      const input=e.chordBuffer(22050,[40,47,52,59],0.8,{amplitude:0.45});
+      const out=e.createAmp(22050,"British Crunch").process(new Float32Array(input));
+      const a=e.analyzeBuffer(out,22050);
+      ui.bars([{label:"rms",value:a.rms},{label:"peak",value:a.peak},{label:"centroid khz",value:a.spectralCentroid/1000}]);
+      ui.log("łańcuch: preamp → tonestack → poweramp → cabinet, wszystko z silnika daw4");
+      await play(ui,out,22050,"british crunch: akord e");
+    }},
+    {label:"▶ clean kontra high gain", run:async(e,ui)=>{
+      const input=e.chordBuffer(22050,[40,47,52,59],0.45,{amplitude:0.45});
+      const clean=e.createAmp(22050,"Crystal Clean").process(new Float32Array(input));
+      const metal=e.createAmp(22050,"Modern High Gain").process(new Float32Array(input));
+      ui.bars([{label:"clean rms",value:e.rmsLevel(clean)},{label:"metal rms",value:e.rmsLevel(metal)},
+               {label:"clean centroid khz",value:e.spectralCentroid(clean,22050)/1000},
+               {label:"metal centroid khz",value:e.spectralCentroid(metal,22050)/1000}]);
+      await play(ui,cat([clean,metal]),22050,"crystal clean → modern high gain");
+    }},
+    {label:"▶ morph presetów 50% + lista", run:async(e,ui)=>{
+      ui.table(e.listPresets().map(p=>({preset:p.name,kategoria:p.category})));
+      const m=e.morphPresets(e.findPreset("Crystal Clean"),e.findPreset("Modern High Gain"),0.5);
+      const input=e.chordBuffer(22050,[45,52,57],0.7);
+      const out=e.createAmp(22050,m).process(new Float32Array(input));
+      ui.log("morph: "+m.name);
+      await play(ui,out,22050,"morph clean/metal 50%");
+    }},
+    {label:"▶ wah na szarpanej strunie", run:async(e,ui)=>{
+      const input=e.pluckedString(22050,110,0.8,{amplitude:0.5});
+      const out=e.wahPreset(22050,"funk").process(input);
+      ui.bars([{label:"wejście rms",value:e.rmsLevel(input)},{label:"wah rms",value:e.rmsLevel(out)}]);
+      await play(ui,out,22050,"funk wah, struna a2");
+    }},
+
+  ]});
+</script></body></html>

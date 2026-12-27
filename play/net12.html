@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net12 ftp ☁️ templeos-paw</title>
+<meta name="description" content="klient i serwer ftp rfc959 na wirtualnym dysku w pamięci: upload, download, katalogi, glob i tryby pasywne, bez prawdziwej sieci (˘꒳˘)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net12/index.mjs";
+mount({ title:"net12 ftp", emoji:"📁", desc:"klient i serwer ftp rfc959 na wirtualnym dysku w pamięci: upload, download, katalogi, glob i tryby pasywne, bez prawdziwej sieci (˘꒳˘)",
+  source:"src/net12", engine,
+  demos:[
+    {label:"▶ upload, list i download pliku", run:async (e,ui)=>{
+  const {client,server}=await e.createFtpPair({});
+  await client.upload("/hello.txt","sata andagi cloud");
+  ui.log("pwd:",await client.pwd());
+  ui.table((await client.list("/")).map(x=>({wpis:typeof x==="string"?x:(x.name||JSON.stringify(x))})));
+  const back=await client.downloadText("/hello.txt");
+  ui.log("pobrano z powrotem:",back);
+  await client.quit(); server.close(); return {ok:back==="sata andagi cloud"};
+}},
+    {label:"▶ katalogi, rename i sprzątanie", run:async (e,ui)=>{
+  const {client,server}=await e.createFtpPair({});
+  await client.mkdir("/work"); await client.cwd("/work");
+  await client.upload("inside.txt","inside cloud");
+  await client.rename("/work/inside.txt","/work/moved.txt");
+  ui.log("po rename:",await client.downloadText("/work/moved.txt"));
+  ui.log("size:",await client.size("/work/moved.txt"),"mdtm:",await client.mdtm("/work/moved.txt"));
+  await client.cdup(); await client.delete("/work/moved.txt"); await client.rmdir("/work");
+  ui.log("posprzątane, lista /:",await client.nlst("/"));
+  await client.quit(); server.close(); return "ok";
+}},
+    {label:"▶ feat, glob i append", run:async (e,ui)=>{
+  const {client,server}=await e.createFtpPair({});
+  await client.upload("/a.txt","aaa"); await client.upload("/b.md","bbb"); await client.append("/a.txt","!");
+  ui.log("feat:",await client.feat());
+  ui.log("glob *.txt:",await client.glob("/*.txt"));
+  ui.log("a.txt po append:",await client.downloadText("/a.txt"));
+  await client.quit(); server.close(); return {wersja:e.NET12_VERSION,rfc:e.NET12_RFC};
+}}
+  ]});
+</script></body></html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>httpfw · framework http 🌐 templeos-paw</title>
+<meta name="description" content="framework http: router, middleware, szablony, ws">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/httpfw/index.mjs";
+mount({ title:"httpfw · framework http", emoji:"🌐", desc:"framework http bez sieci: router z parametrami, middleware cebulowe, cookies i sesje, szablony, walidacja, websocketowe ramki i test client w pamięci. żądania naprawdę przechodzą przez aplikację (´꒳)♡",
+  source:"src/httpfw", engine,
+  input:{label:"ścieżka żądania GET", value:"/hello/osaka"},
+  demos:[
+    {label:"▶ żądanie przez prawdziwą aplikację", run:async (e,ui)=>{
+      const app=e.createApp(); const order=[];
+      app.use(async (ctx,next)=>{ order.push("a-in"); await next(); order.push("a-out");
+        ctx.res.set("x-order",order.join(",")); });
+      app.get("/hello/:name?",ctx=>({witaj:ctx.params.name??"świecie",deser:"sata andagi"}));
+      app.get("/users/:id(\\d+)",ctx=>({id:ctx.params.id}));
+      app.get("/files/*path",ctx=>({path:ctx.params.path}));
+      const client=app.testClient();
+      const path=ui.input().trim()||"/hello/osaka";
+      const res=await client.get(path);
+      ui.table([{sciezka:path,status:res.status,cialo:JSON.stringify(res.json())},
+                {sciezka:"/users/42",status:(await client.get("/users/42")).status,cialo:JSON.stringify((await client.get("/users/42")).json())},
+                {sciezka:"/users/abc",status:(await client.get("/users/abc")).status,cialo:"constraint \\d+ odrzuca"},
+                {sciezka:"/nope",status:(await client.get("/nope")).status,cialo:"404 z routera"}]);
+      return "middleware onion: x-order = "+res.header("x-order"); }},
+    {label:"▶ szablon + cookies", run:async (e,ui)=>{
+      const html=e.renderTemplate("<h1>{{title}}</h1>{{#each items}}<li>{{this}}</li>{{/each}}",
+        {title:"sata <andagi>",items:["kot","chmura","paw"]});
+      const cookie=e.serializeCookie("sesja","abc123",{httpOnly:true,path:"/",maxAge:3600});
+      const parsed=e.parseCookies("a=1; b=dwa%20słowa");
+      return "szablon (escape html):\n"+html+"\n\ncookie: "+cookie+"\nparseCookies: "+JSON.stringify(parsed); }},
+    {label:"▶ websocket: ramki i para w pamięci", run:async (e,ui)=>{
+      const frame=e.encodeTextFrame("sata andagi");
+      const parser=new e.FrameParser(); const frames=parser.push(frame);
+      const pair=e.createWebSocketPair(); const got=[];
+      pair.server.on("message",({data})=>{ got.push(data); pair.server.send("pong: "+data); });
+      const back=[]; pair.client.on("message",({data})=>back.push(data));
+      pair.client.send("cześć z przeglądarki");
+      await new Promise(r=>setTimeout(r,10));
+      ui.table([{rzecz:"ramka tekstowa",bajtow:frame.length,opis:"encodeTextFrame"},
+                {rzecz:"sparsowane ramki",bajtow:frames.length,opis:JSON.stringify(frames.map(f=>f.data??f.opcode))},
+                {rzecz:"wiadomość przez parę ws",bajtow:got.length,opis:got.join(",")+" → "+back.join(",")}]);
+      return "websocketAcceptKey dla przykładowego klucza: "+e.websocketAcceptKey("dGhlIHNhbXBsZSBub25jZQ=="); }},
+
+  ]});
+</script></body></html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>desktop ☁️ templeos-paw</title>
+<meta name="description" content="pulpit templeos-paw 640x480: okna, aplikacje, snake, paint i god word oracle, renderowane prawdziwym framebufferem silnika (˘꒳˘)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/desktop/index.mjs";
+mount({ title:"desktop", emoji:"🖥️", desc:"pulpit templeos-paw 640x480: okna, aplikacje, snake, paint i god word oracle, renderowane prawdziwym framebufferem silnika (˘꒳˘)",
+  source:"src/desktop", engine,
+  demos:[
+    {label:"▶ boot pulpitu i histogram framebuffera", run:(e,ui)=>{
+  const desk=e.createDesktopOS({oracleSeed:20261226,now:()=>new Date(2026,11,26,21,0,0)});
+  const info=desk.describe(); info.bootLog.forEach(l=>ui.log(l));
+  const fb=desk.render(); const hist=fb.histogram();
+  ui.bars(hist.map((value,i)=>({label:"kolor "+i,value})).filter(x=>x.value>0).slice(0,10));
+  const c=ui.ctx; const step=8;
+  for(let y=0;y<480;y+=step)for(let x=0;x<640;x+=step){ const px=fb.getPixel(x,y); c.fillStyle="hsl("+((px*47)%360)+" 70% "+(35+(px%5)*10)+"%)"; c.fillRect(x,y,step,step); }
+  return {booted:info.booted,apps:info.apps,kolorow:hist.filter(v=>v>0).length};
+}},
+    {label:"▶ snake: autopilot krok po kroku", run:(e,ui)=>{
+  const game=new e.SnakeGame(); const c=ui.ctx; const cell=24;
+  for(let i=0;i<14&&game.alive;i++){ game.setDirection(game.autopilotDirection()); game.step(); }
+  c.fillStyle="#fff6df"; c.fillRect(0,0,640,480);
+  c.fillStyle="#e5484d"; c.fillRect(game.food.x*cell,game.food.y*cell,cell-2,cell-2);
+  game.snake.forEach((s,i)=>{ c.fillStyle=i===0?"#2f9e44":"#69db7c"; c.fillRect(s.x*cell,s.y*cell,cell-2,cell-2); });
+  ui.log("długość:",game.snake.length,"score:",game.score,"żyje:",game.alive,"jedzenie:",JSON.stringify(game.food));
+  return game.state ? game.state() : {score:game.score};
+}},
+    {label:"▶ god word oracle", run:(e,ui)=>{
+  const rows=[1,42,2026,777].map(seed=>({seed:seed,zdanie:e.godWordSentence(seed)}));
+  ui.table(rows); return rows[0];
+}}
+  ]});
+</script></body></html>

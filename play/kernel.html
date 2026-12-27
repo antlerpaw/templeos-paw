@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>kernel ☁️ templeos-paw</title>
+<meta name="description" content="jądro templeos-paw: boot, scheduler zadań-generatorów, vfs, syscalle, pipe i snapshoty, cała maszyna w pamięci strony (・ω・)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/kernel/index.mjs";
+mount({ title:"kernel", emoji:"☁️", desc:"jądro templeos-paw: boot, scheduler zadań-generatorów, vfs, syscalle, pipe i snapshoty, cała maszyna w pamięci strony (・ω・)",
+  source:"src/kernel", engine,
+  demos:[
+    {label:"▶ boot jądra i dmesg", run:(e,ui)=>{
+  const k=e.bootKernel();
+  k.dmesgLog.forEach(l=>ui.log("["+l.tick+"] "+l.level+": "+l.message));
+  const st=k.stats(); ui.log("stats:",JSON.stringify(st).slice(0,400));
+  return {hostname:k.hostname,booted:k.booted};
+}},
+    {label:"▶ zadanie greeter przez scheduler", run:(e,ui)=>{
+  const k=e.bootKernel();
+  k.registerProgram("greeter",function*(ctx){ yield ctx.syscall("write",{fd:1,data:"ohayo "}); yield ctx.sleep(3); yield ctx.syscall("write",{fd:1,data:"sekai"}); return 7; });
+  const proc=k.spawn("greeter",{program:"greeter"});
+  const r=k.runUntilIdle(200); const pcb=k.scheduler.get(proc.pid);
+  ui.log("pid:",proc.pid,"idle:",r.idle,"stan:",pcb.state,"exitCode:",pcb.exitCode);
+  return {pid:proc.pid,exitCode:pcb.exitCode};
+}},
+    {label:"▶ vfs, /proc i snapshot", run:(e,ui)=>{
+  const k=e.bootKernel();
+  ui.log(k.lsLong("/etc")); ui.log(String(k.procFile("/proc/meminfo")).slice(0,300));
+  const snap=k.snapshot(); ui.log("snapshot verify:",k.verifySnapshot(snap));
+  return {snapshotOk:k.verifySnapshot(snap)};
+}}
+  ]});
+</script></body></html>

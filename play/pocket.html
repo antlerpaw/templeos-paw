@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pocket ☁️ templeos-paw</title>
+<meta name="description" content="pawpocket pp-8, oryginalna konsolka kieszonkowa 192x144: demo-rom z kafelkami i sprite'em, 4 odcienie, audio, kartridż z assemblera">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/pocket/index.mjs";
+
+const drawRGBA=(ui,data,w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(data),w,h),0,0);const x=ui.ctx;x.imageSmoothingEnabled=false;x.fillStyle="#201622";x.fillRect(0,0,640,480);const s=Math.min(640/w,480/h);x.drawImage(c,(640-w*s)/2,(480-h*s)/2,w*s,h*s);};
+const hex=(v,n=4)=>"0x"+(Number(v)>>>0).toString(16).padStart(n,"0");
+const wave=(ui,samples,label)=>{const x=ui.ctx;x.fillStyle="#201622";x.fillRect(0,0,640,480);x.strokeStyle="#ffb7d5";x.lineWidth=2;x.beginPath();const step=Math.max(1,Math.floor(samples.length/620));for(let i=0;i<620;i++){const v=samples[Math.min(samples.length-1,i*step)]||0;const y=240-v*180;i?x.lineTo(10+i,y):x.moveTo(10+i,y);}x.stroke();x.fillStyle="#ffe3f0";x.font="20px system-ui";x.textAlign="center";x.fillText(label,320,40);};
+
+mount({title:"pocket",emoji:"🐾",desc:"pawpocket pp-8, oryginalna konsolka kieszonkowa 192x144: demo-rom z kafelkami, sprite'em i nutami, 4 odcienie w temacie paw, kartridż z assemblera silnika. framebuffer na canvasie (´꒳`)♡",source:"src/pocket",engine,
+input:{label:"program pp-8 (assembler silnika, org $0200)",value:"org $0200\nld a, $15\nadd a, $27\nld ($c000), a\nld b, a\nhalt:\njr halt\n"},
+demos:[
+{label:"▶ demo-rom 6 klatek",run:async(e,ui)=>{const pk=e.createDemoPocket();pk.runFrames(6);
+  drawRGBA(ui,pk.framebufferRGBA("paw"),e.SCREEN_WIDTH,e.SCREEN_HEIGHT);
+  const samples=pk.drainAudioSamples();if(samples.length)await ui.beep(samples,44100);
+  const s=pk.stateSummary();
+  ui.table([{co:"tytuł",wartosc:s.title+" ("+s.mapper+")"},{co:"klatka",wartosc:s.frame},{co:"pc",wartosc:hex(s.pc)},{co:"instrukcji",wartosc:s.instructions},{co:"próbek audio",wartosc:samples.length}]);
+  return "demo-rom pp-8 działa, cykle="+s.cycles;}},
+{label:"▶ krok cpu x30 + klatka",run:(e,ui)=>{const pk=e.createDemoPocket();const rows=[];
+  for(let i=0;i<30;i+=5){for(let j=0;j<5;j++)pk.step();rows.push({krok:i+5,pc:hex(pk.cpu.pc),a:hex(pk.cpu.a,2),instrukcji:pk.cpu.instructions});}
+  ui.table(rows);pk.runFrames(2);drawRGBA(ui,pk.framebufferRGBA("paw"),e.SCREEN_WIDTH,e.SCREEN_HEIGHT);
+  return "po krokach pc="+hex(pk.cpu.pc)+" a="+hex(pk.cpu.a,2);}},
+{label:"▶ własny kartridż z pola",run:(e,ui)=>{const asm=e.assemble(ui.input());
+  const rom=e.makeCartridgeImage({code:asm.bytes,codeOffset:asm.baseAddress,title:"PAW USER"});
+  const pk=new e.Pocket({rom});pk.runInstructions(50);
+  ui.log(e.disassembleBytes(asm.bytes,asm.baseAddress).map(d=>e.formatDisassembly(d)).join("\n"));
+  ui.table([{co:"a",wartosc:hex(pk.cpu.a,2)},{co:"b",wartosc:hex(pk.cpu.b,2)},{co:"mem[$c000]",wartosc:hex(pk.readMemory(0xc000),2)},{co:"pc",wartosc:hex(pk.cpu.pc)}]);
+  pk.runFrame();drawRGBA(ui,pk.framebufferRGBA("paw"),e.SCREEN_WIDTH,e.SCREEN_HEIGHT);
+  return "program z pola policzył $15+$27="+hex(pk.readMemory(0xc000),2);}},
+]});
+
+</script></body></html>

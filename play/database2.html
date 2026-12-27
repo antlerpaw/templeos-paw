@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>database2 ☁️ templeos-paw</title>
+<meta name="description" content="baza sql: joiny, group by, indeksy, b+drzewo i pager">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/database2/index.mjs";
+
+function seed(e) {
+  const db = new e.Database({ treeOrder: 8, pageSize: 2048, cacheCapacity: 32 });
+  db.execute("CREATE TABLE dept (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)");
+  db.execute("CREATE TABLE emp (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, dept_id INTEGER REFERENCES dept(id), salary REAL DEFAULT 1000, CHECK (salary >= 0))");
+  db.execute("INSERT INTO dept VALUES (1, 'eng'), (2, 'ops'), (3, 'empty')");
+  db.execute("INSERT INTO emp (name, dept_id, salary) VALUES ('ada', 1, 300), ('bob', 1, 200), ('cy', 2, 150), ('dee', NULL, 50), ('ela', 2, 260)");
+  db.execute("CREATE INDEX emp_salary_idx ON emp (salary)");
+  return db;
+}
+
+mount({ title:"database2 — sql na b+drzewie", emoji:"🗄️",
+  desc:"prawdziwa baza sql: tabele, joiny, group by, indeksy, transakcje, pager i b+drzewo pod spodem. wpisz select i zobacz wiersze (´꒳`)",
+  source:"src/database2", engine,
+  input:{label:"zapytanie sql (tabele emp i dept już czekają)", value:"SELECT name, salary FROM emp WHERE salary >= 150 ORDER BY salary DESC"},
+  demos:[
+ {label:"▶ wykonaj sql z pola powyżej", run:(e,ui)=>{
+   const db = seed(e);
+   const rows = db.query(ui.input());
+   ui.table(rows.length ? rows : [{wynik:"brak wierszy"}]);
+   ui.log("wierszy:", rows.length, "· verify:", JSON.stringify(db.verify()));
+ }},
+ {label:"▶ join + group by: pensje per dział", run:(e,ui)=>{
+   const db = seed(e);
+   const rows = db.query("SELECT dept.name AS dept, COUNT(emp.id) AS n, SUM(emp.salary) AS total FROM dept LEFT JOIN emp ON emp.dept_id = dept.id GROUP BY dept.name ORDER BY dept.name");
+   ui.table(rows);
+   ui.bars(rows.map(r=>({label:r.dept, value:r.total ?? 0})));
+ }},
+ {label:"▶ b+drzewo: 60 kluczy i zakres", run:(e,ui)=>{
+   const tree = new e.BPlusTree({ order: 6, pageSize: 1024, cacheCapacity: 16 });
+   for (let i = 0; i < 60; i++) tree.insert((i * 37) % 60, "v" + ((i * 37) % 60));
+   const ranged = tree.entries({ start: 10, end: 20, endInclusive: false });
+   ui.table(ranged.map(([k,v])=>({klucz:k, wartosc:v})));
+   ui.log("size:", tree.size, "height:", tree.height(), "validate:", JSON.stringify(tree.validate()), "stats:", JSON.stringify(tree.snapshotStats()));
+ }},
+]});
+</script></body></html>

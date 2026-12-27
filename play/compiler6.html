@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>compiler6: kotlin po łapkach ☁️ templeos-paw</title>
+<meta name="description" content="kotlinowy język z korutynami na wirtualnym czasie">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler6/index.mjs";
+mount({ title:"compiler6: kotlin po łapkach", emoji:"🟪", desc:"język w stylu kotlina: data class, null-safety, when, rozszerzenia i korutyny async/launch na wirtualnym czasie (´꒳)♡",
+  source:"src/compiler6", engine,
+  input:{label:"program", value:"fun greet(name: String, punct: String = \"!\"): String { return \"hi \" + name + punct }\nfun main() {\n  println(greet(\"osaka\"))\n  println(greet(name = \"chiyo\", punct = \"?\"))\n  val xs = listOf(1, 2, 3, 4)\n  println(xs.map { it * it }.sum())\n}"},
+  demos:[
+    {label:"▶ uruchom program", run:async (e, ui) => {
+      const r = await e.run(ui.input());
+      return "output:\n" + r.output.join("\n") + "\nwirtualny czas: " + r.virtualTime;
+    }},
+    {label:"▶ korutyny async i launch", run:async (e, ui) => {
+      const par = await e.run(
+        "suspend fun fetch(id: Int): String { delay(100); return \"item\" + id }\n" +
+        "fun main() = runBlocking {\n  val a = async { fetch(1) }\n  val b = async { fetch(2) }\n" +
+        "  println(a.await())\n  println(b.await())\n}");
+      const ordered = await e.run(
+        "fun main() = runBlocking {\n  launch { delay(30); println(\"c\") }\n" +
+        "  launch { delay(10); println(\"a\") }\n  launch { delay(20); println(\"b\") }\n  println(\"start\")\n}");
+      ui.bars([
+        { label: "dwa fetch równolegle (czas wirtualny)", value: par.virtualTime },
+        { label: "launch 10/20/30 (czas wirtualny)", value: ordered.virtualTime },
+      ]);
+      return "async: " + par.output.join(", ") + " w czasie " + par.virtualTime + " (nie 200! równolegle)\n" +
+        "launch: " + ordered.output.join(", ") + " w czasie " + ordered.virtualTime;
+    }},
+    {label:"▶ checker i ast", run:(e, ui) => {
+      const errors = e.check("fun f(s: String?): Int { return s.length }\nfun main() { println(nope) }");
+      const tokens = e.tokenize(ui.input());
+      ui.bars([
+        { label: "tokenów w programie", value: tokens.length },
+        { label: "błędów w złym programie", value: errors.length },
+      ]);
+      return "błędy checkera:\n" + errors.map((x) => "- " + x.message).join("\n") +
+        "\n--- ast twojego programu ---\n" + e.printAst(e.parse(ui.input())).slice(0, 1400);
+    }},
+  ]});
+</script></body></html>

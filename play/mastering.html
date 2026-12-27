@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>mastering ☁️ templeos-paw</title>
+<meta name="description" content="mastering: pomiar lufs i true peak, eq parametryczne, kompresja i limiting, multiband, dither i presety streaming/broadcast">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/mastering/index.mjs";
+
+function stats(s){let p=0,q=0;for(const v of s){p=Math.max(p,Math.abs(v));q+=v*v}return{peak:p,rms:Math.sqrt(q/Math.max(1,s.length))}}
+function wave(ui,samples,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.strokeStyle="#e5b8cf";c.beginPath();c.moveTo(20,240);c.lineTo(620,240);c.stroke();c.strokeStyle="#b51e63";c.lineWidth=2;c.beginPath();const n=samples.length;for(let x=0;x<600;x++){const a=Math.floor(x/600*n),b=Math.max(a+1,Math.floor((x+1)/600*n));let lo=1,hi=-1;for(let i=a;i<b;i++){lo=Math.min(lo,samples[i]);hi=Math.max(hi,samples[i])}c.moveTo(20+x,240-hi*190);c.lineTo(20+x,240-lo*190+1)}c.stroke();c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,42);c.font="15px system-ui";c.fillText("waveform z prawdziwego renderu silnika (´꒳)♡",24,68)}
+async function play(ui,samples,sr,label){wave(ui,samples,label);const st=stats(samples);ui.log(label+": "+samples.length+" próbek @ "+sr+" Hz, "+(samples.length/sr).toFixed(2)+" s, peak "+st.peak.toFixed(3)+", rms "+st.rms.toFixed(4));await ui.beep(samples,sr)}
+function cat(parts){let n=0;for(const p of parts)n+=p.length;const out=new Float32Array(n);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out}
+function roll(ui,notes,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);if(!notes.length)return;const maxT=Math.max(...notes.map(n=>n.start+n.dur),1);const lo=Math.min(...notes.map(n=>n.pitch))-2,hi=Math.max(...notes.map(n=>n.pitch))+2;c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,42);for(const n of notes){const x=30+n.start/maxT*580,w=Math.max(4,n.dur/maxT*580),y=440-(n.pitch-lo)/(hi-lo)*360;c.fillStyle=n.color||"#ff9ec7";c.strokeStyle="#4a2c3a";c.beginPath();c.roundRect(x,y-7,w,14,6);c.fill();c.stroke()}}
+function steps(ui,pattern,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,52);pattern.forEach((v,i)=>{const x=36+i*(568/pattern.length);c.fillStyle=v?"#b51e63":"#ffe3f0";c.strokeStyle="#4a2c3a";c.beginPath();c.roundRect(x,190,568/pattern.length-6,90,12);c.fill();c.stroke();c.fillStyle="#4a2c3a";c.font="14px system-ui";c.textAlign="center";c.fillText(String(i+1),x+(568/pattern.length-6)/2,320)})}
+function curve(ui,values,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,42);const mx=Math.max(...values,0.001);c.strokeStyle="#b51e63";c.lineWidth=3;c.beginPath();values.forEach((v,i)=>{const x=30+i/(values.length-1)*580,y=430-v/mx*340;i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke()}
+
+mount({ title:"mastering", emoji:"💿", desc:"mastering: pomiar lufs i true peak, eq parametryczne, kompresja i limiting, multiband, dither i presety streaming/broadcast",
+  source:"src/mastering", engine,
+  
+  demos:[
+
+    {label:"▶ master preset streaming", run:async(e,ui)=>{
+      const sr=22050;
+      const inp=e.mixBuffers(e.sineWave(220,sr,sr,0.5),e.sineWave(440,sr,sr,0.25));
+      const r=e.masterAudio([inp,inp.slice()],sr,"streaming");
+      ui.table(r.stages.map(s=>({etap:s.name,peak_db:+s.outputPeakDb.toFixed(2),rms_db:+s.outputRmsDb.toFixed(2)})));
+      ui.bars([{label:"lufs przed",value:Math.abs(r.before.integratedLufs)},{label:"lufs po",value:Math.abs(r.after.integratedLufs)},
+               {label:"true peak po (abs db)",value:Math.abs(r.after.truePeakDb)}]);
+      ui.log("przed: "+r.before.integratedLufs.toFixed(2)+" lufs, po: "+r.after.integratedLufs.toFixed(2)+" lufs (cel presetu -14)");
+      await play(ui,r.channels[0],sr,"po masteringu streaming");
+    }},
+    {label:"▶ normalizacja do -14 lufs", run:async(e,ui)=>{
+      const sr=22050;
+      const inp=e.sineWave(440,sr,sr,0.1);
+      const r=e.normalizeToLufs([inp,inp.slice()],sr,-14,-1);
+      ui.log("gain silnika: +"+r.gainDb.toFixed(2)+" db, ograniczony sufitem: "+r.limitedByCeiling);
+      ui.bars([{label:"gain db",value:r.gainDb},{label:"cel lufs (abs)",value:14}]);
+      await play(ui,r.channels[0],sr,"znormalizowane do -14 lufs");
+    }},
+    {label:"▶ analiza + sugestie + widmo", run:async(e,ui)=>{
+      const sr=22050;
+      const inp=e.mixBuffers(e.sineWave(220,sr,sr,0.4),e.sineWave(880,sr,sr,0.15));
+      const a=e.analyzeAudio([inp,inp.slice()],sr);
+      ui.log("lufs: "+a.loudness.integratedLufs.toFixed(2)+", true peak: "+a.loudness.truePeakDb.toFixed(2)+" dbtp");
+      ui.table(e.suggestMasteringSettings(a).map(s=>({parametr:s.parameter,wartość:s.value,powód:s.reason})));
+      const bands=new e.SpectrumAnalyzer({fftSize:4096,sampleRate:sr}).logBands(inp,1);
+      ui.bars(bands.map(b=>({label:Math.round(b.centerHz)+" hz",value:Math.max(0,b.rmsDb+90)})));
+      await play(ui,inp,sr,"analizowany sygnał 220+880 hz");
+    }},
+    {label:"▶ presety broadcast kontra loud club", run:async(e,ui)=>{
+      ui.table(e.listPresets().map(p=>({id:p.id,nazwa:p.name,cel_lufs:p.targetLufs,sufit_dbtp:p.ceilingDbTp})));
+      const sr=22050;
+      const inp=e.mixBuffers(e.sineWave(330,sr,Math.round(sr*0.6),0.45),e.sineWave(660,sr,Math.round(sr*0.6),0.2));
+      const b=e.masterAudio([inp,inp.slice()],sr,"broadcast");
+      const c=e.masterAudio([inp,inp.slice()],sr,"loudClub");
+      ui.bars([{label:"broadcast lufs abs",value:Math.abs(b.after.integratedLufs)},{label:"loud club lufs abs",value:Math.abs(c.after.integratedLufs)}]);
+      await play(ui,cat([b.channels[0],c.channels[0]]),sr,"broadcast (-23) → loud club (-8)");
+    }},
+
+  ]});
+</script></body></html>

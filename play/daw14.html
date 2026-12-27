@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>daw14 · chór SATB ☁️ templeos-paw</title>
+<meta name="description" content="drugi chór SATB z formantowymi śpiewakami, divisi i halą: madrigal na dwie sylaby, suchy preset studyjny i analiza stereo, renderowane na żywo (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/daw14/index.mjs";
+
+const SR = 16000;
+function wave(ui, samples, label) {
+  const ctx = ui.ctx;
+  let peak = 0.001;
+  for (let i = 0; i < samples.length; i += 7) peak = Math.max(peak, Math.abs(samples[i]));
+  ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480);
+  ctx.strokeStyle = "#e5b8cf"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(20, 250); ctx.lineTo(620, 250); ctx.stroke();
+  ctx.fillStyle = "#b51e63";
+  const step = Math.max(1, Math.floor(samples.length / 600));
+  for (let x = 0; x < 600; x++) {
+    let lo = 1, hi = -1;
+    for (let i = 0; i < step; i++) { const v = samples[x * step + i] || 0; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const y1 = 250 - (hi / peak) * 190, y2 = 250 - (lo / peak) * 190;
+    ctx.fillRect(20 + x, y1, 1, Math.max(1, y2 - y1));
+  }
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "22px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(label, 320, 46);
+  ctx.font = "16px system-ui"; ctx.fillText("waveform z prawdziwego renderu silnika ♪", 320, 452);
+}
+
+mount({ title:"daw14 · chór SATB", emoji:"🕊️", desc:"drugi chór SATB z formantowymi śpiewakami, divisi i halą: madrigal na dwie sylaby, suchy preset studyjny i analiza stereo, renderowane na żywo (´꒳)♡",
+  source:"src/daw14", engine,
+  input:{label:"pierwsza sylaba (druga to „men”)", value:"a"},
+  demos:[
+    {label:"▶ madrigal: akordy na sylabę z pola + „men”", run:async(e,ui)=>{
+      const sylaba=(ui.input().trim()||"a").slice(0,12);
+      const score=e.makeChordScore([["C5","E4","G3","C3"],["B4","D4","G3","G2"]],{beatsPerChord:1,bpm:140,lyrics:[sylaba,"men"]});
+      const r=new e.Choir({sampleRate:SR,preset:"madrigal",seed:7,hall:{durationSec:0.5,rt60:0.5,wetGain:0.15}}).render(score,{tailSec:0.25});
+      wave(ui,r.left,"madrigal · „"+sylaba+"-men”");
+      ui.bars(e.balanceReport(r).map(s=>({label:s.part+" udział %",value:s.sharePercent})));
+      await ui.beep(r.left,SR);
+      return {preset:"madrigal",spiewakow:r.totalSingers,czas_s:+r.durationSec.toFixed(2),rms:+e.rmsOf(r.left).toFixed(3)};
+    }},
+    {label:"▶ dry studio: jeden akord „o” + presety", run:async(e,ui)=>{
+      const score=e.makeChordScore([["E5","C4","G3","C3"]],{beatsPerChord:2,bpm:160,lyrics:["o"]});
+      const r=new e.Choir({sampleRate:SR,preset:"dryStudio",seed:2,hall:{durationSec:0.4,rt60:0.4,wetGain:0.08}}).render(score,{tailSec:0.2});
+      wave(ui,r.left,"dry studio · „o”");
+      ui.table(e.listPresets().map(p=>({preset:p.name,opis:p.label,spiewakow:p.totalSingers,rt60:p.rt60})));
+      await ui.beep(r.left,SR);
+      return {preset:"dryStudio",spiewakow:r.totalSingers,czas_s:+r.durationSec.toFixed(2),rms:+e.rmsOf(r.left).toFixed(3)};
+    }},
+    {label:"▶ analiza stereo i sekcji", run:async(e,ui)=>{
+      const score=e.makeChordScore([["G4","E4","C4","C3"]],{beatsPerChord:2,bpm:160,lyrics:["a"]});
+      const r=new e.Choir({sampleRate:SR,preset:"madrigal",seed:3,hall:{durationSec:0.4,rt60:0.4,wetGain:0.1}}).render(score,{tailSec:0.2});
+      const a=e.analyzeStereo(r.left,r.right,SR);
+      wave(ui,r.left,"analiza · madrigal");
+      ui.bars(r.sections.map(s=>({label:s.part+" rms",value:s.rms})));
+      await ui.beep(r.left,SR);
+      return {czas_s:+r.durationSec.toFixed(2),centroid_hz:Math.round(a.centroidHz),rolloff_hz:Math.round(a.rolloffHz),glosnosc_lufs:+a.loudnessLufs.toFixed(1)};
+    }},
+  ]});
+</script></body></html>

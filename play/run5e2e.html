@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>run5e2e ☁️ templeos-paw</title>
+<meta name="description" content="scenariusze e2e klastra Raft: replikacja, awaria lidera, partycja sieci i chaos">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/run5e2e/index.mjs";
+const show=(ui,r,rows)=>{
+  ui.table(rows);
+  ui.bars([{label:"kontroli niezmienników",value:r.watcher.checks},{label:"naruszeń",value:r.watcher.violationsSeen}]);
+  return r;
+};
+mount({ title:"run5e2e", emoji:"🗳️", desc:"prawdziwe scenariusze klastra Raft: replikacja logu, awaria lidera, partycja sieci, a watcher pilnuje niezmienników konsensusu ☁️",
+  source:"src/run5e2e", engine,
+  demos:[
+    {label:"▶ scenariusz: podstawowa replikacja", run:(e,ui)=>{
+      const r=e.scenarioBasicReplication("play:basic");
+      return show(ui,r,[{scenariusz:r.scenario,lider:r.leader,term:r.term,commit_index:r.commitIndex,wiadomości_sieci:r.network.sent,naruszeń:r.watcher.violationsSeen}]);
+    }},
+    {label:"▶ scenariusz: lider pada, nowy wstaje", run:(e,ui)=>{
+      const r=e.scenarioLeaderCrash("play:crash");
+      return show(ui,r,[{scenariusz:r.scenario,stary_lider:r.oldLeader,nowy_lider:r.newLeader,termy:r.terms.join(" → "),naruszeń:r.watcher.violationsSeen}]);
+    }},
+    {label:"▶ scenariusz: partycja i uzdrowienie", run:(e,ui)=>{
+      const r=e.scenarioPartitionHeal("play:partition");
+      ui.log("mniejszość nie mogła commitować: "+(!r.minorityCommitted));
+      return show(ui,r,[{scenariusz:r.scenario,mniejszość:r.minority.join(","),większość:r.majority.join(","),mniejszość_commitowała:r.minorityCommitted,naruszeń:r.watcher.violationsSeen}]);
+    }},
+  ]});
+</script></body></html>

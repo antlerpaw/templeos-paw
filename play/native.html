@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>native x86-64 (native) ☁️ templeos-paw</title>
+<meta name="description" content="native: kompilator do x86-64 z alokacją rejestrów, enkoderem, asemblerem, disasemblerem i elf w przeglądarce">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/native/index.mjs";
+
+mount({ title:"native x86-64 (native)", emoji:"⚙️",
+  desc:"prawdziwy kompilator natywny w przeglądarce: parser, ir, alokacja rejestrów, enkoder x86-64, asembler, disasembler i pliki elf (´꒳)♡",
+  source:"src/native", engine,
+  input:{label:"program źródłowy kompilatora native", value:"fn add(a, b) { return a + b; }\nfn main() { return add(2, 3); }"},
+  demos:[
+    {label:"▶ kompiluj do asemblera", run:(e,ui)=>{
+      try {
+        const r = e.compileToAssembly(ui.input());
+        const counts = {};
+        for (const ins of r.instructions) counts[ins.op] = (counts[ins.op]||0) + 1;
+        ui.bars(Object.entries(counts).map(([k,v])=>({label:k, value:v})));
+        return r.assembly;
+      } catch (err) { return "oj, błąd silnika: " + err.message; }
+    }},
+    {label:"▶ zbuduj plik elf", run:(e,ui)=>{
+      const c = e.compile(ui.input());
+      const parsed = e.parseElf(c.elf);
+      ui.table(parsed.programHeaders.map((h,i)=>({segment:i, typ:h.type, vaddr:"0x"+h.vaddr.toString(16), rozmiar:h.filesz, flagi:h.flags})));
+      ui.bars([{label:"bajtów elf", value:c.elf.length}, {label:"bajtów .text", value:c.text.length}]);
+      return e.formatElfSummary(c.elf) + "\nentry: " + c.entryName + " @ 0x" + c.entry.toString(16) +
+        "\nverifyElf: " + JSON.stringify(e.verifyElf(c.elf)) + " (pusta lista = ok)";
+    }},
+    {label:"▶ disasemblacja i roundtrip", run:(e,ui)=>{
+      const c = e.compile(ui.input());
+      const again = e.assemble(c.assembly, {baseAddress:c.layout.textVaddr});
+      const same = again.bytes.length === c.text.length && again.bytes.every((v,i)=>v===c.text[i]);
+      return "ponowna asemblacja daje te same bajty .text: " + same +
+        " (" + c.text.length + " bajtów)\n" + e.formatDisassembly(c.text, c.layout.textVaddr).slice(0, 1200);
+    }},
+    {label:"▶ ir i błąd składni", run:(e,ui)=>{
+      const r = e.compileToAssembly(ui.input());
+      let err = "";
+      try { e.compile("fn main( {"); } catch (ex) { err = ex.message; }
+      return "ir:\n" + r.irText + "\n\nfn main( {  ->  błąd: " + err;
+    }},
+  ]});
+
+</script></body></html>

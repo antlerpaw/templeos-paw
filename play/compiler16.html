@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pawapl (compiler16) ☁️ templeos-paw</title>
+<meta name="description" content="pawapl: język tablicowy apl z glifami, dfn, operatorami i biblioteką napisaną w samym apl, w przeglądarce">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler16/index.mjs";
+
+mount({ title:"pawapl (compiler16)", emoji:"🔢",
+  desc:"prawdziwy apl w przeglądarce: tablice o kształcie i randze, glify, ocena od prawej do lewej, dfn i stdlib napisana w samym pawapl (´꒳)♡",
+  source:"src/compiler16", engine,
+  input:{label:"wyrażenie pawapl", value:"3 3⍴⍳9"},
+  demos:[
+    {label:"▶ uruchom i narysuj tablicę", run:(e,ui)=>{
+      const paw = e.createPawAPL();
+      try {
+        const printed = paw.format(ui.input());
+        const rows = printed.split("\n").map(r=>(r.match(/-?\d+(\.\d+)?/g)||[]).map(Number)).filter(r=>r.length);
+        const ctx = ui.ctx;
+        const max = Math.max(1, ...rows.flat().map(Math.abs));
+        rows.forEach((row,y)=>row.forEach((v,x)=>{
+          const s = Math.min(110, 560/Math.max(1,row.length));
+          ctx.fillStyle = "rgba(255,158,199," + (0.15 + 0.8*Math.abs(v)/max) + ")";
+          ctx.fillRect(40 + x*s, 40 + y*s, s-6, s-6);
+          ctx.strokeStyle = "#4a2c3a"; ctx.strokeRect(40 + x*s, 40 + y*s, s-6, s-6);
+          ctx.fillStyle = "#4a2c3a"; ctx.font = "20px system-ui"; ctx.textAlign = "center";
+          ctx.fillText(String(v), 40 + x*s + s/2, 48 + y*s + s/2);
+        }));
+        return "wynik:\n" + printed;
+      } catch (err) { return "oj, błąd silnika: " + err.message; }
+    }},
+    {label:"▶ kwadraty, suma i średnia", run:(e,ui)=>{
+      const paw = e.createPawAPL();
+      const squares = paw.format("(⍳8)*2");
+      ui.bars(squares.split(/\s+/).map(Number).map((v,i)=>({label:(i+1)+"²", value:v})));
+      return "(⍳8)*2 = " + squares + "\n+/⍳10 = " + paw.run("+/⍳10") +
+        "\nmean ⍳100 = " + paw.format("mean ⍳100") + "\n⌽⍳8 = " + paw.format("⌽⍳8");
+    }},
+    {label:"▶ tokeny i glify", run:(e,ui)=>{
+      const toks = e.tokenize(ui.input());
+      ui.table(toks.map(t=>({typ:t.type, tekst:t.text, offset:t.position.offset})));
+      const paw = e.createPawAPL();
+      return "transpozycja ⍉3 3⍴⍳9:\n" + paw.format("⍉3 3⍴⍳9");
+    }},
+    {label:"▶ błąd kształtu, pokazany", run:(e,ui)=>{
+      const paw = e.createPawAPL();
+      try { return "1 2+1 2 3 = " + paw.run("1 2+1 2 3"); }
+      catch (err) { return "1 2+1 2 3  ->  błąd silnika: " + err.message; }
+    }},
+  ]});
+
+</script></body></html>

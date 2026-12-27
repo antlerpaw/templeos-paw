@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>filesystem pawfs ☁️ templeos-paw</title>
+<meta name="description" content="pawfs: system plików na wirtualnym urządzeniu blokowym, inody, journal, fsck, kompresja i snapshoty, formatowanie w pamięci (・ω・)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/filesystem/index.mjs";
+mount({ title:"filesystem pawfs", emoji:"💾", desc:"pawfs: system plików na wirtualnym urządzeniu blokowym, inody, journal, fsck, kompresja i snapshoty, formatowanie w pamięci (・ω・)",
+  source:"src/filesystem", engine,
+  input:{label:"tekst do zapisania w pliku", value:"sata andagi cloud"},
+  demos:[
+    {label:"▶ mkfs, zapis, odczyt i fsck", run:(e,ui)=>{
+  const made=e.createFilesystem({rngSeed:1234}); const fs=made.fs;
+  fs.writeText("/hello.txt",ui.input()); fs.mkdirp("/a/b"); fs.writeText("/a/b/deep.txt","deep");
+  ui.log("odczyt:",fs.readText("/hello.txt"),"| deep:",fs.readText("/a/b/deep.txt"));
+  ui.log("readdir /:",fs.readdir("/"));
+  const st=fs.statfs(); ui.bars([{label:"wolne bloki",value:st.freeBlocks},{label:"wszystkie bloki",value:st.totalBlocks}]);
+  ui.log("fsck ok:",fs.fsck().ok);
+  return {blockSize:st.blockSize,fsck:fs.fsck().ok};
+}},
+    {label:"▶ kompresja: analiza i roundtrip", run:(e,ui)=>{
+  const data=new TextEncoder().encode("sata andagi ".repeat(30));
+  const a=e.analyzeCompression(data);
+  ui.bars(a.candidates.map(c=>({label:c.methodName,value:c.payloadSize})));
+  const packed=e.compressData(data); const back=e.decompressData(packed.data);
+  ui.log("oryginał:",data.length,"spakowane:",packed.compressedSize,"metoda:",packed.methodName,"roundtrip ok:",new TextDecoder().decode(back)===new TextDecoder().decode(data));
+  return {best:a.bestMethod,entropia:a.entropyBitsPerByte};
+}},
+    {label:"▶ linki, rename i remount", run:(e,ui)=>{
+  const made=e.createFilesystem({rngSeed:99}); const fs=made.fs;
+  fs.writeText("/orig.txt","shared"); fs.link("/orig.txt","/alias.txt");
+  ui.log("ten sam inode:",fs.stat("/orig.txt").ino===fs.stat("/alias.txt").ino,"linków:",fs.stat("/orig.txt").links);
+  fs.writeText("/persist.txt","still here"); fs.unmount();
+  const again=e.PawFS.mount(made.device,{});
+  ui.log("po remount:",again.readText("/persist.txt"),"recovery:",again.lastRecovery.status);
+  return {mountCount:again.statfs().mountCount};
+}}
+  ]});
+</script></body></html>

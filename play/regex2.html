@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>regex2 (silnik regex) ☁️ templeos-paw</title>
+<meta name="description" content="regex2: silnik wyrażeń regularnych z backtrackingiem, grupami nazwanymi, lookaround i limitem kroków w przeglądarce">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/regex2/index.mjs";
+
+mount({ title:"regex2 (silnik regex)", emoji:"🔍",
+  desc:"prawdziwy silnik regex w przeglądarce: backtracking, grupy nazwane i wsteczne odwołania, lookahead/lookbehind, klasy posix i limit kroków przeciw katastrofie (´꒳)♡",
+  source:"src/regex2", engine,
+  input:{label:"wzorzec regex2 (tekst testowy: hello HELLO paw paw temple)", value:"(?<word>\\w+)\\s+\\k<word>"},
+  demos:[
+    {label:"▶ dopasuj wzorzec z pola", run:(e,ui)=>{
+      const text = "hello HELLO paw paw temple";
+      try {
+        const re = new e.Regex2(ui.input(), "i");
+        const m = re.exec(text);
+        const ctx = ui.ctx;
+        ctx.font = "28px monospace"; ctx.textAlign = "left"; ctx.fillStyle = "#4a2c3a";
+        if (m) {
+          const before = ctx.measureText(text.slice(0, m.index)).width;
+          const width = ctx.measureText(m[0]).width;
+          ctx.fillStyle = "#ffb7d5"; ctx.fillRect(28 + before, 190, width, 44);
+          ctx.fillStyle = "#4a2c3a";
+        }
+        ctx.fillText(text, 30, 222);
+        if (!m) return "brak dopasowania w: " + text;
+        ui.table(Object.entries(m.groups || {}).map(([k,v])=>({grupa:k, wartość:v})));
+        return "dopasowanie: \"" + m[0] + "\" na pozycji " + m.index +
+          "\ngrupy: " + JSON.stringify(m.groups || {});
+      } catch (err) { return "oj, błąd silnika: " + err.message; }
+    }},
+    {label:"▶ matchAll, replace, split", run:(e,ui)=>{
+      const all = [...new e.Regex2("\\d+", "g").matchAll("a12 b345 c6")];
+      ui.table(all.map(m=>({liczba:m[0], pozycja:m.index})));
+      return "replace (\\w+)@(\\w+) na paw@temple: " + new e.Regex2("(\\w+)@(\\w+)").replace("paw@temple", "$2/$1") +
+        "\nsplit a1b22c333d po \\d+: " + JSON.stringify(new e.Regex2("\\d+").split("a1b22c333d"));
+    }},
+    {label:"▶ analiza i bytecode wzorca", run:(e,ui)=>{
+      const re = new e.Regex2(ui.input(), "i");
+      const info = re.analyze();
+      ui.bars([
+        {label:"instrukcji", value:info.instructionCount},
+        {label:"grup", value:info.captureCount},
+        {label:"kwantyfikatorów", value:info.quantifiers},
+        {label:"backrefów", value:info.backrefs},
+        {label:"min. długość", value:info.minLength},
+      ]);
+      return "analiza: " + JSON.stringify(info) + "\nbytecode:\n" + re.disassemble();
+    }},
+    {label:"▶ błąd wzorca, pokazany", run:(e,ui)=>{
+      let err = "";
+      try { new e.Regex2("(a"); } catch (ex) { err = ex.message; }
+      return "(a  ->  błąd silnika: " + err +
+        "\nescapeRegExp('a+b?') = " + e.escapeRegExp("a+b?");
+    }},
+  ]});
+
+</script></body></html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>psx ☁️ templeos-paw</title>
+<meta name="description" content="emulator playstation: cpu mips r3000, gpu z gp0/gp1, gte, spu adpcm, cd-rom, dma i timery — program z assemblera silnika i framebuffer gpu na canvasie">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/psx/index.mjs";
+
+const drawRGBA=(ui,data,w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(data),w,h),0,0);const x=ui.ctx;x.imageSmoothingEnabled=false;x.fillStyle="#201622";x.fillRect(0,0,640,480);const s=Math.min(640/w,480/h);x.drawImage(c,(640-w*s)/2,(480-h*s)/2,w*s,h*s);};
+const hex=(v,n=4)=>"0x"+(Number(v)>>>0).toString(16).padStart(n,"0");
+const wave=(ui,samples,label)=>{const x=ui.ctx;x.fillStyle="#201622";x.fillRect(0,0,640,480);x.strokeStyle="#ffb7d5";x.lineWidth=2;x.beginPath();const step=Math.max(1,Math.floor(samples.length/620));for(let i=0;i<620;i++){const v=samples[Math.min(samples.length-1,i*step)]||0;const y=240-v*180;i?x.lineTo(10+i,y):x.moveTo(10+i,y);}x.stroke();x.fillStyle="#ffe3f0";x.font="20px system-ui";x.textAlign="center";x.fillText(label,320,40);};
+
+const runInput=(e,ui,steps)=>{const prog=e.assemble(ui.input(),0x80010000);const psx=new e.Psx();psx.loadRaw(prog.bytes,0x80010000,prog.entry);psx.cpu.regs[29]=0x801fff00;psx.step(steps);return{prog,psx};};
+const regRows=(psx)=>[8,9,10,11,29].map(i=>({rejestr:e.REG_NAMES[i],wartosc:psx.cpu.regs[i],hex:hex(psx.cpu.regs[i],8)}));
+mount({title:"psx",emoji:"🎮",desc:"emulator playstation: cpu mips r3000, gpu z gp0/gp1, gte, spu adpcm, cd-rom, dma i timery. program z assemblera silnika, framebuffer gpu na canvasie (´꒳`)♡",source:"src/psx",engine,
+input:{label:"program mips (assembler silnika, suma 1..10 w $t0)",value:"li $t0, 0\nli $t1, 1\nli $t2, 11\nloop:\n  addu $t0, $t0, $t1\n  addiu $t1, $t1, 1\n  bne $t1, $t2, loop\n  nop\nhalt:\n  j halt\n  nop\n"},
+demos:[
+{label:"▶ program + trójkąt gpu",run:(e,ui)=>{const{prog,psx}=runInput(e,ui,200);
+  const gpu=psx.gpu;gpu.writeGp1(0x08000001);gpu.writeGp1(0x03000000);gpu.writeGp1(0x05000000);
+  const v=(x,y)=>((x&0xffff)|((y&0xffff)<<16))>>>0;
+  for(const w of [0xe3000000,0xe40401ff,0xe5000000,0x02ffb7d5,v(0,0),(240<<16)|320,0x20ff0000,v(30,25),v(260,45),v(50,190),0x4000ff00,v(35,210),v(285,210)])gpu.writeGp0(w>>>0);
+  const f=gpu.displayPixels();drawRGBA(ui,f.data,f.width,f.height);
+  ui.log("disasemblacja programu:\n"+e.disassembleRange(prog.bytes,0x80010000).slice(0,6).join("\n"));
+  ui.table(regRows(psx));
+  return "pc="+hex(psx.cpu.pc,8)+" $t0="+psx.cpu.regs[8]+" (suma 1..10) · gpu "+f.width+"x"+f.height;}},
+{label:"▶ krok cpu x12",run:(e,ui)=>{const prog=e.assemble(ui.input(),0x80010000);const psx=new e.Psx();psx.loadRaw(prog.bytes,0x80010000,prog.entry);
+  const rows=[];for(let i=0;i<12;i++){const pc=psx.cpu.pc;psx.cpu.step();rows.push({krok:i+1,pc:hex(pc,8),t0:psx.cpu.regs[8],t1:psx.cpu.regs[9],t2:psx.cpu.regs[10]});}
+  ui.table(rows);ui.bars([{label:"$t0 suma",value:psx.cpu.regs[8]},{label:"$t1 licznik",value:psx.cpu.regs[9]}]);
+  return "po 12 krokach pc="+hex(psx.cpu.pc,8);}},
+{label:"▶ spu adpcm + cd msf",run:(e,ui)=>{const samples=new Int16Array(28);for(let i=0;i<28;i++)samples[i]=Math.round(Math.sin(i/28*Math.PI*2)*12000);
+  const{block}=e.encodeAdpcmBlock(samples);const dec=e.decodeAdpcmBlock(block);
+  let err=0;for(let i=0;i<28;i++)err+=Math.abs(dec.samples[i]-samples[i]);
+  wave(ui,[...dec.samples].map(v=>v/32768),"spu adpcm: 28 próbek po dekodowaniu");
+  ui.table([{co:"blok adpcm",wartosc:block.length+" bajtów"},{co:"średni błąd",wartosc:Math.round(err/28)},{co:"msf 0:02:00 -> lba",wartosc:e.msfToLba(0,2,0)},{co:"lba 150 -> msf",wartosc:JSON.stringify(e.lbaToMsf(150))},{co:"bcd 0x42 -> bin",wartosc:e.bcdToBin(0x42)}]);
+  return "adpcm silnika zakodował i zdekodował falę ♪";}},
+]});
+
+</script></body></html>

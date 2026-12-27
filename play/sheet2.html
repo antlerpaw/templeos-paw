@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>sheet2 · arkusz kalkulacyjny 📊 templeos-paw</title>
+<meta name="description" content="arkusz: formuły, 80+ funkcji, pivot, wykresy">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/sheet2/index.mjs";
+mount({ title:"sheet2 · arkusz kalkulacyjny", emoji:"📊", desc:"arkusz kalkulacyjny: formuły z grafem zależności, ponad 80 funkcji, lookupy, pivoty, wykresy svg i csv. komórki naprawdę się przeliczają w silniku (´꒳)♡",
+  source:"src/sheet2", engine,
+  input:{label:"formuła do komórki B1 (dane A1:A4 = 10,20,30,40)", value:"=SUM(A1:A4)+AVERAGE(A1:A4)"},
+  demos:[
+    {label:"▶ policz formułę z pola", run:(e,ui)=>{
+      const book=new e.Workbook({clock:()=>45658.5,random:()=>0.5});
+      book.setRangeValues("Sheet1","A1",[[10],[20],[30],[40]]);
+      book.setCell("Sheet1","B1",ui.input().trim());
+      const v=book.getValue("Sheet1","B1");
+      ui.table([10,20,30,40].map((n,i)=>({komorka:"A"+(i+1),wartosc:n})).concat([{komorka:"B1 "+ui.input().trim(),wartosc:JSON.stringify(v)}]));
+      ui.bars([10,20,30,40].map((n,i)=>({label:"A"+(i+1),value:n})));
+      return "B1 = "+JSON.stringify(v)+" (spróbuj =VLOOKUP(30,A1:A4,1,FALSE) albo =IF(SUM(A1:A4)>50,\"big\",\"small\"))"; }},
+    {label:"▶ przeliczanie zależne + wykres", run:(e,ui)=>{
+      const book=new e.Workbook({clock:()=>45658.5,random:()=>0.5});
+      book.setRangeValues("Sheet1","A1",[["Q1",10],["Q2",20],["Q3",15],["Q4",30]]);
+      book.setCell("Sheet1","C1","=SUM(B1:B4)"); book.setCell("Sheet1","C2","=MAX(B1:B4)");
+      const before=[book.getValue("Sheet1","C1"),book.getValue("Sheet1","C2")];
+      book.setCell("Sheet1","B4",50);
+      const after=[book.getValue("Sheet1","C1"),book.getValue("Sheet1","C2")];
+      const svg=e.renderChart({type:"bar",title:"sprzedaż",categories:["Q1","Q2","Q3","Q4"],
+        series:[{name:"PLN",values:[10,20,15,50]}],dataLabels:true});
+      const ctx=ui.ctx; const vals=[10,20,15,50];
+      vals.forEach((v,i)=>{ const h=v*6; ctx.fillStyle=["#ff9ec7","#7ad9c2","#ffd166","#a0c4ff"][i];
+        ctx.fillRect(90+i*130,420-h,84,h); ctx.fillStyle="#4a2c3a"; ctx.font="bold 18px system-ui";
+        ctx.textAlign="center"; ctx.fillText("Q"+(i+1)+" = "+v,132+i*130,448); });
+      return "SUM/MAX przed zmianą B4: "+before.join("/")+", po B4=50: "+after.join("/")+
+             "\nrenderChart silnika wygenerował svg ("+svg.length+" znaków, "+(svg.match(/<rect/g)||[]).length+" prostokątów), słupki powyżej to te same wartości"; }},
+    {label:"▶ pivot + funkcje kryteriów", run:(e,ui)=>{
+      const book=new e.Workbook({clock:()=>45658.5,random:()=>0.5});
+      book.setRangeValues("Sheet1","A1",[["apple",5],["apricot",15],["banana",25],["avocado",35]]);
+      book.setCell("Sheet1","C1",'=COUNTIF(A1:A4,"a*")');
+      book.setCell("Sheet1","C2",'=SUMIF(B1:B4,">10")');
+      const piv=e.pivotTable([["a","x",1],["a","y",2],["b","x",4]],
+        {rows:[0],values:[{col:2,agg:"average"}]});
+      ui.table(piv.rows.map(r=>({grupa:r[0],srednia:r[1]})));
+      return "COUNTIF(a*) = "+book.getValue("Sheet1","C1")+", SUMIF(>10) = "+book.getValue("Sheet1","C2")+
+             ", funkcji w silniku: "+e.functionCount(); }},
+
+  ]});
+</script></body></html>

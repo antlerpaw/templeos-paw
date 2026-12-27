@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>npc · wioska ☁️ templeos-paw</title>
+<meta name="description" content="wioska npc: handel, dialogi, questy">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/npc/index.mjs";
+
+mount({ title:"npc · wioska", emoji:"🏡",
+  desc:"symulacja wioski npc: harmonogramy i potrzeby, a* po mapie, handel i rynek, dialogi z reputacją oraz questy. wioska silnika żyje przez setki ticków, rysuję budynki i mieszkańców ☁️",
+  source:"src/npc", engine,
+  
+  demos:[
+{label:"▶ wioska żyje 360 ticków",run:(e,ui)=>{
+   const v=new e.VillageSimulation("osaka");
+   const events=v.run(360);
+   const c=ui.ctx;c.fillStyle="#eaf7e6";c.fillRect(0,0,640,480);
+   const sx=640/v.map.width,sy=480/v.map.height;
+   for(const b of v.map.buildings){c.fillStyle="#d9a066";c.fillRect(b.x*sx,b.y*sy,b.w*sx,b.h*sy);
+     c.fillStyle="#8a5a72";c.font="10px sans-serif";c.fillText(b.kind,b.x*sx+2,b.y*sy+11);}
+   for(const n of v.npcs){c.fillStyle="#e75480";c.beginPath();c.arc(n.x*sx,n.y*sy,5,0,7);c.fill();}
+   const st=v.statistics();
+   ui.bars(Object.entries(st.stateCounts).map(([k,val])=>({label:k,value:val})));
+   return {tick:st.tick,godzina:st.hour,wyprodukowano:st.producedTotal,zjedzono:st.consumedTotal,zdarzenia:events.length};
+ }},
+{label:"▶ dialog i quest od piekarza",run:(e,ui)=>{
+   const v=new e.VillageSimulation("dialogue-check");
+   const npc=v.npcs[0];
+   const session=v.talkTo(npc.id);
+   ui.log(npc.name+":",session.greeting());
+   ui.table(session.options().map(o=>({opcja:o.id})));
+   const giver=v.npcs.find(n=>n.profession==="ovenkeeper");
+   const quest=v.offerQuestFrom(giver.id,{type:e.QuestType.COLLECT});
+   ui.log("quest:",quest.describe());
+   return {npc:npc.name,opcji:session.options().length,quest:quest.describe(),nagroda:quest.rewardMarks};
+ }},
+{label:"▶ rynek: ceny reagują na podaż",run:(e,ui)=>{
+   const market=new e.Market();
+   const base=market.priceFor("iron-ingot");
+   for(let i=0;i<12;i++)market.recordTrade("iron-ingot",4,"sell",base);
+   const scarce=market.priceFor("iron-ingot");
+   for(let i=0;i<30;i++)market.recordProduction("iron-ingot",10);
+   const plenty=market.priceFor("iron-ingot");
+   ui.bars([{label:"bazowa",value:base},{label:"po wykupie",value:scarce},{label:"po produkcji",value:plenty},
+     {label:"lubiany klient",value:market.priceFor("iron-ingot",{reputation:90})},
+     {label:"nielubiany",value:market.priceFor("iron-ingot",{reputation:-90})}]);
+   const v=new e.VillageSimulation("integration");
+   const oven=v.npcs.find(n=>n.profession==="ovenkeeper");
+   const trade=v.tradeWith(oven.id,"rye-loaf",2,"sell");
+   return {base,scarce,plenty,handelOk:trade.ok,chleby:v.player.inventory.count("rye-loaf")};
+ }}
+  ]});
+</script></body></html>

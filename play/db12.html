@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db12 · przetwarzanie strumieni 🌊 templeos-paw</title>
+<meta name="description" content="strumienie: watermarki, okna czasowe, sql na zdarzeniach">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db12/index.mjs";
+mount({ title:"db12 · przetwarzanie strumieni", emoji:"🌊", desc:"silnik strumieniowy: watermarki, okna tumbling/sliding/session, agregacje, późne dane i sql lite na zdarzeniach. zdarzenia płyną, okna zamykają się same (´꒳)♡",
+  source:"src/db12", engine,
+  input:{label:"zapytanie sql lite", value:"SELECT user, SUM(amount) AS total, COUNT(*) AS n FROM orders GROUP BY user, TUMBLE(timestamp, 1000) HAVING total > 10"},
+  demos:[
+    {label:"▶ sql lite na zdarzeniach", run:(e,ui)=>{
+      const rows=e.executeSql(ui.input(),[
+        {user:"ala",amount:10,timestamp:100},{user:"ala",amount:5,timestamp:500},
+        {user:"bob",amount:3,timestamp:200},{user:"ala",amount:20,timestamp:1500},
+        {user:"bob",amount:9,timestamp:1600}]);
+      ui.table(rows);
+      if(rows.length && rows[0].total!==undefined) ui.bars(rows.map(r=>({label:r.user+" @"+r.window_start,value:r.total})));
+      return "executeSql policzył grupy i okna TUMBLE prawdziwym parserem silnika"; }},
+    {label:"▶ okno tumbling + watermark", run:(e,ui)=>{
+      const engine=e.createStreamEngine({maxOutOfOrderness:0}); const sink=[];
+      engine.pipeline("p").keyBy("user").window(e.tumbling(1000))
+        .aggregate({total:{kind:"sum",field:"amount"},n:{kind:"count"}})
+        .sink(r=>sink.push(r));
+      engine.ingest({user:"ala",amount:10,timestamp:100});
+      engine.ingest({user:"ala",amount:5,timestamp:500});
+      engine.ingest({user:"bob",amount:7,timestamp:200});
+      const before=sink.length;
+      engine.ingest({user:"ala",amount:1,timestamp:1500}); engine.flush();
+      ui.table(sink.map(r=>({klucz:r.key,okno:r.window.start+"–"+r.window.end,suma:r.value.total,zdarzen:r.value.n})));
+      ui.bars(sink.map(r=>({label:r.key+" "+r.window.start,value:r.value.total})));
+      return "przed watermarkiem wyników: "+before+", po przekroczeniu końca okna silnik wyemitował panele"; }},
+    {label:"▶ okna session + watermark", run:(e,ui)=>{
+      const gen=new e.BoundedOutOfOrdernessWatermark(100);
+      const marks=[1000,950,2000,500].map(t=>({zdarzenie:t,watermark:gen.onEvent(t)}));
+      const res=e.processEvents([
+        {user:"ala",timestamp:0},{user:"ala",timestamp:500},{user:"ala",timestamp:3000}],
+        p=>p.keyBy("user").window(e.session(1000)).aggregate({n:{kind:"count"}}));
+      ui.table(marks);
+      return "późnych zdarzeń: "+gen.lateCount+"\nokna session: "+JSON.stringify(res.outputs.map(o=>({okno:o.window,n:o.value.n}))); }},
+
+  ]});
+</script></body></html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>compiler2: bytecode i vm ☁️ templeos-paw</title>
+<meta name="description" content="bytecode vm z klasami, optymalizatorem i modułami przyrostowymi">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler2/index.mjs";
+mount({ title:"compiler2: bytecode i vm", emoji:"🧶", desc:"język z klasami i domknięciami kompilowany do własnego bytecode: typechecker, optymalizator, vm ze schedulerem i kompilacja przyrostowa modułów (´꒳)♡",
+  source:"src/compiler2", engine,
+  input:{label:"program", value:"const xs = [1, 2, 3, 4];\nlet sum = 0;\nfor (let x of xs) { sum += x; }\nprint(\"sum\", sum);\nsum * sum;"},
+  demos:[
+    {label:"▶ uruchom na vm", run:(e, ui) => {
+      const details = e.runWithDetails(ui.input());
+      const compiled = e.compile(ui.input());
+      const stats = Object.entries(compiled.bytecodeStats)
+        .filter(([, v]) => typeof v === "number")
+        .map(([label, value]) => ({ label, value }));
+      if (stats.length) ui.bars(stats);
+      return "output: " + details.output.join(" | ") + "\nvalue: " + details.value +
+        "\nbytecode: " + JSON.stringify(compiled.bytecodeStats) +
+        "\noptimizer: " + JSON.stringify(compiled.optimizerStats);
+    }},
+    {label:"▶ disasemblacja i typy", run:(e, ui) => {
+      const compiled = e.compile(ui.input());
+      const types = e.checkTypes(ui.input());
+      return "typecheck ok=" + types.ok + ", błędów=" + types.errors.length +
+        (types.errors.length ? "\n" + types.errors.map((x) => x.message).join("\n") : "") +
+        "\n--- bytecode ---\n" + compiled.disassemble().slice(0, 2200);
+    }},
+    {label:"▶ klasy, fib i moduły", run:(e, ui) => {
+      const value = e.run(
+        "class Animal { legs = 4; constructor(name) { this.name = name; } " +
+        "speak() { return this.name + \" makes a sound\"; } } " +
+        "class Dog extends Animal { speak() { return super.speak() + \" (woof)\"; } } " +
+        "fn fib(n) { if (n < 2) { return n; } return fib(n - 1) + fib(n - 2); } " +
+        "let dog = new Dog(\"Rex\"); dog.speak() + \"|\" + dog.legs + \"|\" + fib(10);");
+      const inc = new e.IncrementalCompiler();
+      inc.addModule("leaf", "export let v = 1;");
+      inc.addModule("mid", "import { v } from \"leaf\"; export let w = v + 1;");
+      inc.addModule("main", "import { w } from \"mid\"; export let result = w + 1;");
+      const first = inc.build("main");
+      const second = inc.build("main");
+      inc.addModule("leaf", "export let v = 10;");
+      const executed = inc.buildAndRun("main");
+      ui.bars([
+        { label: "1. build: skompilowane", value: first.stats.compiledCount },
+        { label: "2. build: skompilowane", value: second.stats.compiledCount },
+        { label: "po zmianie leaf: wynik", value: executed.exports.result },
+      ]);
+      return "klasy+fib: " + value + "\nmoduły 1. build: " + first.stats.compiled.join(", ") +
+        "\n2. build reused: " + second.stats.reused.join(", ") +
+        "\npo zmianie leaf result=" + executed.exports.result;
+    }},
+  ]});
+</script></body></html>

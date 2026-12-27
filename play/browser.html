@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>browser · templeos-paw desktop 🖥️ templeos-paw</title>
+<meta name="description" content="templeos-paw: boot, pulpit, vfs, framebuffer cga">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/browser/index.mjs";
+mount({ title:"browser · templeos-paw desktop", emoji:"🖥️", desc:"cały templeos-paw w przeglądarce: boot, pulpit z oknami, terminal, notatnik, vfs, 16-kolorowy framebuffer 640×480 i beeper. demo bootuje system i kopiuje jego framebuffer na canvas (´꒳)♡",
+  source:"src/browser", engine,
+  demos:[
+    {label:"▶ bootuj system i pokaż pulpit", run:(e,ui)=>{
+      const os=e.createBrowserOS({storage:e.createMemoryStorage(),
+        audioContext:e.createMockAudioContext(),bootDurationMs:500});
+      os.start(0); const s1=os.tick(100); const s2=os.tick(600);
+      os.typeText("echo sata andagi"); os.pressKey("Enter","Enter");
+      const fb=os.render();
+      const img=ui.ctx.createImageData(640,480);
+      for(let i=0;i<fb.pixels.length;i++){ const [r,g,b]=e.PALETTE_RGB[fb.pixels[i]&15];
+        img.data[i*4]=r; img.data[i*4+1]=g; img.data[i*4+2]=b; img.data[i*4+3]=255; }
+      ui.ctx.putImageData(img,0,0);
+      const term=os.shell.focusedWindow.app;
+      return "stany: tick(100)="+s1+" → tick(600)="+s2+", aktywna aplikacja: "+os.status().focusedApp+
+             "\nterminal po echo: "+term.lines.filter(l=>l.includes("sata")).join(" | ")+
+             "\nkolorów w framebufferze: "+fb.histogram().filter(c=>c>0).length; }},
+    {label:"▶ rysuj framebufferem cga", run:(e,ui)=>{
+      const fb=new e.Framebuffer(640,480); fb.clear(e.COLOR.BLUE);
+      fb.fillRect(40,40,560,400,e.COLOR.WHITE);
+      fb.fillCircle(320,210,90,e.COLOR.LIGHT_RED);
+      fb.triangle(120,400,520,400,320,250,e.COLOR.GREEN,true);
+      fb.line(40,440,600,40,e.COLOR.MAGENTA);
+      fb.drawText("SATA ANDAGI",250,70,e.COLOR.BLACK);
+      const img=ui.ctx.createImageData(640,480);
+      for(let i=0;i<fb.pixels.length;i++){ const [r,g,b]=e.PALETTE_RGB[fb.pixels[i]&15];
+        img.data[i*4]=r; img.data[i*4+1]=g; img.data[i*4+2]=b; img.data[i*4+3]=255; }
+      ui.ctx.putImageData(img,0,0);
+      ui.bars(fb.histogram().map((n,i)=>({label:e.COLOR_NAMES[i],value:n})).filter(x=>x.value>0));
+      return "prymitywy silnika: fillRect, fillCircle, triangle, line, drawText fontem 8×8"; }},
+    {label:"▶ beeper: melodia mml", run:async (e,ui)=>{
+      const parsed=e.parseMml("T140 O5 L8 C E G > C2 R4 < F#4.");
+      const tone=e.renderTone({frequency:e.midiToFrequency(e.noteNameToMidi("A4")),duration:0.35,volume:0.4});
+      const samples=tone.samples||tone;
+      const ctx=ui.ctx; ctx.strokeStyle="#b51e63"; ctx.lineWidth=2; ctx.beginPath();
+      const step=Math.max(1,Math.floor(samples.length/620));
+      for(let x=0;x<620;x++){ const v=samples[x*step]||0; const y=240-v*180;
+        if(x===0) ctx.moveTo(x+10,y); else ctx.lineTo(x+10,y); }
+      ctx.stroke();
+      await ui.beep(samples,44100);
+      return "mml sparsowane na "+(parsed.notes?parsed.notes.length:JSON.stringify(parsed).length)+" nut/zdarzeń, czas ≈ "+
+             e.mmlDurationSeconds("T140 O5 L8 C E G > C2 R4 < F#4.").toFixed(2)+" s; zagrany ton A4 = "+
+             e.midiToFrequency(e.noteNameToMidi("A4")).toFixed(1)+" Hz, oszacowana częstotliwość: "+
+             Math.round(e.estimateFrequency(samples,44100))+" Hz"; }},
+
+  ]});
+</script></body></html>

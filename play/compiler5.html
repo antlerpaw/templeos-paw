@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>compiler5: haskell po łapkach ☁️ templeos-paw</title>
+<meta name="description" content="haskellowy język z inferencją typów i leniwą ewaluacją">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler5/index.mjs";
+mount({ title:"compiler5: haskell po łapkach", emoji:"🦢", desc:"funkcyjny język w stylu haskella: inferencja hindley-milner, klasy typów, leniwe listy nieskończone, adt i pattern matching (´꒳)♡",
+  source:"src/compiler5", engine,
+  input:{label:"program (main = do ...)", value:"main = do { putStrLn \"paw\"; print (sum [1..10]); print [x * x | x <- [1..5]] }"},
+  demos:[
+    {label:"▶ uruchom program", run:(e, ui) => {
+      const run = e.runProgram(ui.input());
+      return "output:\n" + run.output;
+    }},
+    {label:"▶ inferencja typów i lista", run:(e, ui) => {
+      const s = e.createSession();
+      const names = ["id", "compose", "map", "foldr", "elem", "show"];
+      ui.table(names.map((n) => ({ funkcja: n, typ: s.typeOf(n).type })));
+      const squares = s.eval("[x * x | x <- [1..8], even x]");
+      ui.bars(squares.js.map((v, i) => ({ label: "kwadrat " + (i + 1), value: v })));
+      return "kwadraty parzystych: " + squares.text + " : " + squares.type +
+        "\nfib przez sesję: " + (() => { s.load("fib 0 = 0\nfib 1 = 1\nfib n = fib (n - 1) + fib (n - 2)"); return s.eval("fib 15").text; })();
+    }},
+    {label:"▶ adt drzewo i leniwe listy", run:(e, ui) => {
+      const s = e.createSession();
+      s.load("data Tree a = Leaf | Node (Tree a) a (Tree a) deriving (Eq, Show)\n" +
+        "treeFold _ z Leaf = z\n" +
+        "treeFold f z (Node l v r) = f (treeFold f z l) v (treeFold f z r)\n" +
+        "treeSum t = treeFold (\\a v b -> a + v + b) 0 t\n" +
+        "example = Node (Node Leaf 1 Leaf) 2 (Node Leaf 3 Leaf)\n" +
+        "nats = 0 : map (+1) nats");
+      const ctx = ui.ctx;
+      ctx.strokeStyle = "#7a2e5a"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(320, 110); ctx.lineTo(180, 240); ctx.moveTo(320, 110); ctx.lineTo(460, 240); ctx.stroke();
+      [[320, 90, "2"], [180, 270, "1"], [460, 270, "3"]].forEach(([x, y, t]) => {
+        ctx.fillStyle = "#ffd9ea"; ctx.beginPath(); ctx.arc(x, y, 42, 0, 7); ctx.fill();
+        ctx.strokeStyle = "#4a2c3a"; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = "#4a2c3a"; ctx.font = "28px system-ui"; ctx.textAlign = "center"; ctx.fillText(t, x, y + 10);
+      });
+      ctx.font = "19px system-ui"; ctx.fillText("Node (Node Leaf 1 Leaf) 2 (Node Leaf 3 Leaf)", 320, 400);
+      return "treeSum example=" + s.eval("treeSum example").text +
+        " : " + s.typeOf("treeSum").type +
+        "\nshow example=" + s.eval("show example").text +
+        "\ntake 6 nats (lista nieskończona)=" + s.eval("take 6 nats").text +
+        "\nconst 42 (error \"boom\")=" + s.eval("const 42 (error \"boom\")").text + " (leniwość!)";
+    }},
+  ]});
+</script></body></html>

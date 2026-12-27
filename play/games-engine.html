@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>games · zestaw gier ☁️ templeos-paw</title>
+<meta name="description" content="gry: raycaster, rpg, snake rollback">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/games/index.mjs";
+
+function blitIdx(ui,fb,colors){const pix=fb.pixels||fb.data,w=fb.width,h=fb.height;
+ const img=ui.ctx.createImageData(640,480),d=img.data;
+ for(let y=0;y<480;y++){const sy=Math.min(h-1,(y*h/480)|0)*w;
+  for(let x=0;x<640;x++){const rgb=colors[pix[sy+Math.min(w-1,(x*w/640)|0)]&15];const o=(y*640+x)*4;
+   d[o]=rgb[0];d[o+1]=rgb[1];d[o+2]=rgb[2];d[o+3]=255;}}
+ ui.ctx.putImageData(img,0,0);}
+function blitRgba(ui,fb){const w=fb.width,h=fb.height,src=fb.data;
+ const img=ui.ctx.createImageData(640,480),d=img.data;
+ for(let y=0;y<480;y++){const sy=Math.min(h-1,(y*h/480)|0)*w;
+  for(let x=0;x<640;x++){const so=(sy+Math.min(w-1,(x*w/640)|0))*4,o=(y*640+x)*4;
+   d[o]=src[so];d[o+1]=src[so+1];d[o+2]=src[so+2];d[o+3]=src[so+3];}}
+ ui.ctx.putImageData(img,0,0);}
+function blitGray(ui,im){const w=im.width,h=im.height,src=im.data;
+ const img=ui.ctx.createImageData(640,480),d=img.data;
+ for(let y=0;y<480;y++){const sy=Math.min(h-1,(y*h/480)|0)*w;
+  for(let x=0;x<640;x++){let v=src[sy+Math.min(w-1,(x*w/640)|0)];v=v<0?0:v>255?255:v;const o=(y*640+x)*4;
+   d[o]=v;d[o+1]=v;d[o+2]=v;d[o+3]=255;}}
+ ui.ctx.putImageData(img,0,0);}
+
+mount({ title:"games · zestaw gier", emoji:"🎮",
+  desc:"zestaw gier templeos-paw: raycaster fps, rpg z questem o sata andagi i snake multiplayer z rollbackiem. klatki renderuje prawdziwy silnik do framebuffera, pokazuję piksele ☁️",
+  source:"src/games", engine,
+  
+  demos:[
+{label:"▶ raycaster: promienie silnika",run:(e,ui)=>{
+   const game=new e.RaycasterGame({seed:42});
+   for(let i=0;i<45;i++)game.update(1/60,{forward:1});
+   const shot=game.shoot();
+   const c=ui.ctx;c.fillStyle="#87b5d9";c.fillRect(0,0,640,240);
+   c.fillStyle="#7a5c48";c.fillRect(0,240,640,240);
+   const cols=["#cccccc","#b5654d","#4d7ab5","#57b06a","#d9a441","#9b6dd6"];
+   let center=null;
+   for(let i=0;i<160;i++){const a=game.player.angle-0.55+1.1*i/159;
+     const hit=game.castWallRay(game.player.x,game.player.y,a);
+     if(i===80)center=hit;
+     const dist=Math.max(0.2,hit.distance*Math.cos(a-game.player.angle));
+     const hgt=Math.min(470,430/dist);
+     c.fillStyle=cols[hit.tile%cols.length];c.fillRect(i*4,240-hgt/2,4,hgt);}
+   for(let ty=0;ty<game.height;ty++)for(let tx=0;tx<game.width;tx++)
+     if(game.isSolidTile(tx,ty)){c.fillStyle="rgba(60,40,60,0.75)";c.fillRect(8+tx*9,8+ty*9,8,8);}
+   c.fillStyle="#e75480";c.beginPath();c.arc(8+game.player.x*9,8+game.player.y*9,5,0,7);c.fill();
+   for(const en of game.enemies)if(en.alive){c.fillStyle="#d94f4f";c.beginPath();c.arc(8+en.x*9,8+en.y*9,4,0,7);c.fill();}
+   ui.log("pełny render 640x480 silnika trwa ~4 s, więc tu rysuję kolumny z castWallRay + minimapę");
+   return {x:+game.player.x.toFixed(2),y:+game.player.y.toFixed(2),strzal:shot.fired,
+     scianaSrodek:+center.distance.toFixed(2),wrogowie:game.enemiesAlive()};
+ }},
+{label:"▶ rpg: quest o sata andagi",run:(e,ui)=>{
+   const suite=new e.GamesSuite({seed:7});suite.select(1);
+   const game=suite.startSelected();
+   game.player.tx=9;game.player.ty=6;
+   const talked=game.talk();
+   ui.log(game.dialog.text);
+   game.chooseDialog(0);
+   const bought=game.buy("sata",2);
+   const fb=suite.render();
+   blitIdx(ui,fb,fb.palette.colors);
+   return {rozmowa:talked.ok,quest:game.quests.sataForElder.state,sata:game.itemCount("sata"),zloto:game.gold};
+ }},
+{label:"▶ snake: mecz botów + rollback",run:(e,ui)=>{
+   const lobby=new e.SnakeLobby({hostName:"Osaka",maxPlayers:4,seed:314});
+   lobby.configure({maxFrames:90,respawnFrames:20,wrapWalls:true,latencyFrames:4,inputDelay:2});
+   lobby.fillBots(4);
+   const match=lobby.createMatch();
+   match.runFrames(200);
+   const suite=new e.GamesSuite({seed:314});suite.select(2);suite.startSelected();
+   const fb=suite.render();
+   blitIdx(ui,fb,fb.palette.colors);
+   ui.table(match.finishedResult.scoreboard.map(s=>({gracz:s.name,wynik:s.score,dlugosc:s.length})));
+   return {skonczony:match.finished,replayOk:match.finishedResult.replay.ok,zwyciezca:match.finishedResult.scoreboard[0].name};
+ }}
+  ]});
+</script></body></html>

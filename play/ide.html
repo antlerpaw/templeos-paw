@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ide pawlang ☁️ templeos-paw</title>
+<meta name="description" content="ide dla pawlang: projekt, edytor, diagnostyka, formatter, symbole i uruchamianie programu interpreterem silnika (˘꒳˘)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/ide/index.mjs";
+mount({ title:"ide pawlang", emoji:"💻", desc:"ide dla pawlang: projekt, edytor, diagnostyka, formatter, symbole i uruchamianie programu interpreterem silnika (˘꒳˘)",
+  source:"src/ide", engine,
+  input:{label:"kod pawlang do diagnostyki", value:"let unused_thing = 3\nprint(1)\n"},
+  demos:[
+    {label:"▶ uruchom przykładowy projekt (fib)", run:(e,ui)=>{
+  const ide=new e.PawIde(e.sampleProject()); ide.openEntry();
+  ui.log(ide.project.tree ? JSON.stringify(ide.project.tree()).slice(0,300) : "projekt otwarty");
+  const r=ide.run("interpreter");
+  ui.log("run ok:",r.ok); ui.log("konsola:",ide.console.lines("print").join(" | "));
+  return {ok:r.ok};
+}},
+    {label:"▶ diagnostyka i formatter kodu z pola", run:(e,ui)=>{
+  const src=ui.input();
+  const d=e.diagnoseSource(src);
+  ui.table((d.diagnostics||[]).map(x=>({linia:x.line,poziom:x.severity,wiadomosc:x.message})));
+  ui.log("po formatowaniu:\n"+e.formatPawLang(src));
+  return {ok:d.ok,problemow:(d.diagnostics||[]).length};
+}},
+    {label:"▶ wyrażenia, symbole i wyszukiwanie", run:(e,ui)=>{
+  ui.log("2+3*4 =",e.evaluateExpression("2+3*4",{}));
+  ui.log("tryEvaluate fib-ish:",JSON.stringify(e.tryEvaluate("2+3")));
+  const project=e.sampleProject();
+  const search=e.createProjectSearch ? e.createProjectSearch(project) : null;
+  ui.log("pliki projektu:",[...project.files.keys()].join(", "));
+  ui.log("outline main.paw:",JSON.stringify(e.outline(project.readFile("main.paw"))).slice(0,300));
+  return {pliki:[...project.files.keys()]};
+}}
+  ]});
+</script></body></html>

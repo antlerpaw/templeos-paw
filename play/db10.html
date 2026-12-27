@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db10 · cache jak redis 🧺 templeos-paw</title>
+<meta name="description" content="cache jak redis: komendy, resp, zsety, sloty klastra">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db10/index.mjs";
+mount({ title:"db10 · cache jak redis", emoji:"🧺", desc:"silnik cache w stylu redis: komendy string/hash/list/zset/stream, protokół resp, pub/sub, transakcje, sloty klastra i struktury probabilistyczne. wpisujesz komendy, a prawdziwa sesja silnika je wykonuje (´꒳)♡",
+  source:"src/db10", engine,
+  input:{label:"komendy (jedna na linię)", value:"SET deser sata-andagi\nINCR licznik\nINCR licznik\nGET deser\nZADD ranking 10 osaka\nZADD ranking 7 chiyo\nZRANGE ranking 0 -1 WITHSCORES"},
+  demos:[
+    {label:"▶ wykonaj komendy z pola", run:(e,ui)=>{
+      const c=e.createCache().createSession(); const rows=[];
+      for(const line of ui.input().split("\n")){ const parts=line.trim().split(/\s+/).filter(Boolean);
+        if(!parts.length) continue;
+        rows.push({komenda:line.trim(), wynik:JSON.stringify(e.replyToPlain(c.execute(...parts)))}); }
+      ui.table(rows); return "wykonano "+rows.length+" komend na prawdziwej sesji db10 ☁️"; }},
+    {label:"▶ ranking zset + hash", run:(e,ui)=>{
+      const c=e.createCache().createSession();
+      c.execute("ZADD","ranking","10","osaka","7","chiyo","12","sakaki","3","tomo");
+      c.execute("HSET","osaka","deser","sata andagi","miasto","osaka");
+      const flat=c.execute("ZRANGE","ranking","0","-1","WITHSCORES"); const rows=[];
+      for(let i=0;i<flat.length;i+=2) rows.push({label:flat[i],value:Number(flat[i+1])});
+      ui.bars(rows);
+      ui.table([{pole:"deser",wartosc:c.execute("HGET","osaka","deser")},
+                {pole:"miasto",wartosc:c.execute("HGET","osaka","miasto")},
+                {pole:"rank osaki",wartosc:c.execute("ZRANK","ranking","osaka")}]);
+      return "zset posortowany przez silnik, hash odczytany komendą HGET"; }},
+    {label:"▶ protokół resp + sloty", run:(e,ui)=>{
+      const wire=e.encodeCommand(["SET","deser","sata andagi"]).toString();
+      const parsed=e.parseAll(Buffer.from(wire));
+      const keys=["deser","{user1}.a","{user1}.b","ranking","kot"];
+      ui.table(keys.map(k=>({klucz:k,slot:e.keySlot(k),crc16:e.crc16(k)})));
+      ui.bars(keys.map(k=>({label:k,value:e.keySlot(k)})));
+      return "encodeCommand → "+wire.replace(/\r/g,"\\r").replace(/\n/g,"\\n")+"\nparseAll → "+JSON.stringify(parsed)+"\nklucze z tym samym {hashtagiem} lądują w tym samym slocie klastra"; }},
+
+  ]});
+</script></body></html>

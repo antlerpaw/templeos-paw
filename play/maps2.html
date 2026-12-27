@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>maps2 ☁️ templeos-paw</title>
+<meta name="description" content="mapy offline: kafelki xyz, routing, układanie etykiet bez kolizji">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/maps2/index.js";
+mount({ title:"maps2", emoji:"🧭", desc:"narzędzia map offline (´꒳)♡ kafelki xyz i quadkey, kodowanie mvt, style i wyrażenia, etykiety bez kolizji, paczki offline z deltami, routing z hierarchiami kontrakcji i geokodowanie — kafelki, trasy i pozycje etykiet liczy silnik",
+  source:"src/maps2", engine,
+  demos:[
+    {label:"▶ kafelki warszawy na zoomie 12", run:(e, ui)=>{
+      const tile = e.lonLatToTile(21.0122, 52.2297, 12);
+      const bbox = {west:20.85, south:52.1, east:21.27, north:52.37};
+      const tiles = e.tilesForBBox(bbox, 12, 12);
+      const range = e.geo.tileRangeForBBox(bbox, 12);
+      const ctx = ui.ctx, cw = 520 / (range.maxX - range.minX + 1), ch = 360 / (range.maxY - range.minY + 1);
+      for (const t of tiles) {
+        const x = 60 + (t.x - range.minX) * cw, y = 60 + (t.y - range.minY) * ch;
+        const center = t.x === tile.x && t.y === tile.y;
+        ctx.fillStyle = center ? "#ff9ec7" : "#e8f6ff";
+        ctx.fillRect(x, y, cw - 3, ch - 3);
+        ctx.strokeStyle = "#7a2e5a"; ctx.lineWidth = center ? 4 : 2;
+        ctx.strokeRect(x, y, cw - 3, ch - 3);
+        ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 13px ui-monospace, monospace"; ctx.textAlign = "center";
+        ctx.fillText(t.x + "," + t.y, x + cw / 2, y + ch / 2);
+      }
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui";
+      ctx.fillText("kafelki z12 wokół warszawy, różowy = centrum", 320, 36);
+      ctx.font = "16px system-ui";
+      ctx.fillText("kafelek centrum: " + tile.z + "/" + tile.x + "/" + tile.y +
+        " · quadkey " + e.geo.tileToQuadkey(tile.z, tile.x, tile.y), 320, 458);
+      ui.bars([
+        {label:"kafelki z11+z12 na obszar", value:e.tilesForBBox(bbox, 11, 12).length},
+        {label:"kafelki z12", value:tiles.length},
+        {label:"metry na piksel z12", value:e.geo.metersPerPixel(52.2297, 12)},
+      ]);
+      return {kafelekCentrum:tile, bboxKafelka:e.tileToBBox(tile.z, tile.x, tile.y),
+        quadkey:e.geo.tileToQuadkey(tile.z, tile.x, tile.y), kafelkówZ12:tiles.length};
+    }},
+    {label:"▶ routing a→f po ulicach miasteczka", run:(e, ui)=>{
+      const nodes = [
+        {id:"A", lon:21.00, lat:52.23}, {id:"B", lon:21.02, lat:52.23}, {id:"C", lon:21.04, lat:52.23},
+        {id:"D", lon:21.00, lat:52.21}, {id:"E", lon:21.02, lat:52.21}, {id:"F", lon:21.04, lat:52.21},
+      ];
+      const edges = [];
+      const link = (a, b, name, speedKmh = 50) => {
+        edges.push({from:a, to:b, name, speedKmh}, {from:b, to:a, name, speedKmh});
+      };
+      link("A", "B", "Północna"); link("B", "C", "Północna");
+      link("D", "E", "Południowa"); link("E", "F", "Południowa");
+      link("A", "D", "Zachodnia"); link("B", "E", "Środkowa", 30); link("C", "F", "Wschodnia");
+      const graph = e.buildGraph(nodes, edges);
+      const route = e.shortestPath(graph, "A", "F", {algorithm:"astar"});
+      const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+      const px = lon => 90 + (lon - 21.0) * 11500, py = lat => 400 - (lat - 52.21) * 11500;
+      const ctx = ui.ctx;
+      ctx.strokeStyle = "#e5b8cf"; ctx.lineWidth = 7; ctx.lineCap = "round";
+      for (const [a, b] of [["A","B"],["B","C"],["D","E"],["E","F"],["A","D"],["B","E"],["C","F"]]) {
+        ctx.beginPath(); ctx.moveTo(px(byId[a].lon), py(byId[a].lat));
+        ctx.lineTo(px(byId[b].lon), py(byId[b].lat)); ctx.stroke();
+      }
+      ctx.strokeStyle = "#b51e63"; ctx.lineWidth = 6; ctx.beginPath();
+      route.coordinates.forEach(([lon, lat], i) => i ? ctx.lineTo(px(lon), py(lat)) : ctx.moveTo(px(lon), py(lat)));
+      ctx.stroke();
+      ctx.font = "bold 19px system-ui"; ctx.textAlign = "center";
+      for (const n of nodes) {
+        ctx.fillStyle = "#7a2e5a"; ctx.beginPath(); ctx.arc(px(n.lon), py(n.lat), 13, 0, 7); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.fillText(n.id, px(n.lon), py(n.lat) + 7);
+      }
+      ctx.fillStyle = "#4a2c3a";
+      ctx.fillText("najszybsza trasa a→f: " + route.nodes.join(" → "), 320, 40);
+      const steps = e.routeInstructions(graph, route);
+      ui.table(steps.map(s => ({instrukcja:s.instruction, "dystans [m]":Math.round(s.distance)})));
+      return {trasa:route.nodes, dystansM:route.distance, czasS:route.durationSeconds,
+        statystykiGrafu:e.routing.graphStats(graph)};
+    }},
+    {label:"▶ etykiety dzielnic bez kolizji", run:(e, ui)=>{
+      const candidates = [
+        {id:"waw", text:"Warszawa", x:320, y:200, priority:10},
+        {id:"praga", text:"Praga", x:348, y:208, priority:5},
+        {id:"wola", text:"Wola", x:175, y:225, priority:6},
+        {id:"mokotow", text:"Mokotów", x:300, y:365, priority:6},
+        {id:"ochota", text:"Ochota", x:205, y:335, priority:4},
+        {id:"zoliborz", text:"Żoliborz", x:255, y:105, priority:5},
+      ];
+      const {placed, rejected} = e.placeLabels(candidates, {width:640, height:480});
+      const ctx = ui.ctx;
+      ctx.fillStyle = "#e8f6ff"; ctx.fillRect(30, 55, 580, 385);
+      ctx.strokeStyle = "#7ad9c2"; ctx.lineWidth = 14; ctx.beginPath();
+      ctx.moveTo(390, 55); ctx.bezierCurveTo(360, 180, 410, 300, 375, 440); ctx.stroke();
+      for (const p of placed) {
+        ctx.fillStyle = "#b51e63"; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, 7); ctx.fill();
+        ctx.fillStyle = "#ffffffcc"; ctx.fillRect(p.box.minX, p.box.minY, p.box.width, p.box.height);
+        ctx.strokeStyle = "#7a2e5a"; ctx.lineWidth = 2;
+        ctx.strokeRect(p.box.minX, p.box.minY, p.box.width, p.box.height);
+        ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 15px system-ui"; ctx.textAlign = "center";
+        ctx.fillText(p.text, (p.box.minX + p.box.maxX) / 2, p.box.maxY - 3);
+      }
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui";
+      ctx.fillText("silnik sam wybiera stronę etykiety, żeby nic się nie nakładało", 320, 36);
+      ui.bars([
+        {label:"umieszczone etykiety", value:placed.length},
+        {label:"odrzucone", value:rejected.length},
+      ]);
+      return {umieszczone:placed.map(p => ({tekst:p.text, kotwica:p.anchor})),
+        odrzucone:rejected.map(r => r.id)};
+    }},
+  ]});
+</script></body></html>

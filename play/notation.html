@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>notation ☁️ templeos-paw</title>
+<meta name="description" content="notacja muzyczna: parser abc, eksport musicxml i midi, layout partytury, harmonia, transpozycja i plan odtwarzania">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/notation/index.mjs";
+
+function stats(s){let p=0,q=0;for(const v of s){p=Math.max(p,Math.abs(v));q+=v*v}return{peak:p,rms:Math.sqrt(q/Math.max(1,s.length))}}
+function wave(ui,samples,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.strokeStyle="#e5b8cf";c.beginPath();c.moveTo(20,240);c.lineTo(620,240);c.stroke();c.strokeStyle="#b51e63";c.lineWidth=2;c.beginPath();const n=samples.length;for(let x=0;x<600;x++){const a=Math.floor(x/600*n),b=Math.max(a+1,Math.floor((x+1)/600*n));let lo=1,hi=-1;for(let i=a;i<b;i++){lo=Math.min(lo,samples[i]);hi=Math.max(hi,samples[i])}c.moveTo(20+x,240-hi*190);c.lineTo(20+x,240-lo*190+1)}c.stroke();c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,42);c.font="15px system-ui";c.fillText("waveform z prawdziwego renderu silnika (´꒳)♡",24,68)}
+async function play(ui,samples,sr,label){wave(ui,samples,label);const st=stats(samples);ui.log(label+": "+samples.length+" próbek @ "+sr+" Hz, "+(samples.length/sr).toFixed(2)+" s, peak "+st.peak.toFixed(3)+", rms "+st.rms.toFixed(4));await ui.beep(samples,sr)}
+function cat(parts){let n=0;for(const p of parts)n+=p.length;const out=new Float32Array(n);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out}
+function roll(ui,notes,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);if(!notes.length)return;const maxT=Math.max(...notes.map(n=>n.start+n.dur),1);const lo=Math.min(...notes.map(n=>n.pitch))-2,hi=Math.max(...notes.map(n=>n.pitch))+2;c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,42);for(const n of notes){const x=30+n.start/maxT*580,w=Math.max(4,n.dur/maxT*580),y=440-(n.pitch-lo)/(hi-lo)*360;c.fillStyle=n.color||"#ff9ec7";c.strokeStyle="#4a2c3a";c.beginPath();c.roundRect(x,y-7,w,14,6);c.fill();c.stroke()}}
+function steps(ui,pattern,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,52);pattern.forEach((v,i)=>{const x=36+i*(568/pattern.length);c.fillStyle=v?"#b51e63":"#ffe3f0";c.strokeStyle="#4a2c3a";c.beginPath();c.roundRect(x,190,568/pattern.length-6,90,12);c.fill();c.stroke();c.fillStyle="#4a2c3a";c.font="14px system-ui";c.textAlign="center";c.fillText(String(i+1),x+(568/pattern.length-6)/2,320)})}
+function curve(ui,values,label){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText(label,24,42);const mx=Math.max(...values,0.001);c.strokeStyle="#b51e63";c.lineWidth=3;c.beginPath();values.forEach((v,i)=>{const x=30+i/(values.length-1)*580,y=430-v/mx*340;i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke()}
+
+
+function planToSamples(plan){const sr=22050;const end=Math.max(...plan.map(n=>n.stopTime),0.5);const out=new Float32Array(Math.round(end*sr));
+  for(const n of plan){const a=Math.round(n.startTime*sr),len=Math.min(out.length-a,Math.round((n.stopTime-n.startTime)*sr));
+  for(let i=0;i<len;i++){const t=i/sr;const env=Math.min(1,t/Math.max(0.005,n.attack))*Math.exp(-1.6*t/Math.max(0.1,n.stopTime-n.startTime));
+  out[a+i]+=n.gain*0.7*Math.sin(2*Math.PI*n.frequency*t)*env}}
+  let p=0;for(const v of out)p=Math.max(p,Math.abs(v));if(p>0.9)for(let i=0;i<out.length;i++)out[i]*=0.9/p;return out}
+function drawLayout(ui,layout){const c=ui.ctx;c.fillStyle="#fffdf7";c.fillRect(0,0,640,480);
+  const sx=600/Math.max(layout.width,1),sy=420/Math.max(layout.height,1),s=Math.min(sx,sy);
+  c.fillStyle="#7a2e5a";c.font="bold 20px system-ui";c.textAlign="left";c.fillText("layout silnika: "+(layout.title||"partytura"),24,36);
+  for(const sys of layout.systems)for(const st of sys.staves){
+    c.strokeStyle="#4a2c3a";c.lineWidth=1;
+    for(const y of st.lineYs){c.beginPath();c.moveTo(20+st.x1*s,50+y*s);c.lineTo(20+st.x2*s,50+y*s);c.stroke()}
+    for(const el of st.elements){if(!el.noteheads)continue;for(const h of el.noteheads){
+      c.fillStyle="#b51e63";c.beginPath();c.ellipse(20+el.x*s,50+h.y*s,7,5,-0.3,0,Math.PI*2);c.fill();
+      c.strokeStyle="#4a2c3a";c.beginPath();c.moveTo(20+el.x*s+6,50+h.y*s);c.lineTo(20+el.x*s+6,50+h.y*s-42);c.stroke();}}
+  }}
+
+mount({ title:"notation", emoji:"📜", desc:"notacja muzyczna: parser abc, eksport musicxml i midi, layout partytury, harmonia, transpozycja i plan odtwarzania",
+  source:"src/notation", engine,
+  input:{label:"partytura abc",value:"X:1\nT:chmurka\nM:4/4\nL:1/4\nK:C\nC E G c | B A G2 |"},
+  demos:[
+
+    {label:"▶ zagraj abc z pola powyżej", run:async(e,ui)=>{
+      const score=e.parseABC(ui.input());
+      const schedule=e.schedulePlayback(score);
+      const plan=e.webAudioPlan(schedule);
+      ui.table(schedule.notes.map(n=>({nuta:n.pitch,start_s:+n.startTime.toFixed(2),hz:+n.frequency.toFixed(1)})));
+      roll(ui,schedule.notes.map(n=>({start:n.startTime,dur:n.soundingDuration,pitch:n.midi||60})),"plan odtwarzania z silnika notacji");
+      ui.log("silnik daje plan webaudio (częstotliwość, czas, gain), strona tylko zamienia go na próbki");
+      await play(ui,planToSamples(plan),22050,"abc: "+(score.title||"bez tytułu"));
+    }},
+    {label:"▶ layout partytury na canvasie", run:async(e,ui)=>{
+      const score=e.parseABC(ui.input());
+      const layout=e.layoutScore(score);
+      drawLayout(ui,layout);
+      ui.log("systemów: "+layout.systems.length+", taktów: "+layout.measureCount+", rozmiar layoutu silnika: "+layout.width+"x"+layout.height);
+      const schedule=e.schedulePlayback(score);
+      await play(ui,planToSamples(e.webAudioPlan(schedule)),22050,"ta sama partytura, dźwięk z planu silnika");
+    }},
+    {label:"▶ eksporty + transpozycja +2", run:async(e,ui)=>{
+      const score=e.parseABC(ui.input());
+      ui.table(e.analyzeHarmony(score).map(h=>({takt:h.measure,akord:h.chord,rzymski:h.roman,funkcja:h.function})));
+      ui.log("exportABC:\\n"+e.exportABC(score));
+      ui.log("musicxml: "+e.exportMusicXML(score).length+" znaków, midi: "+e.exportMIDI(score).length+" bajtów");
+      const up=e.transposeScoreSemitones(score,2);
+      ui.log("transpozycja +2 półtony, nowa tonacja: "+up.keyName);
+      await play(ui,planToSamples(e.webAudioPlan(e.schedulePlayback(up))),22050,"transponowane +2: "+up.keyName);
+    }},
+
+  ]});
+</script></body></html>

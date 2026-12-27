@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>game boy advance ☁️ templeos-paw</title>
+<meta name="description" content="emulator gba: cpu arm7tdmi (arm + thumb), ppu 240x160 (bitmapa mode 3, bg, sprite-y), dma, timery, dźwięk i asemblery arm/thumb (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/gba/index.mjs";
+
+const hex = (v, n) => "0x" + (v >>> 0).toString(16).padStart(n || 4, "0");
+function blitRgba(ui, w, h, rgba) {
+  const off = document.createElement("canvas"); off.width = w; off.height = h;
+  off.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
+  const ctx = ui.ctx; ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#2b1a26"; ctx.fillRect(0, 0, 640, 480);
+  const s = Math.min(640 / w, 480 / h), dw = Math.floor(w * s), dh = Math.floor(h * s);
+  ctx.drawImage(off, Math.floor((640 - dw) / 2), Math.floor((480 - dh) / 2), dw, dh);
+  return dw + "x" + dh;
+}
+function blit32(ui, w, h, fb, argb) {
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const p = fb[i] >>> 0;
+    rgba[i * 4] = argb ? (p >> 16) & 255 : p & 255;
+    rgba[i * 4 + 1] = (p >> 8) & 255;
+    rgba[i * 4 + 2] = argb ? p & 255 : (p >> 16) & 255;
+    rgba[i * 4 + 3] = 255;
+  }
+  return blitRgba(ui, w, h, rgba);
+}
+function nonBlack(fb) { let n = 0; for (const p of fb) if ((p & 0xffffff) !== 0) n++; return n; }
+
+function withArm(e, src) {
+  const { bytes } = e.assembleArm(src, 0x08000000);
+  const rom = e.makeCartridge({ title: "PAWQUEST", code: bytes, entryOffset: 0xc0 });
+  const gba = e.createGba(rom);
+  gba.cpu.regs[15] = 0x080000c0; gba.cpu.cpsr = 0x1f;
+  return { gba, rom, bytes };
+}
+function regRows(gba) {
+  return Array.from({ length: 8 }, (_, i) => ({ rejestr: "r" + i, hex: hex(gba.cpu.regs[i], 8), dec: gba.cpu.regs[i] >>> 0 }))
+    .concat([{ rejestr: "pc (r15)", hex: hex(gba.cpu.regs[15], 8), dec: gba.cpu.regs[15] >>> 0 },
+             { rejestr: "cpsr", hex: hex(gba.cpu.cpsr, 8), dec: gba.cpu.cpsr >>> 0 }]);
+}
+mount({ title: "game boy advance", emoji: "🪁", source: "src/gba", engine,
+  desc: "emulator gba: cpu arm7tdmi (arm + thumb), ppu 240x160 (bitmapa mode 3, bg, sprite-y), dma, timery, dźwięk i asemblery arm/thumb (´꒳)♡",
+  input: { label: "program arm (asembler silnika, origin 0x080000c0)", value: "mov r0, #0\nmov r1, #1\nloop:\n  add r0, r0, r1\n  add r1, r1, #1\n  cmp r1, #11\n  bne loop\ndone:\n  b done\n" },
+  demos: [
+    { label: "▶ uruchom program arm z pola", run: (e, ui) => {
+      const { gba, bytes } = withArm(e, ui.input());
+      const cycles = gba.runInstructions(100);
+      ui.table(regRows(gba));
+      return "złożono " + bytes.length + " bajtów arm, 100 instrukcji = " + cycles + " cykli\n" +
+        "r0 = " + gba.cpu.regs[0] + " (suma 1..10), r1 = " + gba.cpu.regs[1] + ", pc = " + hex(gba.cpu.regs[15], 8);
+    }},
+    { label: "▶ krok x12 (ślad pc + disasembler)", run: (e, ui) => {
+      const { gba } = withArm(e, ui.input()); const rows = [];
+      for (let i = 0; i < 12; i++) {
+        const pc = gba.cpu.regs[15] >>> 0;
+        const text = gba.debugger.disassembleAt(pc)[0].text;
+        const cycles = gba.stepInstruction();
+        rows.push({ krok: i + 1, pc: hex(pc, 8), instrukcja: text, cykle: cycles, r0: gba.cpu.regs[0], r1: gba.cpu.regs[1] });
+      }
+      ui.table(rows);
+      return "12 kroków arm7tdmi, pc teraz " + hex(gba.cpu.regs[15], 8) + ", r0 = " + gba.cpu.regs[0];
+    }},
+    { label: "▶ klatka ppu mode 3 (bitmapa 240x160)", run: (e, ui) => {
+      const gba = e.createGba(e.makeCartridge({ title: "PAWQUEST" }));
+      gba.memory.write16(e.IO_REG.DISPCNT, 3 | (1 << 10));
+      for (let y = 0; y < 160; y++) for (let x = 0; x < 240; x++) {
+        const dx = x - 120, dy = y - 80, d = Math.sqrt(dx * dx + dy * dy);
+        let c;
+        if (d < 34) c = 0x7c1f; else if (d < 46) c = 0x7fff;
+        else c = ((x >> 3) & 31) | (((y >> 3) & 31) << 5) | (16 << 10);
+        gba.memory.write16(0x06000000 + (y * 240 + x) * 2, c);
+      }
+      gba.renderFrame();
+      const size = blit32(ui, e.SCREEN_WIDTH, e.SCREEN_HEIGHT, gba.framebuffer(), true);
+      ui.table(regRows(gba).slice(0, 4));
+      return "ppu mode 3 wyrenderowało vram 240x160, powiększone do " + size +
+        "\npiksel środka = " + hex(gba.ppu.pixelAt(120, 80), 8) + ", nieczarnych: " + nonBlack(gba.framebuffer());
+    }},
+    { label: "▶ program thumb + nagłówek kartridża", run: (e, ui) => {
+      const src = "mov r0, #0\nmov r1, #1\nloop:\n  add r0, r0, r1\n  add r1, #1\n  cmp r1, #11\n  bne loop\ndone:\n  b done\n";
+      const { bytes } = e.assembleThumb(src, 0x080000c0);
+      const rom = e.makeCartridge({ title: "SATAANDAGI", gameCode: "SATA", code: bytes, entryOffset: 0xc0, saveMarker: "FLASH1M_V103" });
+      const gba = e.createGba(rom);
+      gba.cpu.regs[15] = 0x080000c0; gba.cpu.cpsr = 0x1f | (1 << 5); gba.cpu.regs[13] = 0x03007f00;
+      gba.runInstructions(100);
+      const h = e.parseCartridgeHeader(rom);
+      ui.table(regRows(gba).slice(0, 4).concat([
+        { rejestr: "tytuł rom", hex: h.title, dec: "" }, { rejestr: "game code", hex: h.gameCode, dec: "" },
+        { rejestr: "nagłówek ok", hex: h.valid, dec: "" }, { rejestr: "save", hex: e.detectSaveType(rom).type, dec: "" }]));
+      return "thumb: " + bytes.length + " bajtów, r0 = " + gba.cpu.regs[0] + " (ta sama suma, 16-bitowe instrukcje)";
+    }},
+  ]});
+
+</script></body></html>

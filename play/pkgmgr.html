@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pkgmgr ☁️ templeos-paw</title>
+<meta name="description" content="pkgmgr: semver, resolver, lockfile, konflikty">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/pkgmgr/index.js";
+
+function seed(e) {
+  const registry = new e.InMemoryRegistry();
+  const publish = (name, version, extra = {}) =>
+    registry.publish({ name, version, ...extra }, { integrity: e.computeIntegrity(name + "@" + version, "sha256") });
+  publish("left-pad", "1.0.0"); publish("left-pad", "1.1.0"); publish("left-pad", "1.3.0"); publish("left-pad", "2.0.0");
+  publish("is-odd", "1.0.0", { dependencies:{ "is-number":"^1.0.0" } });
+  publish("is-odd", "2.0.0", { dependencies:{ "is-number":"^2.0.0" } });
+  publish("is-number", "1.0.0"); publish("is-number", "1.5.0"); publish("is-number", "2.0.0"); publish("is-number", "2.1.0");
+  publish("app-lib", "1.0.0", { dependencies:{ "left-pad":"^1.0.0", "is-odd":"^1.0.0" } });
+  publish("app-lib", "2.0.0", { dependencies:{ "left-pad":"^2.0.0", "is-odd":"^2.0.0" } });
+  return registry;
+}
+
+mount({ title:"pkgmgr — resolver paczek", emoji:"📦",
+  desc:"menedżer paczek: semver, zakresy ^/~/||, resolver z backtrackingiem, lockfile i wyjaśnienia konfliktów. uwaga: integrity domyślnie sha512, którego shim crypto nie ma, więc demo publikuje z sha256 (・ω・)",
+  source:"src/pkgmgr", engine,
+  input:{label:"zakres semver dla left-pad (np. ^1.0.0, ~1.1.0, >=1.0.0 <2.0.0)", value:"^1.0.0"},
+  demos:[
+ {label:"▶ rozwiąż zależności (zakres z pola dla left-pad)", run:(e,ui)=>{
+   const registry = seed(e);
+   const result = e.resolveDependencies(registry, { "app-lib":"^1.0.0", "left-pad": ui.input().trim() });
+   ui.table(result.order.map(name=>({paczka:name, wersja:result.resolved[name].version})));
+   const lock = e.generateLockfile(result, { rootName:"my-app", rootVersion:"0.1.0", rootDeps:{ "app-lib":"^1.0.0" } });
+   ui.log("decyzji resolvera:", result.stats.decisions, "· lockfile (początek):\n" + e.serializeLockfile(lock).split("\n").slice(0,8).join("\n"));
+ }},
+ {label:"▶ semver: które wersje pasują do zakresu", run:(e,ui)=>{
+   const range = ui.input().trim();
+   const versions = ["0.9.0","1.0.0","1.1.0","1.3.0","1.9.9","2.0.0","2.1.0-beta.1"];
+   ui.table(versions.map(v=>({wersja:v, pasuje: e.satisfies(v, range)})));
+   ui.log("maxSatisfying:", String(e.maxSatisfying(versions, range)), "· explain:", e.explainRange(range));
+ }},
+ {label:"▶ konflikt i backtracking resolvera", run:(e,ui)=>{
+   const registry = seed(e);
+   const attempt = new e.Resolver(registry).tryResolve({ "app-lib":"2.0.0", "left-pad":"^1.0.0" });
+   ui.log("konflikt ok=" + attempt.ok + "\n" + attempt.explanation);
+   const reg2 = new e.InMemoryRegistry();
+   const pub = (n,v,x={}) => reg2.publish({ name:n, version:v, ...x }, { integrity: e.computeIntegrity(n+"@"+v, "sha256") });
+   pub("a","2.0.0",{ dependencies:{ shared:"^2.0.0" } }); pub("a","1.0.0",{ dependencies:{ shared:"^1.0.0" } });
+   pub("b","1.0.0",{ dependencies:{ shared:"^1.0.0" } });
+   pub("shared","1.5.0"); pub("shared","2.0.0");
+   const r = e.resolveDependencies(reg2, { a:"*", b:"*" });
+   ui.table(r.order.map(n=>({paczka:n, wersja:r.resolved[n].version})));
+   ui.log("backtracków:", r.stats.backtracks, "(a musiało zejść z 2.0.0 na 1.0.0)");
+ }},
+]});
+</script></body></html>

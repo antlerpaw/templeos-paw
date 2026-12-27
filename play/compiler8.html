@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>compiler8: go po łapkach ☁️ templeos-paw</title>
+<meta name="description" content="go-owy język z gorutynami, kanałami i select">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler8/index.mjs";
+mount({ title:"compiler8: go po łapkach", emoji:"🐹", desc:"język w stylu go: gorutyny, kanały, select, waitgroup, wykrywanie deadlocka i wyścigów, formatter jak gofmt (´꒳)♡",
+  source:"src/compiler8", engine,
+  input:{label:"program", value:"package main\nimport \"fmt\"\nfunc main() {\n  sum := 0\n  for i := 1; i <= 10; i++ { sum += i }\n  fmt.Println(\"suma\", sum)\n}"},
+  demos:[
+    {label:"▶ uruchom program", run:(e, ui) => {
+      const r = e.run(ui.input());
+      return "output:\n" + r.output + "wirtualny czas: " + r.virtualTime;
+    }},
+    {label:"▶ gorutyna i kanał ping-pong", run:(e, ui) => {
+      const src = "package main\nimport \"fmt\"\nfunc main() {\n" +
+        "  ch := make(chan int)\n  go func() { v := <-ch; ch <- v * 2 }()\n" +
+        "  ch <- 21\n  fmt.Println(<-ch)\n}";
+      const r = e.run(src);
+      const ctx = ui.ctx;
+      ctx.fillStyle = "#bfe7ff"; ctx.fillRect(60, 90, 200, 90); ctx.fillRect(380, 300, 200, 90);
+      ctx.strokeStyle = "#4a2c3a"; ctx.lineWidth = 3; ctx.strokeRect(60, 90, 200, 90); ctx.strokeRect(380, 300, 200, 90);
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "20px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("main: ch <- 21", 160, 142); ctx.fillText("gorutyna: v * 2", 480, 352);
+      ctx.strokeStyle = "#b51e63"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(260, 160); ctx.lineTo(380, 320); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(380, 320); ctx.lineTo(350, 318); ctx.lineTo(372, 292); ctx.closePath();
+      ctx.fillStyle = "#b51e63"; ctx.fill();
+      ctx.font = "22px system-ui"; ctx.fillText("kanał ch", 320, 215);
+      return "ping-pong przez niebuforowany kanał, output:\n" + r.output;
+    }},
+    {label:"▶ gofmt, typy i deadlock", run:(e, ui) => {
+      const messy = "package main\nimport \"fmt\"\nfunc main(){x:=1;if x>0{fmt.Println(x)}}\n";
+      const formatted = e.format(messy);
+      const typed = e.check("package main\nimport \"fmt\"\nfunc main() { var x int = \"text\"; fmt.Println(x) }");
+      const dead = e.detectDeadlock("package main\nimport \"fmt\"\nfunc main() { ch := make(chan int); fmt.Println(<-ch) }");
+      ui.bars([
+        { label: "błędów typów", value: typed.errors.length },
+        { label: "zablokowanych gorutyn", value: dead.blocked.length },
+      ]);
+      return "--- po gofmt ---\n" + formatted +
+        "--- błąd typów ---\n" + typed.errors.map((x) => x.message).join("\n") +
+        "\n--- deadlock: " + dead.deadlock + ", zablokowane: " + dead.blocked.length + " ---";
+    }},
+  ]});
+</script></body></html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db15 · wyszukiwarka pełnotekstowa 🔎 templeos-paw</title>
+<meta name="description" content="wyszukiwarka: bm25, stemming pl, fasety, fuzzy">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db15/index.mjs";
+mount({ title:"db15 · wyszukiwarka pełnotekstowa", emoji:"🔎", desc:"silnik wyszukiwania: analizator z polskim stemmingiem, bm25, zapytania boolean/field/fuzzy/range, fasety i podpowiedzi. korpus o kotach i sata andagi czeka w środku (´꒳)♡",
+  source:"src/db15", engine,
+  input:{label:"zapytanie", value:"kot AND szybki"},
+  demos:[
+    {label:"▶ szukaj w korpusie", run:(e,ui)=>{
+      const engine=new e.SearchEngine({nowFn:()=>1700000000000});
+      engine.indexMany([
+        {id:"1",title:"Szybki kot",body:"Kot śpi na dachu domu. Kot jest szybki.",category:"zwierzęta",tags:["kot","dom"],price:10,popularity:100,timestamp:1700000000000},
+        {id:"2",title:"Wolny pies",body:"Pies biega po parku i goni kota.",category:"zwierzęta",tags:["pies","park"],price:20,popularity:10,timestamp:1600000000000},
+        {id:"3",title:"Książka o kotach",body:"Dobra książka o szybkich kotach i psach.",category:"książki",tags:["kot","książka"],price:50,popularity:50,timestamp:1650000000000},
+        {id:"4",title:"Fast car guide",body:"A fast car is a quick vehicle for racing.",category:"moto",tags:["car"],price:100,popularity:5,timestamp:1700000000000},
+        {id:"5",title:"Sata andagi",body:"Słodkie pączki z Okinawy, ulubione jedzenie.",category:"jedzenie",tags:["słodkie"],price:5,popularity:999,timestamp:1700000000000}]);
+      const r=engine.search(ui.input());
+      ui.table(r.hits.map(h=>({id:h.id,tytul:h.source.title,score:h.score.toFixed(3),kategoria:h.source.category})));
+      if(r.hits.length) ui.bars(r.hits.map(h=>({label:h.source.title,value:h.score})));
+      return "trafień: "+r.total+" (spróbuj też: title:książka, kott~1, price:[10 TO 50], \"szybki kot\")"; }},
+    {label:"▶ analizator: stemming i folding", run:(e,ui)=>{
+      const a=new e.Analyzer({foldDiacritics:true});
+      const text="Żaba książki kotów running";
+      const toks=a.analyze(text);
+      ui.table(toks.map(t=>({oryginal:t.original,term:t.term,typ:t.type||"word"})));
+      return "foldDiacritics('zażółć gęślą') = "+e.foldDiacritics("zażółć gęślą")+
+             "\nstemLite('running','en') = "+e.stemLite("running","en")+
+             "\ncharNgrams('kot',2,2) = "+e.charNgrams("kot",2,2).join(", "); }},
+    {label:"▶ fasety kategorii i cen", run:(e,ui)=>{
+      const engine=new e.SearchEngine({nowFn:()=>1700000000000});
+      engine.indexMany([
+        {id:"1",title:"Kot",body:"kot",category:"zwierzęta",price:10,timestamp:1700000000000},
+        {id:"2",title:"Pies",body:"pies",category:"zwierzęta",price:20,timestamp:1700000000000},
+        {id:"3",title:"Książka",body:"książka",category:"książki",price:50,timestamp:1700000000000},
+        {id:"5",title:"Sata andagi",body:"pączki",category:"jedzenie",price:5,timestamp:1700000000000}]);
+      const r=engine.search("*:*",{facets:{cat:{type:"terms",field:"category"},
+        priceRanges:{type:"range",field:"price",ranges:[{to:20},{from:20,to:100},{from:100}]}}});
+      ui.table((r.facets.cat.buckets||r.facets.cat).map(b=>({kategoria:b.key??b.value,dokumentow:b.count??b.docCount})));
+      return "fasety policzone przez silnik: "+JSON.stringify(r.facets); }},
+
+  ]});
+</script></body></html>

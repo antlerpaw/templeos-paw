@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>daw13 · orkiestra dęta blaszana ☁️ templeos-paw</title>
+<meta name="description" content="blacha z modelem warg i tuby: trąbka, róg i tłumik cup, do tego palcowanie wentyli i katalog instrumentów, renderowane na żywo (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/daw13/index.mjs";
+
+const SR = 16000;
+function wave(ui, samples, label) {
+  const ctx = ui.ctx;
+  let peak = 0.001;
+  for (let i = 0; i < samples.length; i += 7) peak = Math.max(peak, Math.abs(samples[i]));
+  ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480);
+  ctx.strokeStyle = "#e5b8cf"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(20, 250); ctx.lineTo(620, 250); ctx.stroke();
+  ctx.fillStyle = "#b51e63";
+  const step = Math.max(1, Math.floor(samples.length / 600));
+  for (let x = 0; x < 600; x++) {
+    let lo = 1, hi = -1;
+    for (let i = 0; i < step; i++) { const v = samples[x * step + i] || 0; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const y1 = 250 - (hi / peak) * 190, y2 = 250 - (lo / peak) * 190;
+    ctx.fillRect(20 + x, y1, 1, Math.max(1, y2 - y1));
+  }
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "22px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(label, 320, 46);
+  ctx.font = "16px system-ui"; ctx.fillText("waveform z prawdziwego renderu silnika ♪", 320, 452);
+}
+
+mount({ title:"daw13 · orkiestra dęta blaszana", emoji:"🎺", desc:"blacha z modelem warg i tuby: trąbka, róg i tłumik cup, do tego palcowanie wentyli i katalog instrumentów, renderowane na żywo (´꒳)♡",
+  source:"src/daw13", engine,
+  input:{label:"notacja trąbki (dyn, art, nuty)", value:"dyn:mf D5:e F5:e A5:q"},
+  demos:[
+    {label:"▶ trąbka: notacja z pola", run:async(e,ui)=>{
+      const notacja=(ui.input().trim()||"dyn:mf D5:e F5:e A5:q").slice(0,120);
+      const score={bpm:220,tracks:[{instrument:"trumpetBb",players:1,notation:notacja}]};
+      const c=e.compileScore(score);
+      const r=e.renderScore(score,{sampleRate:SR});
+      wave(ui,r.left,"trąbka Bb ♪");
+      ui.bars([{label:"peak",value:e.peakOf(r.left)},{label:"rms",value:e.rmsOf(r.left)}]);
+      await ui.beep(r.left,SR);
+      return {instrument:"trumpetBb",zdarzen:c.events.length,czas_s:+(r.left.length/SR).toFixed(2),peak:+e.peakOf(r.left).toFixed(3)};
+    }},
+    {label:"▶ róg + palcowanie trąbki", run:async(e,ui)=>{
+      const a=e.renderVoice({instrument:"hornF",midi:65,duration:0.9,sampleRate:SR,velocity:0.85});
+      const f=e.fingeringFor("trumpetBb",70);
+      wave(ui,a,"róg F · F4");
+      ui.table(e.listInstruments("trumpet").map(i=>({instrument:i.id,transpozycja_poltonow:e.soundingMidi(i.id,72)-72})));
+      await ui.beep(a,SR);
+      return {instrument:"hornF",czas_s:+(a.length/SR).toFixed(2),peak:+e.peakOf(a).toFixed(3),palcowanie_trąbki_Bb4:f};
+    }},
+    {label:"▶ tłumik cup: ciszej i ciemniej", run:async(e,ui)=>{
+      const src=e.renderVoice({instrument:"trumpetBb",midi:70,duration:0.8,sampleRate:SR});
+      const muted=e.applyMute(src,"cup",SR);
+      const an=e.analyzeTone(muted.subarray(2000,12000),SR,466);
+      wave(ui,muted,"trąbka z tłumikiem cup");
+      ui.bars([{label:"otwarta rms",value:e.rmsOf(src)},{label:"cup rms",value:e.rmsOf(muted)}]);
+      await ui.beep(muted,SR);
+      return {tlumik:"cup",rms_otwarta:+e.rmsOf(src).toFixed(3),rms_cup:+e.rmsOf(muted).toFixed(3),centroid_hz:Math.round(an.centroid),czas_s:+(muted.length/SR).toFixed(2)};
+    }},
+  ]});
+</script></body></html>

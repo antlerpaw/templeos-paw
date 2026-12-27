@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>wasmi (interpreter wasm) ☁️ templeos-paw</title>
+<meta name="description" content="wasmi: interpreter webassembly z builderem modułów, walidatorem, pamięcią i tabelami w przeglądarce">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/wasmi/index.mjs";
+
+mount({ title:"wasmi (interpreter wasm)", emoji:"🕸️",
+  desc:"prawdziwy interpreter webassembly w przeglądarce: builder modułów buduje bajty .wasm, walidator je sprawdza, a wasmi je wykonuje (´꒳)♡",
+  source:"src/wasmi", engine,
+  input:{label:"dwie liczby i32 dla funkcji add", value:"20 22"},
+  demos:[
+    {label:"▶ zbuduj moduł add i uruchom", run:(e,ui)=>{
+      const b = new e.ModuleBuilder();
+      const t = b.addType(["i32","i32"], ["i32"]);
+      b.addFunction(t, [], e.instr().localGet(0).localGet(1).op("i32.add").end());
+      b.exportFunction("add", 0);
+      const bytes = b.build();
+      const args = (ui.input().match(/-?\d+/g) || ["20","22"]).map(Number);
+      const inst = e.instantiate(bytes);
+      const ctx = ui.ctx;
+      [...bytes].forEach((v,i)=>{
+        ctx.fillStyle = "hsl(" + (v*7 % 360) + ",80%,78%)";
+        ctx.fillRect(30 + (i%16)*37, 40 + Math.floor(i/16)*52, 32, 44);
+        ctx.fillStyle = "#4a2c3a"; ctx.font = "12px monospace"; ctx.textAlign = "center";
+        ctx.fillText(v.toString(16).padStart(2,"0"), 46 + (i%16)*37, 67 + Math.floor(i/16)*52);
+      });
+      return "bajtów modułu: " + bytes.length + ", validate: " + e.validate(bytes) +
+        "\nadd(" + args[0] + ", " + args[1] + ") = " + inst.exports.add(args[0]|0, args[1]|0) +
+        "\nmagic: " + [...bytes.slice(0,4)].map(v=>v.toString(16)).join(" ");
+    }},
+    {label:"▶ pętla wasm: suma 1..n", run:(e,ui)=>{
+      const b = new e.ModuleBuilder();
+      const t = b.addType(["i32"], ["i32"]);
+      const body = e.instr()
+        .i32Const(0).localSet(1).i32Const(1).localSet(2)
+        .block().loop()
+          .localGet(2).localGet(0).op("i32.gt_s").brIf(1)
+          .localGet(1).localGet(2).op("i32.add").localSet(1)
+          .localGet(2).i32Const(1).op("i32.add").localSet(2)
+          .br(0)
+        .end().end()
+        .localGet(1).end();
+      b.addFunction(t, ["i32","i32"], body);
+      b.exportFunction("sum", 0);
+      const inst = e.instantiate(b.build());
+      const ns = [0,1,10,100];
+      ui.bars(ns.map(n=>({label:"sum("+n+")", value:inst.exports.sum(n)})));
+      return ns.map(n=>"sum("+n+") = "+inst.exports.sum(n)).join("\n");
+    }},
+    {label:"▶ pamięć liniowa i dane", run:(e,ui)=>{
+      const b = new e.ModuleBuilder();
+      b.addMemory({min:1, max:4});
+      b.addActiveData(0, e.i32Expr(16), new TextEncoder().encode("hello wasm"));
+      const loadByte = b.addType(["i32"], ["i32"]);
+      b.addFunction(loadByte, [], e.instr().localGet(0).load("i32.load8_u").end());
+      b.exportFunction("loadByte", 0);
+      const inst = e.instantiate(b.build());
+      const chars = [];
+      for (let i=0;i<10;i++) chars.push(String.fromCharCode(inst.exports.loadByte(16+i)));
+      ui.table(chars.map((c,i)=>({adres:16+i, znak:c, kod:inst.exports.loadByte(16+i)})));
+      return "z pamięci liniowej pod adresem 16: \"" + chars.join("") + "\"";
+    }},
+    {label:"▶ walidacja i trap", run:(e,ui)=>{
+      const b = new e.ModuleBuilder();
+      const t = b.addType(["i32","i32"], ["i32"]);
+      b.addFunction(t, [], e.instr().localGet(0).localGet(1).op("i32.div_s").end());
+      b.exportFunction("div", 0);
+      const inst = e.instantiate(b.build());
+      let trap = "";
+      try { inst.exports.div(1, 0); } catch (err) { trap = err.message; }
+      return "validate(prawdziwy moduł) = " + e.validate(b.build()) +
+        "\nvalidate([0,1,2]) = " + e.validate(new Uint8Array([0,1,2])) +
+        "\ndiv(1,0)  ->  trap: " + trap;
+    }},
+  ]});
+
+</script></body></html>

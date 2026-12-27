@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ml12 · wykrywanie anomalii ☁️ templeos-paw</title>
+<meta name="description" content="anomalie: isolation forest, lof, autoenkoder">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/ml12/index.mjs";
+
+function plot(ui,series){const c=ui.ctx;c.fillStyle="#fff7fb";c.fillRect(0,0,640,480);
+ let lo=Infinity,hi=-Infinity,n=0;for(const s of series){n=Math.max(n,(s.offset||0)+s.data.length);for(const v of s.data){lo=Math.min(lo,v);hi=Math.max(hi,v);}}
+ if(hi===lo){hi+=1;lo-=1;}const pad=(hi-lo)*0.08;hi+=pad;lo-=pad;
+ c.strokeStyle="#e8b7cc";c.lineWidth=1;for(let i=0;i<=4;i++){const y=30+i*105;c.beginPath();c.moveTo(45,y);c.lineTo(615,y);c.stroke();}
+ c.fillStyle="#8a5a72";c.font="13px sans-serif";c.fillText(hi.toFixed(2),4,36);c.fillText(lo.toFixed(2),4,455);
+ for(const s of series){c.strokeStyle=s.color||"#e75480";c.lineWidth=2.5;c.beginPath();
+  s.data.forEach((v,i)=>{const x=45+570*((i+(s.offset||0))/Math.max(1,n-1));const y=30+420*(1-(v-lo)/(hi-lo));i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();
+  if(s.label){c.fillStyle=s.color||"#e75480";c.fillText(s.label,55,24+16*(s.row||0));}}
+ return {lo,hi,n};}
+
+
+function scatter(ui,pts,labels){const c=ui.ctx;c.fillStyle="#fff7fb";c.fillRect(0,0,640,480);
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const p of pts){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
+ const cols=["#e75480","#4a90d9","#57b06a","#f0a13a","#9b6dd6","#d94f4f","#3ab8b0","#888888"];
+ pts.forEach((p,i)=>{const x=35+570*(p[0]-x0)/((x1-x0)||1);const y=445-410*(p[1]-y0)/((y1-y0)||1);
+  const l=labels?labels[i]:0;c.fillStyle=l<0?"#bbbbbb":cols[Math.abs(l)%cols.length];
+  c.beginPath();c.arc(x,y,l<0?2.5:4,0,7);c.fill();});
+ c.fillStyle="#8a5a72";c.font="13px sans-serif";c.fillText("x "+x0.toFixed(1)+".."+x1.toFixed(1)+"   y "+y0.toFixed(1)+".."+y1.toFixed(1),35,472);}
+
+mount({ title:"ml12 · wykrywanie anomalii", emoji:"🔍",
+  desc:"detektory anomalii: isolation forest, knn/lof, mahalanobis, ecod, autoenkoder i ensemble. dane z generatora silnika, auc liczone prawdziwie, punkty rysuję na canvas (˘▽˘)",
+  source:"src/ml12", engine,
+  
+  demos:[
+{label:"▶ isolation forest na blobach",run:(e,ui)=>{
+   const d=e.makeGaussianBlobs({n:260,dim:2,seed:1});
+   const det=new e.IsolationForest({seed:3,nTrees:60});
+   const scores=det.fitScore(d.X);
+   scatter(ui,d.X,d.y);
+   ui.log("różowe/niebieskie = etykiety generatora, auc poniżej");
+   return {auc:+e.rocAuc(d.y,scores).toFixed(3),anomalii:d.y.reduce((a,b)=>a+b,0)};
+ }},
+{label:"▶ porównanie detektorów (auc)",run:(e,ui)=>{
+   const d=e.makeGaussianBlobs({n:300,dim:4,seed:1});
+   const dets=[["iforest",new e.IsolationForest({seed:3})],["knn",new e.KnnDetector({k:5})],
+     ["lof",new e.LofDetector({k:20})],["ecod",new e.EcodDetector()],
+     ["mahalanobis",new e.MahalanobisDetector({seed:3})]];
+   const rows=dets.map(([name,det])=>({detektor:name,auc:+e.rocAuc(d.y,det.fitScore(d.X)).toFixed(3)}));
+   ui.bars(rows.map(r=>({label:r.detektor,value:r.auc})));
+   return rows;
+ }},
+{label:"▶ autoenkoder: krzywa loss",run:(e,ui)=>{
+   const d=e.makeGaussianBlobs({n:300,dim:4,seed:1});
+   const ae=new e.AutoencoderDetector({seed:3,epochs:40});
+   const scores=ae.fitScore(d.X);
+   plot(ui,[{data:ae.lossHistory,color:"#9b6dd6",label:"loss autoenkodera"}]);
+   return {auc:+e.rocAuc(d.y,scores).toFixed(3),lossStart:+ae.lossHistory[0].toFixed(3),lossEnd:+ae.lossHistory.at(-1).toFixed(3)};
+ }}
+  ]});
+</script></body></html>

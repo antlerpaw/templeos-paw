@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net4: webrtc w symulacji ☁️ templeos-paw</title>
+<meta name="description" content="webrtc od zera: sdp offer/answer, ice z kandydatami, stun/turn, dtls, rtp/rtcp, srtp, sctp datachannel i symulacja dwóch peerów z mediami">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net4/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"net4: webrtc w symulacji", emoji:"📹", desc:"webrtc od zera: sdp offer/answer, ice z kandydatami, stun/turn, dtls, rtp/rtcp, srtp, sctp datachannel i symulacja dwóch peerów z mediami",
+  source:"src/net4", engine,
+  demos:[
+{label:"▶ dwaj peerowie: data + media + rtcp",run:async(e,ui)=>{
+ draw(ui,["alice","bob"],[[0,1]]);
+ const r=await e.simulateTwoPeers({seed:1200,mediaFrames:4,dataMessages:["hello","world"]});
+ ui.log("stany połączeń:",r.alice.connectionState,"/",r.bob.connectionState);
+ ui.log("bob odebrał datachannel:",r.bob.receivedData.map(d=>d.data).join(", "));
+ ui.log("alice odebrała odpowiedź:",r.alice.receivedData.map(d=>d.data).join(", "));
+ ui.bars([{label:"klatki media u boba",value:r.bob.receivedMedia.length},{label:"klatki media u alice",value:r.alice.receivedMedia.length},{label:"wiadomości rtcp",value:r.rtcp.length}]);
+ ui.log("typy rtcp po drodze:",[...new Set(r.rtcp.map(p=>p.type))].join(", "));
+ ui.log("wybrana para ice alice:",JSON.stringify(r.snapshots.alice.ice.selectedPair).slice(0,220));
+}},
+{label:"▶ sygnalizacja: offer → answer",run:async(e,ui)=>{
+ const signaling=new e.SignalingChannel({deterministic:true,seed:1});
+ const alice=new e.PeerConnectionSim({id:"alice",signaling,otherId:"bob",seed:1001});
+ const bob=new e.PeerConnectionSim({id:"bob",signaling,otherId:"alice",seed:1101,polite:true});
+ alice.addTrack("audio"); bob.addTrack("audio");
+ draw(ui,["alice","sygnalizacja","bob"],[[0,1],[1,2]]);
+ await alice.negotiateAsOfferer(); signaling.deliverAll();
+ ui.log("alice wysłała offer, bob ma pendingRemoteOffer:",!!bob.pendingRemoteOffer);
+ await bob.respondToOffer(); signaling.deliverAll();
+ await alice.acceptAnswer();
+ ui.log("stany sygnalizacji:",alice.signalingState,"/",bob.signalingState);
+ ui.table(signaling.transcript().map((t,i)=>({krok:i+1,typ:t.type,od:t.from??"",do:t.to??""})));
+}},
+{label:"▶ sdp offer i kandydaci ice",run:(e,ui)=>{
+ const FP="AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99";
+ const cand=e.makeCandidate({address:"192.168.1.10",port:5000});
+ const offer=e.createOffer({sessionId:"123",iceUfrag:"abcd1234",icePwd:"password-password-123456",fingerprint:FP,
+   media:[{kind:"audio",mid:"0",ssrcs:[{ssrc:111,cname:"c1"}]},{kind:"video",mid:"1",ssrcs:[{ssrc:222,cname:"c1"}]},{kind:"application",mid:"2"}],
+   candidates:[cand]});
+ draw(ui,["sdp offer","audio+video+data"],[[0,1]]);
+ ui.log("offer sdp ma",String(offer).split("\n").length,"linii, początek:");
+ ui.log(String(offer).split("\n").slice(0,6).join("\n"));
+ const parsed=e.parseSdp(String(offer));
+ ui.table(parsed.media.map(m=>({media:m.kind,port:m.port,protokol:m.protocol,formaty:m.formats.join(" ")})));
+ ui.log("kandydat ice host:",cand.address+":"+cand.port,"priorytet silnika:",e.candidatePriority(cand));
+ ui.log("walidacja sdp dla webrtc:",JSON.stringify(e.validateSdpForWebRtc(parsed)).slice(0,200));
+}},
+]});
+</script></body></html>

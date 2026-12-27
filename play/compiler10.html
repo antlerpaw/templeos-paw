@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pawruby (compiler10) ☁️ templeos-paw</title>
+<meta name="description" content="pawruby: interpreter języka ruby z klasami, blokami i bogatą biblioteką standardową, prosto w przeglądarce">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler10/index.mjs";
+
+mount({ title:"pawruby (compiler10)", emoji:"💎",
+  desc:"prawdziwy interpreter ruby: klasy, bloki, enumerable, hashe, zakresy i formatter, wszystko w przeglądarce (´꒳)♡",
+  source:"src/compiler10", engine,
+  input:{label:"program pawruby", value:"puts [1, 2, 3, 4, 5].map { |x| x * x }.join(' ')\nputs((1..10).select(&:odd?).sum)"},
+  demos:[
+    {label:"▶ uruchom program z pola", run:(e,ui)=>{
+      const r = e.tryRunPawRuby(ui.input());
+      if (!r.ok) return "oj, błąd silnika:\n" + r.errorMessage + "\nwyjście przed błędem:\n" + r.output;
+      const nums = (r.output.match(/-?\d+(\.\d+)?/g) || []).map(Number);
+      if (nums.length) ui.bars(nums.slice(0,16).map((v,i)=>({label:"liczba "+(i+1), value:v})));
+      return "wyjście (puts):\n" + r.output + "\nwartość ostatniego wyrażenia: " + r.inspected;
+    }},
+    {label:"▶ klasy, bloki i enumerable", run:(e,ui)=>{
+      const greet = e.evalPawRuby("class Cat\n def initialize(name)\n  @name = name\n end\n def greet\n  \"miau, jestem #{@name}\"\n end\nend\nCat.new('osaka').greet");
+      const squares = e.evalPawRuby("(1..8).map { |x| x * x }");
+      ui.bars(squares.map((v,i)=>({label:(i+1)+"²", value:v})));
+      return greet + "\nkwadraty 1..8: " + squares.join(", ");
+    }},
+    {label:"▶ tokeny i formatter", run:(e,ui)=>{
+      const toks = e.tokenizePawRuby(ui.input());
+      ui.table(toks.slice(0,14).map(t=>({typ:t.type, "wartość":String(t.value), linia:t.line, kolumna:t.column})));
+      return "tokenów: " + toks.length + "\npo formatowaniu:\n" + e.formatPawRuby(ui.input());
+    }},
+    {label:"▶ błąd pokazany, nie ukryty", run:(e,ui)=>{
+      const a = e.tryRunPawRuby("1 / 0");
+      const b = e.tryRunPawRuby("def broken(");
+      return "1 / 0:\n" + a.errorMessage + "\n\ndef broken(:\n" + b.errorMessage;
+    }},
+  ]});
+
+</script></body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net11 websocket ☁️ templeos-paw</title>
+<meta name="description" content="websocket rfc6455 w symulacji: handshake, ramki z maskowaniem, ping/pong, pokoje i pubsub, serwer i klient w jednej stronie (・ω・)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net11/index.mjs";
+mount({ title:"net11 websocket", emoji:"🔌", desc:"websocket rfc6455 w symulacji: handshake, ramki z maskowaniem, ping/pong, pokoje i pubsub, serwer i klient w jednej stronie (・ω・)",
+  source:"src/net11", engine,
+  demos:[
+    {label:"▶ serwer i klient gadają w pamięci", run:(e,ui)=>{
+  const pair=e.connectPair({protocols:["chat"]},{protocols:["chat"]},{origin:"http://localhost"});
+  const got=[]; pair.serverConnection.on("message",ev=>{got.push("serwer dostał: "+ev.text); pair.serverConnection.sendText("ohayo, "+ev.text);});
+  pair.client.on("message",ev=>got.push("klient dostał: "+ev.text));
+  pair.client.sendText("sata andagi");
+  got.forEach(g=>ui.log(g)); pair.client.close(1000,"done"); pair.server.close();
+  return {wiadomosci:got.length};
+}},
+    {label:"▶ ramka tekstowa: koduj, maskuj, dekoduj", run:(e,ui)=>{
+  const bytes=e.encodeTextFrame("hello paw",{mask:true,maskKey:Buffer.from([0x37,0xfa,0x21,0x3d])});
+  const dec=e.decodeFrame(bytes,{expectMask:true});
+  ui.log("hex ramki:",e.frameToHex(bytes));
+  ui.log("payload po odmaskowaniu:",dec.frame.payload.toString());
+  ui.bars([{label:"nagłówek",value:dec.frame.headerLength},{label:"payload",value:dec.frame.payloadLength},{label:"cała ramka",value:bytes.length}]);
+  return {opcode:dec.frame.opcodeName,masked:dec.frame.masked,fin:dec.frame.fin};
+}},
+    {label:"▶ self-check rfc6455 i pubsub", run:(e,ui)=>{
+  const check=e.net11SelfCheck(); ui.table(check.checks.map(c=>({test:c.name,ok:String(c.ok)})));
+  const bus=new e.TopicBus(); const got=[];
+  bus.subscribe("osaka","game/+/state",(topic,msg)=>got.push(topic+" score="+msg.score));
+  bus.publish("game/snake/state",{score:7},{retain:true});
+  ui.log("pubsub:",got); return {ok:check.ok,version:check.version,features:e.describeNet11().features.slice(0,6)};
+}}
+  ]});
+</script></body></html>

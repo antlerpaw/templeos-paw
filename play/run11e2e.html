@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>run11e2e ☁️ templeos-paw</title>
+<meta name="description" content="inwentaryzacja i smoke test ośmiu silników run11">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/run11e2e/index.mjs";
+mount({ title:"run11e2e", emoji:"📦", desc:"ładuje wszystkie osiem silników run11 naraz i robi im smoke test: cad2d, sheet3, mastering, gameboy, compiler4, net4, ml3 i compositor ☁️",
+  source:"src/run11e2e", engine,
+  demos:[
+    {label:"▶ smoke: eksporty każdego silnika", run:(e,ui)=>{
+      const s=e.run11Smoke();
+      ui.bars(s.inventory.map(i=>({label:i.name,value:i.exports})));
+      return {modułów:s.modules,eksportów_razem:s.totalExports};
+    }},
+    {label:"▶ inwentaryzacja modułów", run:(e,ui)=>{
+      const inv=e.run11Inventory();
+      ui.table(inv.map(i=>({moduł:i.name,eksportów:i.exports})));
+      return "razem "+inv.reduce((a,i)=>a+i.exports,0)+" eksportów (´꒳)♡";
+    }},
+    {label:"▶ osobne namespace i próbki eksportów", run:(e,ui)=>{
+      const mods=Object.entries(e.run11Modules);
+      const distinct=new Set(mods.map(([,m])=>m)).size;
+      ui.table(mods.map(([name,m])=>({moduł:name,przykładowe_eksporty:Object.keys(m).slice(0,4).join(", ")})));
+      return {modułów:mods.length,osobnych_namespace:distinct,wszystkie_osobne:distinct===mods.length};
+    }},
+  ]});
+</script></body></html>

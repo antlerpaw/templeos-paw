@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net13 dns ☁️ templeos-paw</title>
+<meta name="description" content="dns w symulacji: strefy, serwer autorytatywny, resolver rekurencyjny z cache, rekordy i kodowanie wiadomości na drucie (・ω・)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net13/index.mjs";
+mount({ title:"net13 dns", emoji:"🌐", desc:"dns w symulacji: strefy, serwer autorytatywny, resolver rekurencyjny z cache, rekordy i kodowanie wiadomości na drucie (・ω・)",
+  source:"src/net13", engine,
+  input:{label:"nazwa do rozwiązania", value:"www.example."},
+  demos:[
+    {label:"▶ resolver rozwiązuje nazwę z pola", run:async (e,ui)=>{
+  const sim=e.makeSimulatedInternet(); const name=ui.input().trim()||"www.example.";
+  const r=await sim.resolver.resolve(name,"A");
+  ui.table(r.answers.map(a=>({nazwa:a.name,typ:a.type,ttl:a.ttl,rdata:JSON.stringify(a.rdata)})));
+  const again=await sim.resolver.resolve(name,"A");
+  ui.log("drugie zapytanie z cache:",again.fromCache,"zapytań upstream:",sim.resolver.stats().upstreamQueries);
+  return {status:r.status,odpowiedzi:r.answers.length};
+}},
+    {label:"▶ strefa example. i jej rekordy", run:(e,ui)=>{
+  const zone=e.makeExampleZone("example."); const st=zone.stats();
+  ui.bars(Object.entries(st.byType).map(([label,value])=>({label,value})));
+  zone.allRecords().slice(0,8).forEach(r=>ui.log(e.formatRecord(r)));
+  return st;
+}},
+    {label:"▶ wiadomość dns na drucie i z powrotem", run:(e,ui)=>{
+  const bytes=e.encodeMessage({id:42,qr:false,rd:true,questions:[{name:"example.",type:"A",class:"IN"}],answers:[],authorities:[],additionals:[]});
+  const back=e.decodeMessage(bytes);
+  ui.log("hex:",[...bytes].map(b=>b.toString(16).padStart(2,"0")).join(" "));
+  ui.bars([{label:"bajty na drucie",value:bytes.length},{label:"pytania",value:back.questions.length}]);
+  return back.questions[0];
+}}
+  ]});
+</script></body></html>

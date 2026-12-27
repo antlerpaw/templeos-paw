@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>daw10 · organy piszczałkowe ☁️ templeos-paw</title>
+<meta name="description" content="organy z modelem piszczałek, rejestrami, manuałami i pedałem: preset sata andagi cloud, miękkie flety i analiza harmonicznych, renderowane na żywo (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/daw10/index.mjs";
+
+const SR = 16000;
+function wave(ui, samples, label) {
+  const ctx = ui.ctx;
+  let peak = 0.001;
+  for (let i = 0; i < samples.length; i += 7) peak = Math.max(peak, Math.abs(samples[i]));
+  ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480);
+  ctx.strokeStyle = "#e5b8cf"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(20, 250); ctx.lineTo(620, 250); ctx.stroke();
+  ctx.fillStyle = "#b51e63";
+  const step = Math.max(1, Math.floor(samples.length / 600));
+  for (let x = 0; x < 600; x++) {
+    let lo = 1, hi = -1;
+    for (let i = 0; i < step; i++) { const v = samples[x * step + i] || 0; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const y1 = 250 - (hi / peak) * 190, y2 = 250 - (lo / peak) * 190;
+    ctx.fillRect(20 + x, y1, 1, Math.max(1, y2 - y1));
+  }
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "22px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(label, 320, 46);
+  ctx.font = "16px system-ui"; ctx.fillText("waveform z prawdziwego renderu silnika ♪", 320, 452);
+}
+
+mount({ title:"daw10 · organy piszczałkowe", emoji:"☁️", desc:"organy z modelem piszczałek, rejestrami, manuałami i pedałem: preset sata andagi cloud, miękkie flety i analiza harmonicznych, renderowane na żywo (´꒳)♡",
+  source:"src/daw10", engine,
+  input:{label:"partytura organowa (great/pedal, akordy przez +)", value:"@bpm 220\ngreat: C4+E4+G4:1\npedal: C2:1"},
+  demos:[
+    {label:"▶ sata andagi cloud: partytura z pola", run:async(e,ui)=>{
+      const tekst=(ui.input().trim()||"@bpm 220\ngreat: C4+E4+G4:1\npedal: C2:1").slice(0,160);
+      const organ=e.createOrganFromPreset("sata-andagi-cloud",{sampleRate:SR});
+      const c=e.compileScore(tekst);
+      const r=organ.renderScore(c.events,{normalize:true,tailSeconds:0.2});
+      wave(ui,r.channels[0],"sata andagi cloud ☁️");
+      ui.bars([{label:"zdarzenia",value:c.events.length},{label:"max polifonia",value:r.maxPolyphony},{label:"czas s",value:r.durationSeconds}]);
+      await ui.beep(r.channels[0],SR);
+      return {preset:"sata-andagi-cloud",zdarzen:c.events.length,czas_s:+r.durationSeconds.toFixed(2),max_polifonia:r.maxPolyphony};
+    }},
+    {label:"▶ flute choir: cicha melodyjka", run:async(e,ui)=>{
+      const organ=e.createOrganFromPreset("flute-choir",{sampleRate:SR});
+      const c=e.compileScore("@bpm 220\ngreat: E4:q G4:q C5:q");
+      const r=organ.renderScore(c.events,{normalize:true,tailSeconds:0.25});
+      wave(ui,r.channels[0],"flute choir · E4 G4 C5");
+      ui.table(e.listPresets().map(p=>({preset:p.id,nazwa:p.name,hala:p.hall,temperament:p.temperament})));
+      await ui.beep(r.channels[0],SR);
+      return {preset:"flute-choir",zdarzen:c.events.length,czas_s:+r.durationSeconds.toFixed(2),presetow:e.listPresets().length};
+    }},
+    {label:"▶ analiza harmonicznych A4 (quiet prayer)", run:async(e,ui)=>{
+      const organ=e.createOrganFromPreset("quiet-prayer",{sampleRate:SR});
+      const mono=organ.renderNote({midi:69,division:"great",velocity:0.85},{durationSeconds:0.8,gateSeconds:0.7,mono:true});
+      const a=e.analyzeBuffer(mono,SR,{fundamentalFreq:organ.noteFreq(69)});
+      wave(ui,mono,"A4 · quiet prayer");
+      ui.bars(a.harmonics.slice(0,8).map(h=>({label:"h"+h.harmonic+" "+Math.round(h.freq)+"Hz",value:h.magnitude})));
+      await ui.beep(mono,SR);
+      return {preset:"quiet-prayer",szczyt_hz:+a.peakFrequency.toFixed(1),centroid_hz:Math.round(a.spectralCentroidHz),thd_procent:+a.thdPercent.toFixed(1)};
+    }},
+  ]});
+</script></body></html>

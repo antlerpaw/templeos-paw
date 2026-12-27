@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>shell ☁️ templeos-paw</title>
+<meta name="description" content="powłoka templeos-paw: parser, pipe, przekierowania, zmienne, glob, arytmetyka i wbudowane komendy na wirtualnym vfs (・ω・)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/shell/index.mjs";
+mount({ title:"shell", emoji:"🐚", desc:"powłoka templeos-paw: parser, pipe, przekierowania, zmienne, glob, arytmetyka i wbudowane komendy na wirtualnym vfs (・ω・)",
+  source:"src/shell", engine,
+  input:{label:"komenda shella", value:"echo hi $((2 + 3 * 4)) | tr a-z A-Z"},
+  demos:[
+    {label:"▶ wykonaj komendę z pola powyżej", run:(e,ui)=>{
+  const shell=e.createShell(); const r=shell.exec(ui.input());
+  ui.log("stdout:",JSON.stringify(r.stdout)); ui.log("stderr:",JSON.stringify(r.stderr),"exit:",r.exitCode);
+  return r;
+}},
+    {label:"▶ pipe, przekierowania i pliki", run:(e,ui)=>{
+  const shell=e.createShell();
+  ui.log(shell.exec("printf 'banana\\napple\\nbanana\\n' | sort | uniq -c").stdout);
+  shell.exec("echo first > note.txt"); shell.exec("echo second >> note.txt");
+  ui.log("cat note.txt:\n"+shell.exec("cat note.txt").stdout);
+  ui.log("glob:",shell.exec("touch a.txt b.txt c.md && echo *.txt").stdout);
+  return "ok";
+}},
+    {label:"▶ parser, brace expansion i arytmetyka", run:(e,ui)=>{
+  const ast=e.parseShell("echo hi | grep h > out.txt && echo ok");
+  ui.log("ast:",e.describeAst ? e.describeAst(ast) : JSON.stringify(ast).slice(0,300));
+  ui.log("expandBraces x{a,b}y:",e.expandBraces("x{a,b}y").join(" "));
+  ui.bars([{label:"2**3+1",value:e.evaluateArithmetic("2 ** 3 + 1",()=>undefined)},{label:"(2+3)*4",value:e.evaluateArithmetic("(2+3)*4",()=>undefined)}]);
+  return {items:ast.items.length};
+}}
+  ]});
+</script></body></html>

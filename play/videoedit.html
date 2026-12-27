@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>videoedit · montaż wideo ☁️ templeos-paw</title>
+<meta name="description" content="oś czasu z klipami i ewaluacja klatki, gradacja koloru z LUT, napisy SRT oraz plan eksportu i audio ducking">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/videoedit/index.js";
+
+const F=(v,n=2)=>Number(v).toFixed(n);
+function bg(ui,t){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 21px system-ui";c.textAlign="left";c.fillText(t,18,32);}
+function txt(ui,t,x,y,col="#4a2c3a",size=15){const c=ui.ctx;c.fillStyle=col;c.font=size+"px system-ui";c.textAlign="left";c.fillText(t,x,y);}
+function plot(ui,series,xlab,ylab){const c=ui.ctx,X=74,Y=58,W=520,Hh=336;
+ const xs=series.flatMap(s=>s.pts.map(p=>p[0])),ys=series.flatMap(s=>s.pts.map(p=>p[1]));
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys);
+ if(y1===y0)y1=y0+1; if(x1===x0)x1=x0+1;
+ c.strokeStyle="#4a2c3a";c.lineWidth=2;c.strokeRect(X,Y,W,Hh);
+ txt(ui,ylab,14,Y+14);txt(ui,F(y1),14,Y+34);txt(ui,F(y0),14,Y+Hh);
+ txt(ui,xlab,X+W-150,Y+Hh+30);txt(ui,F(x0),X,Y+Hh+30);txt(ui,F(x1),X+W-44,Y+Hh+30);
+ for(const s of series){c.strokeStyle=s.color;c.lineWidth=3;c.beginPath();
+  s.pts.forEach((p,i)=>{const px=X+(p[0]-x0)/(x1-x0)*W,py=Y+Hh-(p[1]-y0)/(y1-y0)*Hh;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();}
+ series.forEach((s,i)=>{c.fillStyle=s.color;c.fillRect(X+12,Y+10+i*21,18,8);txt(ui,s.label,X+36,Y+19+i*21);});
+}
+function blit(ui,rgba,w,h,dx,dy,dw,dh){const c=document.createElement("canvas");c.width=w;c.height=h;
+ const x=c.getContext("2d"),im=x.createImageData(w,h);im.data.set(rgba);x.putImageData(im,0,0);
+ ui.ctx.imageSmoothingEnabled=false;ui.ctx.drawImage(c,dx,dy,dw,dh);}
+
+function timeline(e){const tl=e.createTimeline({fps:25});const v1=tl.tracks[0],a1=tl.tracks[1];
+ tl.addClip(v1.id,{name:"intro",sourceId:"s1",start:0,duration:4,inPoint:2,sourceDuration:20});
+ tl.addClip(v1.id,{name:"main",sourceId:"s2",start:4,duration:6,sourceDuration:30});
+ tl.addClip(a1.id,{name:"music",sourceId:"m1",start:0,duration:10,volumeDb:-12,fadeIn:1,fadeOut:2});
+ return tl;}
+mount({title:"videoedit · montaż wideo",emoji:"🎬",desc:"oś czasu, gradacja koloru i LUT, napisy SRT, plan eksportu, ducking",source:"src/videoedit",engine,
+input:{label:"napisy SRT do sparsowania silnikiem",value:"1\n00:00:01,000 --> 00:00:02,500\ncześć, tu paw\n\n2\n00:00:03,000 --> 00:00:05,000\nsata andagi!\n"},
+demos:[
+{label:"▶ oś czasu + ewaluacja klatki w t=2 s",run:(e,ui)=>{bg(ui,"timeline 25 fps: intro / main / music");
+ const tl=timeline(e),c=ui.ctx;
+ tl.tracks.forEach((tr,row)=>{txt(ui,tr.kind,30,130+row*90,"#7a2e5a",15);
+  for(const clip of tr.clips){const x=110+clip.start*46,w=clip.duration*46;
+   c.fillStyle=row?"#7ad9c2":"#ffb7d5";c.strokeStyle="#4a2c3a";c.lineWidth=2;
+   c.fillRect(x,100+row*90,w,52);c.strokeRect(x,100+row*90,w,52);
+   txt(ui,clip.name+" "+clip.duration+"s",x+8,132+row*90);}});
+ c.strokeStyle="#e2548a";c.lineWidth=4;c.beginPath();c.moveTo(110+2*46,85);c.lineTo(110+2*46,300);c.stroke();
+ txt(ui,"playhead t=2 s = "+e.formatTimecode(2,25),110+2*46-40,330,"#e2548a",14);
+ const frame=e.evaluateTimelineAt(tl,2);
+ const plan=e.buildExportPlan(tl,"youtube1080");
+ return {klatka:{wideo:frame.video.map(v=>v.name),audio:frame.audio.map(a=>({nazwa:a.name,gainDb:F(a.gainDb,1)}))},
+  eksport:{klatek:plan.totalFrames,rozmiar:plan.estimatedSize,segmenty:plan.segments.length}};}},
+{label:"▶ gradacja koloru: presety na gradiencie",run:(e,ui)=>{bg(ui,"ColorGrade: neutral / warm / tealOrange / bw");
+ const presets=["neutral","warm","tealOrange","bw"],c=ui.ctx;
+ presets.forEach((name,row)=>{const grade=e.ColorGrade.preset(name);
+  for(let x=0;x<160;x++){const t=x/159,px=[0.25+0.65*t,0.45,0.85-0.6*t];
+   const out=grade.applyToPixel(px);
+   c.fillStyle="rgb("+out.map(v=>Math.round(255*Math.min(1,Math.max(0,v)))).join(",")+")";
+   c.fillRect(150+x*2.7,80+row*82,3,58);}
+  txt(ui,name,30,116+row*82,"#7a2e5a",14);});
+ const lut=e.buildLUT(e.ColorGrade.preset("tealOrange"),9);
+ return {lutRozmiar:9,probkaLut:e.applyLUT(lut,[0.3,0.5,0.7]).map(v=>F(v,3)),
+  cssWarm:e.ColorGrade.preset("warm").toCssFilter()};}},
+{label:"▶ napisy SRT z pola + ducking audio",run:(e,ui)=>{bg(ui,"parseSRT + obwiednia duckingu muzyki");
+ const cues=e.parseSRT(ui.input()),c=ui.ctx;
+ cues.forEach((cue,i)=>{const x=70+cue.start*70,w=Math.max(30,cue.duration*70);
+  c.fillStyle="#bfe7ff";c.strokeStyle="#4a2c3a";c.fillRect(x,90+i*54,w,38);c.strokeRect(x,90+i*54,w,38);
+  txt(ui,cue.text,x+8,114+i*54,"#4a2c3a",13);});
+ const env=e.duckingEnvelope([{start:1,duration:2}],{start:0,duration:5},{amountDb:-10});
+ const pts=env.map(p=>[p.time??p.t??0,p.gainDb??p.db??p.value??0]);
+ plot(ui,[{label:"ducking dB",color:"#e2548a",pts}],"czas s","dB");
+ const tone=e.generateTone(440,0.5,8000,0.5);
+ ui.beep(tone,8000);
+ return {napisy:cues.map(q=>({start:q.start,end:q.end,tekst:q.text})),
+  duckingW2sDb:F(e.envelopeGainAt(env,2),1),ton440Hz:{probek:tone.length,glosnoscDb:F(e.integratedLoudnessDb(tone),1)}};}},
+]});
+</script></body></html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>tls 1.3 od zera ☁️ templeos-paw</title>
+<meta name="description" content="tls 1.3 napisany ręcznie: sha2, chacha20-poly1305, x25519, ed25519, p-256, certyfikaty x.509 z łańcuchem ca i pełny handshake klient-serwer z danymi aplikacji">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/tls/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"tls 1.3 od zera", emoji:"🔒", desc:"tls 1.3 napisany ręcznie: sha2, chacha20-poly1305, x25519, ed25519, p-256, certyfikaty x.509 z łańcuchem ca i pełny handshake klient-serwer z danymi aplikacji",
+  source:"src/tls", engine,
+  demos:[
+{label:"▶ handshake klient ↔ serwer + dane",run:(e,ui)=>{
+ const caSeed=e.deterministicRandom("ca-seed").bytes(32);
+ const leafSeed=e.deterministicRandom("leaf-seed").bytes(32);
+ const ca=e.createSelfSignedCertificate({keyType:"ed25519",privateKey:caSeed,serial:100n,
+   subjectName:[{type:"O",value:"TempleOS Paw"},{type:"CN",value:"Test CA"}],isCa:true,pathLength:1});
+ const leaf=e.createCertificate({subjectKeyType:"ed25519",subjectPublicKey:e.ed25519PublicKeyFromSeed(leafSeed),
+   issuerKeyType:"ed25519",issuerPrivateKey:caSeed,
+   subjectName:e.nameFromCommonName("example.com","TempleOS Paw"),
+   issuerName:[{type:"O",value:"TempleOS Paw"},{type:"CN",value:"Test CA"}],serial:101n,
+   san:{dns:["example.com","*.example.com"],ip:["127.0.0.1","::1"]},
+   extKeyUsage:[e.Oid.SERVER_AUTH,e.Oid.CLIENT_AUTH]});
+ const server=new e.TlsServer({certificateChain:[leaf,ca],privateKey:leafSeed,keyType:"ed25519",alpn:["h2","http/1.1"],randomSource:"server-random",ticketStore:new Map()});
+ const client=new e.TlsClient({serverName:"example.com",alpn:["http/1.1","h2"],trustedRoots:[ca],randomSource:"client-random"});
+ draw(ui,["klient tls","serwer example.com"],[[0,1]]);
+ const r=e.runHandshake(client,server);
+ ui.log("handshake: alpn",r.alpn,"certyfikatów peera",r.peerCertificates.length,"ticket sesji:",!!r.sessionTicket);
+ ui.log("stany:",client.state,"/",server.state);
+ const ping=server.receive(client.sendApplicationData(e.utf8Encode("ping")));
+ ui.log("klient → serwer (zaszyfrowane rekordy):",e.utf8Decode(ping.events[0].data));
+ const pong=client.receive(server.sendApplicationData(e.utf8Encode("pong")));
+ ui.log("serwer → klient:",e.utf8Decode(pong.events[0].data));
+ const ku=client.receive(server.sendKeyUpdate(true));
+ ui.log("key update:",ku.events[0].type);
+ server.receive(ku.response);
+ ui.log("po key update dalej działa:",e.utf8Decode(server.receive(client.sendApplicationData(e.utf8Encode("still works"))).events[0].data));
+}},
+{label:"▶ certyfikaty x.509 i łańcuch ca",run:(e,ui)=>{
+ const caSeed=e.deterministicRandom("ca-seed").bytes(32);
+ const leafSeed=e.deterministicRandom("leaf-seed").bytes(32);
+ const ca=e.createSelfSignedCertificate({keyType:"ed25519",privateKey:caSeed,serial:100n,
+   subjectName:[{type:"O",value:"TempleOS Paw"},{type:"CN",value:"Test CA"}],isCa:true,pathLength:1});
+ const leaf=e.createCertificate({subjectKeyType:"ed25519",subjectPublicKey:e.ed25519PublicKeyFromSeed(leafSeed),
+   issuerKeyType:"ed25519",issuerPrivateKey:caSeed,
+   subjectName:e.nameFromCommonName("example.com","TempleOS Paw"),
+   issuerName:[{type:"O",value:"TempleOS Paw"},{type:"CN",value:"Test CA"}],serial:101n,
+   san:{dns:["example.com","*.example.com"],ip:["127.0.0.1","::1"]},
+   extKeyUsage:[e.Oid.SERVER_AUTH,e.Oid.CLIENT_AUTH]});
+ draw(ui,["test ca","leaf example.com"],[[0,1]]);
+ ui.table([
+   {pole:"subject",wartosc:leaf.subjectCommonName},
+   {pole:"issuer",wartosc:leaf.issuerCommonName},
+   {pole:"san dns",wartosc:leaf.san.dns.join(", ")},
+   {pole:"serial",wartosc:String(leaf.serial)},
+   {pole:"fingerprint sha256",wartosc:leaf.fingerprintHex().slice(0,32)+"…"},
+ ]);
+ ui.log("hostname www.example.com pasuje:",leaf.matchesHostname("www.example.com"),"| a.b.example.com:",leaf.matchesHostname("a.b.example.com"),"| other.example:",leaf.matchesHostname("other.example"));
+ const v=e.verifyCertificateChain([leaf,ca],{trustedRoots:[ca],hostname:"www.example.com",requiredEku:e.Oid.SERVER_AUTH});
+ ui.log("weryfikacja łańcucha: ok",v.ok,"anchored",v.anchored);
+ ui.log("podpis ca na leaf poprawny:",leaf.verifySignatureWith(ca),"| ca self-signed:",ca.verifySelfSigned());
+}},
+{label:"▶ prymitywy: sha256, ed25519, x25519",run:(e,ui)=>{
+ draw(ui,["wiadomość","podpis ed25519","weryfikacja"],[[0,1],[1,2]]);
+ ui.log("sha256(abc) =",e.hexEncode(e.sha256(e.utf8Encode("abc"))));
+ const seed=e.deterministicRandom("leaf-seed").bytes(32);
+ const pub=e.ed25519PublicKeyFromSeed(seed);
+ const sig=e.ed25519Sign(seed,e.utf8Encode("sata andagi"));
+ ui.log("podpis ed25519 ma",sig.length,"bajtów, weryfikacja:",e.ed25519Verify(pub,e.utf8Encode("sata andagi"),sig));
+ ui.log("podpis pod inną wiadomość:",e.ed25519Verify(pub,e.utf8Encode("inna wiadomość"),sig));
+ const a=e.generateX25519KeyPair("alice");
+ const b=e.generateX25519KeyPair("bob");
+ const sa=e.x25519SharedSecret(a.privateKey,b.publicKey),sb=e.x25519SharedSecret(b.privateKey,a.publicKey);
+ ui.log("x25519: obie strony ten sam sekret:",e.bytesEqual(sa,sb),e.hexEncode(sa).slice(0,32)+"…");
+}},
+]});
+</script></body></html>

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ml8: rozpoznawanie mowy 🎤 templeos-paw</title>
+<meta name="description" content="mowa od zera: frontend log-mel i mfcc, vad, model akustyczny ctc, hmm-gmm, leksykon g2p, model językowy n-gram i syntezator formantowy, który gra w przeglądarce">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/ml8/index.mjs";
+
+const PAL = ["#e75480", "#4a90d9", "#3cb371", "#f39c12", "#9b59b6", "#e74c3c", "#16a085", "#7a2e5a"];
+const fmt = (v, d = 3) => Number.isFinite(v) ? Number(v).toFixed(d) : String(v);
+const smooth = (a, win = 10) => a.map((_, i) => { const s = a.slice(Math.max(0, i - win + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; });
+const cum = (a) => { let s = 0; return a.map((v) => (s += v)); };
+function ttl(ctx, s, x = 320, y = 26, size = 19) { ctx.fillStyle = "#7a2e5a"; ctx.font = "bold " + size + "px system-ui"; ctx.textAlign = "center"; ctx.fillText(s, x, y); }
+function frame(ctx, x, y, w, h) { ctx.strokeStyle = "#c98aa9"; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); }
+function plot(ctx, series, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 175;
+  const tr = o.log ? (v) => Math.log10(Math.max(v, 1e-9)) : (v) => v;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of series) for (const v of s.data) { const t = tr(v); if (Number.isFinite(t)) { lo = Math.min(lo, t); hi = Math.max(hi, t); } }
+  if (o.ymin !== undefined) lo = tr(o.ymin); if (o.ymax !== undefined) hi = tr(o.ymax);
+  if (!(hi > lo)) { hi = lo + 1; }
+  frame(ctx, x, y, w, h);
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "12px system-ui"; ctx.textAlign = "right";
+  ctx.fillText(fmt(o.log ? 10 ** hi : hi, 2), x - 5, y + 12);
+  ctx.fillText(fmt(o.log ? 10 ** lo : lo, 2), x - 5, y + h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  series.forEach((s, si) => {
+    ctx.strokeStyle = s.color || PAL[si % PAL.length]; ctx.lineWidth = 2.5; ctx.beginPath();
+    s.data.forEach((v, i) => { const px = x + (s.data.length < 2 ? 0 : i / (s.data.length - 1) * w); const py = y + h - (tr(v) - lo) / (hi - lo) * h; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke();
+    if (s.label) { ctx.fillStyle = s.color || PAL[si % PAL.length]; ctx.font = "bold 13px system-ui"; ctx.textAlign = "left"; ctx.fillText(s.label, x + 8 + si * 150, y + 16); }
+  });
+}
+function scatter(ctx, pts, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 270, w = o.w ?? 530, h = o.h ?? 180;
+  let x0 = o.x0 ?? Math.min(...pts.map(p => p.x)), x1 = o.x1 ?? Math.max(...pts.map(p => p.x));
+  let y0 = o.y0 ?? Math.min(...pts.map(p => p.y)), y1 = o.y1 ?? Math.max(...pts.map(p => p.y));
+  if (x1 - x0 < 1e-9) { x1 = x0 + 1; } if (y1 - y0 < 1e-9) { y1 = y0 + 1; }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  for (const p of pts) { ctx.fillStyle = p.c || PAL[0]; ctx.beginPath(); ctx.arc(x + (p.x - x0) / (x1 - x0) * w, y + h - (p.y - y0) / (y1 - y0) * h, p.r || 3, 0, 7); ctx.fill(); }
+  return { x, y, w, h, x0, x1, y0, y1 };
+}
+function heat(ctx, grid, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 300;
+  const rows = grid.length, cols = grid[0].length;
+  let lo = o.min ?? Infinity, hi = o.max ?? -Infinity;
+  if (o.min === undefined) for (const r of grid) for (const v of r) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (!(hi > lo)) hi = lo + 1;
+  const cw = w / cols, ch = h / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const t = Math.max(0, Math.min(1, (grid[r][c] - lo) / (hi - lo)));
+    const a = t < 0.5 ? [255, 246, 223] : [231, 84, 128], b = t < 0.5 ? [231, 84, 128] : [74, 44, 58], k = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+    ctx.fillStyle = "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",") + ")";
+    ctx.fillRect(x + c * cw, y + r * ch, cw + 1, ch + 1);
+  }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+}
+function wave(ctx, samples, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 150;
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  let peak = 0; for (const v of samples) peak = Math.max(peak, Math.abs(v)); if (!peak) peak = 1;
+  ctx.strokeStyle = o.color || PAL[0]; ctx.lineWidth = 1.6; ctx.beginPath();
+  const step = Math.max(1, Math.floor(samples.length / w));
+  for (let px = 0; px < w; px++) { const v = samples[Math.min(samples.length - 1, px * step)] / peak; const py = y + h / 2 - v * h / 2; px ? ctx.lineTo(x + px, py) : ctx.moveTo(x + px, py); }
+  ctx.stroke();
+}
+
+mount({ title:"ml8: rozpoznawanie mowy", emoji:"🎤", desc:"mowa od zera: frontend log-mel i mfcc, vad, model akustyczny ctc, hmm-gmm, leksykon g2p, model językowy n-gram i syntezator formantowy, który gra w przeglądarce",
+  source:"src/ml8", engine,
+  input:{label:"tekst do syntezy / kontekstu lm", value:"ala kot"},
+  demos:[
+
+    {label:"▶ trenuj rozpoznawacz mowy ctc (krótko!)", run:(e,ui)=>{
+      const r = e.trainSyntheticRecognizer({trainCount:8, epochs:3, hiddenSizes:[16], words:["ala","kot","dom","las"], seed:99});
+      const item = r.trainData[0];
+      const res = r.recognizer.transcribe(item.signal);
+      const ev = r.recognizer.evaluate(r.trainData.slice(0,4));
+      const al = r.recognizer.align(item.signal, item.text);
+      ttl(ui.ctx, "ctc uczy się słuchać syntetycznej mowy 🎤");
+      plot(ui.ctx, [{data:r.history.map(h=>h.meanLoss), label:"ctc loss", color:PAL[0]}], {y:60, h:190, log:true, title:"krzywa loss, 3 epoki na 8 wypowiedziach (log)"});
+      wave(ui.ctx, item.signal, {y:300, h:90, title:"wypowiedź: " + item.text + " (" + item.phones.join(" ") + ")"});
+      ui.table(al.segments.map(s=>({fonem:s.phone ?? s.label ?? "?", "od ramki":s.startFrame ?? s.start ?? "", "do ramki":s.endFrame ?? s.end ?? ""})));
+      return "prawda: " + item.text + " [" + item.phones.join(" ") + "]\ntranskrypcja po 3 epokach: \"" + res.text + "\" [" + res.phones.join(" ") + "], pewność " + fmt(res.confidence) + "\nwer " + fmt(ev.wer,2) + ", per " + fmt(ev.per,2) + " — loss spadł mocno, ale to dopiero początek nauki ☁";
+    }},
+    {label:"▶ syntezuj tekst formantami i pokaż mel", run:async(e,ui)=>{
+      const text = (ui.input() || "ala kot").trim() || "ala kot";
+      const synth = new e.FormantSynthesizer({seed:3});
+      const sig = synth.synthesizeText(text);
+      const fe = new e.FrontEnd({sampleRate:16000});
+      const mel = fe.logMel(sig);
+      const seg = new e.EnergyVad().segments(sig, 16000);
+      ttl(ui.ctx, "formanty mówią: " + text + " ♪");
+      wave(ui.ctx, sig, {y:55, h:110, title:"fala syntezatora formantowego"});
+      const grid = Array.from(mel[0], (_,c)=>mel.map(r=>r[c])).reverse();
+      heat(ui.ctx, grid, {x:70, y:215, w:500, h:170, title:"log-mel frontendu (26 pasm)"});
+      seg.forEach(s=>{
+        const x0 = 70 + s.startSec/(sig.length/16000)*500, x1 = 70 + s.endSec/(sig.length/16000)*500;
+        ui.ctx.strokeStyle = "#3cb371"; ui.ctx.lineWidth = 3; ui.ctx.strokeRect(x0, 215, Math.max(4,x1-x0), 170);
+      });
+      ttl(ui.ctx, "zielona ramka: vad znalazł tu mowę", 320, 420, 13);
+      ui.bars([{label:"długość (s)", value:sig.length/16000}, {label:"ramek mel", value:mel.length}, {label:"segmentów vad", value:seg.length}]);
+      await ui.beep(sig, 16000);
+      return "tekst: " + text + "\nfonemy g2p: " + e.graphemeToPhoneme(text.replace(/ /g,"")).join(" ") + "\nvad: " + seg.map(s=>fmt(s.startSec,2)+"-"+fmt(s.endSec,2)+"s").join(", ");
+    }},
+    {label:"▶ hmm-gmm: baum-welch i viterbi", run:(e,ui)=>{
+      const rng = new e.Rng(50);
+      const make = ()=>{ const o=[]; for (let i=0;i<12;i++) o.push(Float64Array.from([rng.gaussian(-3,0.6)])); for (let i=0;i<12;i++) o.push(Float64Array.from([rng.gaussian(3,0.6)])); return o; };
+      const seqs = [make(), make(), make()];
+      const hmm = new e.HmmGmm({numStates:2, stateNames:["low","high"], selfLoop:0.85});
+      hmm.initializeEmissions(seqs[0], 1, rng);
+      const hist = hmm.baumWelch(seqs, {iterations:12});
+      const dec = hmm.viterbi(seqs[0]);
+      ttl(ui.ctx, "hmm uczy się dwóch stanów: low i high");
+      plot(ui.ctx, [{data:hist, label:"log-likelihood", color:PAL[2]}], {y:52, h:150, title:"baum-welch: wiarygodność rośnie, 12 iteracji"});
+      scatter(ui.ctx, seqs[0].map((o,i)=>({x:i, y:o[0], c:PAL[dec.path[i]], r:5})), {x:70,y:260,w:500,h:150,title:"obserwacje pokolorowane ścieżką viterbiego"});
+      ui.bars([{label:"loglik start", value:hist[0]}, {label:"loglik koniec", value:hist.at(-1)}]);
+      return "ścieżka viterbiego: " + dec.path.map(s=>s?"high":"low").join(" ") + "\nlog-likelihood " + fmt(hist[0],1) + " -> " + fmt(hist.at(-1),1);
+    }},
+    {label:"▶ model językowy n-gram: co dalej po tekście?", run:(e,ui)=>{
+      const text = (ui.input() || "ala kot").trim() || "ala kot";
+      const lm = new e.NGramLM(2);
+      lm.train(["ala kot dom","kot dom las","ala las kot","kot śpi pod oknem","ala ma kota","sata andagi jest słodkie","osaka patrzy w chmury","chmury patrzą na osakę"]);
+      const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+      const next = lm.predictNext(words.slice(-1), 5);
+      ttl(ui.ctx, "bigram zgaduje następne słowo…");
+      ttl(ui.ctx, "kontekst: …" + words.join(" "), 320, 90, 17);
+      ui.bars(next.map(n=>({label:n.word ?? n.token ?? String(n), value:n.probability ?? n.prob ?? n.score ?? 0})));
+      const gen = lm.generate(new e.Rng(7), 8, words.slice(-1));
+      return "perplexity tekstu: " + fmt(lm.perplexity([words]),2) + "\nwygenerowane dalej (seed 7): " + (Array.isArray(gen) ? gen.join(" ") : gen) + "\nfonemy: " + e.graphemeToPhoneme(words.join("")).join(" ");
+    }},
+
+  ]});
+</script></body></html>

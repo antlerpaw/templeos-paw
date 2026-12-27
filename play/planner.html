@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>planner · goap/htn ☁️ templeos-paw</title>
+<meta name="description" content="planowanie: goap, htn, utility, a*">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/planner/index.mjs";
+
+function boxes(ui,items){const c=ui.ctx;c.fillStyle="#fff7fb";c.fillRect(0,0,640,480);c.font="15px sans-serif";
+ items.forEach((t,i)=>{const y=28+i*52;c.fillStyle="#ffd9e8";c.fillRect(70,y,500,38);c.strokeStyle="#e75480";c.strokeRect(70,y,500,38);
+  c.fillStyle="#6b3550";c.fillText((i+1)+". "+t,86,y+24);
+  if(i<items.length-1){c.strokeStyle="#e75480";c.beginPath();c.moveTo(320,y+38);c.lineTo(320,y+52);c.stroke();}});}
+
+mount({ title:"planner · goap/htn", emoji:"🗺️",
+  desc:"planowanie ai: goap (najtańszy plan), htn (dekompozycja zadań), utility ai, drzewa zachowań, fsm i a* na siatce. scenariusze silnika: drwal, podróż, gotowanie (・ω・)",
+  source:"src/planner", engine,
+  
+  demos:[
+{label:"▶ goap: drwal rozpala ogień",run:(e,ui)=>{
+   const {plan}=e.solveScenario("woodcutter");
+   boxes(ui,plan.names());
+   return {kroki:plan.names(),dlugosc:plan.length};
+ }},
+{label:"▶ htn: podróż pociągiem/autem/pieszo",run:(e,ui)=>{
+   const p=new e.HTNPlanner(e.createTravelDomain());
+   const variants=[["pociąg",{atHome:true,hasMoney:true}],["auto",{atHome:true,hasCar:true,hasFuel:true}],["pieszo",{atHome:true}]];
+   const rows=variants.map(([name,st])=>({wariant:name,plan:p.plan(st,"travel").names().join(" → ")}));
+   ui.table(rows);
+   ui.bars(variants.map(([name,st])=>({label:name,value:p.plan(st,"travel").length})));
+   return rows;
+ }},
+{label:"▶ a* omija ściany",run:(e,ui)=>{
+   const rows=["................",".####..####.....","....#..#....###.","....#..#....#...","....####....#.#.","..........###.#.",".######.........","................"];
+   const grid=e.Grid.fromRows(rows);
+   const res=e.findPath(grid,{x:0,y:0},{x:15,y:7});
+   const c=ui.ctx;c.fillStyle="#fff7fb";c.fillRect(0,0,640,480);
+   const cw=640/16,ch=480/8;
+   rows.forEach((row,y)=>{[...row].forEach((ch2,x)=>{if(ch2==="#"){c.fillStyle="#8a5a72";c.fillRect(x*cw,y*ch,cw-2,ch-2);}});});
+   c.strokeStyle="#e75480";c.lineWidth=5;c.beginPath();
+   res.path.forEach((p,i)=>{const x=(p.x+0.5)*cw,y=(p.y+0.5)*ch;i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();
+   return {koszt:+res.cost.toFixed(2),kroki:res.path.length};
+ }}
+  ]});
+</script></body></html>

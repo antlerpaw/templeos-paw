@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ml7: vision transformer 👁️ templeos-paw</title>
+<meta name="description" content="widzenie komputerowe: vision transformer na kształtach i cyfrach, cnn do porównania, mapy uwagi rollout i metryki klasyfikacji">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/ml7/index.mjs";
+
+const PAL = ["#e75480", "#4a90d9", "#3cb371", "#f39c12", "#9b59b6", "#e74c3c", "#16a085", "#7a2e5a"];
+const fmt = (v, d = 3) => Number.isFinite(v) ? Number(v).toFixed(d) : String(v);
+const smooth = (a, win = 10) => a.map((_, i) => { const s = a.slice(Math.max(0, i - win + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; });
+const cum = (a) => { let s = 0; return a.map((v) => (s += v)); };
+function ttl(ctx, s, x = 320, y = 26, size = 19) { ctx.fillStyle = "#7a2e5a"; ctx.font = "bold " + size + "px system-ui"; ctx.textAlign = "center"; ctx.fillText(s, x, y); }
+function frame(ctx, x, y, w, h) { ctx.strokeStyle = "#c98aa9"; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); }
+function plot(ctx, series, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 175;
+  const tr = o.log ? (v) => Math.log10(Math.max(v, 1e-9)) : (v) => v;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of series) for (const v of s.data) { const t = tr(v); if (Number.isFinite(t)) { lo = Math.min(lo, t); hi = Math.max(hi, t); } }
+  if (o.ymin !== undefined) lo = tr(o.ymin); if (o.ymax !== undefined) hi = tr(o.ymax);
+  if (!(hi > lo)) { hi = lo + 1; }
+  frame(ctx, x, y, w, h);
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "12px system-ui"; ctx.textAlign = "right";
+  ctx.fillText(fmt(o.log ? 10 ** hi : hi, 2), x - 5, y + 12);
+  ctx.fillText(fmt(o.log ? 10 ** lo : lo, 2), x - 5, y + h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  series.forEach((s, si) => {
+    ctx.strokeStyle = s.color || PAL[si % PAL.length]; ctx.lineWidth = 2.5; ctx.beginPath();
+    s.data.forEach((v, i) => { const px = x + (s.data.length < 2 ? 0 : i / (s.data.length - 1) * w); const py = y + h - (tr(v) - lo) / (hi - lo) * h; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke();
+    if (s.label) { ctx.fillStyle = s.color || PAL[si % PAL.length]; ctx.font = "bold 13px system-ui"; ctx.textAlign = "left"; ctx.fillText(s.label, x + 8 + si * 150, y + 16); }
+  });
+}
+function scatter(ctx, pts, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 270, w = o.w ?? 530, h = o.h ?? 180;
+  let x0 = o.x0 ?? Math.min(...pts.map(p => p.x)), x1 = o.x1 ?? Math.max(...pts.map(p => p.x));
+  let y0 = o.y0 ?? Math.min(...pts.map(p => p.y)), y1 = o.y1 ?? Math.max(...pts.map(p => p.y));
+  if (x1 - x0 < 1e-9) { x1 = x0 + 1; } if (y1 - y0 < 1e-9) { y1 = y0 + 1; }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  for (const p of pts) { ctx.fillStyle = p.c || PAL[0]; ctx.beginPath(); ctx.arc(x + (p.x - x0) / (x1 - x0) * w, y + h - (p.y - y0) / (y1 - y0) * h, p.r || 3, 0, 7); ctx.fill(); }
+  return { x, y, w, h, x0, x1, y0, y1 };
+}
+function heat(ctx, grid, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 300;
+  const rows = grid.length, cols = grid[0].length;
+  let lo = o.min ?? Infinity, hi = o.max ?? -Infinity;
+  if (o.min === undefined) for (const r of grid) for (const v of r) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (!(hi > lo)) hi = lo + 1;
+  const cw = w / cols, ch = h / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const t = Math.max(0, Math.min(1, (grid[r][c] - lo) / (hi - lo)));
+    const a = t < 0.5 ? [255, 246, 223] : [231, 84, 128], b = t < 0.5 ? [231, 84, 128] : [74, 44, 58], k = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+    ctx.fillStyle = "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",") + ")";
+    ctx.fillRect(x + c * cw, y + r * ch, cw + 1, ch + 1);
+  }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+}
+function wave(ctx, samples, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 150;
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  let peak = 0; for (const v of samples) peak = Math.max(peak, Math.abs(v)); if (!peak) peak = 1;
+  ctx.strokeStyle = o.color || PAL[0]; ctx.lineWidth = 1.6; ctx.beginPath();
+  const step = Math.max(1, Math.floor(samples.length / w));
+  for (let px = 0; px < w; px++) { const v = samples[Math.min(samples.length - 1, px * step)] / peak; const py = y + h / 2 - v * h / 2; px ? ctx.lineTo(x + px, py) : ctx.moveTo(x + px, py); }
+  ctx.stroke();
+}
+
+mount({ title:"ml7: vision transformer", emoji:"👁️", desc:"widzenie komputerowe: vision transformer na kształtach i cyfrach, cnn do porównania, mapy uwagi rollout i metryki klasyfikacji",
+  source:"src/ml7", engine,
+  demos:[
+
+    {label:"▶ vit rozpoznaje kształty + mapa uwagi", run:(e,ui)=>{
+      const rng = new e.RNG(42);
+      const data = e.makeShapesDataset(15, {size:12, numClasses:4, rng});
+      const {train, val} = e.stratifiedSplit(data, 0.25, rng);
+      const model = new e.VisionTransformer({imageSize:12, patchSize:6, numClasses:4, dim:16, depth:1, numHeads:2, mlpDim:32, seed:42});
+      const tr = new e.Trainer(model, {lr:0.005, weightDecay:0.01, labelSmoothing:0.05, rng});
+      tr.fit(train, {epochs:8, batchSize:16, valData:val});
+      const ev = e.evaluateModel(model, val, {numClasses:4});
+      const hist = tr.history.records;
+      ttl(ui.ctx, "vision transformer patrzy na kształty patchami 👁");
+      plot(ui.ctx, [
+        {data:hist.map(h=>h.trainLoss), label:"train loss", color:PAL[0]},
+        {data:hist.map(h=>h.valAccuracy), label:"val accuracy", color:PAL[2]},
+      ], {y:52, h:140, title:"krzywe treningu, 8 epok"});
+      const drawImg = (img, x, y, size, label, ok) => {
+        const cell = size / img.w;
+        for (let j=0;j<img.h;j++) for (let i=0;i<img.w;i++) {
+          const v = e.getPixel(img, j, i, 0);
+          ui.ctx.fillStyle = "rgb(" + Math.round(255-v*40) + "," + Math.round(246-v*160) + "," + Math.round(223-v*95) + ")";
+          ui.ctx.fillRect(x+i*cell, y+j*cell, cell+1, cell+1);
+        }
+        frame(ui.ctx, x, y, size, size);
+        ttl(ui.ctx, label, x+size/2, y+size+18, 13);
+        ui.ctx.fillStyle = ok ? "#3cb371" : "#e74c3c"; ui.ctx.beginPath(); ui.ctx.arc(x+size-8, y+8, 6, 0, 7); ui.ctx.fill();
+      };
+      val.slice(0,4).forEach((img,i)=>{
+        const pred = model.predict(img);
+        drawImg(img, 45+i*118, 240, 100, e.SHAPE_NAMES[img.label] + " -> " + e.SHAPE_NAMES[pred], pred===img.label);
+      });
+      const roll = e.rolloutHeatmap(model, val[0]);
+      const pm = []; for (let j=0;j<roll.patchMap.h;j++) pm.push(Array.from(roll.patchMap.data.slice(j*roll.patchMap.w,(j+1)*roll.patchMap.w)));
+      heat(ui.ctx, pm, {x:525, y:240, w:80, h:80, min:0, max:1, title:"uwaga"});
+      ttl(ui.ctx, "zielona kropka: trafione. mapa uwagi: na które patche patrzy cls", 320, 400, 13);
+      ui.bars([{label:"val accuracy", value:ev.accuracy}, {label:"macro f1", value:ev.macroF1}, {label:"parametry", value:model.paramCount()}]);
+      return "val accuracy " + fmt(ev.accuracy) + ", macro f1 " + fmt(ev.macroF1) + "\nloss " + fmt(hist[0].trainLoss) + " -> " + fmt(hist.at(-1).trainLoss);
+    }},
+    {label:"▶ cnn na tych samych kształtach", run:(e,ui)=>{
+      const rng = new e.RNG(42);
+      const data = e.makeShapesDataset(15, {size:12, numClasses:4, rng});
+      const {train, val} = e.stratifiedSplit(data, 0.25, rng);
+      const cnn = new e.SimpleCNN({imageSize:12, numClasses:4, channels:[4,8], seed:42});
+      const tr = new e.Trainer(cnn, {lr:0.003, weightDecay:0.001, rng});
+      tr.fit(train, {epochs:6, batchSize:16, valData:val, cnn:true});
+      const hist = tr.history.records;
+      const ev = e.evaluateModel(cnn, val, {numClasses:4});
+      ttl(ui.ctx, "mała cnn kontra vit: sploty zamiast uwagi");
+      plot(ui.ctx, [
+        {data:hist.map(h=>h.trainLoss), label:"train loss", color:PAL[1]},
+        {data:hist.map(h=>h.valAccuracy), label:"val accuracy", color:PAL[2]},
+      ], {y:60, h:200, title:"krzywe treningu cnn, 6 epok"});
+      ttl(ui.ctx, "kanały [4, 8], parametry: " + cnn.paramCount(), 320, 330, 15);
+      ttl(ui.ctx, "val accuracy: " + fmt(ev.accuracy) + " (vit z poprzedniego demo miał łatwiej)", 320, 364, 14);
+      ui.bars([{label:"val accuracy", value:ev.accuracy}, {label:"macro f1", value:ev.macroF1}, {label:"parametry", value:cnn.paramCount()}]);
+      return "loss " + fmt(hist[0].trainLoss) + " -> " + fmt(hist.at(-1).trainLoss) + ", val accuracy " + fmt(ev.accuracy);
+    }},
+    {label:"▶ vit na cyfrach 14x14", run:(e,ui)=>{
+      const rng = new e.RNG(7);
+      const data = e.makeDigitsDataset(6, {size:14, rng});
+      const {train, val} = e.stratifiedSplit(data, 0.25, rng);
+      const model = new e.VisionTransformer({imageSize:14, patchSize:7, numClasses:10, dim:16, depth:1, numHeads:2, mlpDim:32, seed:7});
+      const tr = new e.Trainer(model, {lr:0.005, weightDecay:0.01, rng});
+      tr.fit(train, {epochs:8, batchSize:16, valData:val});
+      const hist = tr.history.records;
+      ttl(ui.ctx, "cyfry są trudniejsze niż kształty…");
+      plot(ui.ctx, [
+        {data:hist.map(h=>h.trainLoss), label:"train loss", color:PAL[0]},
+        {data:hist.map(h=>h.valAccuracy), label:"val accuracy", color:PAL[2]},
+      ], {y:52, h:140, title:"krzywe treningu, 8 epok, 10 klas"});
+      val.slice(0,5).forEach((img,i)=>{
+        const x = 35+i*118, y = 240, size = 100, cell = size/img.w;
+        for (let j=0;j<img.h;j++) for (let k=0;k<img.w;k++) {
+          const v = e.getPixel(img, j, k, 0);
+          ui.ctx.fillStyle = "rgb(" + Math.round(255-v*40) + "," + Math.round(246-v*160) + "," + Math.round(223-v*95) + ")";
+          ui.ctx.fillRect(x+k*cell, y+j*cell, cell+1, cell+1);
+        }
+        frame(ui.ctx, x, y, size, size);
+        const pred = model.predict(img);
+        ttl(ui.ctx, img.label + " -> " + pred, x+size/2, y+size+20, 15);
+      });
+      ui.bars([{label:"val accuracy", value:hist.at(-1).valAccuracy}, {label:"loss start", value:hist[0].trainLoss}, {label:"loss koniec", value:hist.at(-1).trainLoss}]);
+      return "loss " + fmt(hist[0].trainLoss) + " -> " + fmt(hist.at(-1).trainLoss) + ", val accuracy " + fmt(hist.at(-1).valAccuracy) + "\nuczciwie: 8 epok na cyfrach to dopiero rozgrzewka ☁";
+    }},
+
+  ]});
+</script></body></html>

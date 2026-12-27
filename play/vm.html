@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pawvm bytecode (vm) ☁️ templeos-paw</title>
+<meta name="description" content="pawvm: kompilator pawlang do bytecode, maszyna stosowa z domknięciami, gc, debuggerem i profilerem w przeglądarce">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/vm/index.mjs";
+
+mount({ title:"pawvm bytecode (vm)", emoji:"🐾",
+  desc:"prawdziwa maszyna wirtualna pawlang: kompilator do bytecode, domknięcia z upvalues, mark-sweep gc, debugger i profiler, w przeglądarce (´꒳)♡ uwaga: silnik importuje też sąsiedni src/pawlang",
+  source:"src/vm", engine,
+  input:{label:"program pawlang dla vm", value:"fn fib(n) {\n  if n == 0 { return 0 }\n  if n == 1 { return 1 }\n  return fib(n - 1) + fib(n - 2)\n}\nprint(fib(10))\nfib(10)"},
+  demos:[
+    {label:"▶ skompiluj i uruchom na vm", run:(e,ui)=>{
+      try {
+        const r = e.runBytecode(ui.input());
+        const nums = (r.output.join(" ").match(/-?\d+(\.\d+)?/g) || []).map(Number);
+        if (nums.length) ui.bars(nums.map((v,i)=>({label:"print "+(i+1), value:v})));
+        return "wyjście: " + r.output.join("\n") + "\nwartość programu: " + r.value + "\nstan vm: " + r.state;
+      } catch (err) { return "oj, błąd silnika: " + err.message; }
+    }},
+    {label:"▶ disasemblacja i statystyki", run:(e,ui)=>{
+      const c = e.compileAndDisassemble(ui.input());
+      ui.bars(Object.entries(c.stats.byOpcode).map(([k,v])=>({label:k, value:v})));
+      return "funkcji: " + c.stats.functions + ", instrukcji: " + c.stats.instructions +
+        ", stałych: " + c.stats.constants + ", błędów walidacji: " + c.errors.length +
+        "\n" + c.disassembly.slice(0, 1400);
+    }},
+    {label:"▶ lista opkodów", run:(e,ui)=>{
+      const ops = e.listOpcodes();
+      ui.table(ops.slice(0,14).map(o=>({kod:o.code, opkod:o.name, operandy:o.operands.join(", "), opis:o.description})));
+      return "opkodów razem: " + e.OP_COUNT + "\ncechy vm: " + e.VM_FEATURES.join(", ");
+    }},
+    {label:"▶ błąd składni, pokazany", run:(e,ui)=>{
+      try { e.runBytecode("let x ="); return "let x =  ->  (bez błędu?)"; }
+      catch (err) { return "let x =  ->  błąd silnika: " + err.message; }
+    }},
+  ]});
+
+</script></body></html>

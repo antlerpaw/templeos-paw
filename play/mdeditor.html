@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>mdeditor · edytor markdown 📝 templeos-paw</title>
+<meta name="description" content="markdown: renderer, outline, lint, statystyki">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/mdeditor/index.mjs";
+mount({ title:"mdeditor · edytor markdown", emoji:"📝", desc:"edytor i renderer markdown: parser bloków i inline, tabele, przypisy, podświetlanie kodu, outline, lint i statystyki czytelności. markdown z pola renderuje prawdziwy silnik (´꒳)♡",
+  source:"src/mdeditor", engine,
+  input:{label:"markdown", value:"# sata andagi\n\n**słodkie** pączki z *okinawy*, a kot śpi na 'chmurze'.\n\n## składniki\n\n- mąka\n- jajka\n- [x] miłość\n\n| rzecz | ile |\n|---|---|\n| pączków | dużo |\n"},
+  demos:[
+    {label:"▶ renderuj markdown z pola", run:(e,ui)=>{
+      const html=e.markdownToHtml(ui.input());
+      const text=e.markdownToText(ui.input());
+      return "html silnika:\n"+html+"\n\ntekst:\n"+text; }},
+    {label:"▶ outline + statystyki dokumentu", run:(e,ui)=>{
+      const ed=e.createEditor(ui.input());
+      const stats=e.documentStats(ui.input());
+      const outline=e.buildOutline(e.parseMarkdown(ui.input()));
+      ui.bars([{label:"słowa",value:e.wordCount(ui.input())},
+               {label:"znaki",value:ui.input().length}]);
+      return "outline: "+outline.flat.map(h=>"#".repeat(h.depth)+" "+h.text+" (#"+h.id+")").join(", ")+"\ntoc edytora:\n"+ed.tocMarkdown()+"\nstatystyki: "+JSON.stringify(stats)+
+             "\nczytelność: "+JSON.stringify(e.readability(ui.input()))+
+             "\nedytor trzyma dokument ("+ed.source.length+" znaków)"; }},
+    {label:"▶ lint + formatowanie", run:(e,ui)=>{
+      const messy="#tytuł bez spacji\n\ntekst   \n\n##  nagłówek\n\n[link](javascript:alert(1)) i <script>alert(2)</"+"script>";
+      const issues=e.lintMarkdown(messy);
+      const safe=e.markdownToHtml(messy);
+      ui.table((Array.isArray(issues)?issues:[]).slice(0,8).map(i=>({linia:i.line??"",problem:i.message??JSON.stringify(i)})));
+      return "lint znalazł "+(issues.length??0)+" uwag; sanityzacja silnika:\n"+safe+
+             "\nformatMarkdown:\n"+e.formatMarkdown(ui.input()); }},
+
+  ]});
+</script></body></html>

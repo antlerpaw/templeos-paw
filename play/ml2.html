@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ml2: mały gpt 💬 templeos-paw</title>
+<meta name="description" content="transformer gpt od zera: tokenizer bpe, uwaga z maską przyczynową, rope i sinusoidalne pozycje, trening na korpusie o osace i generowanie tekstu">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/ml2/index.mjs";
+
+const PAL = ["#e75480", "#4a90d9", "#3cb371", "#f39c12", "#9b59b6", "#e74c3c", "#16a085", "#7a2e5a"];
+const fmt = (v, d = 3) => Number.isFinite(v) ? Number(v).toFixed(d) : String(v);
+const smooth = (a, win = 10) => a.map((_, i) => { const s = a.slice(Math.max(0, i - win + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; });
+const cum = (a) => { let s = 0; return a.map((v) => (s += v)); };
+function ttl(ctx, s, x = 320, y = 26, size = 19) { ctx.fillStyle = "#7a2e5a"; ctx.font = "bold " + size + "px system-ui"; ctx.textAlign = "center"; ctx.fillText(s, x, y); }
+function frame(ctx, x, y, w, h) { ctx.strokeStyle = "#c98aa9"; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); }
+function plot(ctx, series, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 175;
+  const tr = o.log ? (v) => Math.log10(Math.max(v, 1e-9)) : (v) => v;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of series) for (const v of s.data) { const t = tr(v); if (Number.isFinite(t)) { lo = Math.min(lo, t); hi = Math.max(hi, t); } }
+  if (o.ymin !== undefined) lo = tr(o.ymin); if (o.ymax !== undefined) hi = tr(o.ymax);
+  if (!(hi > lo)) { hi = lo + 1; }
+  frame(ctx, x, y, w, h);
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "12px system-ui"; ctx.textAlign = "right";
+  ctx.fillText(fmt(o.log ? 10 ** hi : hi, 2), x - 5, y + 12);
+  ctx.fillText(fmt(o.log ? 10 ** lo : lo, 2), x - 5, y + h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  series.forEach((s, si) => {
+    ctx.strokeStyle = s.color || PAL[si % PAL.length]; ctx.lineWidth = 2.5; ctx.beginPath();
+    s.data.forEach((v, i) => { const px = x + (s.data.length < 2 ? 0 : i / (s.data.length - 1) * w); const py = y + h - (tr(v) - lo) / (hi - lo) * h; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke();
+    if (s.label) { ctx.fillStyle = s.color || PAL[si % PAL.length]; ctx.font = "bold 13px system-ui"; ctx.textAlign = "left"; ctx.fillText(s.label, x + 8 + si * 150, y + 16); }
+  });
+}
+function scatter(ctx, pts, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 270, w = o.w ?? 530, h = o.h ?? 180;
+  let x0 = o.x0 ?? Math.min(...pts.map(p => p.x)), x1 = o.x1 ?? Math.max(...pts.map(p => p.x));
+  let y0 = o.y0 ?? Math.min(...pts.map(p => p.y)), y1 = o.y1 ?? Math.max(...pts.map(p => p.y));
+  if (x1 - x0 < 1e-9) { x1 = x0 + 1; } if (y1 - y0 < 1e-9) { y1 = y0 + 1; }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  for (const p of pts) { ctx.fillStyle = p.c || PAL[0]; ctx.beginPath(); ctx.arc(x + (p.x - x0) / (x1 - x0) * w, y + h - (p.y - y0) / (y1 - y0) * h, p.r || 3, 0, 7); ctx.fill(); }
+  return { x, y, w, h, x0, x1, y0, y1 };
+}
+function heat(ctx, grid, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 300;
+  const rows = grid.length, cols = grid[0].length;
+  let lo = o.min ?? Infinity, hi = o.max ?? -Infinity;
+  if (o.min === undefined) for (const r of grid) for (const v of r) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (!(hi > lo)) hi = lo + 1;
+  const cw = w / cols, ch = h / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const t = Math.max(0, Math.min(1, (grid[r][c] - lo) / (hi - lo)));
+    const a = t < 0.5 ? [255, 246, 223] : [231, 84, 128], b = t < 0.5 ? [231, 84, 128] : [74, 44, 58], k = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+    ctx.fillStyle = "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",") + ")";
+    ctx.fillRect(x + c * cw, y + r * ch, cw + 1, ch + 1);
+  }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+}
+function wave(ctx, samples, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 150;
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  let peak = 0; for (const v of samples) peak = Math.max(peak, Math.abs(v)); if (!peak) peak = 1;
+  ctx.strokeStyle = o.color || PAL[0]; ctx.lineWidth = 1.6; ctx.beginPath();
+  const step = Math.max(1, Math.floor(samples.length / w));
+  for (let px = 0; px < w; px++) { const v = samples[Math.min(samples.length - 1, px * step)] / peak; const py = y + h / 2 - v * h / 2; px ? ctx.lineTo(x + px, py) : ctx.moveTo(x + px, py); }
+  ctx.stroke();
+}
+
+mount({ title:"ml2: mały gpt", emoji:"💬", desc:"transformer gpt od zera: tokenizer bpe, uwaga z maską przyczynową, rope i sinusoidalne pozycje, trening na korpusie o osace i generowanie tekstu",
+  source:"src/ml2", engine,
+  input:{label:"prompt / tekst dla bpe", value:"osaka je sata andagi"},
+  demos:[
+
+    {label:"▶ trenuj mały gpt i generuj z promptu", run:(e,ui)=>{
+      const prompt = (ui.input() || "osaka").trim() || "osaka";
+      const r = e.trainToy({steps:50, dModel:16, nHead:2, nLayer:1, seqLength:8, batchSize:2, vocabSize:64, seed:7});
+      const ids = r.tokenizer.encode(prompt);
+      const gen = e.generate(r.model, ids.length ? ids : [1], {maxNewTokens:20, greedy:true});
+      ttl(ui.ctx, "mały gpt uczy się korpusu o osace (◕‿◕)");
+      plot(ui.ctx, [{data:r.history.map(h=>h.loss), label:"loss", color:PAL[0]}], {y:60, h:220, title:"krzywa loss, 50 kroków adamw"});
+      ttl(ui.ctx, "prompt: " + prompt, 320, 330, 16);
+      ttl(ui.ctx, "tokeny promptu: " + ids.join(" "), 320, 362, 14);
+      ttl(ui.ctx, "parametry modelu: " + r.model.paramCount(), 320, 394, 14);
+      ui.bars([{label:"loss przed", value:r.initialLoss}, {label:"loss po", value:r.finalLoss}, {label:"perplexity przed", value:r.initialPerplexity}, {label:"perplexity po", value:r.finalPerplexity}]);
+      return "wygenerowane (greedy, seed 7):\n" + r.tokenizer.decode(gen.ids);
+    }},
+    {label:"▶ tokenizer bpe: tnij tekst na kawałki", run:(e,ui)=>{
+      const text = (ui.input() || "osaka je sata andagi").trim() || "osaka je sata andagi";
+      const corpus = "osaka je sata andagi. osaka patrzy w chmury. sata andagi jest słodkie. ".repeat(8);
+      const tok = new e.BPETokenizer().train([corpus], 80);
+      const ids = tok.encode(text);
+      const pieces = ids.map(id => tok.decode([id]));
+      ttl(ui.ctx, "bpe uczy się łączyć częste kawałki ✂");
+      let x = 40, y = 90;
+      ui.ctx.font = "bold 20px system-ui"; ui.ctx.textAlign = "center";
+      pieces.forEach((p, i) => {
+        const w = Math.max(52, p.length * 15 + 18);
+        if (x + w > 610) { x = 40; y += 74; }
+        ui.ctx.fillStyle = PAL[i % PAL.length]; ui.ctx.beginPath(); ui.ctx.roundRect(x, y, w, 52, 14); ui.ctx.fill();
+        ui.ctx.fillStyle = "#fff"; ui.ctx.fillText(p.replace(/ /g, "␣"), x + w/2, y + 26);
+        ui.ctx.font = "13px system-ui"; ui.ctx.fillText("#" + ids[i], x + w/2, y + 44); ui.ctx.font = "bold 20px system-ui";
+        x += w + 10;
+      });
+      ttl(ui.ctx, "round-trip: " + (tok.decode(ids) === text ? "tekst wraca cały ✓" : "tekst się zmienił (nieznane znaki)"), 320, 430, 15);
+      ui.table(pieces.map((p,i)=>({kawałek:p.replace(/ /g,"␣"), id:ids[i]})));
+      return "znaków: " + text.length + ", tokenów: " + ids.length + ", słownik: " + tok.vocabSize + ", merge: " + tok.merges.length + "\nkompresja korpusu: " + fmt(tok.compressionRatio(corpus),2) + "x";
+    }},
+    {label:"▶ uwaga: maska przyczynowa i pozycje", run:(e,ui)=>{
+      const rng = new e.Rng(3);
+      const q = new e.Var([8,4], rng.normalArray(32, 0, 0.7));
+      const k = new e.Var([8,4], rng.normalArray(32, 0, 0.7));
+      const v = new e.Var([8,4], rng.normalArray(32, 0, 0.7));
+      const {weights} = e.scaledDotProduct(q, k, v, {causal:true});
+      const wgrid = []; for (let i=0;i<8;i++) wgrid.push(Array.from(weights.data.slice(i*8,(i+1)*8)));
+      const table = e.sinusoidalTable(24, 16);
+      const sgrid = []; for (let i=0;i<24;i++) sgrid.push(Array.from(table.slice(i*16,(i+1)*16)));
+      ttl(ui.ctx, "kto na kogo patrzy w transformerze…");
+      heat(ui.ctx, wgrid, {x:45, y:70, w:255, h:255, min:0, title:"wagi uwagi 8 tokenów (maska przyczynowa)"});
+      heat(ui.ctx, sgrid, {x:345, y:70, w:255, h:255, min:-1, max:1, title:"kodowanie pozycyjne sinusoidalne"});
+      ttl(ui.ctx, "górny trójkąt uwagi jest zerowy: przyszłość jest zakryta", 320, 375, 14);
+      ui.bars([{label:"entropia uwagi", value:e.attentionEntropy(weights)}, {label:"największa waga", value:Math.max(...weights.data)}]);
+      return "entropia uwagi: " + fmt(e.attentionEntropy(weights)) + "\nwiersze wag sumują się do 1, token nie widzi przyszłości (◡‿◡)";
+    }},
+
+  ]});
+</script></body></html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>stdlib ☁️ templeos-paw</title>
+<meta name="description" content="biblioteka standardowa paw: kolekcje, stringi, matematyka, csv, json, regex, daty i hashowanie, czyste funkcje silnika (˘꒳˘)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/stdlib/index.mjs";
+mount({ title:"stdlib", emoji:"🧰", desc:"biblioteka standardowa paw: kolekcje, stringi, matematyka, csv, json, regex, daty i hashowanie, czyste funkcje silnika (˘꒳˘)",
+  source:"src/stdlib", engine,
+  input:{label:"tekst do hashowania i slugify", value:"Sata Andagi Cloud!"},
+  demos:[
+    {label:"▶ hash, slug i odległość edycyjna", run:(e,ui)=>{
+  const text=ui.input();
+  ui.log("sha256:",e.sha256Hex(text));
+  ui.log("slugify:",e.slugify(text),"grafemy:",e.graphemeLength(text));
+  ui.bars([{label:"lev osaka/oska",value:e.levenshtein("osaka","oska")},{label:"lev sata/andagi",value:e.levenshtein("sata","andagi")}]);
+  return {slug:e.slugify(text)};
+}},
+    {label:"▶ kopiec, trie i lru cache", run:(e,ui)=>{
+  const heap=new e.Heap(); heap.pushAll([5,1,9,3,7]);
+  ui.log("heap sorted:",heap.drainSorted().join(" "));
+  const trie=new e.Trie(); ["sata","sakura","cloud"].forEach(w=>trie.insert ? trie.insert(w) : trie.add(w));
+  ui.log("trie ma sata:",trie.has ? trie.has("sata") : trie.search("sata"));
+  const lru=new e.LRUCache(2); lru.set("a",1); lru.set("b",2); lru.get("a"); lru.set("c",3);
+  ui.log("lru po wyrzuceniu b:",JSON.stringify({a:lru.get("a"),b:lru.get("b"),c:lru.get("c")}));
+  return "ok";
+}},
+    {label:"▶ csv, regex i fft", run:(e,ui)=>{
+  ui.table(e.csvToObjects("name,age\nAla,30\nBob,25"));
+  const re=new e.PawRegex("a+b"); ui.log("regex a+b na aab:",re.test("aab"),"na b:",re.test("b"));
+  const sig=[0,1,0,-1,0,1,0,-1]; const spec=e.fft(sig);
+  const mags=(spec.magnitudes||spec).map(v=>typeof v==="number"?v:Math.hypot(v.re||v.real||0,v.im||v.imag||0));
+  ui.bars(mags.map((value,i)=>({label:"bin "+i,value:Math.round(value*100)/100})));
+  return {csv:e.parseCsv("a,b\n1,2")};
+}}
+  ]});
+</script></body></html>

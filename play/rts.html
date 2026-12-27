@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>rts · strategia ☁️ templeos-paw</title>
+<meta name="description" content="rts: mapy, formacje, dowódca ai">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/rts/index.mjs";
+
+mount({ title:"rts · strategia", emoji:"⚔️",
+  desc:"silnik rts: generowanie map, flow field i a*, formacje, ekonomia, mgła wojny, dowódca ai i replaye. demo rysuje mapę, formacje i żywą potyczkę z dowódcą (˘▽˘)",
+  source:"src/rts", engine,
+  
+  demos:[
+{label:"▶ mapa rzeki + fair play",run:(e,ui)=>{
+   const g=e.generateMap(11,64,64,"river");
+   const c=ui.ctx;const cols=["#bfe3b4","#7ec8e3","#e8d28a","#5da85d","#999999","#c9a86a"];
+   for(let y=0;y<64;y++)for(let x=0;x<64;x++){c.fillStyle=cols[Math.min(cols.length-1,g.get(x,y))]||"#cccccc";c.fillRect(x*10,y*7.5,10,7.5);}
+   for(const n of g.resourceNodes){c.fillStyle=n.kind==="gold"?"#ffd700":"#2e7d32";c.beginPath();c.arc((n.x+0.5)*10,(n.y+0.5)*7.5,4,0,7);c.fill();}
+   const fair=e.mapFairness(g);const report=e.mapReport(g);
+   ui.log("złoto A/B:",fair.goldA,fair.goldB,"połączona:",fair.connected);
+   return {connected:fair.connected,goldA:fair.goldA,goldB:fair.goldB,valid:report.validation.ok,zasoby:g.resourceNodes.length};
+ }},
+{label:"▶ formacje i kontrskład",run:(e,ui)=>{
+   const c=ui.ctx;c.fillStyle="#fff7fb";c.fillRect(0,0,640,480);
+   const types=["wedge","line","box","circle"];
+   types.forEach((t,ti)=>{const slots=e.formationSlots(t,12,{x:0,y:0},0);
+     c.fillStyle="#8a5a72";c.font="14px sans-serif";c.fillText(t,40+ti*155,40);
+     for(const s of slots){c.fillStyle="#e75480";c.beginPath();c.arc(90+ti*155+s.x*14,240+s.y*14,6,0,7);c.fill();}});
+   const mix=e.counterComposition({archer:10});
+   ui.bars(Object.entries(mix).map(([k,v])=>({label:k,value:v})));
+   const cost=[[9,2,7],[6,4,3],[5,8,1]];const a=e.hungarian(cost);
+   return {kontrsklad:Object.fromEntries(Object.entries(mix).map(([k,v])=>[k,+v.toFixed(2)])),
+     hungarianKoszt:a.reduce((s,col,row)=>s+cost[row][col],0)};
+ }},
+{label:"▶ dowódca ai gra 110 ticków",run:(e,ui)=>{
+   const game=e.createSkirmish(42);
+   const commander=new e.Commander(0,"hard",{buildOrder:"boom"});
+   let issued=0;
+   for(let i=0;i<110;i++){const cmds=commander.think(game.viewFor(0),0.1);issued+=cmds.length;game.step(cmds);}
+   const c=ui.ctx;c.fillStyle="#eaf7e6";c.fillRect(0,0,640,480);
+   for(const b of game.buildingsOf(0)){c.fillStyle="#d9a066";c.fillRect(b.x*10,b.y*7.5,26,20);}
+   for(const u of game.unitsOf(0)){c.fillStyle="#e75480";c.beginPath();c.arc(u.x*10,u.y*7.5,5,0,7);c.fill();}
+   for(const u of game.unitsOf(1)){c.fillStyle="#4a90d9";c.beginPath();c.arc(u.x*10,u.y*7.5,5,0,7);c.fill();}
+   const eco=game.economies.get(0);
+   ui.bars([{label:"złoto zebrane",value:eco.gathered.gold},{label:"drewno zebrane",value:eco.gathered.wood},
+     {label:"jednostki",value:game.unitsOf(0).length},{label:"rozkazy",value:issued}]);
+   return {rozkazy:issued,jednostki:game.unitsOf(0).length,zloto:eco.gathered.gold,budynki:game.buildingsOf(0).length};
+ }}
+  ]});
+</script></body></html>

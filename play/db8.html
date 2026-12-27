@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db8 ☁️ templeos-paw</title>
+<meta name="description" content="lsm: memtable, bloom, bloki sstable (komponenty w pamięci)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db8/index.mjs";
+
+function seed(e) {
+  const mt = new e.MemTable(1);
+  let seq = 0;
+  for (let i = 0; i < 20; i++) mt.add({ key: "user:" + String(i).padStart(2,"0"), seq: ++seq, type: 1, value: "u" + i });
+  mt.add({ key: "user:07", seq: ++seq, type: 1, value: "u7-nowsza" });
+  mt.add({ key: "admin:00", seq: ++seq, type: 1, value: "root" });
+  mt.add({ key: "user:03", seq: ++seq, type: 2, value: "" });
+  return mt;
+}
+
+mount({ title:"db8 — lsm w pamięci", emoji:"🌲",
+  desc:"silnik lsm (leveldb-like): memtable na skipliście, bloom filtry i bloki sstable z kompresją prefiksów. uwaga: pełne Db8.open pisze na dysk przez fs.openSync, czego shim przeglądarki nie ma, więc demo pokazuje prawdziwe komponenty w pamięci (・_・)",
+  source:"src/db8", engine,
+  input:{label:"klucz do sprawdzenia w memtable / bloom", value:"user:07"},
+  demos:[
+ {label:"▶ memtable: wersje klucza z pola", run:(e,ui)=>{
+   const mt = seed(e);
+   const key = ui.input().trim();
+   const versions = mt.versionsOf(key);
+   ui.table(versions.length ? versions.map(v=>({klucz:v.key, seq:v.seq, typ:v.type===2?"delete":"put", wartosc:v.value})) : [{klucz:key, wynik:"brak w memtable"}]);
+   ui.log("stats:", JSON.stringify(mt.stats()));
+ }},
+ {label:"▶ bloom filter: 1000 kluczy, zero fałszywych negatywów", run:(e,ui)=>{
+   const keys = Array.from({length:1000}, (_,i)=>"bloom-"+i);
+   const filter = e.BloomFilter.fromKeys(keys, 10);
+   const restored = e.BloomFilter.deserialize(filter.serialize());
+   let fp = 0;
+   for (let i = 0; i < 1000; i++) if (filter.mayContain("absent-"+i)) fp++;
+   ui.table([{kluczy:1000, wszystkie_obecne: keys.every(k=>restored.mayContain(k)),
+     falszywe_pozytywy_na_1000: fp, klucz_z_pola: ui.input().trim(), mayContain: filter.mayContain(ui.input().trim())}]);
+   ui.bars([{label:"prawdziwe trafienia", value:1000}, {label:"fałszywe pozytywy", value:fp}]);
+ }},
+ {label:"▶ blok sstable: seek z restartami", run:(e,ui)=>{
+   const builder = new e.BlockBuilder(4);
+   for (let i = 0; i < 100; i++) builder.add("shared/prefix/" + String(i).padStart(4,"0"), Buffer.from("value-"+i));
+   const block = new e.Block(builder.finish());
+   const it = block.seek("shared/prefix/0037x");
+   ui.table([{seek:"shared/prefix/0037x", znaleziony:it.key(), wartosc:it.value().toString(), restarty:block.restartCount, wpisow:[...block.entries()].length}]);
+   ui.log("seek ląduje na pierwszym kluczu >= szukanego, jak w leveldb (´꒳`)");
+ }},
+]});
+</script></body></html>

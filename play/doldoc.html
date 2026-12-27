@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>doldoc ☁️ templeos-paw</title>
+<meta name="description" content="doldoc templeos: parser dokumentów z kolorami i linkami, render terminala 80x30, html, markdown i podświetlanie pawlang (・ω・)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/doldoc/index.mjs";
+mount({ title:"doldoc", emoji:"📄", desc:"doldoc templeos: parser dokumentów z kolorami i linkami, render terminala 80x30, html, markdown i podświetlanie pawlang (・ω・)",
+  source:"src/doldoc", engine,
+  input:{label:"dokument doldoc", value:"$FG,2$hello$FG$ cloud\n\n- sata\n- andagi\n"},
+  demos:[
+    {label:"▶ parsuj dokument z pola i pokaż tekst", run:(e,ui)=>{
+  const doc=e.parseDolDoc(ui.input());
+  ui.log("plain:\n"+e.toPlainText(doc));
+  ui.bars([{label:"słowa",value:e.wordCount(doc)},{label:"linki",value:e.findLinks(doc).length},{label:"nagłówki outline",value:e.outline(doc).length}]);
+  return {slow:e.wordCount(doc)};
+}},
+    {label:"▶ render terminala i eksport markdown", run:(e,ui)=>{
+  const doc=e.parseDolDoc("$FG,4$templeos-paw$FG$\n\nhello $FG,2$cloud$FG$ world, sata andagi time\n");
+  ui.log(e.renderPlain(doc));
+  ui.log("markdown:\n"+e.toMarkdown(doc));
+  ui.log("html fragment:",e.renderHtml(doc).slice(0,300));
+  return {terminal:e.TERMINAL_WIDTH+"x"+e.TERMINAL_HEIGHT};
+}},
+    {label:"▶ edytor rope i wyszukiwanie", run:(e,ui)=>{
+  const ed=e.createEditor("sata andagi cloud sata");
+  ui.log("tekst:",ed.getText ? ed.getText() : String(ed));
+  ui.log("wystąpień sata:",e.countMatches("sata andagi cloud sata","sata"));
+  ui.log("highlight pawlang:",e.highlightToHtml("U0 Main() { Print(\"hi\"); }").slice(0,300));
+  return {matches:e.countMatches("sata andagi cloud sata","sata")};
+}}
+  ]});
+</script></body></html>

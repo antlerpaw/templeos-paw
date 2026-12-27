@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>codec · kodek wideo paw ☁️ templeos-paw</title>
+<meta name="description" content="kodek wideo od zera: YCbCr 4:2:0, DCT 8×8, kwantyzacja, Huffman, klatki I/P z estymacją ruchu i kontener z indeksem">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/codec/index.mjs";
+
+const F=(v,n=2)=>Number(v).toFixed(n);
+function bg(ui,t){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 21px system-ui";c.textAlign="left";c.fillText(t,18,32);}
+function txt(ui,t,x,y,col="#4a2c3a",size=15){const c=ui.ctx;c.fillStyle=col;c.font=size+"px system-ui";c.textAlign="left";c.fillText(t,x,y);}
+function plot(ui,series,xlab,ylab){const c=ui.ctx,X=74,Y=58,W=520,Hh=336;
+ const xs=series.flatMap(s=>s.pts.map(p=>p[0])),ys=series.flatMap(s=>s.pts.map(p=>p[1]));
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys);
+ if(y1===y0)y1=y0+1; if(x1===x0)x1=x0+1;
+ c.strokeStyle="#4a2c3a";c.lineWidth=2;c.strokeRect(X,Y,W,Hh);
+ txt(ui,ylab,14,Y+14);txt(ui,F(y1),14,Y+34);txt(ui,F(y0),14,Y+Hh);
+ txt(ui,xlab,X+W-150,Y+Hh+30);txt(ui,F(x0),X,Y+Hh+30);txt(ui,F(x1),X+W-44,Y+Hh+30);
+ for(const s of series){c.strokeStyle=s.color;c.lineWidth=3;c.beginPath();
+  s.pts.forEach((p,i)=>{const px=X+(p[0]-x0)/(x1-x0)*W,py=Y+Hh-(p[1]-y0)/(y1-y0)*Hh;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();}
+ series.forEach((s,i)=>{c.fillStyle=s.color;c.fillRect(X+12,Y+10+i*21,18,8);txt(ui,s.label,X+36,Y+19+i*21);});
+}
+function blit(ui,rgba,w,h,dx,dy,dw,dh){const c=document.createElement("canvas");c.width=w;c.height=h;
+ const x=c.getContext("2d"),im=x.createImageData(w,h);im.data.set(rgba);x.putImageData(im,0,0);
+ ui.ctx.imageSmoothingEnabled=false;ui.ctx.drawImage(c,dx,dy,dw,dh);}
+
+function frame(t,w=64,h=64){const d=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;
+  d[i]=40+x*2;d[i+1]=50+y*2;d[i+2]=120+((x+y)>>1);d[i+3]=255;
+  if(x>=8+t*4&&x<24+t*4&&y>=20&&y<36){d[i]=235;d[i+1]=90;d[i+2]=70;}}
+ return {data:d,width:w,height:h};}
+mount({title:"codec · kodek wideo paw",emoji:"🎞️",desc:"YCbCr 4:2:0, DCT 8×8, kwantyzacja, Huffman, klatki I/P i kontener",source:"src/codec",engine,demos:[
+{label:"▶ klatka: oryginał vs po kodeku (q85)",run:(e,ui)=>{bg(ui,"lewo oryginał · prawo zdekodowana 64×64");
+ const f=frame(0),still=e.encodeStillImage(f.data,64,64,{quality:85});
+ const dec=e.decodeStillImage(still.payload,64,64);
+ blit(ui,f.data,64,64,50,90,250,250);blit(ui,dec.data,64,64,340,90,250,250);
+ txt(ui,"payload "+still.payload.length+" B zamiast "+(64*64*4)+" B · PSNR "+F(still.psnr,1)+" dB",90,385,"#7a2e5a",16);
+ const sweep=[30,55,75,95].map(q=>{const s=e.encodeStillImage(f.data,64,64,{quality:q});
+  return {label:"q"+q+" bajty",value:s.payload.length};});
+ ui.bars(sweep);
+ return {psnr:F(still.psnr,2),bajty:still.payload.length,kompresja:F(64*64*4/still.payload.length,1)+"×"};}},
+{label:"▶ wideo 6 klatek: GOP, klatki I/P",run:(e,ui)=>{bg(ui,"6 klatek 64×64, GOP=4: zdekodowane klatki");
+ const frames=[0,1,2,3,4,5].map(t=>frame(t));
+ const enc=e.encodeVideo(frames,{quality:85,gopSize:4,fps:30});
+ const dec=e.decodeVideo(enc.bytes),info=e.inspectVideo(enc.bytes);
+ dec.frames.forEach((fr,i)=>{blit(ui,fr.data,64,64,25+i*103,110,96,96);
+  txt(ui,enc.frameResults[i].typeName+" "+enc.frameResults[i].payload.length+"B",38+i*103,232,"#7a2e5a",14);});
+ txt(ui,"kontener "+enc.bytes.length+" B · kompresja "+F(enc.stats.compressionRatio,1)+"× · śr. PSNR "+F(enc.stats.averagePsnr,1)+" dB",60,290,"#4a2c3a",16);
+ return {typyKlatek:info.frameTypes,kluczowe:info.keyframes,statystyki:enc.stats,
+  walidacja:e.validateContainer(enc.bytes).valid};}},
+{label:"▶ DCT 8×8: współczynniki i kwantyzacja",run:(e,ui)=>{bg(ui,"blok 8×8 → DCT → kwantyzacja q75");
+ const block=new Float64Array(64);
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++)block[y*8+x]=Math.sin(x*0.7)*40+Math.cos(y*0.5)*30+x*y;
+ const coeff=e.dct8x8(block),table=e.getQuantTable("y",75),q=e.quantizeBlock(coeff,table);
+ const c=ui.ctx,max=Math.max(...[...coeff].map(Math.abs));
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){const v=coeff[y*8+x],a=Math.min(1,Math.abs(v)/max);
+  c.fillStyle=v>=0?"rgba(226,84,138,"+a+")":"rgba(46,138,194,"+a+")";
+  c.fillRect(90+x*34,90+y*34,32,32);txt(ui,String(Math.round(v)),94+x*34,110+y*34,"#4a2c3a",10);}
+ txt(ui,"DC = "+F(coeff[0],0)+" · po kwantyzacji niezerowych: "+[...q].filter(v=>v!==0).length+"/64",90,400,"#7a2e5a",16);
+ const back=e.idct8x8(coeff);let err=0;for(let i=0;i<64;i++)err=Math.max(err,Math.abs(back[i]-block[i]));
+ return {dc:F(coeff[0],1),niezerowePoKwantyzacji:[...q].filter(v=>v!==0).length,bladDctIdct:err.toExponential(2),
+  zigzagStart:[...e.zigzagOrder(8)].slice(0,6)};}},
+]});
+</script></body></html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>sync ☁️ templeos-paw</title>
+<meta name="description" content="sync: repliki crdt, merkle, chunk dedup">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/sync/index.mjs";
+
+mount({ title:"sync — crdt i repliki", emoji:"🔁",
+  desc:"synchronizacja offline-first: repliki alice i bob, crdt (lww-map, or-set, rga-tekst), drzewo merkle i chunking z dedupem. wpisz notatkę alice (´∀`)",
+  source:"src/sync", engine,
+  input:{label:"notatka alice do zsynchronizowania z bobem", value:"sata andagi o zachodzie słońca"},
+  demos:[
+ {label:"▶ dwie repliki synchronizują się do zbieżności", run:(e,ui)=>{
+   const [a, b] = e.createReplicaPair("alice", "bob", { chunkSize: 64 });
+   a.putTextFile("notes/readme.txt", (ui.input() + " ").repeat(10));
+   a.addTag("important"); a.setMetadata("owner", "alice"); a.editNotes("cloud clock");
+   b.putTextFile("photos/meta.txt", "bob file"); b.addTag("bob-tag");
+   const r = e.syncUntilConverged(a, b);
+   ui.table([
+     {replika:"alice", notatka_boba:a.getTextFile("photos/meta.txt"), tagi:a.tags().join(","), notes:a.notes(), merkle:a.merkleRoot().slice(0,12)},
+     {replika:"bob", notatka_boba:b.getTextFile("photos/meta.txt"), tagi:b.tags().join(","), notes:b.notes(), merkle:b.merkleRoot().slice(0,12)},
+   ]);
+   ui.log("converged:", r.converged, "· bob widzi plik alice:", b.getTextFile("notes/readme.txt").slice(0,40) + "…");
+ }},
+ {label:"▶ crdt: lww-map + or-set + rga-tekst", run:(e,ui)=>{
+   const a = new e.LwwMap("alice"), b = new e.LwwMap("bob");
+   a.set("title", "from alice"); b.set("title", "from bob");
+   a.set("only-a", 1); b.set("only-b", 2);
+   const ac = a.clone("alice"), bc = b.clone("bob");
+   a.merge(bc); b.merge(ac);
+   const s1 = new e.OrSet("alice"), s2 = new e.OrSet("bob");
+   s1.add("x"); s2.merge(s1); s2.remove("x"); s1.add("x");
+   s1.merge(s2); s2.merge(s1);
+   const t1 = e.RgaText.fromString("alice", "hello"), t2 = new e.RgaText("bob");
+   t2.merge(t1); t1.insert(5, " A"); t2.insert(5, " B");
+   const t1s = t1.toJSON(); t1.merge(t2); t2.merge(e.RgaText.fromJSON ? e.RgaText.fromJSON("bob", t1s) : t1);
+   ui.table([
+     {crdt:"LwwMap", alice:a.get("title"), bob:b.get("title"), zgodne:a.get("title")===b.get("title")},
+     {crdt:"OrSet add-wins", alice:s1.has("x"), bob:s2.has("x"), zgodne:s1.has("x")===s2.has("x")},
+     {crdt:"RgaText", alice:t1.toString(), bob:t2.toString(), zgodne:t1.toString()===t2.toString()},
+   ]);
+ }},
+ {label:"▶ merkle diff + chunk dedup + sealed box", run:(e,ui)=>{
+   const tree = e.MerkleTree.fromData(["a","b","c","d","e"]);
+   const other = e.MerkleTree.fromData(["a","b","X","d","e"]);
+   const store = new e.ChunkStore({ chunkSize: 64 });
+   const data = e.utf8Encode("abcd".repeat(100));
+   const first = store.storeFile(data), second = store.storeFile(data);
+   const master = e.deriveKey("correct horse", "salt-123", 100);
+   const sealed = e.sealText(master, ui.input(), { rng: e.seededRng("play") });
+   ui.table([
+     {co:"merkle diff", wynik:"różne indeksy: " + tree.diff(other).differingIndices.join(",") + ", proof ok: " + e.verifyMerkleProof(tree.proof(2), tree.root())},
+     {co:"chunk dedup", wynik:"drugi zapis deduplikował " + second.deduplicated + " chunków, odczyt ok: " + (store.readFile(first.manifest).length === data.length)},
+     {co:"sealed box (chacha20 silnika)", wynik:"otwarte: " + e.openText(master, sealed)},
+   ]);
+ }},
+]});
+</script></body></html>

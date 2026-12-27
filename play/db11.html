@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db11 · strumień wiadomości 📬 templeos-paw</title>
+<meta name="description" content="broker jak kafka: partycje, grupy konsumentów, offsety">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db11/index.mjs";
+mount({ title:"db11 · strumień wiadomości", emoji:"📬", desc:"broker wiadomości jak kafka: tematy, partycje, producenci idempotentni, grupy konsumentów z rebalance, offsety, lag i transakcje. wiadomości naprawdę wędrują przez silnik (´꒳)♡",
+  source:"src/db11", engine,
+  input:{label:"wartości wiadomości (po przecinku)", value:"sata, andagi, kot, chmura, paw, osaka"},
+  demos:[
+    {label:"▶ produce → fetchAll", run:(e,ui)=>{
+      const sys=e.createMessageSystem({clock:new e.ManualClock(1000000),brokerCount:3});
+      sys.createTopic("orders",{partitions:4,replicationFactor:2});
+      const vals=ui.input().split(",").map(s=>s.trim()).filter(Boolean);
+      vals.forEach((v,i)=>sys.produce("orders",{key:"user-"+(i%2),value:v}));
+      const all=sys.broker.fetchAll("orders");
+      ui.table(all.map(r=>({partycja:r.partition,offset:r.offset,klucz:r.key,wartosc:JSON.stringify(r.value)})));
+      const counts=[0,0,0,0]; all.forEach(r=>counts[r.partition]++);
+      ui.bars(counts.map((n,i)=>({label:"partycja "+i,value:n})));
+      return "ten sam klucz zawsze trafia do tej samej partycji, kolejność w partycji zachowana"; }},
+    {label:"▶ grupa konsumentów + lag", run:(e,ui)=>{
+      const sys=e.createMessageSystem({clock:new e.ManualClock(1000000),brokerCount:3});
+      sys.createTopic("jobs",{partitions:4,replicationFactor:1});
+      for(let i=0;i<8;i++) sys.produce("jobs",{key:"k"+i,value:"zadanie-"+i});
+      const a=sys.consumer({groupId:"g",memberId:"a"}); a.subscribe(["jobs"]);
+      const b=sys.consumer({groupId:"g",memberId:"b"}); b.subscribe(["jobs"]); a.refreshAssignment();
+      const got=a.poll(10); a.commitSync();
+      ui.table([{konsument:"a",partycje:a.assignment.map(p=>p.partition).join(","),pobrane:got.length},
+                {konsument:"b",partycje:b.assignment.map(p=>p.partition).join(","),pobrane:b.poll(10).length}]);
+      return "po dołączeniu b nastąpił rebalance: 4 partycje podzielone po 2, generacja grupy = "+sys.coordinator.getGroup("g").generation; }},
+    {label:"▶ idempotentny producent", run:(e,ui)=>{
+      const sys=e.createMessageSystem({clock:new e.ManualClock(1000000),brokerCount:3});
+      sys.createTopic("payments",{partitions:1,replicationFactor:1});
+      const p=sys.producer({producerId:"p1"});
+      const first=p.send("payments",{key:"a",value:"sata andagi"});
+      const retry=sys.produce("payments",{key:"a",value:"sata andagi",partition:0,producerId:"p1",sequence:0,epoch:p.epoch});
+      ui.table([{proba:"pierwsza",offset:first.offset,duplikat:String(!!first.duplicate)},
+                {proba:"retry tej samej sekwencji",offset:retry.offset,duplikat:String(!!retry.duplicate)}]);
+      return "retry nie dopisał drugiej kopii: w temacie jest "+sys.fetch("payments",0,0,10).length+" rekord(ów)"; }},
+
+  ]});
+</script></body></html>

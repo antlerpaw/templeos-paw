@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>font · silnik czcionek ☁️ templeos-paw</title>
+<meta name="description" content="wbudowana czcionka bitmapowa z fallbackiem, rasteryzacja tekstu do bufora RGBA, glify alpha i pole odległości SDF">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/font/index.mjs";
+
+const F=(v,n=2)=>Number(v).toFixed(n);
+function bg(ui,t){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 21px system-ui";c.textAlign="left";c.fillText(t,18,32);}
+function txt(ui,t,x,y,col="#4a2c3a",size=15){const c=ui.ctx;c.fillStyle=col;c.font=size+"px system-ui";c.textAlign="left";c.fillText(t,x,y);}
+function plot(ui,series,xlab,ylab){const c=ui.ctx,X=74,Y=58,W=520,Hh=336;
+ const xs=series.flatMap(s=>s.pts.map(p=>p[0])),ys=series.flatMap(s=>s.pts.map(p=>p[1]));
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys);
+ if(y1===y0)y1=y0+1; if(x1===x0)x1=x0+1;
+ c.strokeStyle="#4a2c3a";c.lineWidth=2;c.strokeRect(X,Y,W,Hh);
+ txt(ui,ylab,14,Y+14);txt(ui,F(y1),14,Y+34);txt(ui,F(y0),14,Y+Hh);
+ txt(ui,xlab,X+W-150,Y+Hh+30);txt(ui,F(x0),X,Y+Hh+30);txt(ui,F(x1),X+W-44,Y+Hh+30);
+ for(const s of series){c.strokeStyle=s.color;c.lineWidth=3;c.beginPath();
+  s.pts.forEach((p,i)=>{const px=X+(p[0]-x0)/(x1-x0)*W,py=Y+Hh-(p[1]-y0)/(y1-y0)*Hh;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();}
+ series.forEach((s,i)=>{c.fillStyle=s.color;c.fillRect(X+12,Y+10+i*21,18,8);txt(ui,s.label,X+36,Y+19+i*21);});
+}
+function blit(ui,rgba,w,h,dx,dy,dw,dh){const c=document.createElement("canvas");c.width=w;c.height=h;
+ const x=c.getContext("2d"),im=x.createImageData(w,h);im.data.set(rgba);x.putImageData(im,0,0);
+ ui.ctx.imageSmoothingEnabled=false;ui.ctx.drawImage(c,dx,dy,dw,dh);}
+
+mount({title:"font · silnik czcionek",emoji:"🔤",desc:"czcionka bitmapowa, rasteryzacja tekstu do RGBA, glify i SDF",source:"src/font",engine,
+input:{label:"tekst do wyrenderowania silnikiem font",value:"PAW HELLO ★"},
+demos:[
+{label:"▶ renderuj tekst z pola powyżej",run:(e,ui)=>{bg(ui,"renderTextToBuffer (fallback bitmapowy)");
+ const text=(ui.input()||"PAW").slice(0,24);
+ const buf=e.renderTextToBuffer(null,text,{size:34});
+ const rgba=buf.toRGBA();
+ const dark=new Uint8ClampedArray(rgba.length);
+ for(let i=0;i<rgba.length;i+=4){dark[i]=74;dark[i+1]=44;dark[i+2]=58;dark[i+3]=rgba[i+3];}
+ const scale=Math.min(560/buf.width,300/buf.height);
+ blit(ui,dark,buf.width,buf.height,40,110,buf.width*scale,buf.height*scale);
+ txt(ui,"bufor "+buf.width+"×"+buf.height+" · zapalonych pikseli: "+buf.nonEmptyPixels(),60,450,"#7a2e5a",15);
+ return {tekst:text,pomiar:e.embeddedBitmapFont.measure(text,16),piksele:buf.nonEmptyPixels()};}},
+{label:"▶ glif A: alpha wygładzona + wiersze bitmapy",run:(e,ui)=>{bg(ui,"glyphAlphaSmooth A (48) i bitmapGlyphRows");
+ const g=e.embeddedBitmapFont.glyphAlphaSmooth("A",64),c=ui.ctx;
+ const cell=Math.min(300/g.width,330/g.height);
+ for(let y=0;y<g.height;y++)for(let x=0;x<g.width;x++){const a=g.alpha[y*g.width+x]/255;
+  if(a>0){c.fillStyle="rgba(122,46,90,"+a+")";c.fillRect(70+x*cell,70+y*cell,cell,cell);}}
+ const rows=e.bitmapGlyphRows("A");
+ rows.forEach((row,r)=>{[...String(row)].forEach((ch,q)=>{
+  if(ch==="#"||ch==="1"||ch==="X"){c.fillStyle="#2e8ac2";c.fillRect(430+q*22,90+r*22,20,20);}});});
+ txt(ui,"bitmapa 7 wierszy",430,280,"#2e8ac2",14);
+ return {glif:{w:g.width,h:g.height,pokrycie:F(e.alphaCoverageSum(g.alpha),0)},wiersze:rows,
+  maGwiazdke:e.embeddedBitmapFont.has("★")};}},
+{label:"▶ SDF: pole odległości glifu",run:(e,ui)=>{bg(ui,"encodeSDF z alpha glifu A, spread 6");
+ const g=e.embeddedBitmapFont.glyphAlphaSmooth("A",48);
+ const sdf=e.encodeSDF(g.alpha,g.width,g.height,{spread:6});
+ const rgba=new Uint8ClampedArray(g.width*g.height*4);
+ for(let i=0;i<sdf.length;i++){const v=sdf[i];rgba[i*4]=v;rgba[i*4+1]=Math.round(v*0.55);rgba[i*4+2]=255-v;rgba[i*4+3]=255;}
+ blit(ui,rgba,g.width,g.height,90,70,240,330);
+ const scaled=e.renderSDFScaled(sdf,g.width,g.height,96,96,{spread:6});
+ const rgba2=new Uint8ClampedArray(96*96*4);
+ for(let i=0;i<scaled.length;i++){rgba2[i*4]=74;rgba2[i*4+1]=44;rgba2[i*4+2]=58;rgba2[i*4+3]=scaled[i];}
+ blit(ui,rgba2,96,96,390,90,220,220);
+ txt(ui,"SDF → render 96×96",390,340,"#7a2e5a",14);
+ return {sdfBajty:sdf.length,pokryciePoSkalowaniu:F(e.alphaCoverageSum(scaled),0)};}},
+]});
+</script></body></html>

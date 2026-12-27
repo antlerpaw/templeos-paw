@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net7: xmpp ☁️ templeos-paw</title>
+<meta name="description" content="komunikator xmpp: parser xml i stanza, jid, sasl scram, roster i presence, pokoje muc, archiwum mam, pubsub i serwer routujący między klientami">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net7/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"net7: xmpp", emoji:"💬", desc:"komunikator xmpp: parser xml i stanza, jid, sasl scram, roster i presence, pokoje muc, archiwum mam, pubsub i serwer routujący między klientami",
+  source:"src/net7", engine,
+  input:{"label": "stanza xml do sparsowania silnikiem", "value": "<message to=\"bob@example.org\" type=\"chat\"><body>sata andagi</body></message>"},
+  demos:[
+{label:"▶ dwaj klienci przez serwer (scram)",run:async(e,ui)=>{
+ const server=new e.XmppServer({domain:"example.org"});
+ server.addUser("alice","wonderland",{iterations:512}); server.addUser("bob","builder",{iterations:512});
+ const alice=new e.XmppClient({username:"alice",domain:"example.org",password:"wonderland",resource:"phone"});
+ const bob=new e.XmppClient({username:"bob",domain:"example.org",password:"builder",resource:"desk"});
+ const aliceMsgs=[],bobMsgs=[];
+ alice.on("message",m=>aliceMsgs.push(m)); bob.on("message",m=>bobMsgs.push(m));
+ draw(ui,["alice/phone","serwer example.org","bob/desk"],[[0,1],[1,2]]);
+ await alice.connectToServer(server); await bob.connectToServer(server);
+ ui.log("połączono, bound jid alice:",alice.boundJid,"boba:",bob.boundJid);
+ alice.setPresence({}); bob.setPresence({});
+ await alice.sendMessage("bob@example.org","hello bob");
+ ui.log("bob dostał:",bobMsgs.at(-1).body,"od",bobMsgs.at(-1).from);
+ await bob.sendMessage("alice@example.org/phone","hello alice");
+ ui.log("alice dostała:",aliceMsgs.at(-1).body,"od",aliceMsgs.at(-1).from);
+}},
+{label:"▶ pokój muc: role, temat, kick",run:(e,ui)=>{
+ const service=new e.MucService("conference.example.org");
+ const room=service.getOrCreate("sata",{owner:"alice@example.org"});
+ draw(ui,["alice (mod)","pokój sata","bob"],[[0,1],[1,2]]);
+ const join=room.join("alice@example.org/phone","alice");
+ ui.log("alice wchodzi jako",join.occupant.role);
+ room.join("bob@example.org/desk","bob");
+ room.setTopic("alice","sata andagi");
+ ui.log("temat pokoju:",room.topic);
+ room.kick("alice","bob","spam");
+ ui.log("po kicku bob w pokoju:",room.occupantByNick("bob"));
+ room.join("bob@example.org/desk","bob");
+ ui.log("bob wraca, mieszkańcy:",["alice","bob"].map(n=>n+":"+(room.occupantByNick(n)?.role??"brak")).join(" "));
+}},
+{label:"▶ parser xml stanz z pola powyżej",run:(e,ui)=>{
+ const text=ui.input();
+ const node=e.parseXml(text);
+ draw(ui,["xml","stanza","silnik net7"],[[0,1],[1,2]]);
+ ui.log("nazwa elementu:",node.name??node.tag??Object.keys(node).join(","));
+ ui.log("serializacja z powrotem:",e.serializeXml(node));
+ const jid=e.parseJid("alice@example.org/phone"); ui.log("jid alice@example.org/phone → local:",jid.local,"domain:",jid.domain,"resource:",jid.resource);
+ ui.log("czy poprawny jid:",e.isValidJid("alice@example.org"),"/",e.isValidJid("nie jid!!"));
+ try{ e.parseXml("<message><body>brak zamknięcia</message>"); }
+ catch(err){ ui.log("zepsuty xml silnik odrzuca:",err.message); }
+}},
+]});
+</script></body></html>

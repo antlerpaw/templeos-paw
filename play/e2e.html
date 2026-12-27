@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>e2e ☁️ templeos-paw</title>
+<meta name="description" content="harness testów e2e: benchmarki, skalowanie, property testy i scenariusze given/when/then">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/e2e/index.mjs";
+mount({ title:"e2e", emoji:"🧩", desc:"harness testów całego systemu: benchmarki ze statystykami, pomiar złożoności, property testy i scenariusze given/when/then na wirtualnym zegarze ☁️",
+  source:"src/e2e", engine,
+  demos:[
+    {label:"▶ benchmark: sort vs join", run:async(e,ui)=>{
+      const s=new e.BenchSuite("play");
+      s.add("sort 2000",()=>Array.from({length:2000},(_,i)=>2000-i).sort((a,b)=>a-b));
+      s.add("join 500",()=>Array.from({length:500},(_,i)=>"paw"+i).join(","));
+      const r=await s.run({iterations:5,warmup:1});
+      ui.bars(r.results.map(x=>({label:x.name+" ops/s",value:Math.round(x.stats.opsPerSecond)})));
+      ui.table(r.results.map(x=>({przypadek:x.name,mediana_ms:+x.stats.median.toFixed(4),p95_ms:+x.stats.p95.toFixed(4),ops_s:Math.round(x.stats.opsPerSecond)})));
+      return "prawdziwy BenchSuite z e2e (´꒳)♡";
+    }},
+    {label:"▶ skalowanie sortowania i złożoność", run:async(e,ui)=>{
+      const r=await e.scalingBenchmark("sort",n=>Array.from({length:n},(_,i)=>n-i),a=>a.sort((x,y)=>x-y),[200,400,800,1600],{iterations:3,warmup:1});
+      ui.table(r.points.map(p=>({n:p.n,mediana_ms:+p.ms.toFixed(4),ops_s:Math.round(p.opsPerSecond)})));
+      ui.bars(r.points.map(p=>({label:"n="+p.n+" ms",value:p.ms})));
+      return {złożoność:r.complexity};
+    }},
+    {label:"▶ scenariusz given/when/then + property", run:async(e,ui)=>{
+      const sc=e.scenario("snake eats",{seed:77})
+        .given("wąż na starcie",w=>{w.set("pos",0);w.set("score",0);})
+        .when("idzie dwa kroki w prawo",w=>{w.set("pos",w.get("pos")+1);w.clock.advance(100);w.set("pos",w.get("pos")+1);w.emit("moved",{pos:w.get("pos")});})
+        .then("pozycja to 2",w=>{e.assertEqual(w.get("pos"),2);});
+      const r=await e.runScenario(sc);
+      const prop=await e.checkProperty("reverse-reverse",e.gen.arrayOf(e.gen.int(-50,50)),
+        a=>JSON.stringify([...a].reverse().reverse())===JSON.stringify(a),{runs:60,seed:123});
+      ui.table([
+        {test:"scenariusz snake eats",ok:r.ok,kroków:r.executedSteps,szczegóły:"wirtualny zegar +100 ms"},
+        {test:"property reverse-reverse",ok:prop.ok,kroków:prop.runs,szczegóły:"seed 123"},
+      ]);
+      ui.log(e.formatScenarioReport(r));
+      return {scenariusz_ok:r.ok,property_ok:prop.ok};
+    }},
+  ]});
+</script></body></html>

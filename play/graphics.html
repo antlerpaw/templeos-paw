@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>graphics · 16 kolorów ☁️ templeos-paw</title>
+<meta name="description" content="grafika: framebuffer, raycaster, cząsteczki">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/graphics/index.mjs";
+
+function blitIdx(ui,fb,colors){const pix=fb.pixels||fb.data,w=fb.width,h=fb.height;
+ const img=ui.ctx.createImageData(640,480),d=img.data;
+ for(let y=0;y<480;y++){const sy=Math.min(h-1,(y*h/480)|0)*w;
+  for(let x=0;x<640;x++){const rgb=colors[pix[sy+Math.min(w-1,(x*w/640)|0)]&15];const o=(y*640+x)*4;
+   d[o]=rgb[0];d[o+1]=rgb[1];d[o+2]=rgb[2];d[o+3]=255;}}
+ ui.ctx.putImageData(img,0,0);}
+function blitRgba(ui,fb){const w=fb.width,h=fb.height,src=fb.data;
+ const img=ui.ctx.createImageData(640,480),d=img.data;
+ for(let y=0;y<480;y++){const sy=Math.min(h-1,(y*h/480)|0)*w;
+  for(let x=0;x<640;x++){const so=(sy+Math.min(w-1,(x*w/640)|0))*4,o=(y*640+x)*4;
+   d[o]=src[so];d[o+1]=src[so+1];d[o+2]=src[so+2];d[o+3]=src[so+3];}}
+ ui.ctx.putImageData(img,0,0);}
+function blitGray(ui,im){const w=im.width,h=im.height,src=im.data;
+ const img=ui.ctx.createImageData(640,480),d=img.data;
+ for(let y=0;y<480;y++){const sy=Math.min(h-1,(y*h/480)|0)*w;
+  for(let x=0;x<640;x++){let v=src[sy+Math.min(w-1,(x*w/640)|0)];v=v<0?0:v>255?255:v;const o=(y*640+x)*4;
+   d[o]=v;d[o+1]=v;d[o+2]=v;d[o+3]=255;}}
+ ui.ctx.putImageData(img,0,0);}
+
+mount({ title:"graphics · 16 kolorów", emoji:"🎨",
+  desc:"grafika templeos: framebuffer 640x480 w 16 kolorach, prymitywy, sprite'y, tilemapa, raycaster dda, cząsteczki, font 8x8 i dithering. klatki silnika pokazuję piksel w piksel ☁️",
+  source:"src/graphics", engine,
+  
+  demos:[
+{label:"▶ silnik: cząsteczki + tekst",run:(e,ui)=>{
+   const engine=new e.GraphicsEngine(320,240);
+   engine.clear(1);
+   engine.particles.explosion(160,130,90);
+   engine.particles.confetti(160,60,40);
+   for(let i=0;i<14;i++){engine.update(0.04);engine.renderParticles();}
+   engine.text("OSAKA PAW",70,24,{color:15,scale:2});
+   const presented=engine.present();
+   blitIdx(ui,engine.screen,engine.screen.palette.colors);
+   return {klatka:presented.frame,kolory:new Set(engine.screen.pixels).size,czasteczki:engine.particles.aliveCount};
+ }},
+{label:"▶ raycaster dda z teksturami",run:(e,ui)=>{
+   const raycaster=e.createDemoMap();
+   const fb=new e.Framebuffer(256,192,0);
+   const depth=raycaster.render(fb,{x:2.5,y:2.5,angle:0.3},
+     {floorTexture:"checker",ceilingTexture:"stars",sprites:[{x:5.5,y:2.5,sprite:e.makePawSprite(),scale:0.7}]});
+   blitIdx(ui,fb,fb.palette.colors);
+   return {kolory:new Set(fb.pixels).size,glebiaSrodek:+depth[128].toFixed(2)};
+ }},
+{label:"▶ prymitywy, sprite łapki, dither",run:(e,ui)=>{
+   const fb=new e.Framebuffer(320,240,0);
+   e.drawGradientRect(fb,0,0,320,240,[0,8,7,15],"horizontal",true);
+   e.fillCircle(fb,70,70,38,14);e.drawCircle(fb,70,70,48,15);
+   e.fillTriangle(fb,150,120,230,120,190,40,12);
+   e.fillPolygon(fb,[[250,150],[305,150],[305,215],[250,215]],10);
+   e.drawLine(fb,10,225,310,225,15);
+   e.makePawSprite().blit(fb,130,140,{scale:4});
+   new e.BitmapFont().drawText(fb,"SATA ANDAGI",86,8,{color:15,shadow:8,scale:2});
+   blitIdx(ui,fb,fb.palette.colors);
+   return {kolory:new Set(fb.pixels).size,histogram:fb.histogram().filter(n=>n>0).length};
+ }}
+  ]});
+</script></body></html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>mmo · świat ☁️ templeos-paw</title>
+<meta name="description" content="mmo: świat, walka, replikacja">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/mmo/index.mjs";
+
+mount({ title:"mmo · świat", emoji:"🌍",
+  desc:"silnik mmo: proceduralny świat chunków i biomów, ecs, walka i loot, ekonomia/gildie/czat oraz replikacja snapshot+delta. demo rysuje teren i żywą symulację z botami ☁️",
+  source:"src/mmo", engine,
+  
+  demos:[
+{label:"▶ proceduralny teren chunków",run:(e,ui)=>{
+   const w=new e.World({seed:2024,chunkSize:16});
+   w.loadAround(0,0,2);
+   const cols=["#1d4e89","#3a7bd5","#e8d28a","#7ec850","#2e7d32","#9e9e9e","#cfd8dc","#ffffff","#5d8a66","#e0b45c","#d94f4f","#b08968","#ffb7d5"];
+   const c=ui.ctx;
+   for(let y=0;y<64;y++)for(let x=0;x<64;x++){const t=w.tileAtWorld(x-32,y-32);c.fillStyle=cols[t]||"#cccccc";c.fillRect(x*10,y*7.5,10,7.5);}
+   const st=w.stats();
+   ui.bars(Object.entries(st.biomeHistogram).map(([k,v])=>({label:k,value:v})));
+   return {chunki:st.loadedChunks,zasoby:st.resources,spawny:st.spawns};
+ }},
+{label:"▶ symulacja: bohater, boty, moby",run:(e,ui)=>{
+   const sim=new e.MmoSimulation({seed:2024});
+   const hero=sim.createPlayer("Hero",{x:0,y:0,level:5});
+   for(let i=0;i<3;i++)sim.createPlayer("Bot"+i,{isBot:true,x:i*2,y:i,level:5});
+   sim.populateMobsAround(0,0,12,36);
+   sim.applyPlayerInput(hero.entityId,{mask:e.MOVE_INPUT.FORWARD,facing:0});
+   sim.runTicks(160);
+   const c=ui.ctx;c.fillStyle="#f3e9ff";c.fillRect(0,0,640,480);
+   for(const id of sim.ecs.query(["position","identity"])){
+     const p=sim.ecs.getComponent(id,"position"),idn=sim.ecs.getComponent(id,"identity");
+     c.fillStyle=idn.kind==="player"?"#e75480":"#7a4a9e";
+     c.beginPath();c.arc(320+p.x*7,240+p.y*7,idn.kind==="player"?7:5,0,7);c.fill();
+     c.fillStyle="#6b3550";c.font="10px sans-serif";c.fillText(idn.name,326+p.x*7,236+p.y*7);}
+   const st=sim.stats();
+   ui.bars(sim.combat.damageMeter().slice(0,5).map(r=>({label:"encja "+r.entityId,value:r.damageDealt})));
+   return {tick:st.tick,encje:st.entities,mobyZywe:st.mobsAlive,checksum:st.checksum};
+ }},
+{label:"▶ replikacja snapshot → delta",run:(e,ui)=>{
+   const sim=new e.MmoSimulation({seed:31});
+   const player=sim.createPlayer("Osaka",{x:0,y:0});
+   sim.populateMobsAround(0,0,8,30);
+   const ids=sim.ecs.query(["position","identity"]);
+   const s1=e.createSnapshot(sim.ecs,ids,0);
+   sim.runTicks(12);
+   const s2=e.createSnapshot(sim.ecs,ids,12);
+   const delta=e.diffSnapshots(s1,s2);
+   const rebuilt=e.applyDelta(s1,delta);
+   const update=sim.clientUpdate(player.entityId);
+   ui.bars([{label:"encje snapshot",value:s2.entityCount},{label:"zaktualizowane w delcie",value:delta.updated.length},
+     {label:"bajty delty/10",value:JSON.stringify(delta).length/10}]);
+   ui.log("czat:",sim.chat.send("world",player.entityId,"Osaka","sata andagi!",sim.tickCount).ok);
+   return {encje:rebuilt.entityCount,deltaUpdated:delta.updated.length,typAktualizacji:update.type};
+ }}
+  ]});
+</script></body></html>

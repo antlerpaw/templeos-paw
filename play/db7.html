@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db7 ☁️ templeos-paw</title>
+<meta name="description" content="olap: rollup, pivot, mdx, group by cube">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db7/index.mjs";
+
+function seed(e) {
+  const schema = {
+    name: "SalesCube", factTable: "fact_sales",
+    dimensions: [
+      { name: "Time", levels: ["Year","Quarter","Month"] },
+      { name: "Geography", levels: ["Region","Country"] },
+      { name: "Product", levels: ["Category","Product"] },
+    ],
+    measures: [
+      { name: "Sales", column: "Sales", aggregation: "sum" },
+      { name: "Quantity", column: "Quantity", aggregation: "sum" },
+      { name: "Orders", column: "*", aggregation: "count" },
+      { name: "Customers", column: "Customer", aggregation: "distinct" },
+    ],
+    calculatedMembers: [{ name: "SalesPerUnit", expression: "[Measures].[Sales] / [Measures].[Quantity]" }],
+  };
+  const rows = [
+    { Year:2024, Quarter:"Q1", Month:"Jan", Region:"East", Country:"US", Category:"Food", Product:"Apple", Sales:100, Quantity:10, Customer:"c1" },
+    { Year:2024, Quarter:"Q1", Month:"Feb", Region:"East", Country:"US", Category:"Food", Product:"Apple", Sales:50, Quantity:5, Customer:"c2" },
+    { Year:2024, Quarter:"Q2", Month:"Apr", Region:"West", Country:"US", Category:"Tech", Product:"Phone", Sales:1000, Quantity:2, Customer:"c1" },
+    { Year:2025, Quarter:"Q1", Month:"Jan", Region:"East", Country:"CA", Category:"Food", Product:"Bread", Sales:30, Quantity:3, Customer:"c3" },
+    { Year:2025, Quarter:"Q1", Month:"Jan", Region:"West", Country:"US", Category:"Tech", Product:"Phone", Sales:500, Quantity:1, Customer:"c4" },
+    { Year:2025, Quarter:"Q2", Month:"May", Region:"East", Country:"US", Category:"Tech", Product:"Laptop", Sales:2000, Quantity:1, Customer:"c2" },
+  ];
+  return e.createOlapCube(schema, rows);
+}
+
+mount({ title:"db7 — kostka olap", emoji:"🧊",
+  desc:"kostka olap ze schematem gwiazdy: rollup, drill-down, pivot, mdx i sql z group by cube. sprzedaż jabłek i laptopów, bardzo poważna (￣▽￣)",
+  source:"src/db7", engine,
+  input:{label:"zapytanie sql do kostki (fact_sales)", value:"SELECT Region, SUM(Sales) AS total, COUNT(*) AS n FROM fact_sales GROUP BY Region ORDER BY total DESC"},
+  demos:[
+ {label:"▶ wykonaj sql z pola powyżej", run:(e,ui)=>{
+   const cube = seed(e);
+   const rows = cube.sql(ui.input()).map(r=>Object.fromEntries(Object.entries(r).filter(([k])=>!k.startsWith("_"))));
+   ui.table(rows);
+   if (rows.length && typeof rows[0].total === "number") ui.bars(rows.map(r=>({label:String(r.Region ?? r.Year ?? "?"), value:r.total})));
+   ui.log("grand total Sales:", cube.aggregate({ measures:["Sales","Orders"] }).Sales);
+ }},
+ {label:"▶ mdx: top 2 produkty", run:(e,ui)=>{
+   const cube = seed(e);
+   const r = cube.mdx("SELECT {[Measures].[Sales]} ON COLUMNS, TOPCOUNT({[Product].[Product].Members}, 2, [Measures].[Sales]) ON ROWS FROM [SalesCube]");
+   ui.table(r.rows.map((row,i)=>({produkt: row.tuple.join(" / "), sales: r.cells[i][0]})));
+   ui.log("mdxToRows:", JSON.stringify(e.mdxToRows(r)));
+ }},
+ {label:"▶ pivot rok × region + rollup", run:(e,ui)=>{
+   const cube = seed(e);
+   const pivot = cube.pivot(["Year"], "Region", "Sales");
+   ui.table(pivot.rows);
+   ui.log("kolumny:", pivot.columns.join(", "), "· totals:", JSON.stringify(pivot.totals));
+   const roll = cube.rollup(["Time.Year"], ["Sales"]);
+   ui.bars(roll.map(r=>({label:String(r.Year), value:r.Sales})));
+ }},
+]});
+</script></body></html>

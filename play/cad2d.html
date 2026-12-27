@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>cad2d ☁️ templeos-paw</title>
+<meta name="description" content="rysunek 2d: encje, boolean, kreskowanie, wymiary">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/cad2d/index.mjs";
+const sq = (x, y, s) => [{x, y}, {x: x + s, y}, {x: x + s, y: y + s}, {x, y: y + s}];
+function path(ctx, pts, sx, sy, close) {
+  ctx.beginPath();
+  pts.forEach((p, i) => i ? ctx.lineTo(sx(p.x), sy(p.y)) : ctx.moveTo(sx(p.x), sy(p.y)));
+  if (close) ctx.closePath();
+}
+mount({ title:"cad2d", emoji:"📐", desc:"prawdziwy cad 2d (´꒳)♡ encje i krzywe, operacje boolean na polygonach, kreskowanie z dziurą, wymiary, warstwy, snap i eksport svg/dxf — wszystko liczy silnik, strona tylko rysuje",
+  source:"src/cad2d", engine,
+  demos:[
+    {label:"▶ rysunek: prostokąt + okrąg + bézier", run:(e, ui)=>{
+      const ents = [
+        e.createRectangle({x:0, y:0}, {x:60, y:40}),
+        e.createCircle({x:30, y:20}, 12),
+        e.createLine({x:0, y:40}, {x:60, y:0}),
+        e.createBezier({x:5, y:5}, {x:20, y:45}, {x:45, y:-5}, {x:55, y:35}),
+      ];
+      const ctx = ui.ctx, sx = x => 70 + x * 8.3, sy = y => 425 - y * 9;
+      const colors = ["#7a2e5a", "#b51e63", "#2a9d8f", "#e07a1f"];
+      ents.forEach((en, i) => {
+        ctx.strokeStyle = colors[i]; ctx.lineWidth = 3;
+        path(ctx, e.sampleEntity(en, 96), sx, sy, en.type === "polygon" || en.type === "circle");
+        ctx.stroke();
+      });
+      const dim = e.linearDimension({x:0, y:0}, {x:60, y:0}, -8);
+      const rad = e.radialDimension({x:30, y:20}, 12, 0);
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 20px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("wymiar " + dim.text + " · promień " + rad.text, 320, 462);
+      ui.table(ents.map(en => ({encja: en.type, długość: e.entityLength(en).toFixed(2), pole: e.entityArea(en).toFixed(2)})));
+      return {wymiarLiniowy: dim.value, tekstWymiaru: dim.text, promień: rad.value, tekstPromienia: rad.text};
+    }},
+    {label:"▶ boolean: suma / część wspólna / różnica", run:(e, ui)=>{
+      const a = sq(0, 0, 10), b = sq(5, 5, 10);
+      const ops = {
+        suma: e.polygonUnion(a, b),
+        częśćWspólna: e.polygonIntersection(a, b),
+        różnica: e.polygonDifference(a, b),
+        xor: e.polygonXor(a, b),
+      };
+      const area = polys => polys.reduce((s, p) => s + e.polygonArea(p), 0);
+      const ctx = ui.ctx, sx = x => 110 + x * 28, sy = y => 440 - y * 28;
+      ctx.fillStyle = "#ffd9ea";
+      for (const p of ops.suma) { path(ctx, p, sx, sy, true); ctx.fill(); }
+      ctx.fillStyle = "#7ad9c2";
+      for (const p of ops.częśćWspólna) { path(ctx, p, sx, sy, true); ctx.fill(); }
+      ctx.strokeStyle = "#7a2e5a"; ctx.lineWidth = 3;
+      path(ctx, a, sx, sy, true); ctx.stroke();
+      ctx.strokeStyle = "#b51e63"; path(ctx, b, sx, sy, true); ctx.stroke();
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 19px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("dwa kwadraty 10×10 przesunięte o (5,5)", 320, 34);
+      ui.bars(Object.entries(ops).map(([label, polys]) => ({label, value: area(polys)})));
+      return Object.fromEntries(Object.entries(ops).map(([k, v]) => [k + "Pole", area(v)]));
+    }},
+    {label:"▶ kreskowanie ansi31 z dziurą", run:(e, ui)=>{
+      const boundary = sq(0, 0, 20), hole = sq(8, 8, 4);
+      const segs = e.generateHatchSegments(boundary, {pattern:"ANSI31", spacing:2.5, holes:[hole]});
+      const ctx = ui.ctx, sx = x => 120 + x * 20, sy = y => 440 - y * 20;
+      ctx.strokeStyle = "#2a9d8f"; ctx.lineWidth = 2;
+      for (const s of segs) { ctx.beginPath(); ctx.moveTo(sx(s.p1.x), sy(s.p1.y)); ctx.lineTo(sx(s.p2.x), sy(s.p2.y)); ctx.stroke(); }
+      ctx.strokeStyle = "#7a2e5a"; ctx.lineWidth = 4;
+      path(ctx, boundary, sx, sy, true); ctx.stroke();
+      ctx.strokeStyle = "#b51e63"; path(ctx, hole, sx, sy, true); ctx.stroke();
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 19px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("kwadrat 20×20, dziura 4×4 w środku", 320, 30);
+      ui.bars([
+        {label:"pole kreskowania", value:e.hatchArea(boundary, [hole])},
+        {label:"łączna długość linii", value:e.hatchTotalLength(segs)},
+        {label:"liczba segmentów", value:segs.length},
+      ]);
+      return {segmenty: segs.length, pole: e.hatchArea(boundary, [hole]), długośćLinii: e.hatchTotalLength(segs)};
+    }},
+  ]});
+</script></body></html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>apps ☁️ templeos-paw</title>
+<meta name="description" content="aplikacje biurowe silnika: sql baza, arkusz z formułami, kalendarz z regułami i crdt do współpracy bez serwera (・ω・)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/apps/index.mjs";
+mount({ title:"apps", emoji:"🧺", desc:"aplikacje biurowe silnika: sql baza, arkusz z formułami, kalendarz z regułami i crdt do współpracy bez serwera (・ω・)",
+  source:"src/apps", engine,
+  input:{label:"zapytanie sql", value:"SELECT name, age FROM users ORDER BY age DESC"},
+  demos:[
+    {label:"▶ sql: załóż tabelę i zapytaj z pola", run:(e,ui)=>{
+  const db=new e.Database();
+  db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, age INTEGER)");
+  db.execute("INSERT INTO users VALUES (1,'Ala',30),(2,'Bob',25),(3,'Cid',40)");
+  const r=db.execute(ui.input());
+  ui.table(r.rows); return {wierszy:r.rows.length};
+}},
+    {label:"▶ arkusz: formuły i zakresy", run:(e,ui)=>{
+  const sheet=new e.Sheet();
+  sheet.setCell("A1",2); sheet.setCell("A2",3); sheet.setCell("A3",5);
+  sheet.setCell("B1","=SUM(A1:A3)"); sheet.setCell("B2","=AVERAGE(A1:A3)"); sheet.setCell("B3","=IF(B1>9,\"big\",\"small\")");
+  ui.table(["A1","A2","A3","B1","B2","B3"].map(ref=>({komorka:ref,wartosc:String(sheet.getValue(ref))})));
+  ui.bars([{label:"SUM",value:sheet.getValue("B1")},{label:"AVERAGE",value:sheet.getValue("B2")}]);
+  return {sum:sheet.getValue("B1")};
+}},
+    {label:"▶ kalendarz: konflikty i wolne sloty", run:(e,ui)=>{
+  const cal=new e.Calendar(); const day=Date.UTC(2027,0,4);
+  cal.addEvent({id:"a",title:"lekcja",start:day+9*3600000,end:day+10*3600000,reminders:[15]});
+  cal.addEvent({id:"b",title:"klub",start:day+9.5*3600000,end:day+11*3600000});
+  cal.addEvent({id:"c",title:"drzemka",start:day+13*3600000,end:day+14*3600000});
+  ui.log("konflikty:",JSON.stringify(cal.conflicts(day,day+e.DAY_MS)).slice(0,300));
+  ui.log("wolne sloty 60min:",JSON.stringify(cal.freeSlots(day,day+e.DAY_MS,60)).slice(0,300));
+  const c1=new e.PNCounter("osaka"); const c2=new e.PNCounter("chiyo");
+  c1.increment(3); c2.increment(4); c1.merge(c2);
+  ui.log("crdt licznik po merge:",c1.value());
+  return {crdt:c1.value()};
+}}
+  ]});
+</script></body></html>

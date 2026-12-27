@@ -175,6 +175,535 @@ teraz te same silniki grają wprost w przeglądarce (sekcja „prawdziwe silniki
 <a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/games">games</a> ·
 <a href="https://github.com/antlerpaw/templeos-paw/tree/main/wasm">snake wasm</a>
 </p>
+
+<h2>🌸 wszystkie silniki w przeglądarce (deheadless)</h2>
+<p class="lead">nic headless ☁️ każdy moduł z <code>src/</code> ma swoją stronę, która importuje
+<b>prawdziwy silnik</b> i pozwala go użyć palcem albo myszą: demo, canvas i eksplorator eksportów.
+174 silników poniżej, plus gierki i run24 powyżej.</p>
+<section class="grid" aria-label="wszystkie silniki templeos-paw w przeglądarce">
+<a class="card" href="play/apps.html"><span class="ico">🧺</span><b>apps</b>
+<span>aplikacje biurowe silnika: sql baza, arkusz z formułami, kalendarz z regułami i crdt do współpracy bez serwera (・ω・)</span>
+<span class="src">silnik: <code>src/apps</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/arcade.html"><span class="ico">👾</span><b>arcade</b>
+<span>automat 6502: demo-rom PAW ARCADE, moneta, psg a4</span>
+<span class="src">silnik: <code>src/arcade</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/audio.html"><span class="ico">🔊</span><b>audio</b>
+<span>oscylatory, synth, pc speaker, tracker, mikser</span>
+<span class="src">silnik: <code>src/audio</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/bench.html"><span class="ico">⏱️</span><b>bench</b>
+<span>benchmarki ze statystykami, property testy ze shrinkiem i fuzz parserów json/csv</span>
+<span class="src">silnik: <code>src/bench</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/browser.html"><span class="ico">🖥️</span><b>browser · templeos-paw desktop</b>
+<span>templeos-paw: boot, pulpit, vfs, framebuffer cga</span>
+<span class="src">silnik: <code>src/browser</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/browser2.html"><span class="ico">⚙️</span><b>browser2 · silnik javascript</b>
+<span>silnik js: interpreter + vm z bytecode&#x27;em</span>
+<span class="src">silnik: <code>src/browser2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad10.html"><span class="ico">🪨</span><b>cad10 · geotechnika</b>
+<span>klasyfikacja gruntów USCS/AASHTO, naprężenia efektywne, konsolidacja, nośność fundamentów, skarpy i pale — prawdziwe obliczenia geotechniczne silnika</span>
+<span class="src">silnik: <code>src/cad10</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad11.html"><span class="ico">💧</span><b>cad11 · hydraulika</b>
+<span>rury Darcy-Weisbach i Colebrook, sieć wodociągowa gradient/Hardy-Cross, pompy, kanały otwarte Manninga i uderzenie hydrauliczne</span>
+<span class="src">silnik: <code>src/cad11</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad12.html"><span class="ico">⚡</span><b>cad12 · elektroenergetyka</b>
+<span>rozpływ mocy Newton-Raphson na sieci 9-węzłowej, krzywa PV, zwarcia trójfazowe i harmoniczne THD</span>
+<span class="src">silnik: <code>src/cad12</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad13.html"><span class="ico">🌬️</span><b>cad13 · HVAC</b>
+<span>psychrometria powietrza, chłodnica i nagrzewnica, obciążenia cieplne budynku, kanały wentylacyjne i punkt pracy wentylatora</span>
+<span class="src">silnik: <code>src/cad13</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad14.html"><span class="ico">🚦</span><b>cad14 · inżynieria ruchu</b>
+<span>sieć ulic i najkrótsza trasa, sygnalizacja Webstera, mikrosymulacja IDM pojazdów ze światłami i bez</span>
+<span class="src">silnik: <code>src/cad14</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad2d.html"><span class="ico">📐</span><b>cad2d</b>
+<span>cad 2d: encje, boolean polygonów, kreskowanie i wymiary</span>
+<span class="src">silnik: <code>src/cad2d</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad3d.html"><span class="ico">🧊</span><b>cad3d</b>
+<span>bryły 3d, ekstruzja profilu L, csg sdf + marching cubes</span>
+<span class="src">silnik: <code>src/cad3d</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad4.html"><span class="ico">🏗️</span><b>cad4</b>
+<span>fem: wspornik, drgania własne i przewodzenie ciepła w płycie</span>
+<span class="src">silnik: <code>src/cad4</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad5.html"><span class="ico">🌊</span><b>cad5</b>
+<span>cfd naviera-stokesa: wnęka, poiseuille, wiry taylora-greena</span>
+<span class="src">silnik: <code>src/cad5</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad6.html"><span class="ico">🔭</span><b>cad6</b>
+<span>optyka: triplet cooke&#x27;a, spot diagram, dyspersja i achromat</span>
+<span class="src">silnik: <code>src/cad6</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad7.html"><span class="ico">🔊</span><b>cad7</b>
+<span>akustyka pokoju: rt60, mody własne, rir ism do odsłuchu</span>
+<span class="src">silnik: <code>src/cad7</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad8.html"><span class="ico">🌡️</span><b>cad8</b>
+<span>termika: płyta z gorącym punktem, pręt, żebra i radiator</span>
+<span class="src">silnik: <code>src/cad8</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/cad9.html"><span class="ico">🌉</span><b>cad9</b>
+<span>konstrukcje: rama portalowa, kratownica pratta, katalog profili</span>
+<span class="src">silnik: <code>src/cad9</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/codec.html"><span class="ico">🎞️</span><b>codec · kodek wideo paw</b>
+<span>kodek wideo od zera: YCbCr 4:2:0, DCT 8×8, kwantyzacja, Huffman, klatki I/P z estymacją ruchu i kontener z indeksem</span>
+<span class="src">silnik: <code>src/codec</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler.html"><span class="ico">🕸️</span><b>compiler: pawlang do wasm</b>
+<span>kompilator pawlang do wasm z typami, ir i optymalizatorem</span>
+<span class="src">silnik: <code>src/compiler</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler10.html"><span class="ico">💎</span><b>pawruby (compiler10)</b>
+<span>interpreter ruby: klasy, bloki, enumerable, formatter</span>
+<span class="src">silnik: <code>src/compiler10</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler11.html"><span class="ico">📬</span><b>pawerlang (compiler11)</b>
+<span>erlang: procesy, skrzynki, pattern matching, moduły</span>
+<span class="src">silnik: <code>src/compiler11</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler12.html"><span class="ico">🌀</span><b>pawlisp (compiler12)</b>
+<span>lisp: interpreter, makra, bytecode vm, formatter</span>
+<span class="src">silnik: <code>src/compiler12</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler13.html"><span class="ico">🧱</span><b>pawforth (compiler13)</b>
+<span>forth: stos, słowa kolonowe, dekompilator, formatter</span>
+<span class="src">silnik: <code>src/compiler13</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler14.html"><span class="ico">🦉</span><b>pawprolog (compiler14)</b>
+<span>prolog: unifikacja, backtracking, wam, biblioteki</span>
+<span class="src">silnik: <code>src/compiler14</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler15.html"><span class="ico">💬</span><b>pawsmalltalk (compiler15)</b>
+<span>smalltalk: klasy, bloki, metaklasy, bytecode vm</span>
+<span class="src">silnik: <code>src/compiler15</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler16.html"><span class="ico">🔢</span><b>pawapl (compiler16)</b>
+<span>apl: tablice, glify, dfn, operatory, stdlib w apl</span>
+<span class="src">silnik: <code>src/compiler16</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler2.html"><span class="ico">🧶</span><b>compiler2: bytecode i vm</b>
+<span>bytecode vm z klasami, optymalizatorem i modułami przyrostowymi</span>
+<span class="src">silnik: <code>src/compiler2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler3.html"><span class="ico">🏗️</span><b>compiler3: backend ir</b>
+<span>ssa ir, optymalizacje, alokacja rejestrów i asembler</span>
+<span class="src">silnik: <code>src/compiler3</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler4.html"><span class="ico">🦀</span><b>compiler4: rust po łapkach</b>
+<span>rustowy język z borrow checkerem, vm i backendem js</span>
+<span class="src">silnik: <code>src/compiler4</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler5.html"><span class="ico">🦢</span><b>compiler5: haskell po łapkach</b>
+<span>haskellowy język z inferencją typów i leniwą ewaluacją</span>
+<span class="src">silnik: <code>src/compiler5</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler6.html"><span class="ico">🟪</span><b>compiler6: kotlin po łapkach</b>
+<span>kotlinowy język z korutynami na wirtualnym czasie</span>
+<span class="src">silnik: <code>src/compiler6</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler7.html"><span class="ico">🔴</span><b>compiler7: scala po łapkach</b>
+<span>scalowy język z efektami algebraicznymi i handlerami</span>
+<span class="src">silnik: <code>src/compiler7</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler8.html"><span class="ico">🐹</span><b>compiler8: go po łapkach</b>
+<span>go-owy język z gorutynami, kanałami i select</span>
+<span class="src">silnik: <code>src/compiler8</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compiler9.html"><span class="ico">🐘</span><b>compiler9: php po łapkach</b>
+<span>php z tablicami, klasami i server-lite</span>
+<span class="src">silnik: <code>src/compiler9</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/compositor.html"><span class="ico">🖼️</span><b>compositor · okna</b>
+<span>kompozytor: okna, damage, animacje</span>
+<span class="src">silnik: <code>src/compositor</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/database2.html"><span class="ico">🗄️</span><b>database2 — sql na b+drzewie</b>
+<span>baza sql: joiny, group by, indeksy, b+drzewo i pager</span>
+<span class="src">silnik: <code>src/database2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw.html"><span class="ico">🎛️</span><b>daw</b>
+<span>pełny daw: pianoroll, syntezatory, perkusja, mikser, midi/wav</span>
+<span class="src">silnik: <code>src/daw</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw10.html"><span class="ico">☁️</span><b>daw10 · organy piszczałkowe</b>
+<span>organy z rejestrami i pedałem: preset sata andagi cloud, flute choir i harmoniczne A4, z waveformem i dźwiękiem</span>
+<span class="src">silnik: <code>src/daw10</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw11.html"><span class="ico">🪉</span><b>daw11 · harfa</b>
+<span>harfa 47 strun z pedałami: partytura, glissando i preset whole tone dream, z waveformem i dźwiękiem</span>
+<span class="src">silnik: <code>src/daw11</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw12.html"><span class="ico">🎻</span><b>daw12 · smyczki</b>
+<span>smyczki z fizycznymi strunami: legato z partytury, pizzicato wiolonczeli i porównanie artykulacji, z waveformem i dźwiękiem</span>
+<span class="src">silnik: <code>src/daw12</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw13.html"><span class="ico">🎺</span><b>daw13 · orkiestra dęta blaszana</b>
+<span>blacha z modelem warg i tuby: trąbka z notacji, róg z palcowaniem i tłumik cup, z waveformem i dźwiękiem</span>
+<span class="src">silnik: <code>src/daw13</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw14.html"><span class="ico">🕊️</span><b>daw14 · chór SATB</b>
+<span>chór SATB z divisi i halą: madrigal, dry studio i analiza stereo sekcji, z waveformem i dźwiękiem</span>
+<span class="src">silnik: <code>src/daw14</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw2.html"><span class="ico">🎼</span><b>daw2</b>
+<span>daw z arpeggiatorem, teorią akordów i renderem projektu</span>
+<span class="src">silnik: <code>src/daw2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw3.html"><span class="ico">🎹</span><b>daw3 sampler</b>
+<span>sampler z presetami i syntezą granularną</span>
+<span class="src">silnik: <code>src/daw3</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw4.html"><span class="ico">🎸</span><b>daw4 wzmacniacz</b>
+<span>wzmacniacz gitarowy z presetami i morphingiem</span>
+<span class="src">silnik: <code>src/daw4</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw5.html"><span class="ico">🧩</span><b>daw5 modular</b>
+<span>syntezator modularny z grafem modułów i presetami</span>
+<span class="src">silnik: <code>src/daw5</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw6.html"><span class="ico">🎻</span><b>daw6 smyczki</b>
+<span>smyczki: arco, pizzicato, artykulacje, partytura</span>
+<span class="src">silnik: <code>src/daw6</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw7.html"><span class="ico">🎺</span><b>daw7 blaszane</b>
+<span>blaszane: trąbka, tuba, sekcja, tłumiki, fanfara</span>
+<span class="src">silnik: <code>src/daw7</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw8.html"><span class="ico">🎼</span><b>daw8 · chór formantowy</b>
+<span>chór SATB z syntezą formantową: akord na sylabie, unison gregoriański i partytura Ave, z waveformem i dźwiękiem</span>
+<span class="src">silnik: <code>src/daw8</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/daw9.html"><span class="ico">🎹</span><b>daw9 · fortepian fizyczny</b>
+<span>fortepian z modelem strun: partytura z pola, felt piano i analiza zanikania A4, z waveformem i dźwiękiem</span>
+<span class="src">silnik: <code>src/daw9</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db10.html"><span class="ico">🧺</span><b>db10 · cache jak redis</b>
+<span>cache jak redis: komendy, resp, zsety, sloty klastra</span>
+<span class="src">silnik: <code>src/db10</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db11.html"><span class="ico">📬</span><b>db11 · strumień wiadomości</b>
+<span>broker jak kafka: partycje, grupy konsumentów, offsety</span>
+<span class="src">silnik: <code>src/db11</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db12.html"><span class="ico">🌊</span><b>db12 · przetwarzanie strumieni</b>
+<span>strumienie: watermarki, okna czasowe, sql na zdarzeniach</span>
+<span class="src">silnik: <code>src/db12</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db13.html"><span class="ico">🗄️</span><b>db13 · relacyjna baza sql</b>
+<span>baza sql: joiny, agregaty, mvcc, wal, indeksy</span>
+<span class="src">silnik: <code>src/db13</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db14.html"><span class="ico">🕸️</span><b>db14 · baza grafowa</b>
+<span>graf: zapytania match, dijkstra, pagerank</span>
+<span class="src">silnik: <code>src/db14</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db15.html"><span class="ico">🔎</span><b>db15 · wyszukiwarka pełnotekstowa</b>
+<span>wyszukiwarka: bm25, stemming pl, fasety, fuzzy</span>
+<span class="src">silnik: <code>src/db15</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db3.html"><span class="ico">🕸️</span><b>db3 — graf i cypher</b>
+<span>baza grafowa: cypher, dijkstra, pagerank</span>
+<span class="src">silnik: <code>src/db3</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db4.html"><span class="ico">📈</span><b>db4 — szeregi czasowe</b>
+<span>tsdb: group by time, gorilla, anomalie, prognoza</span>
+<span class="src">silnik: <code>src/db4</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db5.html"><span class="ico">🧮</span><b>db5 — kolumnowa analityka</b>
+<span>kolumnowa: segmenty, kodowania, sql group by</span>
+<span class="src">silnik: <code>src/db5</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db6.html"><span class="ico">🧲</span><b>db6 — wektory i hnsw</b>
+<span>wektorowa: hnsw, hybryda bm25, k-means, pq</span>
+<span class="src">silnik: <code>src/db6</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db7.html"><span class="ico">🧊</span><b>db7 — kostka olap</b>
+<span>olap: rollup, pivot, mdx, group by cube</span>
+<span class="src">silnik: <code>src/db7</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db8.html"><span class="ico">🌲</span><b>db8 — lsm w pamięci</b>
+<span>lsm: memtable, bloom, bloki sstable (komponenty w pamięci)</span>
+<span class="src">silnik: <code>src/db8</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/db9.html"><span class="ico">🍃</span><b>db9 — dokumenty jak mongo</b>
+<span>dokumentowa: filtry mongo, $group, update operatory</span>
+<span class="src">silnik: <code>src/db9</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/desktop-engine.html"><span class="ico">🖥️</span><b>desktop</b>
+<span>pulpit templeos-paw 640x480: okna, aplikacje, snake, paint i god word oracle, renderowane prawdziwym framebufferem silnika (˘꒳˘)</span>
+<span class="src">silnik: <code>src/desktop</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/doldoc.html"><span class="ico">📄</span><b>doldoc</b>
+<span>doldoc templeos: parser dokumentów z kolorami i linkami, render terminala 80x30, html, markdown i podświetlanie pawlang (・ω・)</span>
+<span class="src">silnik: <code>src/doldoc</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/dreamcast.html"><span class="ico">🌀</span><b>dreamcast</b>
+<span>sh-4 + powervr, aica, gd-rom, maple</span>
+<span class="src">silnik: <code>src/dreamcast</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/e2e.html"><span class="ico">🧩</span><b>e2e</b>
+<span>harness e2e: benchmarki, skalowanie i złożoność, scenariusze given/when/then i property testy</span>
+<span class="src">silnik: <code>src/e2e</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/engine2d.html"><span class="ico">🧩</span><b>engine2d · silnik 2d</b>
+<span>silnik 2d: ecs, fizyka, tilemapa, cząsteczki</span>
+<span class="src">silnik: <code>src/engine2d</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/engine3d.html"><span class="ico">🧊</span><b>engine3d · rasterizer 3d</b>
+<span>programowy rasterizer: torus, kula i pudełko ze światłem Phong, paleta TempleOS 16 kolorów z ditheringiem oraz teren</span>
+<span class="src">silnik: <code>src/engine3d</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/filesystem.html"><span class="ico">💾</span><b>filesystem pawfs</b>
+<span>pawfs: system plików na wirtualnym urządzeniu blokowym, inody, journal, fsck, kompresja i snapshoty, formatowanie w pamięci (・ω・)</span>
+<span class="src">silnik: <code>src/filesystem</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/font.html"><span class="ico">🔤</span><b>font · silnik czcionek</b>
+<span>wbudowana czcionka bitmapowa z fallbackiem, rasteryzacja tekstu do bufora RGBA, glify alpha i pole odległości SDF</span>
+<span class="src">silnik: <code>src/font</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/gameboy.html"><span class="ico">🎮</span><b>game boy</b>
+<span>dmg: cpu lr35902, ppu 160x144, mbc, asembler</span>
+<span class="src">silnik: <code>src/gameboy</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/games-engine.html"><span class="ico">🎮</span><b>games · zestaw gier</b>
+<span>gry: raycaster, rpg, snake rollback</span>
+<span class="src">silnik: <code>src/games</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/gba.html"><span class="ico">🪁</span><b>game boy advance</b>
+<span>arm7tdmi arm+thumb, ppu 240x160, dma</span>
+<span class="src">silnik: <code>src/gba</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/genesis.html"><span class="ico">🦔</span><b>sega genesis</b>
+<span>68000 + z80, vdp 320x224, ym2612 + psg</span>
+<span class="src">silnik: <code>src/genesis</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/gis.html"><span class="ico">🗺️</span><b>gis</b>
+<span>gis: wielkie koło warszawa-kraków, geohash, routing a*</span>
+<span class="src">silnik: <code>src/gis</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/git.html"><span class="ico">🐙</span><b>git — obiekty i commity</b>
+<span>git: hashe blob/tree/commit, diff, merge (zapis bez inflate)</span>
+<span class="src">silnik: <code>src/git</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/graphics.html"><span class="ico">🎨</span><b>graphics · 16 kolorów</b>
+<span>grafika: framebuffer, raycaster, cząsteczki</span>
+<span class="src">silnik: <code>src/graphics</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/gui.html"><span class="ico">🪟</span><b>gui · pulpit i widgety</b>
+<span>gui: pulpit, widgety, motywy, a11y</span>
+<span class="src">silnik: <code>src/gui</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/handheld2.html"><span class="ico">🎒</span><b>handheld2</b>
+<span>konsolka 160x144: kartridż z assemblera, kafelek, nuta, daa</span>
+<span class="src">silnik: <code>src/handheld2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/httpfw.html"><span class="ico">🌐</span><b>httpfw · framework http</b>
+<span>framework http: router, middleware, szablony, ws</span>
+<span class="src">silnik: <code>src/httpfw</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ide.html"><span class="ico">💻</span><b>ide pawlang</b>
+<span>ide dla pawlang: projekt, edytor, diagnostyka, formatter, symbole i uruchamianie programu interpreterem silnika (˘꒳˘)</span>
+<span class="src">silnik: <code>src/ide</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/imageedit.html"><span class="ico">🎨</span><b>imageedit · edytor obrazów</b>
+<span>obraz RGBA, filtry splotowe, paleta TempleOS 16 kolorów z ditheringiem, warstwy z trybami mieszania i histogram</span>
+<span class="src">silnik: <code>src/imageedit</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/irc.html"><span class="ico">💬</span><b>irc: serwer i klienci</b>
+<span>serwer irc z kanałami, modami i numerics, klient z cap i ctcp oraz deterministyczna symulacja sieci wielu klientów na jednym kanale</span>
+<span class="src">silnik: <code>src/irc</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/kernel.html"><span class="ico">☁️</span><b>kernel</b>
+<span>jądro templeos-paw: boot, scheduler zadań-generatorów, vfs, syscalle, pipe i snapshoty, cała maszyna w pamięci strony (・ω・)</span>
+<span class="src">silnik: <code>src/kernel</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/kernel2.html"><span class="ico">🧠</span><b>kernel2</b>
+<span>drugie jądro: paging i tlb, procesy i sygnały, mlfq, syscalle, pipe, futex i loader elf, symulacja systemu operacyjnego (˘꒳˘)</span>
+<span class="src">silnik: <code>src/kernel2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/live2d.html"><span class="ico">🎀</span><b>live2d · model osaki</b>
+<span>live2d: parametry, ekspresje, motiony</span>
+<span class="src">silnik: <code>src/live2d</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/maps2.html"><span class="ico">🧭</span><b>maps2</b>
+<span>mapy offline: kafelki xyz warszawy, routing, etykiety bez kolizji</span>
+<span class="src">silnik: <code>src/maps2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/mastering.html"><span class="ico">💿</span><b>mastering</b>
+<span>lufs, true peak, eq, dynamika, presety masteringu</span>
+<span class="src">silnik: <code>src/mastering</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/mdeditor.html"><span class="ico">📝</span><b>mdeditor · edytor markdown</b>
+<span>markdown: renderer, outline, lint, statystyki</span>
+<span class="src">silnik: <code>src/mdeditor</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/meshedit.html"><span class="ico">🧸</span><b>meshedit</b>
+<span>edytor siatek: prymitywy, catmull-clark, boolean bsp i uv</span>
+<span class="src">silnik: <code>src/meshedit</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml.html"><span class="ico">🧠</span><b>ml: autograd i klasyki</b>
+<span>tensory, autograd, mlp, drzewa, las losowy, k-means, regresje i metryki — mały framework ml liczony prawdziwym silnikiem, z krzywymi loss</span>
+<span class="src">silnik: <code>src/ml</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml10.html"><span class="ico">💬</span><b>ml10 · nlp</b>
+<span>nlp: lm, word2vec, klasyfikatory, ner</span>
+<span class="src">silnik: <code>src/ml10</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml11.html"><span class="ico">📈</span><b>ml11 · szeregi czasowe</b>
+<span>szeregi czasowe: prognozy, anomalie, acf</span>
+<span class="src">silnik: <code>src/ml11</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml12.html"><span class="ico">🔍</span><b>ml12 · wykrywanie anomalii</b>
+<span>anomalie: isolation forest, lof, autoenkoder</span>
+<span class="src">silnik: <code>src/ml12</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml13.html"><span class="ico">🫧</span><b>ml13 · klastrowanie</b>
+<span>klastrowanie: kmeans, dbscan, gmm</span>
+<span class="src">silnik: <code>src/ml13</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml14.html"><span class="ico">🍡</span><b>ml14 · rekomendacje v2</b>
+<span>rekomendacje v2: cf, mf, bandyci</span>
+<span class="src">silnik: <code>src/ml14</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml15.html"><span class="ico">👁️</span><b>ml15 · wizja komputerowa</b>
+<span>wizja: canny, hough, cnn kształtów</span>
+<span class="src">silnik: <code>src/ml15</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml2.html"><span class="ico">💬</span><b>ml2: mały gpt</b>
+<span>transformer gpt od zera: tokenizer bpe, uwaga z maską przyczynową, rope i sinusoidalne pozycje, trening na korpusie o osace i generowanie tekstu</span>
+<span class="src">silnik: <code>src/ml2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml3.html"><span class="ico">🌫️</span><b>ml3: dyfuzja</b>
+<span>modele dyfuzyjne: harmonogramy szumu, mlp denoiser na księżycach, unet-lite na wzorkach 8x8, próbkowanie ddpm/ddim i inpainting</span>
+<span class="src">silnik: <code>src/ml3</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml4.html"><span class="ico">🎮</span><b>ml4: uczenie ze wzmocnieniem</b>
+<span>rl od zera: q-learning i sarsa w labiryncie lawy, value iteration na lodzie, bandyci ucb i thompson, reinforce i dqn na cartpole</span>
+<span class="src">silnik: <code>src/ml4</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml5.html"><span class="ico">🎭</span><b>ml5: gan</b>
+<span>sieci gan: generator i dyskryminator na księżycach i spirali, warunkowy i splotowy gan na wzorkach 8x8, metryki fid-like i pokrycia mód</span>
+<span class="src">silnik: <code>src/ml5</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml6.html"><span class="ico">🎵</span><b>ml6: generowanie audio</b>
+<span>audiogen: vq-vae zamienia mel w tokeny, transformer i dyfuzja mel generują z promptu, wokoder griffin-lim gra dźwięk w przeglądarce</span>
+<span class="src">silnik: <code>src/ml6</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml7.html"><span class="ico">👁️</span><b>ml7: vision transformer</b>
+<span>widzenie komputerowe: vision transformer na kształtach i cyfrach, cnn do porównania, mapy uwagi rollout i metryki klasyfikacji</span>
+<span class="src">silnik: <code>src/ml7</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml8.html"><span class="ico">🎤</span><b>ml8: rozpoznawanie mowy</b>
+<span>mowa od zera: frontend log-mel i mfcc, vad, model akustyczny ctc, hmm-gmm, leksykon g2p, model językowy n-gram i syntezator formantowy, który gra w przeglądarce</span>
+<span class="src">silnik: <code>src/ml8</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/ml9.html"><span class="ico">🌸</span><b>ml9 · rekomendacje</b>
+<span>rekomendacje: mf, knn, tf-idf, hybrydy</span>
+<span class="src">silnik: <code>src/ml9</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/mmo.html"><span class="ico">🌍</span><b>mmo · świat</b>
+<span>mmo: świat, walka, replikacja</span>
+<span class="src">silnik: <code>src/mmo</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/n64.html"><span class="ico">🕹️</span><b>n64</b>
+<span>nintendo 64: mips64, cop0/fpu, rsp, rdp z teksturami</span>
+<span class="src">silnik: <code>src/n64</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/native.html"><span class="ico">⚙️</span><b>native x86-64 (native)</b>
+<span>kompilator x86-64: ir, regalloc, elf, asembler</span>
+<span class="src">silnik: <code>src/native</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/nes.html"><span class="ico">🍄</span><b>nes</b>
+<span>6502 + ppu 256x240, mappery, ines, asembler</span>
+<span class="src">silnik: <code>src/nes</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net10.html"><span class="ico">🕸️</span><b>net10 graphql</b>
+<span>silnik graphql: parser, schema z sdl, resolverzy, walidacja, introspekcja i limity złożoności, wszystko w pamięci przeglądarki (˘꒳˘)</span>
+<span class="src">silnik: <code>src/net10</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net11.html"><span class="ico">🔌</span><b>net11 websocket</b>
+<span>websocket rfc6455 w symulacji: handshake, ramki z maskowaniem, ping/pong, pokoje i pubsub, serwer i klient w jednej stronie (・ω・)</span>
+<span class="src">silnik: <code>src/net11</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net12.html"><span class="ico">📁</span><b>net12 ftp</b>
+<span>klient i serwer ftp rfc959 na wirtualnym dysku w pamięci: upload, download, katalogi, glob i tryby pasywne, bez prawdziwej sieci (˘꒳˘)</span>
+<span class="src">silnik: <code>src/net12</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net13.html"><span class="ico">🌐</span><b>net13 dns</b>
+<span>dns w symulacji: strefy, serwer autorytatywny, resolver rekurencyjny z cache, rekordy i kodowanie wiadomości na drucie (・ω・)</span>
+<span class="src">silnik: <code>src/net13</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net14.html"><span class="ico">✉️</span><b>net14 poczta</b>
+<span>poczta w symulacji: adresy rfc5322, mime z załącznikami, smtp serwer i klient w pamięci oraz spf, bez wysyłania prawdziwych maili (˘꒳˘)</span>
+<span class="src">silnik: <code>src/net14</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net15.html"><span class="ico">💬</span><b>net15 xmpp</b>
+<span>xmpp w symulacji: jid, stanza message/presence/iq, pokoje muc, roster i presence, wszystko jako prawdziwe obiekty silnika (・ω・)</span>
+<span class="src">silnik: <code>src/net15</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net16.html"><span class="ico">🏠</span><b>net16 matrix</b>
+<span>matrix w symulacji: homeserwery, federacja między nimi, pokoje, sync i renderowanie rozmowy, edukacyjny silnik bez sieci (˘꒳˘)</span>
+<span class="src">silnik: <code>src/net16</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net2.html"><span class="ico">🧭</span><b>net2: dns + http/2 + hpack</b>
+<span>autorytatywny dns ze strefami i resolverem z cache, kompresja nagłówków hpack z huffmanem oraz połączenia http/2 z ramkami, pingiem i streamami</span>
+<span class="src">silnik: <code>src/net2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net3.html"><span class="ico">🚀</span><b>net3: quic-podobny transport</b>
+<span>transport w stylu quic: handshake, multipleksowane streamy, datagramy, kontrola przepływu i przeciążenia, wykrywanie strat, migracja połączenia i deterministyczna sieć z utratą pakietów</span>
+<span class="src">silnik: <code>src/net3</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net4.html"><span class="ico">📹</span><b>net4: webrtc w symulacji</b>
+<span>webrtc od zera: sdp offer/answer, ice z kandydatami, stun/turn, dtls, rtp/rtcp, srtp, sctp datachannel i symulacja dwóch peerów z mediami</span>
+<span class="src">silnik: <code>src/net4</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net5.html"><span class="ico">🗺️</span><b>net5: bgp i routing</b>
+<span>protokół bgp: kodek open/update/keepalive, maszyna fsm, wybór najlepszej ścieżki, polityki i topologia czterech routerów, która zbiega i przeżywa awarię łącza</span>
+<span class="src">silnik: <code>src/net5</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net6.html"><span class="ico">☎️</span><b>net6: sip i voip</b>
+<span>telefonia sip: wiadomości i transakcje invite, registrar, proxy, dialogi, digest auth, sdp oraz rtp z dtmf i kodekiem g.711 — cała rozmowa dwóch ua w symulacji</span>
+<span class="src">silnik: <code>src/net6</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net7.html"><span class="ico">💬</span><b>net7: xmpp</b>
+<span>komunikator xmpp: parser xml i stanza, jid, sasl scram, roster i presence, pokoje muc, archiwum mam, pubsub i serwer routujący między klientami</span>
+<span class="src">silnik: <code>src/net7</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net8.html"><span class="ico">📡</span><b>net8: mqtt broker</b>
+<span>broker mqtt 5 i 3.1.1: publikacje qos 0/1/2, wildcardy tematów, retained messages, last will, sesje, acl i gateway mqtt-sn — wszystko w symulacji</span>
+<span class="src">silnik: <code>src/net8</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/net9.html"><span class="ico">🧩</span><b>net9: protobuf + grpc</b>
+<span>protobuf z kodekiem wire i parserem .proto oraz grpc na http/2 w pamięci: wywołania unary i streamingowe, metadane, statusy błędów i interceptory (bez gzip, shim zlib nie ma inflate)</span>
+<span class="src">silnik: <code>src/net9</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/netcode.html"><span class="ico">🐍</span><b>netcode: snake multiplayer</b>
+<span>deterministyczny netcode do snake&#x27;a: symulacja z checksumami, lockstep, rollback z predykcją, replaye, kompresja snapshotów, pakiety z fragmentacją i ranking elo</span>
+<span class="src">silnik: <code>src/netcode</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/network.html"><span class="ico">🕸️</span><b>network: wirtualny lan</b>
+<span>cały stos sieci w symulacji: ethernet, arp, ipv4, icmp ping, udp, tcp, dns, http i websocket na wirtualnych hostach ze switchem i zegarem</span>
+<span class="src">silnik: <code>src/network</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/notation.html"><span class="ico">📜</span><b>notation</b>
+<span>abc, musicxml, midi, layout partytury, playback</span>
+<span class="src">silnik: <code>src/notation</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/npc.html"><span class="ico">🏡</span><b>npc · wioska</b>
+<span>wioska npc: handel, dialogi, questy</span>
+<span class="src">silnik: <code>src/npc</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/pawlang.html"><span class="ico">🐾</span><b>pawlang: język świątyni</b>
+<span>oryginalny język pawlang z hooki print/beep/draw/oracle</span>
+<span class="src">silnik: <code>src/pawlang</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/pawtools.html"><span class="ico">🧰</span><b>pawtools: narzędzia pawlang</b>
+<span>formatter, linter, docgen, lsp i rejestr paczek pawlang</span>
+<span class="src">silnik: <code>src/pawtools</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/pdf.html"><span class="ico">📄</span><b>pdf</b>
+<span>pisanie i parsowanie PDF bez kompresji, ekstrakcja tekstu, outline, miary fontu i kolory</span>
+<span class="src">silnik: <code>src/pdf</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/perf.html"><span class="ico">🚀</span><b>perf</b>
+<span>VM baseline vs optimized na fib(15), benchmark raycastera i render sceny na canvas</span>
+<span class="src">silnik: <code>src/perf</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/physics.html"><span class="ico">🎱</span><b>physics · fizyka 2d</b>
+<span>sztywne bryły 2d ze zderzeniami i tarciem, tkanina Verlet przypięta u góry oraz raycast w scenie</span>
+<span class="src">silnik: <code>src/physics</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/physics3.html"><span class="ico">🏎️</span><b>physics3 · pojazd 3d</b>
+<span>pełny pojazd: zawieszenie, opony Pacejki, silnik i skrzynia biegów; przyspieszenie presetów, skręt i krzywa przyczepności</span>
+<span class="src">silnik: <code>src/physics3</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/pkgmgr.html"><span class="ico">📦</span><b>pkgmgr — resolver paczek</b>
+<span>pkgmgr: semver, resolver, lockfile, konflikty</span>
+<span class="src">silnik: <code>src/pkgmgr</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/planner.html"><span class="ico">🗺️</span><b>planner · goap/htn</b>
+<span>planowanie: goap, htn, utility, a*</span>
+<span class="src">silnik: <code>src/planner</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/pocket.html"><span class="ico">🐾</span><b>pocket</b>
+<span>pawpocket pp-8 192x144: demo-rom, własny kartridż z pola</span>
+<span class="src">silnik: <code>src/pocket</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/procmusic.html"><span class="ico">🎲</span><b>procmusic</b>
+<span>kompozycja proceduralna z seeda, harmonia, midi</span>
+<span class="src">silnik: <code>src/procmusic</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/psx.html"><span class="ico">🎮</span><b>psx</b>
+<span>playstation: mips r3000, gpu gp0/gp1, spu adpcm, cd-rom</span>
+<span class="src">silnik: <code>src/psx</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/raft.html"><span class="ico">🛶</span><b>raft</b>
+<span>raft w symulacji: wybory lidera, replikacja logu, kv state machine, snapshoty i sprawdzanie niezmienników klastra (・ω・)</span>
+<span class="src">silnik: <code>src/raft</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/raytracer.html"><span class="ico">🔦</span><b>raytracer · path tracing</b>
+<span>prawdziwy path tracer: trzy kule (szkło, metal, dyfuzja), Cornell box i tryb normalnych — małe rozdzielczości, seed stały</span>
+<span class="src">silnik: <code>src/raytracer</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/regex2.html"><span class="ico">🔍</span><b>regex2 (silnik regex)</b>
+<span>regex: backtracking, grupy nazwane, lookaround, bytecode</span>
+<span class="src">silnik: <code>src/regex2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/retro2.html"><span class="ico">📺</span><b>retro2</b>
+<span>konsola retro 256x224: demo-rom PAW RETRO2, scroll, audio</span>
+<span class="src">silnik: <code>src/retro2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/rts.html"><span class="ico">⚔️</span><b>rts · strategia</b>
+<span>rts: mapy, formacje, dowódca ai</span>
+<span class="src">silnik: <code>src/rts</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/run10e2e.html"><span class="ico">🔗</span><b>run10e2e</b>
+<span>scenariusze łączące moduły run10: net3+security2, ml2+daw2, browser2+platformer+daw2</span>
+<span class="src">silnik: <code>src/run10e2e</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/run11e2e.html"><span class="ico">📦</span><b>run11e2e</b>
+<span>smoke test i inwentaryzacja ośmiu silników run11, eksporty każdego modułu</span>
+<span class="src">silnik: <code>src/run11e2e</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/run5e2e.html"><span class="ico">🗳️</span><b>run5e2e</b>
+<span>scenariusze klastra Raft: replikacja, awaria lidera, partycja i uzdrowienie</span>
+<span class="src">silnik: <code>src/run5e2e</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/saturn.html"><span class="ico">🪐</span><b>sega saturn</b>
+<span>2x sh-2, vdp1 + vdp2 320x224, scsp, cd</span>
+<span class="src">silnik: <code>src/saturn</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/scheduler.html"><span class="ico">📅</span><b>scheduler</b>
+<span>RRULE z pola, konflikty i wolne sloty, solver spotkań z salami i roundtrip iCalendar</span>
+<span class="src">silnik: <code>src/scheduler</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/search.html"><span class="ico">🔎</span><b>search — bm25 i fasety</b>
+<span>wyszukiwarka: bm25, fasety, fuzzy, suggest</span>
+<span class="src">silnik: <code>src/search</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/security.html"><span class="ico">🛡️</span><b>security: konta i sesje</b>
+<span>system bezpieczeństwa templeos: użytkownicy z polityką haseł i lockoutem, sesje, acl na plikach, totp z kodami zapasowymi, sandbox z capabilities i audyt z łańcuchem hashy</span>
+<span class="src">silnik: <code>src/security</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/security2.html"><span class="ico">🔐</span><b>security2: sejf i krypto</b>
+<span>edukacyjny sejf haseł: sha1/256/512, hmac, pbkdf2/scrypt-lite/argon2-lite, chacha20-poly1305, totp, generator haseł i vault z folderami, tagami i wyszukiwaniem (nie do prawdziwych sekretów)</span>
+<span class="src">silnik: <code>src/security2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/services.html"><span class="ico">⚙️</span><b>services</b>
+<span>usługi jak systemd w symulacji: unity i zależności, cron, konfiguracja ini, journal i magistrala wiadomości na wirtualnym zegarze (˘꒳˘)</span>
+<span class="src">silnik: <code>src/services</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/sheet2.html"><span class="ico">📊</span><b>sheet2 · arkusz kalkulacyjny</b>
+<span>arkusz: formuły, 80+ funkcji, pivot, wykresy</span>
+<span class="src">silnik: <code>src/sheet2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/sheet3.html"><span class="ico">📈</span><b>sheet3 · arkusz kalkulacyjny 3</b>
+<span>arkusz: 150+ funkcji, finanse, pivot, formaty</span>
+<span class="src">silnik: <code>src/sheet3</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/shell.html"><span class="ico">🐚</span><b>shell</b>
+<span>powłoka templeos-paw: parser, pipe, przekierowania, zmienne, glob, arytmetyka i wbudowane komendy na wirtualnym vfs (・ω・)</span>
+<span class="src">silnik: <code>src/shell</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/snes.html"><span class="ico">🌈</span><b>snes</b>
+<span>65816 + ppu mode 1, dma, lorom/hirom</span>
+<span class="src">silnik: <code>src/snes</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/softbody.html"><span class="ico">🧸</span><b>softbody · miękkie ciała XPBD</b>
+<span>tkanina XPBD na wietrze, ciśnieniowa miękka kula spadająca na ziemię i lina między kotwicami</span>
+<span class="src">silnik: <code>src/softbody</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/stdlib.html"><span class="ico">🧰</span><b>stdlib</b>
+<span>biblioteka standardowa paw: kolekcje, stringi, matematyka, csv, json, regex, daty i hashowanie, czyste funkcje silnika (˘꒳˘)</span>
+<span class="src">silnik: <code>src/stdlib</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/studio.html"><span class="ico">🎚️</span><b>studio</b>
+<span>projekt, pianoroll, presety, beep songi, render</span>
+<span class="src">silnik: <code>src/studio</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/sync.html"><span class="ico">🔁</span><b>sync — crdt i repliki</b>
+<span>sync: repliki crdt, merkle, chunk dedup</span>
+<span class="src">silnik: <code>src/sync</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/synth2.html"><span class="ico">🌊</span><b>synth2</b>
+<span>wavetable synth: presety, morph, arp, efekty</span>
+<span class="src">silnik: <code>src/synth2</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/term.html"><span class="ico">💻</span><b>term · emulator terminala vt</b>
+<span>terminal vt: ansi, sgr truecolor, scrollback</span>
+<span class="src">silnik: <code>src/term</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/tls.html"><span class="ico">🔒</span><b>tls 1.3 od zera</b>
+<span>tls 1.3 napisany ręcznie: sha2, chacha20-poly1305, x25519, ed25519, p-256, certyfikaty x.509 z łańcuchem ca i pełny handshake klient-serwer z danymi aplikacji</span>
+<span class="src">silnik: <code>src/tls</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/tts.html"><span class="ico">🗣️</span><b>tts · synteza mowy</b>
+<span>formantowa synteza mowy po polsku: głos osaki, inny głos i fonemy s a t a, z waveformem i dźwiękiem</span>
+<span class="src">silnik: <code>src/tts</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/videoedit.html"><span class="ico">🎬</span><b>videoedit · montaż wideo</b>
+<span>oś czasu z klipami i ewaluacja klatki, gradacja koloru z LUT, napisy SRT oraz plan eksportu i audio ducking</span>
+<span class="src">silnik: <code>src/videoedit</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/vm.html"><span class="ico">🐾</span><b>pawvm bytecode (vm)</b>
+<span>bytecode vm pawlang: kompilator, gc, debugger, profiler</span>
+<span class="src">silnik: <code>src/vm</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/voxel.html"><span class="ico">⛏️</span><b>voxel · świat z klocków</b>
+<span>generator terenu z seedem, chunk 16×16, oświetlenie słoneczne i blokowe, greedy meshing kontra naive oraz raycast DDA</span>
+<span class="src">silnik: <code>src/voxel</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/wasmi.html"><span class="ico">🕸️</span><b>wasmi (interpreter wasm)</b>
+<span>interpreter webassembly: builder, walidator, pamięć</span>
+<span class="src">silnik: <code>src/wasmi</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/webengine.html"><span class="ico">🧭</span><b>webengine · silnik przeglądarki</b>
+<span>przeglądarka: html, css, layout, framebuffer</span>
+<span class="src">silnik: <code>src/webengine</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+<a class="card" href="play/x86.html"><span class="ico">💾</span><b>x86</b>
+<span>pc 16-bit real mode: bios int 10h, ekran 80x25, boot sector hello</span>
+<span class="src">silnik: <code>src/x86</code></span><span class="badge">prawdziwy silnik ▶ otwórz</span></a>
+</section>
 </main>
 <footer>antler &amp; paw labs 🐾 powoli, powoli... chmura dumna (˶ᵔᵕᵔ˶)<br>
 <a href="https://github.com/antlerpaw/templeos-paw">kod na githubie</a></footer>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>browser2 · silnik javascript ⚙️ templeos-paw</title>
+<meta name="description" content="silnik js: interpreter + vm z bytecode'em">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/browser2/index.mjs";
+mount({ title:"browser2 · silnik javascript", emoji:"⚙️", desc:"silnik javascript od zera: lexer, parser, interpreter i maszyna wirtualna z bytecode'em, klasy, domknięcia i debugger. kod z pola wykonuje silnik, nie przeglądarka (´꒳)♡",
+  source:"src/browser2", engine,
+  input:{label:"kod javascript dla silnika", value:"function fib(n){ return n<2?n:fib(n-1)+fib(n-2); }\nconst fns=[]; for(let i=0;i<5;i++) fns.push(()=>i*i);\nfib(15) + ' / ' + fns.map(f=>f()).join(',')"},
+  demos:[
+    {label:"▶ uruchom kod w interpreterze", run:(e,ui)=>{
+      const engine=e.createEngine();
+      try{ const v=engine.run(ui.input());
+        return "wynik silnika: "+JSON.stringify(v); }
+      catch(err){ return "błąd silnika (pokazany, nie ukryty): "+e.errorText(err); } }},
+    {label:"▶ ten sam kod: interpreter vs vm", run:(e,ui)=>{
+      const src="function counter(){ let n=0; return ()=>++n; } const c=counter(); c(); c(); c();";
+      const d=e.differential(src);
+      const cls=e.createEngine().run("class Counter{ count=10; #secret=5; inc(){ return ++this.count+this.#secret; } } new Counter().inc();");
+      return "differential() interpreter vs vm: equal="+d.equal+", wynik="+d.interpreter.formatted+
+             "\nklasy z polami prywatnymi (sam interpreter, vm zgłasza unsupported): "+cls; }},
+    {label:"▶ bytecode i ast", run:(e,ui)=>{
+      const src="let s=0; for(let i=0;i<5;i++) s+=i*i; s;";
+      const chunk=e.compile(e.parse(src)); const stats=e.chunkStats(chunk);
+      const ast=e.parse(src);
+      const dis=e.disassemble(chunk);
+      return "ast: "+JSON.stringify(e.summarizeAst(ast))+"\nchunkStats: "+JSON.stringify(stats)+
+             "\ndisassembly (początek):\n"+String(dis).split("\n").slice(0,14).join("\n")+
+             "\nwynik: "+e.createEngine().run(src); }},
+
+  ]});
+</script></body></html>

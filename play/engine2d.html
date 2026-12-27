@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>engine2d · silnik 2d ☁️ templeos-paw</title>
+<meta name="description" content="silnik 2d: ecs, fizyka, tilemapa, cząsteczki">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/engine2d/index.mjs";
+
+mount({ title:"engine2d · silnik 2d", emoji:"🧩",
+  desc:"silnik 2d: ecs, fizyka aabb z grawitacją, tilemapy, cząsteczki, kamera, animacje sprite'ów i deterministyczna pętla. demo stawia scenę i rysuje render-listę silnika (˘ω˘)",
+  source:"src/engine2d", engine,
+  
+  demos:[
+{label:"▶ fizyka: bohater ląduje + wybuch",run:(e,ui)=>{
+   const engine=e.createEngine({seed:77,gravity:new e.Vec2(0,1000)});
+   engine.physics.addStatic(new e.Rect(-100,380,840,24));
+   const player=engine.spawnEntity({x:120,y:40,sprite:{texture:"hero",frame:"idle",width:28,height:28},
+     body:{w:28,h:28,layer:e.CollisionLayers.PLAYER},tags:["player"]});
+   const child=engine.spawnEntity({x:170,y:10,sprite:{width:16,height:16},parent:player});
+   engine.runTicks(90);
+   const boom=e.makeExplosion(new e.SeededRng(3),{count:70});boom.burst();
+   for(let i=0;i<18;i++)boom.update(1/60);
+   const c=ui.ctx;c.fillStyle="#e8f4ff";c.fillRect(0,0,640,480);
+   c.fillStyle="#8a5a72";c.fillRect(0,380,640,24);
+   const frame=engine.render();
+   for(const s of frame.sprites){c.fillStyle="#e75480";c.fillRect(s.x||120,s.y||352,28,28);}
+   const body=engine.world.get(player,e.Body);
+   c.fillStyle="#d94f4f";c.fillRect(body.x,body.y,28,28);
+   for(const p of boom.renderItems()){c.fillStyle="#f0a13a";c.beginPath();c.arc(420+p.x,300+p.y,3,0,7);c.fill();}
+   return {y:body.y,grounded:body.grounded,spritey:frame.sprites.length,czasteczki:boom.aliveCount(),checksum:engine.checksum()};
+ }},
+{label:"▶ tilemapa + ścieżka a*",run:(e,ui)=>{
+   const tileset=new e.Tileset("ground",16,16,4,8,{firstGid:1});
+   tileset.setTileProperty(0,"solid",true);tileset.setTileProperty(1,"solid",true);
+   const map=new e.Tilemap(16,12,40,40);map.addTileset(tileset);map.addLayer("main");
+   const walls=[[3,2],[3,3],[3,4],[3,5],[7,6],[7,7],[7,8],[11,3],[11,4],[11,5]];
+   for(let x=0;x<16;x++)map.setTile("main",x,11,1);
+   for(const [x,y] of walls)map.setTile("main",x,y,1);
+   const path=map.findPath({x:0,y:0},{x:15,y:0});
+   const c=ui.ctx;c.fillStyle="#fff7fb";c.fillRect(0,0,640,480);
+   for(const cmd of map.renderCommands(new e.Rect(0,0,640,480))){c.fillStyle="#8a5a72";c.fillRect(cmd.x??cmd.tileX*40,cmd.y??cmd.tileY*40,38,38);}
+   for(const [x,y] of walls){c.fillStyle="#8a5a72";c.fillRect(x*40,y*40,38,38);}
+   c.fillStyle="#57b06a";c.fillRect(0,440,640,38);
+   if(path){c.strokeStyle="#e75480";c.lineWidth=5;c.beginPath();
+     path.forEach((p,i)=>{const x=(p.x+0.5)*40,y=(p.y+0.5)*40;i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();}
+   return {sciezka:path?path.length:null,komendy:map.renderCommands(new e.Rect(0,0,640,480)).length,solidne:map.isSolidAt(3,3)};
+ }},
+{label:"▶ atlas i animacja sprite'a",run:(e,ui)=>{
+   const atlas=new e.TextureAtlas("hero",128,64);atlas.addGrid("run",16,16,4,1);
+   const clip=new e.AnimationClip("run",["run0","run1","run2","run3"],{fps:4,loop:true,events:[{name:"step",time:0.25}]});
+   const c=ui.ctx;c.fillStyle="#fff7fb";c.fillRect(0,0,640,480);
+   const frames=[];
+   for(let i=0;i<8;i++){const f=clip.frameAt(i*0.13).frame;frames.push(f);
+     const rect=atlas.getFrame(f).rect;c.fillStyle=["#e75480","#f0a13a","#57b06a","#4a90d9"][i%4];
+     c.fillRect(50+i*70,200-rect.y,52,80);c.fillStyle="#6b3550";c.font="13px sans-serif";c.fillText(f,58+i*70,310);}
+   ui.table(atlas.frameNames().map(n=>({klatka:n,x:atlas.getFrame(n).rect.x,uvX:+atlas.uvRect(n).x.toFixed(3)})));
+   return {klatki:frames,zdarzenia:clip.eventsBetween(0,0.3).length};
+ }}
+  ]});
+</script></body></html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db13 · relacyjna baza sql 🗄️ templeos-paw</title>
+<meta name="description" content="baza sql: joiny, agregaty, mvcc, wal, indeksy">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db13/index.mjs";
+mount({ title:"db13 · relacyjna baza sql", emoji:"🗄️", desc:"relacyjna baza danych: sql z joinami i agregatami, ograniczenia pk/unique/fk, transakcje mvcc, wal, indeksy b-tree i hash. wpisujesz select, silnik liczy na żywych tabelach (´꒳)♡",
+  source:"src/db13", engine,
+  input:{label:"zapytanie select", value:"SELECT name, age FROM users WHERE age >= 25 ORDER BY age DESC"},
+  demos:[
+    {label:"▶ select z pola na żywych danych", run:(e,ui)=>{
+      const db=new e.Database();
+      db.execute("CREATE TABLE users (id INT PRIMARY KEY, name TEXT NOT NULL, age INT, email TEXT UNIQUE, active BOOL DEFAULT true)");
+      db.execute("INSERT INTO users (id, name, age, email) VALUES (1, 'ala', 30, 'a@x'), (2, 'bob', 25, 'b@x'), (3, 'cy', 35, 'c@x'), (4, 'dan', NULL, 'd@x')");
+      const r=db.execute(ui.input());
+      ui.table(r.rows.map(row=>{const o={}; for(const k of Object.keys(row)) o[k]=row[k]===null?"NULL":row[k]; return o;}));
+      return "zwrócono "+r.rows.length+" wierszy z prawdziwego executora db13"; }},
+    {label:"▶ join + group by + having", run:(e,ui)=>{
+      const db=new e.Database();
+      db.execute("CREATE TABLE users (id INT PRIMARY KEY, name TEXT)");
+      db.execute("INSERT INTO users VALUES (1, 'ala'), (2, 'bob'), (3, 'cy')");
+      db.execute("CREATE TABLE orders (id INT PRIMARY KEY, user_id INT, amount FLOAT)");
+      db.execute("INSERT INTO orders VALUES (1, 1, 10.5), (2, 1, 20), (3, 2, 5), (4, 2, 5), (5, 3, 42)");
+      const r=db.execute("SELECT u.name AS name, COUNT(*) AS n, SUM(o.amount) AS total FROM users u JOIN orders o ON o.user_id = u.id GROUP BY u.name HAVING SUM(o.amount) > 10 ORDER BY total DESC");
+      ui.table(r.rows); ui.bars(r.rows.map(x=>({label:x.name,value:x.total})));
+      return "join, grupowanie i having policzone przez silnik, nie przez stronę"; }},
+    {label:"▶ ograniczenia + crc32", run:(e,ui)=>{
+      const db=new e.Database();
+      db.execute("CREATE TABLE users (id INT PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE)");
+      db.execute("INSERT INTO users VALUES (1, 'ala', 'a@x')");
+      const tries=[["duplikat pk","INSERT INTO users VALUES (1, 'x', 'x@x')"],
+                   ["duplikat unique","INSERT INTO users VALUES (2, 'x', 'a@x')"],
+                   ["null w not null","INSERT INTO users VALUES (3, NULL, 'y@x')"]];
+      ui.table(tries.map(([opis,sql])=>{ try{ db.execute(sql); return {proba:opis,wynik:"przyjęto?!"}; }
+        catch(err){ return {proba:opis,wynik:"odrzucone: "+err.message}; } }));
+      return "crc32('123456789') = "+e.crc32Hex("123456789")+" (klasyczny wektor testowy), a baza broni swoich ograniczeń"; }},
+
+  ]});
+</script></body></html>

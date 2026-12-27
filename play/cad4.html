@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>cad4 ☁️ templeos-paw</title>
+<meta name="description" content="fem: belka wspornikowa, drgania własne, przewodzenie ciepła">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/cad4/index.mjs";
+function beamSim(e) {
+  const mesh = e.beamMesh(2, 10);
+  const section = e.rectangularSection(0.05, 0.1);
+  const sim = e.createSimulation(mesh, {material:"steel", section});
+  sim.fix(0);
+  return {mesh, section, sim};
+}
+mount({ title:"cad4", emoji:"🏗️", desc:"symulacja fem (´꒳)♡ siatki belek, płyt i brył, solvery statyczne i modalne, naprężenia von misesa i przewodzenie ciepła — ugięcia i temperatury liczy silnik, rysunek tylko je pokazuje (ugięcie przeskalowane, żeby było widać)",
+  source:"src/cad4", engine,
+  demos:[
+    {label:"▶ wspornik stalowy pod obciążeniem 1000 n", run:(e, ui)=>{
+      const {mesh, sim} = beamSim(e);
+      sim.load(10, 1, -1000);
+      const r = sim.solve();
+      const ctx = ui.ctx, exaggeration = 26000;
+      const px = x => 60 + x * 260, py = y => 170 - y * exaggeration;
+      ctx.strokeStyle = "#c9a7b8"; ctx.lineWidth = 5; ctx.setLineDash([8, 7]);
+      ctx.beginPath(); ctx.moveTo(px(0), 170); ctx.lineTo(px(2), 170); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = "#b51e63"; ctx.lineWidth = 6; ctx.beginPath();
+      mesh.nodes.forEach((n, i) => {
+        const y = r.u[n.id * 3 + 1];
+        i ? ctx.lineTo(px(n.x), py(y)) : ctx.moveTo(px(n.x), py(y));
+      });
+      ctx.stroke();
+      ctx.fillStyle = "#4a2c3a"; ctx.fillRect(38, 90, 18, 170);
+      ctx.font = "bold 19px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("belka 2 m, przekrój 5×10 cm, siła 1000 n na końcu", 320, 40);
+      ctx.font = "17px system-ui";
+      ctx.fillText("ugięcie końca: " + (Math.abs(r.u[10 * 3 + 1]) * 1000).toFixed(2) + " mm (rysunek ×" + exaggeration + ")", 320, 440);
+      const s = sim.summary();
+      ui.bars([
+        {label:"max ugięcie [mm]", value:s.static.maxDisplacement * 1000},
+        {label:"max von mises [mpa]", value:s.stress.maxVonMises / 1e6},
+        {label:"wykorzystanie nośności", value:s.stress.utilization},
+      ]);
+      return s;
+    }},
+    {label:"▶ drgania własne tej samej belki", run:(e, ui)=>{
+      const {sim} = beamSim(e);
+      const modal = sim.modal(4);
+      const freqs = modal.modes.map(m => 1 / m.period);
+      const ctx = ui.ctx, maxF = Math.max(...freqs);
+      ctx.strokeStyle = "#7a2e5a"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(60, 400); ctx.lineTo(600, 400); ctx.stroke();
+      freqs.forEach((f, i) => {
+        const x = 80 + (f / maxF) * 440;
+        ctx.fillStyle = "#b51e63"; ctx.beginPath(); ctx.arc(x, 400, 11, 0, 7); ctx.fill();
+        ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 17px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("mod " + (i + 1), x, 360 - i * 52);
+        ctx.font = "15px system-ui"; ctx.fillText(f.toFixed(1) + " hz", x, 382 - i * 52);
+        ctx.strokeStyle = "#e5b8cf"; ctx.beginPath(); ctx.moveTo(x, 400); ctx.lineTo(x, 392 - i * 52); ctx.stroke();
+      });
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 19px system-ui";
+      ctx.fillText("częstości własne wspornika (analiza modalna silnika)", 320, 44);
+      ui.bars(freqs.map((f, i) => ({label:"mod " + (i + 1) + " [hz]", value:f})));
+      return modal.modes.map((m, i) => ({mod:i + 1, częstośćHz:freqs[i], okresS:m.period}));
+    }},
+    {label:"▶ płyta: ciepło płynie od 100° do 20°", run:(e, ui)=>{
+      const mesh = e.plateMesh(0.2, 0.05, 20, 6);
+      const bcs = new e.BoundaryConditions(1);
+      bcs.fixNodes(mesh.nodeSets.get("left"), [0], 100);
+      bcs.fixNodes(mesh.nodeSets.get("right"), [0], 20);
+      const th = e.solveSteadyThermal(mesh, {material:"aluminum", bcs, thickness:0.01});
+      const ctx = ui.ctx;
+      for (const n of mesh.nodes) {
+        const t = th.temperature[n.id], k = (t - th.tMin) / Math.max(1e-9, th.tMax - th.tMin);
+        ctx.fillStyle = "rgb(" + Math.round(70 + 185 * k) + "," + Math.round(120 - 60 * k) + "," + Math.round(220 - 180 * k) + ")";
+        ctx.fillRect(50 + n.x * 2700, 400 - n.y * 5200, 30, 46);
+      }
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 19px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("aluminiowa płyta 20×5 cm, stan ustalony", 320, 44);
+      ctx.font = "17px system-ui";
+      ctx.fillText("lewa krawędź 100°c → prawa 20°c", 320, 452);
+      ui.bars([
+        {label:"t max [°c]", value:th.tMax},
+        {label:"t min [°c]", value:th.tMin},
+        {label:"węzły siatki", value:mesh.nodes.length},
+      ]);
+      return {tMin:th.tMin, tMax:th.tMax, węzły:mesh.nodes.length, elementy:mesh.elements.length};
+    }},
+  ]});
+</script></body></html>

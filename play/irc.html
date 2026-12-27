@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>irc: serwer i klienci ☁️ templeos-paw</title>
+<meta name="description" content="serwer irc z kanałami, modami i numerics, klient z cap i ctcp oraz deterministyczna symulacja sieci wielu klientów na jednym kanale">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/irc/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"irc: serwer i klienci", emoji:"💬", desc:"serwer irc z kanałami, modami i numerics, klient z cap i ctcp oraz deterministyczna symulacja sieci wielu klientów na jednym kanale",
+  source:"src/irc", engine,
+  input:{"label": "linia irc do sparsowania silnikiem", "value": ":osaka!osaka@chmura.local PRIVMSG #gadka :sata andagi!"},
+  demos:[
+{label:"▶ trzy klientki na #gadka",run:(e,ui)=>{
+ const net=new e.IrcNetwork({});
+ const osaka=net.createClient("osaka"),cwel=net.createClient("cwel"),debil=net.createClient("debil");
+ draw(ui,["osaka","serwer irc","cwel","debil"],[[0,1],[1,2],[1,3]]);
+ osaka.join("#gadka"); cwel.join("#gadka"); debil.join("#gadka");
+ osaka.topic("#gadka","sata andagi temple");
+ osaka.privmsg("#gadka","hello girls");
+ cwel.action("#gadka","waves");
+ ui.log("zarejestrowana:",osaka.client.registered,"| temat u cwel:",cwel.client.getChannel("#gadka").topic);
+ ui.log("cwel widzi wiadomość:",cwel.hasLine("PRIVMSG #gadka :hello girls"));
+ ui.log("debil widzi akcję:",debil.hasLine("ACTION waves"));
+ ui.log("członkowie kanału:",net.server.channelMembers("#gadka").map(m=>m.nick).sort().join(", "));
+ const snap=net.snapshot();
+ ui.log("snapshot: kanał",snap.server.channels[0].name,"klientów",snap.clients.length);
+}},
+{label:"▶ scenariusz: mode +v, whois, kick, invite",run:(e,ui)=>{
+ const {network,actors}=e.simulateScenario([
+   {action:"connect",nick:"osaka"},{action:"connect",nick:"cwel"},
+   {action:"join",nick:"osaka",args:["#gadka"]},{action:"join",nick:"cwel",args:["#gadka"]},
+   {action:"privmsg",nick:"osaka",args:["#gadka","scenario works"]},
+ ]);
+ const osaka=actors.get("osaka"),cwel=actors.get("cwel");
+ draw(ui,["osaka (op)","#gadka","cwel"],[[0,1],[1,2]]);
+ ui.log("cwel dostała:",cwel.hasLine("scenario works"));
+ osaka.mode("#gadka","+v",["cwel"]);
+ ui.log("cwel ma voice:",cwel.client.getChannel("#gadka").hasVoice("cwel"));
+ osaka.whois("cwel");
+ ui.log("whois w logu zdarzeń osaki:",osaka.client.eventLog.some(x=>x.event==="whois"));
+ osaka.kick("#gadka","cwel","test kick");
+ ui.log("po kicku cwel na kanale:",cwel.client.getChannel("#gadka").joined);
+ osaka.invite("cwel","#gadka");
+ ui.log("cwel dostała invite:",cwel.hasLine("INVITE cwel #gadka"));
+ cwel.join("#gadka");
+ ui.log("cwel wraca na kanał:",cwel.client.getChannel("#gadka").joined);
+ ui.log("transkrypt zawiera:",/osaka -> server: JOIN #gadka/.test(network.transcriptText())?"osaka -> server: JOIN #gadka":"(brak)");
+}},
+{label:"▶ parser linii z pola powyżej",run:(e,ui)=>{
+ const line=ui.input();
+ const msg=e.parseMessage(line);
+ draw(ui,["linia irc","parser","wiadomość"],[[0,1],[1,2]]);
+ ui.log("sparsowane:",JSON.stringify(msg));
+ ui.log("formatowanie z powrotem:",e.formatMessage(msg));
+ ui.log("casemapping rfc1459: osaka[] =",e.casemap("Osaka[]"),"| nicki równe:",e.nickEqual("Osaka","osaka"));
+ ui.log("numeric 001 to",e.numericName(1),"a RPL_WELCOME to kod",e.numericCode("RPL_WELCOME"));
+ try{ e.parseMessage(""); }catch(err){ ui.log("pusta linia odrzucona:",err.message); }
+}},
+]});
+</script></body></html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>cad11 · hydraulika ☁️ templeos-paw</title>
+<meta name="description" content="rury Darcy-Weisbach i Colebrook, sieć wodociągowa gradient/Hardy-Cross, pompy, kanały otwarte Manninga i uderzenie hydrauliczne">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/cad11/index.mjs";
+
+const F=(v,n=2)=>Number(v).toFixed(n);
+function bg(ui,t){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 21px system-ui";c.textAlign="left";c.fillText(t,18,32);}
+function txt(ui,t,x,y,col="#4a2c3a",size=15){const c=ui.ctx;c.fillStyle=col;c.font=size+"px system-ui";c.textAlign="left";c.fillText(t,x,y);}
+function plot(ui,series,xlab,ylab){const c=ui.ctx,X=74,Y=58,W=520,Hh=336;
+ const xs=series.flatMap(s=>s.pts.map(p=>p[0])),ys=series.flatMap(s=>s.pts.map(p=>p[1]));
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys);
+ if(y1===y0)y1=y0+1; if(x1===x0)x1=x0+1;
+ c.strokeStyle="#4a2c3a";c.lineWidth=2;c.strokeRect(X,Y,W,Hh);
+ txt(ui,ylab,14,Y+14);txt(ui,F(y1),14,Y+34);txt(ui,F(y0),14,Y+Hh);
+ txt(ui,xlab,X+W-150,Y+Hh+30);txt(ui,F(x0),X,Y+Hh+30);txt(ui,F(x1),X+W-44,Y+Hh+30);
+ for(const s of series){c.strokeStyle=s.color;c.lineWidth=3;c.beginPath();
+  s.pts.forEach((p,i)=>{const px=X+(p[0]-x0)/(x1-x0)*W,py=Y+Hh-(p[1]-y0)/(y1-y0)*Hh;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();}
+ series.forEach((s,i)=>{c.fillStyle=s.color;c.fillRect(X+12,Y+10+i*21,18,8);txt(ui,s.label,X+36,Y+19+i*21);});
+}
+function blit(ui,rgba,w,h,dx,dy,dw,dh){const c=document.createElement("canvas");c.width=w;c.height=h;
+ const x=c.getContext("2d"),im=x.createImageData(w,h);im.data.set(rgba);x.putImageData(im,0,0);
+ ui.ctx.imageSmoothingEnabled=false;ui.ctx.drawImage(c,dx,dy,dw,dh);}
+
+mount({title:"cad11 · hydraulika",emoji:"💧",desc:"rury Darcy-Weisbach i Colebrook, sieć wodociągowa, pompy, kanały otwarte Manninga i uderzenie hydrauliczne",source:"src/cad11",engine,demos:[
+{label:"▶ strata ciśnienia w rurze vs przepływ",run:(e,ui)=>{bg(ui,"rura Ø300 mm, L=1000 m: strata vs Q");
+ const pipe={diameter:0.3,length:1000,roughness:0.00012,minorK:5},pts=[];
+ for(let q=0.01;q<=0.161;q+=0.01)pts.push([q*1000,e.pipeHeadLoss(pipe,q).headLoss]);
+ plot(ui,[{label:"strata m",color:"#2e8ac2",pts}],"Q l/s","m");
+ const r=e.pipeHeadLoss(pipe,0.08);
+ ui.bars([{label:"tarcie m",value:r.frictionLoss},{label:"miejscowe m",value:r.minorLoss},{label:"prędkość m/s",value:r.velocity}]);
+ return {przy80ls:r,woda20C:e.fluidProperties(20),colebrookRe1e5:e.frictionFactorColebrook(1e5,0.0005)};}},
+{label:"▶ sieć wodociągowa: rozwiązanie gradientowe",run:(e,ui)=>{bg(ui,"sieć: zbiornik R → węzły A–D (ciśnienia)");
+ const net=e.sampleNetwork(),sol=e.solveNetwork(net),c=ui.ctx;
+ const pos={};for(const n of net.nodes)pos[n.id]=[60+(n.x-80)/620*520,90+(n.y-150)/300*300];
+ for(const p of sol.pipes){const a=pos[p.from],b=pos[p.to];c.strokeStyle="#2e8ac2";c.lineWidth=2+Math.abs(p.flow)*70;
+  c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();
+  txt(ui,p.id+" "+F(p.flow*1000,0)+" l/s",(a[0]+b[0])/2-24,(a[1]+b[1])/2-8,"#2e6a8a",13);}
+ for(const n of sol.nodes){const a=pos[n.id];c.fillStyle="#ffb7d5";c.strokeStyle="#4a2c3a";c.lineWidth=3;
+  c.beginPath();c.arc(a[0],a[1],24,0,7);c.fill();c.stroke();txt(ui,n.id,a[0]-5,a[1]+2);txt(ui,F(n.pressureHead,0)+" m",a[0]-16,a[1]+17,"#4a2c3a",12);}
+ ui.table(sol.nodes.map(n=>({wezel:n.id,wysokosc_m:n.elevation,napor_m:F(n.head),cisnienie_m:F(n.pressureHead)})));
+ return {diagnostyka:sol.diagnostics,rury:sol.pipes.map(p=>({id:p.id,Q_ls:F(p.flow*1000,1),strata_m:F(p.headLoss)}))};}},
+{label:"▶ pompa: punkt pracy + kanał otwarty",run:(e,ui)=>{bg(ui,"krzywa pompy vs krzywa instalacji");
+ const curve=e.pumpCurveQuadratic(50,2000),sys=e.systemCurve(20,1500);
+ const duty=e.pumpDuty({curve,efficiency:e.efficiencyParabola(0.09,0.8)},sys);
+ const p1=[],p2=[];for(let q=0;q<=0.161;q+=0.01){p1.push([q*1000,curve.headAt(q)]);p2.push([q*1000,sys.headAt(q)]);}
+ plot(ui,[{label:"pompa m",color:"#e2548a",pts:p1},{label:"instalacja m",color:"#2e8ac2",pts:p2}],"Q l/s","napór m");
+ txt(ui,"punkt pracy: "+F(duty.flow*1000,0)+" l/s, "+F(duty.head,1)+" m, "+F(duty.shaftPowerKw,1)+" kW",90,448,"#7a2e5a",16);
+ const trap={type:"trapezoidal",bottomWidth:3,sideSlope:1.5},normal=e.normalDepth(trap,8,0.001,0.03);
+ return {pompa:duty,kanalTrapezowy:{glebokoscNormalna_m:normal.depth,froude:normal.froude,tryb:e.flowRegimeOpenChannel(normal.froude)}};}},
+]});
+</script></body></html>

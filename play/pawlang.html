@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pawlang: język świątyni ☁️ templeos-paw</title>
+<meta name="description" content="oryginalny język pawlang z hooki print/beep/draw/oracle">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/pawlang/index.mjs";
+mount({ title:"pawlang: język świątyni", emoji:"🐾", desc:"oryginalny język templeos-paw: funkcje, tablice, obiekty, stdlib oraz host hooki print, beep, draw i oracle (´꒳)♡",
+  source:"src/pawlang", engine,
+  input:{label:"program pawlang", value:"fn fib(n) {\n  if n < 2 { return n }\n  return fib(n - 1) + fib(n - 2)\n}\nprint(\"fib(15) =\", fib(15))\nlet xs = [1, 2, 3, 4]\nprint(xs, len(xs))"},
+  demos:[
+    {label:"▶ uruchom program", run:(e, ui) => {
+      const r = e.runPawLang(ui.input());
+      return "output:\n" + r.output.join("\n") + "\nvalue: " + e.formatValue(r.value);
+    }},
+    {label:"▶ repl trzyma stan i tokeny", run:(e, ui) => {
+      const repl = e.createInterpreter();
+      const steps = [
+        ["let x = 40", repl.eval("let x = 40").value],
+        ["x + 2", repl.eval("x + 2").value],
+        ["fn double(n) { return n * 2 }", repl.eval("fn double(n) { return n * 2 }").value],
+        ["double(x)", repl.eval("double(x)").value],
+      ];
+      ui.table(steps.map(([kod, wynik]) => ({ kod, wynik: e.formatValue(wynik) })));
+      const tokens = e.tokenize(ui.input());
+      return "repl pamięta x między wywołaniami (´꒳)♡\ntokenów w twoim programie: " + tokens.length +
+        "\npierwsze tokeny: " + tokens.slice(0, 12).map((t) => t.type + ":" + String(t.value)).join(" ");
+    }},
+    {label:"▶ hooki: draw, oracle, beep", run:async (e, ui) => {
+      const draws = [], beeps = [];
+      const r = e.runPawLang(
+        "draw.paw_stamp(x = 140, y = 160, color = 14)\n" +
+        "draw.paw_stamp(x = 320, y = 260, color = 11)\n" +
+        "draw.paw_stamp(x = 500, y = 160, color = 13)\n" +
+        "beep(880, 120)\nprint(oracle(123))",
+        { draw: (...args) => draws.push(args), beep: (f, ms) => beeps.push([f, ms]) });
+      const ctx = ui.ctx;
+      const colors = ["#ff9ec7", "#7ad9c2", "#ffd166"];
+      draws.forEach((args, i) => {
+        const opts = args[args.length - 1] || {};
+        const x = opts.x ?? 320, y = opts.y ?? 240;
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.beginPath(); ctx.ellipse(x, y + 26, 44, 34, 0, 0, 7); ctx.fill();
+        [[-46, -22], [-16, -42], [16, -42], [46, -22]].forEach(([dx, dy]) => {
+          ctx.beginPath(); ctx.ellipse(x + dx, y + dy, 16, 22, 0, 0, 7); ctx.fill();
+        });
+        ctx.strokeStyle = "#4a2c3a"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(x, y + 26, 44, 34, 0, 0, 7); ctx.stroke();
+      });
+      ctx.fillStyle = "#7a2e5a"; ctx.font = "20px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("łapki narysowane przez draw.paw_stamp z pawlang", 320, 440);
+      if (beeps.length) {
+        const [freq, ms] = beeps[0];
+        const n = Math.floor(44100 * ms / 1000);
+        const samples = Array.from({ length: n }, (_, i) =>
+          Math.sin(2 * Math.PI * freq * i / 44100) * 0.35 * (1 - i / n));
+        await ui.beep(samples, 44100);
+      }
+      return "draw wywołań: " + draws.length + ", beep: " + JSON.stringify(beeps) +
+        "\noracle(123) mówi:\n" + r.output.join("\n");
+    }},
+  ]});
+</script></body></html>

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>nes ☁️ templeos-paw</title>
+<meta name="description" content="emulator nes: cpu 6502, ppu 256x240 z tilemapą i sprite-ami, apu, mappery nrom/mmc1/uxrom, format ines i asembler 6502 (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/nes/index.mjs";
+
+const hex = (v, n) => "0x" + (v >>> 0).toString(16).padStart(n || 4, "0");
+function blitRgba(ui, w, h, rgba) {
+  const off = document.createElement("canvas"); off.width = w; off.height = h;
+  off.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
+  const ctx = ui.ctx; ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#2b1a26"; ctx.fillRect(0, 0, 640, 480);
+  const s = Math.min(640 / w, 480 / h), dw = Math.floor(w * s), dh = Math.floor(h * s);
+  ctx.drawImage(off, Math.floor((640 - dw) / 2), Math.floor((480 - dh) / 2), dw, dh);
+  return dw + "x" + dh;
+}
+function blit32(ui, w, h, fb, argb) {
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const p = fb[i] >>> 0;
+    rgba[i * 4] = argb ? (p >> 16) & 255 : p & 255;
+    rgba[i * 4 + 1] = (p >> 8) & 255;
+    rgba[i * 4 + 2] = argb ? p & 255 : (p >> 16) & 255;
+    rgba[i * 4 + 3] = 255;
+  }
+  return blitRgba(ui, w, h, rgba);
+}
+function nonBlack(fb) { let n = 0; for (const p of fb) if ((p & 0xffffff) !== 0) n++; return n; }
+
+function chr() {
+  const c = new Uint8Array(0x2000);
+  for (let i = 0; i < 8; i++) { c[16 + i] = 0xff; c[32 + 8 + i] = 0xff; c[48 + i] = 0xaa; c[48 + 8 + i] = 0x55; }
+  return c;
+}
+function regRows(nes) {
+  const c = nes.cpu;
+  return [["a", c.a], ["x", c.x], ["y", c.y], ["sp", c.sp], ["p (flagi)", c.p], ["pc", c.pc]]
+    .map(([r, v]) => ({ rejestr: r, hex: hex(v, r === "pc" ? 4 : 2), dec: v }));
+}
+mount({ title: "nes", emoji: "🍄", source: "src/nes", engine,
+  desc: "emulator nes: cpu 6502, ppu 256x240 z tilemapą i sprite-ami, apu, mappery nrom/mmc1/uxrom, format ines i asembler 6502 (´꒳)♡",
+  input: { label: "program 6502 (asembler silnika, loadProgram)", value: "LDA #0\nLDX #10\nloop:\n  STX $10\n  CLC\n  ADC $10\n  DEX\n  BNE loop\n  STA $11\ndone:\n  JMP done\n" },
+  demos: [
+    { label: "▶ uruchom program z pola", run: (e, ui) => {
+      const nes = new e.NES();
+      const { labels } = nes.loadProgram(ui.input(), { chrRom: chr() });
+      let steps = 0;
+      if (labels.has("done")) steps = nes.runUntilPc(labels.get("done"), 200000);
+      else { for (let i = 0; i < 500; i++) nes.stepInstruction(); steps = 500; }
+      ui.table(regRows(nes));
+      return "wykonano " + steps + " instrukcji 6502\na = " + nes.cpu.a + ", x = " + nes.cpu.x +
+        ", mem[$11] = " + nes.bus.cpuRead(0x11) + ", pc = " + hex(nes.cpu.pc);
+    }},
+    { label: "▶ krok x12 (ślad pc)", run: (e, ui) => {
+      const nes = new e.NES(); nes.loadProgram(ui.input(), { chrRom: chr() });
+      const rows = [];
+      for (let i = 0; i < 12; i++) {
+        const pc = nes.cpu.pc;
+        const d = e.disassembleOne((a) => nes.bus.cpuRead(a), pc);
+        const cycles = nes.stepInstruction();
+        rows.push({ krok: i + 1, pc: hex(pc), instrukcja: d.text, cykle: cycles, a: nes.cpu.a, x: nes.cpu.x });
+      }
+      ui.table(rows);
+      return "12 kroków 6502, pc teraz " + hex(nes.cpu.pc) + ", a = " + nes.cpu.a;
+    }},
+    { label: "▶ klatka ppu 256x240 (tilemapa + sprite)", run: (e, ui) => {
+      const nes = new e.NES();
+      nes.loadProgram("loop: JMP loop", { chrRom: chr() });
+      nes.ppu.ppuWrite(0x3f00, 0x0f); nes.ppu.ppuWrite(0x3f01, 0x16);
+      nes.ppu.ppuWrite(0x3f02, 0x2a); nes.ppu.ppuWrite(0x3f03, 0x12);
+      nes.ppu.ppuWrite(0x3f11, 0x28);
+      for (let y = 0; y < 30; y++) for (let x = 0; x < 32; x++)
+        nes.ppu.ppuWrite(0x2000 + y * 32 + x, (x === 0 || y === 0 || x === 31 || y === 29) ? 1 : ((x + y) % 2 ? 2 : 3));
+      for (let i = 0; i < 64; i++) nes.ppu.oam[i * 4] = 0xff;
+      nes.ppu.oam[0] = 103; nes.ppu.oam[1] = 1; nes.ppu.oam[2] = 0; nes.ppu.oam[3] = 124;
+      nes.ppu.cpuWrite(0, 0x80); nes.ppu.cpuWrite(1, 0x1e);
+      nes.ppu.cpuWrite(5, 0); nes.ppu.cpuWrite(5, 0);
+      nes.runFrames(3);
+      const size = blit32(ui, e.SCREEN_WIDTH, e.SCREEN_HEIGHT, nes.ppu.framebuffer, false);
+      ui.table(regRows(nes));
+      return "ppu: 3 klatki, framebuffer 256x240 powiększony do " + size +
+        "\npiksel indeksowany (0,0) = " + hex(nes.ppu.getIndexedPixel(0, 0), 2) +
+        ", sprite na środku, nieczarnych pikseli: " + nonBlack(nes.ppu.framebuffer);
+    }},
+    { label: "▶ rom ines + disasembler", run: (e, ui) => {
+      const { bytes, labels } = e.assemble(ui.input());
+      const prg = new Uint8Array(0x8000); prg.set(bytes.subarray(0, 0x8000));
+      const rom = e.buildINES({ prgRom: prg, chrRom: chr(), mapper: 1, mirroring: e.MIRRORING.VERTICAL, battery: true });
+      const parsed = e.parseINES(rom);
+      ui.table([{ pole: "opis", wartość: e.describeROM(parsed) }, { pole: "mapper", wartość: parsed.mapper },
+        { pole: "prg", wartość: parsed.prgSize + " B" }, { pole: "chr", wartość: parsed.chrSize + " B" },
+        { pole: "mirroring", wartość: parsed.mirroring }, { pole: "opcode-ów oficjalnych", wartość: e.OFFICIAL_OPCODE_COUNT }]);
+      return "etykiety: " + [...labels.entries()].map(([k, v]) => k + "=" + hex(v)).join(", ") +
+        "\ndisasembler:\n" + e.disassembleToText(bytes, 0x8000);
+    }},
+  ]});
+
+</script></body></html>

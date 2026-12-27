@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>live2d · model osaki ☁️ templeos-paw</title>
+<meta name="description" content="live2d: parametry, ekspresje, motiony">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/live2d/index.mjs";
+
+mount({ title:"live2d · model osaki", emoji:"🎀",
+  desc:"runtime live2d: parametry cubism, deformery warp/rotation, meshe, fizyka włosów, motiony, ekspresje, mruganie i lip-sync. przykładowy model silnika rysuję prosto na canvas (˘ω˘)♡",
+  source:"src/live2d", engine,
+  
+  demos:[
+{label:"▶ przykładowy model na canvas",run:(e,ui)=>{
+   const rt=e.Live2DRuntime.sample();
+   for(let i=0;i<30;i++)rt.update(1/60);
+   const cmds=rt.render(ui.ctx,{width:640,height:480,background:"#fff0f6",debug:false});
+   const snap=rt.snapshot();
+   return {model:snap.model,komendy:cmds.length,drawables:snap.drawables.length,motiony:snap.activeMotions};
+ }},
+{label:"▶ ekspresja smile + motion tap",run:(e,ui)=>{
+   const rt=e.Live2DRuntime.sample();
+   rt.setExpression("smile");
+   rt.startMotion("tap",{priority:3,restart:true});
+   for(let i=0;i<70;i++)rt.update(1/60);
+   rt.render(ui.ctx,{width:640,height:480,background:"#f0f7ff"});
+   ui.bars([{label:"mouth form",value:rt.getParameter("ParamMouthForm")},
+     {label:"cheek",value:rt.getParameter("ParamCheek")},
+     {label:"eye open",value:rt.getParameter("ParamEyeLOpen")}]);
+   const hits=rt.hitTestModelPoint(new e.Vec2(0,0.62));
+   return {ekspresja:rt.expressions.currentId(),hit:hits[0]&&hits[0].id};
+ }},
+{label:"▶ obrót głowy, lip-sync, mrugnięcie",run:(e,ui)=>{
+   const rt=e.Live2DRuntime.sample();
+   rt.stopMotion("idle");rt.idle.swayAmount=0;
+   rt.setParameter("ParamAngleX",26);
+   for(let i=0;i<70;i++)rt.update(1/60,{volume:0.9,look:{x:0.6,y:0.2}});
+   rt.blink();
+   let minEye=1;
+   for(let i=0;i<24;i++){rt.update(1/60,{volume:0.4});minEye=Math.min(minEye,rt.getParameter("ParamEyeLOpen"));}
+   rt.render(ui.ctx,{width:640,height:480,background:"#fff7e6"});
+   return {angleX:+rt.getParameter("ParamAngleX").toFixed(1),
+     mouthOpen:+rt.getParameter("ParamMouthOpenY").toFixed(2),minEye:+minEye.toFixed(2)};
+ }}
+  ]});
+</script></body></html>

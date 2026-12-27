@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net5: bgp i routing ☁️ templeos-paw</title>
+<meta name="description" content="protokół bgp: kodek open/update/keepalive, maszyna fsm, wybór najlepszej ścieżki, polityki i topologia czterech routerów, która zbiega i przeżywa awarię łącza">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net5/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"net5: bgp i routing", emoji:"🗺️", desc:"protokół bgp: kodek open/update/keepalive, maszyna fsm, wybór najlepszej ścieżki, polityki i topologia czterech routerów, która zbiega i przeżywa awarię łącza",
+  source:"src/net5", engine,
+  demos:[
+{label:"▶ diament 4 routerów zbiega",run:(e,ui)=>{
+ const topo=e.buildDiamondTopology();
+ topo.originate("D","203.0.113.0/24");
+ const result=topo.run();
+ draw(ui,["A","B","C","D"],[[0,1],[0,2],[1,3],[2,3]]);
+ ui.log("topologia A-B-D i A-C-D, prefiks 203.0.113.0/24 ogłasza D");
+ ui.log("zbieżność:",result.converged,"| wszyscy osiągają prefiks:",topo.allReachable("203.0.113.0/24"));
+ const best=topo.bestPath("A","203.0.113.0/24");
+ ui.log("najlepsza ścieżka z A: przez",best.peerId,"długość as-path",best.asPathLength);
+ ui.table(["A","B","C","D"].map(id=>{const b=topo.bestPath(id,"203.0.113.0/24");return{router:id,nastepny:b?b.peerId:"(lokalny)",asPath:b?b.asPathLength:0};}));
+}},
+{label:"▶ awaria łącza i wycofanie prefiksu",run:(e,ui)=>{
+ const topo=e.buildDiamondTopology();
+ topo.originate("D","203.0.113.0/24"); topo.run();
+ const first=topo.bestPath("A","203.0.113.0/24").peerId;
+ draw(ui,["A","B","C","D"],[[0,1],[0,2],[1,3],[2,3]]);
+ ui.log("najpierw A idzie przez",first);
+ topo.failLink("A",first);
+ ui.log("łącze A-"+first+" pada… zbieżność:",topo.run().converged);
+ const best=topo.bestPath("A","203.0.113.0/24");
+ ui.log("nowa ścieżka z A: przez",best.peerId,"długość",best.asPathLength,"(przeżyła awarię)");
+ topo.restoreLink("A",first); topo.run();
+ topo.withdraw("D","203.0.113.0/24");
+ ui.log("D wycofuje prefiks… zbieżność:",topo.run().converged,"| ścieżka z A:",topo.bestPath("A","203.0.113.0/24"));
+ ui.log("osiągalność po wycofaniu:",topo.reachability("203.0.113.0/24").map(r=>r.router+":"+(r.reachable?"tak":"nie")).join(" "));
+}},
+{label:"▶ kodek bgp open + looking glass",run:(e,ui)=>{
+ const bytes=e.encodeOpen({asn:65001,routerId:"1.1.1.1"});
+ const msg=e.decodeMessage(bytes);
+ draw(ui,["router as65001","wiadomość open"],[[0,1]]);
+ ui.log("wiadomość open na drucie:",bytes.length,"bajtów, marker 16×0xff na początku");
+ ui.log("zdekodowana:",{typ:msg.type,wersja:msg.version,asn:msg.asn,holdTime:msg.holdTime,routerId:msg.routerId});
+ ui.log("capabilities:",msg.capabilities.map(c=>c.code).join(", "));
+ const keep=e.encodeKeepalive();
+ ui.log("keepalive to dokładnie",keep.length,"bajtów (sam nagłówek), typ:",e.decodeMessage(keep).type);
+ const topo=e.buildDiamondTopology();
+ topo.originate("D","203.0.113.0/24"); topo.originate("D","203.0.113.128/25"); topo.run();
+ const glass=topo.lookingGlass("A",{address:"203.0.113.200"});
+ ui.log("looking glass z A dla 203.0.113.200 wybiera najdłuższy prefiks:",glass.match.prefix);
+ ui.log(topo.lookingGlass("A",{prefix:"203.0.113.0/24"}).explanation);
+}},
+]});
+</script></body></html>

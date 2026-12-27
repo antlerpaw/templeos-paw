@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>x86 ☁️ templeos-paw</title>
+<meta name="description" content="pc w trybie rzeczywistym 16-bit: assembler, bios int 10h/16h, ekran tekstowy 80x25, boot sector hello z klawiaturą — wszystko na canvasie">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/x86/index.mjs";
+
+const drawRGBA=(ui,data,w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(data),w,h),0,0);const x=ui.ctx;x.imageSmoothingEnabled=false;x.fillStyle="#201622";x.fillRect(0,0,640,480);const s=Math.min(640/w,480/h);x.drawImage(c,(640-w*s)/2,(480-h*s)/2,w*s,h*s);};
+const hex=(v,n=4)=>"0x"+(Number(v)>>>0).toString(16).padStart(n,"0");
+const wave=(ui,samples,label)=>{const x=ui.ctx;x.fillStyle="#201622";x.fillRect(0,0,640,480);x.strokeStyle="#ffb7d5";x.lineWidth=2;x.beginPath();const step=Math.max(1,Math.floor(samples.length/620));for(let i=0;i<620;i++){const v=samples[Math.min(samples.length-1,i*step)]||0;const y=240-v*180;i?x.lineTo(10+i,y):x.moveTo(10+i,y);}x.stroke();x.fillStyle="#ffe3f0";x.font="20px system-ui";x.textAlign="center";x.fillText(label,320,40);};
+
+const drawScreen=(ui,m)=>{const x=ui.ctx;x.fillStyle="#14101f";x.fillRect(0,0,640,480);x.fillStyle="#ffb7d5";x.font="15px ui-monospace,monospace";x.textAlign="left";
+  const lines=m.screenText().split("\n");lines.forEach((ln,i)=>x.fillText(ln||" ",16,36+i*19));
+  x.fillStyle="#7ad9c2";x.fillText("ekran tekstowy "+m.screen.columns+"x"+m.screen.rows+" (bios int 10h)",16,462);};
+const regRows=(m)=>{const r=m.cpu.regs.snapshot();return["ax","bx","cx","dx","si","sp","ip"].map(k=>({rejestr:k,wartosc:hex(r[k])}));};
+mount({title:"x86",emoji:"💾",desc:"pc w trybie rzeczywistym 16-bit: assembler silnika, bios int 10h/13h/16h, ekran tekstowy 80x25, boot sector hello czekający na klawisz. ekran na canvasie (´꒳`)♡",source:"src/x86",engine,
+input:{label:"program x86 (assembler silnika, org 0x7c00, drukuje przez int 10h)",value:"org 0x7c00\nmov si, message\nprint:\nlodsb\ntest al, al\njz done\nmov ah, 0x0e\nint 0x10\njmp print\ndone:\nhlt\nmessage: db \"sata andagi!\", 0\n"},
+demos:[
+{label:"▶ program z pola na ekranie",run:(e,ui)=>{const{ machine,result,screenText}=e.assembleAndRun(ui.input(),{maxInstructions:100000});
+  drawScreen(ui,machine);ui.table(regRows(machine));
+  return "wykonano "+result.executed+" instrukcji, halt="+result.halted+" · ekran: "+JSON.stringify(screenText);}},
+{label:"▶ krok cpu x15",run:(e,ui)=>{const asm=e.assemble(ui.input());const m=new e.Machine();
+  m.loadProgram(asm.bytes,0,asm.origin===0?0x7c00:asm.origin);const rows=[];
+  for(let i=0;i<15&&!m.cpu.halted;i++){const ip=m.cpu.regs.ip;m.step();rows.push({krok:i+1,ip:hex(ip),ax:hex(m.cpu.regs.ax),si:hex(m.cpu.regs.si)});}
+  ui.table(rows);drawScreen(ui,m);
+  const codeEnd=asm.labels.message?asm.labels.message-0x7c00:asm.bytes.length;ui.log(e.disassemble(asm.bytes.slice(0,codeEnd),0x7c00).slice(0,8).map(d=>d.text).join("\n"));
+  return "po krokach ip="+hex(m.cpu.regs.ip)+" ekran: "+JSON.stringify(m.screenText());}},
+{label:"▶ boot sector hello",run:(e,ui)=>{const boot=e.assembleHelloBootSector();
+  const m=new e.Machine();m.keyboard.pushString("x");
+  const info=e.loadBootSector(m,boot.bytes,{drive:0x80});const result=m.run(100000);
+  drawScreen(ui,m);ui.table(regRows(m));
+  return "boot sector "+boot.bytes.length+" bajtów, sygnatura ok="+e.validateBootSector(boot.bytes)+", załadowany pod "+hex(info.loadAddress)+", halt="+result.halted;}},
+]});
+
+</script></body></html>

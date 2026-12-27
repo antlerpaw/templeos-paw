@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>tts · synteza mowy ☁️ templeos-paw</title>
+<meta name="description" content="formantowa synteza mowy po polsku: tekst na fonemy, głos osaki i inne głosy, prosodia i SSML, mówione na żywo w przeglądarce (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/tts/index.mjs";
+
+const SR = 16000;
+function wave(ui, samples, label) {
+  const ctx = ui.ctx;
+  let peak = 0.001;
+  for (let i = 0; i < samples.length; i += 7) peak = Math.max(peak, Math.abs(samples[i]));
+  ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480);
+  ctx.strokeStyle = "#e5b8cf"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(20, 250); ctx.lineTo(620, 250); ctx.stroke();
+  ctx.fillStyle = "#b51e63";
+  const step = Math.max(1, Math.floor(samples.length / 600));
+  for (let x = 0; x < 600; x++) {
+    let lo = 1, hi = -1;
+    for (let i = 0; i < step; i++) { const v = samples[x * step + i] || 0; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const y1 = 250 - (hi / peak) * 190, y2 = 250 - (lo / peak) * 190;
+    ctx.fillRect(20 + x, y1, 1, Math.max(1, y2 - y1));
+  }
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "22px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(label, 320, 46);
+  ctx.font = "16px system-ui"; ctx.fillText("waveform z prawdziwego renderu silnika ♪", 320, 452);
+}
+
+mount({ title:"tts · synteza mowy", emoji:"🗣️", desc:"formantowa synteza mowy po polsku: tekst na fonemy, głos osaki i inne głosy, prosodia i SSML, mówione na żywo w przeglądarce (´꒳)♡",
+  source:"src/tts", engine,
+  input:{label:"tekst do powiedzenia po polsku (krótki!)", value:"cześć osaka!"},
+  demos:[
+    {label:"▶ powiedz tekst z pola głosem osaki", run:async(e,ui)=>{
+      const tekst=(ui.input().trim()||"cześć osaka!").slice(0,40);
+      const r=e.synthesize(tekst,{lang:"pl",voice:"osaka",rate:1.1});
+      wave(ui,r.samples,"osaka mówi ♪");
+      ui.bars([{label:"peak",value:r.stats.peak},{label:"rms",value:r.stats.rms}]);
+      await ui.beep(r.samples,r.sampleRate);
+      return {tekst,glos:r.voice,fonemy:r.phonemes.join(" "),czas_ms:Math.round(r.durationMs)};
+    }},
+    {label:"▶ inny głos: „sata andagi!” + lista głosów", run:async(e,ui)=>{
+      const r=e.synthesize("sata andagi!",{lang:"pl",voice:"male",rate:1.15});
+      wave(ui,r.samples,"głos male · sata andagi");
+      ui.table(e.listVoices().map(v=>({glos:v.name,jezyk:v.lang,f0_hz:v.baseF0,formanty:v.formantScale})));
+      await ui.beep(r.samples,r.sampleRate);
+      return {glos:r.voice,fonemy:r.phonemes.join(" "),czas_ms:Math.round(r.durationMs),glosow:e.listVoices().length};
+    }},
+    {label:"▶ fonemy: s a t a krok po kroku", run:async(e,ui)=>{
+      const p=e.textToPhonemes("sata andagi",{lang:"pl"});
+      const r=e.synthesizePhonemes(["s","a","t","a"],{voice:"osaka"});
+      wave(ui,r.samples,"fonemy s a t a");
+      ui.table(p.tokens.map(t=>({fonem:t.symbol,akcent:t.stress,slowo:t.word})));
+      await ui.beep(r.samples,r.sampleRate);
+      return {fonemy:r.phonemes.join(" "),czas_ms:Math.round(r.durationMs),tokenow:p.tokens.length};
+    }},
+  ]});
+</script></body></html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>cad6 ☁️ templeos-paw</title>
+<meta name="description" content="optyka: triplet cooke'a, spot diagram, dyspersja szkła i achromat">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/cad6/index.mjs";
+mount({ title:"cad6", emoji:"🔭", desc:"projektowanie optyki (´꒳)♡ sekwencyjny ray tracing przez prawdziwe powierzchnie, katalog szkieł sellmeiera, aberracje i spot diagramy, presety obiektywów i teleskopów — promienie łamie silnik, strona tylko łączy punkty trafień",
+  source:"src/cad6", engine,
+  demos:[
+    {label:"▶ wachlarz promieni przez triplet cooke'a", run:(e, ui)=>{
+      const sys = e.cookeTriplet({});
+      const summary = e.systemSummary(sys, {fieldsDeg:[0, 10]});
+      const ctx = ui.ctx, px = z => 55 + (z + 12) * 7.4, py = y => 245 - y * 21;
+      ctx.strokeStyle = "#c9a7b8"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px(-12), py(0)); ctx.lineTo(px(62), py(0)); ctx.stroke();
+      const colors = ["#b51e63", "#e07a1f", "#2a9d8f", "#4361ee", "#7a2e5a"];
+      [-5, -2.5, 0, 2.5, 5].forEach((h, i) => {
+        const tr = e.traceRay(sys, e.makeRay([0, h, -12], [0, 0, 1]));
+        ctx.strokeStyle = colors[i]; ctx.lineWidth = 2.4; ctx.beginPath();
+        ctx.moveTo(px(-12), py(h));
+        for (const hit of tr.hits) ctx.lineTo(px(hit.point[2]), py(hit.point[1]));
+        ctx.stroke();
+      });
+      let vertexZ = 0;
+      for (const s of sys.surfaces) {
+        ctx.fillStyle = "#4a2c3a";
+        ctx.fillRect(px(vertexZ) - 1, py(s.semiDiameter ?? 5), 2, 2 * (s.semiDiameter ?? 5) * 21);
+        vertexZ += s.thickness ?? 0;
+      }
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("triplet cooke'a f=50 mm: promienie z silnika, kreski = powierzchnie", 320, 34);
+      ui.table([
+        {wielkość:"ogniskowa efl [mm]", wartość:summary.eflMm.toFixed(2)},
+        {wielkość:"bfl [mm]", wartość:summary.bflMm.toFixed(2)},
+        {wielkość:"liczba f/", wartość:summary.fNumber.toFixed(2)},
+        {wielkość:"promień airy'ego [µm]", wartość:summary.airyRadiusUm.toFixed(2)},
+        {wielkość:"powierzchnie", wartość:summary.surfaceCount},
+      ]);
+      return {eflMm:summary.eflMm, bflMm:summary.bflMm, fNumber:summary.fNumber, spoty:summary.spots};
+    }},
+    {label:"▶ spot diagram dla pola 5°", run:(e, ui)=>{
+      const sys = e.cookeTriplet({});
+      const spot = e.spotDiagram(sys, 5, {count:121});
+      const cx = spot.points.reduce((s, p) => s + p[0], 0) / spot.points.length;
+      const cy = spot.points.reduce((s, p) => s + p[1], 0) / spot.points.length;
+      const ctx = ui.ctx, scale = 900;
+      ctx.strokeStyle = "#c9a7b8"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(320, 245, spot.rmsRadiusMm * scale, 0, 7); ctx.stroke();
+      ctx.fillStyle = "#b51e63";
+      for (const p of spot.points) {
+        ctx.beginPath();
+        ctx.arc(320 + (p[0] - cx) * scale, 245 - (p[1] - cy) * scale, 3.2, 0, 7);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("punkty trafień na płaszczyźnie obrazu (okrąg = promień rms)", 320, 34);
+      ctx.font = "16px system-ui";
+      ctx.fillText("rms " + spot.rmsRadiusUm.toFixed(1) + " µm · geo " + spot.geoRadiusUm.toFixed(1) + " µm", 320, 452);
+      ui.bars([
+        {label:"rms [µm]", value:spot.rmsRadiusUm},
+        {label:"promień geometryczny [µm]", value:spot.geoRadiusUm},
+        {label:"promieni", value:spot.points.length},
+      ]);
+      return {poleStopnie:spot.fieldDeg, rmsUm:spot.rmsRadiusUm, geoUm:spot.geoRadiusUm,
+        winietowanie:spot.vignettedFraction};
+    }},
+    {label:"▶ dyspersja bk7 i achromat vs singlet", run:(e, ui)=>{
+      const ctx = ui.ctx;
+      const waves = [];
+      for (let w = 0.4; w <= 0.701; w += 0.02) waves.push(w);
+      const draw = (glass, color) => {
+        const ns = waves.map(w => e.refractiveIndex(glass, w));
+        const lo = Math.min(...ns), hi = Math.max(...ns);
+        ctx.strokeStyle = color; ctx.lineWidth = 3.4; ctx.beginPath();
+        waves.forEach((w, i) => {
+          const x = 80 + (w - 0.4) / 0.3 * 480, y = 360 - (ns[i] - lo) / (hi - lo) * 270;
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        });
+        ctx.stroke();
+        return {glass, n486:e.refractiveIndex(glass, 0.48613), nd:e.refractiveIndex(glass, 0.58756),
+          n656:e.refractiveIndex(glass, 0.65627), abbe:e.abbeNumber(glass)};
+      };
+      const bk7 = draw("BK7", "#b51e63");
+      const f2 = draw("F2", "#4361ee");
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("współczynnik załamania vs długość fali: bk7 (róż) i f2 (niebieski)", 320, 34);
+      ctx.font = "15px system-ui";
+      ctx.fillText("0.40 µm", 80, 395); ctx.fillText("0.70 µm", 560, 395);
+      const singlet = e.chromaticFocalShift(e.singletBiconvex({focalLength:100}));
+      const doublet = e.chromaticFocalShift(e.achromaticDoublet({focalLength:100}));
+      ui.bars([
+        {label:"rozrzut bfl singletu [mm]", value:singlet.bflSpread},
+        {label:"rozrzut bfl achromatu [mm]", value:doublet.bflSpread},
+      ]);
+      return {bk7, f2, singletBflSpreadMm:singlet.bflSpread, achromatBflSpreadMm:doublet.bflSpread};
+    }},
+  ]});
+</script></body></html>

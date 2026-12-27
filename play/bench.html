@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>bench ☁️ templeos-paw</title>
+<meta name="description" content="framework benchmarków, property testy i fuzz parserów templeos-paw">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/bench/index.mjs";
+mount({ title:"bench", emoji:"⏱️", desc:"mierzy benchmarki ze statystykami, sprawdza własności na losowych danych z seedem i fuzzuje parsery, szukając crashy (´꒳)♡",
+  source:"src/bench", engine,
+  demos:[
+    {label:"▶ benchmark: sort vs json vs join", run:async(e,ui)=>{
+      const s=new e.BenchSuite("play");
+      s.add("sort 2000",()=>Array.from({length:2000},(_,i)=>2000-i).sort((a,b)=>a-b)[0]);
+      s.add("json parse",()=>JSON.parse('{"a":[1,2,3]}').a.length);
+      s.add("string join 500",()=>Array.from({length:500},(_,i)=>"paw"+i).join(",").length);
+      const r=await s.run({samples:5,warmupIterations:1,warmupMs:0,minBatchMs:2});
+      ui.bars(r.results.map(x=>({label:x.name+" ops/s",value:Math.round(x.opsPerSecond)})));
+      ui.table(r.results.map(x=>({benchmark:x.name,mediana_ms:+x.medianMs.toFixed(4),ops_s:Math.round(x.opsPerSecond),deterministyczny:x.deterministic})));
+      return "pomierzone prawdziwym BenchSuite, krótka wersja na telefon ☁️";
+    }},
+    {label:"▶ property test + shrink kontrprzykładu", run:(e,ui)=>{
+      const ok=e.forAll(e.arrayOf(e.intRange(-50,50)),a=>[...a].sort((x,y)=>x-y).length===a.length,{runs:60,seed:7});
+      const bad=e.forAll(e.intRange(0,100),x=>x<10,{runs:100,seed:3});
+      ui.table([
+        {własność:"sort nie gubi elementów",ok:ok.ok,prób:ok.runs,kontrprzykład:"—"},
+        {własność:"każde x < 10 (fałsz!)",ok:bad.ok,prób:bad.runs,kontrprzykład:JSON.stringify(bad.shrunk??bad.counterexample)},
+      ]);
+      ui.log("silnik sam kurczy kontrprzykład do najmniejszego, który psuje własność… powoli, powoli");
+      return {ok,shrunk:bad.shrunk,counterexample:bad.counterexample};
+    }},
+    {label:"▶ fuzz parserów json i csv", run:(e,ui)=>{
+      const rows=[e.jsonParseTarget,e.csvParseTarget].map(t=>{
+        const r=e.fuzzTarget(t,{iterations:200,seed:3});
+        return {parser:r.target,iteracji:r.iterations,ok:r.ok,błędów_oczekiwanych:r.expectedErrors,crashy:r.crashes.length,clean:r.clean};
+      });
+      ui.table(rows);
+      ui.bars(rows.map(r=>({label:r.parser+" ok",value:r.ok})));
+      return "mutacje z seedem 3, zero crashy znaczy clean (´꒳)♡";
+    }},
+  ]});
+</script></body></html>

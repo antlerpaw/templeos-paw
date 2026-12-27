@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>cad14 · inżynieria ruchu ☁️ templeos-paw</title>
+<meta name="description" content="sieć ulic i najkrótsza trasa, sygnalizacja Webstera, mikrosymulacja IDM pojazdów ze światłami i bez">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/cad14/index.mjs";
+
+const F=(v,n=2)=>Number(v).toFixed(n);
+function bg(ui,t){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 21px system-ui";c.textAlign="left";c.fillText(t,18,32);}
+function txt(ui,t,x,y,col="#4a2c3a",size=15){const c=ui.ctx;c.fillStyle=col;c.font=size+"px system-ui";c.textAlign="left";c.fillText(t,x,y);}
+function plot(ui,series,xlab,ylab){const c=ui.ctx,X=74,Y=58,W=520,Hh=336;
+ const xs=series.flatMap(s=>s.pts.map(p=>p[0])),ys=series.flatMap(s=>s.pts.map(p=>p[1]));
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys);
+ if(y1===y0)y1=y0+1; if(x1===x0)x1=x0+1;
+ c.strokeStyle="#4a2c3a";c.lineWidth=2;c.strokeRect(X,Y,W,Hh);
+ txt(ui,ylab,14,Y+14);txt(ui,F(y1),14,Y+34);txt(ui,F(y0),14,Y+Hh);
+ txt(ui,xlab,X+W-150,Y+Hh+30);txt(ui,F(x0),X,Y+Hh+30);txt(ui,F(x1),X+W-44,Y+Hh+30);
+ for(const s of series){c.strokeStyle=s.color;c.lineWidth=3;c.beginPath();
+  s.pts.forEach((p,i)=>{const px=X+(p[0]-x0)/(x1-x0)*W,py=Y+Hh-(p[1]-y0)/(y1-y0)*Hh;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();}
+ series.forEach((s,i)=>{c.fillStyle=s.color;c.fillRect(X+12,Y+10+i*21,18,8);txt(ui,s.label,X+36,Y+19+i*21);});
+}
+function blit(ui,rgba,w,h,dx,dy,dw,dh){const c=document.createElement("canvas");c.width=w;c.height=h;
+ const x=c.getContext("2d"),im=x.createImageData(w,h);im.data.set(rgba);x.putImageData(im,0,0);
+ ui.ctx.imageSmoothingEnabled=false;ui.ctx.drawImage(c,dx,dy,dw,dh);}
+
+mount({title:"cad14 · inżynieria ruchu",emoji:"🚦",desc:"sieć ulic i trasy, sygnalizacja Webstera, mikrosymulacja IDM ze światłami i bez",source:"src/cad14",engine,demos:[
+{label:"▶ siatka ulic + najkrótsza trasa",run:(e,ui)=>{bg(ui,"siatka 4×3: trasa n_0_0 → n_3_2");
+ const net=e.gridNetwork(4,3,250,{link:{lanes:2,freeFlowKmh:50,capacityVehH:3200}});
+ const path=e.shortestPath(net,"n_0_0","n_3_2"),c=ui.ctx;
+ const pos={};for(const n of net.nodes.values())pos[n.id]=[90+n.x/750*460,90+n.y/500*300];
+ c.strokeStyle="#c9b8d9";c.lineWidth=5;
+ for(const l of net.links.values()){const a=pos[l.from],b=pos[l.to];if(!a||!b)continue;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();}
+ const ids=path.nodes||path.path||[];
+ c.strokeStyle="#e2548a";c.lineWidth=7;c.beginPath();
+ ids.forEach((id,i)=>{const a=pos[id];if(a)i?c.lineTo(a[0],a[1]):c.moveTo(a[0],a[1]);});c.stroke();
+ for(const n of net.nodes.values()){const a=pos[n.id];c.fillStyle="#fff";c.strokeStyle="#4a2c3a";c.lineWidth=2;
+  c.beginPath();c.arc(a[0],a[1],9,0,7);c.fill();c.stroke();}
+ txt(ui,"koszt trasy: "+F(path.cost,1)+" · odcinków: "+(path.links?path.links.length:ids.length-1),70,448,"#7a2e5a",16);
+ return {trasa:ids,koszt:path.cost,odcinki:path.links,wezly:net.nodes.size,linki:net.links.size};}},
+{label:"▶ sygnalizacja Webstera: cykl i opóźnienia",run:(e,ui)=>{bg(ui,"plan sygnalizacji: główna / boczna");
+ const main=e.saturationFlow({lanes:2,pctHeavy:6,pctLeft:0.12}),side=e.saturationFlow({lanes:1,pctHeavy:4,pctRight:0.2});
+ const design=e.designWebsterPlan("demo",[
+  {id:"main",movements:["east-through","west-through"],demandVehH:1500,saturationVehH:main.total,minGreenS:15},
+  {id:"side",movements:["north-through","south-through"],demandVehH:650,saturationVehH:side.total,minGreenS:10,pedWalkS:7,pedClearanceS:9}]);
+ const plan=design.plan,ev=e.evaluatePlan(plan),c=ui.ctx;let x=60;
+ for(let t=0;t<plan.cycleS;t+=1){const st=plan.stateAt(t);
+  c.fillStyle=st.aspect==="green"?(st.phase==="main"?"#57c98a":"#2e8ac2"):st.aspect==="yellow"?"#ffd166":"#ef6f8f";
+  c.fillRect(60+t/plan.cycleS*520,150,520/plan.cycleS+1,70);}
+ txt(ui,"cykl "+F(plan.cycleS,0)+" s · zielone główna "+F(plan.phase("main").greenS,0)+" s · boczna "+F(plan.phase("side").greenS,0)+" s",60,130,"#7a2e5a",16);
+ txt(ui,"średnie opóźnienie "+F(ev.avgDelayS,1)+" s/poj · LOS "+(ev.los||ev.levelOfService||"?"),60,260,"#4a2c3a",16);
+ ui.bars([{label:"nasycenie główna poj/h",value:main.total},{label:"nasycenie boczna poj/h",value:side.total},{label:"opóźnienie s",value:ev.avgDelayS}]);
+ return {cykl_s:plan.cycleS,ocena:ev,sumaStopniNasycenia:design.sumFlowRatios};}},
+{label:"▶ mikrosymulacja IDM: światła vs wolny przejazd",run:(e,ui)=>{bg(ui,"500 m, 2 pasy, 180 s symulacji (seed 99)");
+ const mk=(signal)=>new e.MicroSimulation({lengthM:500,lanes:2,speedLimitKmh:50,demandVehH:1200,seed:99,signal,detectorPositionsM:[250]}).run(180);
+ const free=mk(null),sig=mk({cycleS:90,greenS:35});
+ ui.bars([{label:"czas przejazdu wolny s",value:free.travelTime.mean},{label:"czas ze światłami s",value:sig.travelTime.mean},
+  {label:"przepustowość wolna poj/h",value:free.throughputVehH},{label:"przepustowość światła poj/h",value:sig.throughputVehH},
+  {label:"zatrzymania/poj światła",value:sig.avgStopsPerVeh}]);
+ txt(ui,"pojazdy ukończone: wolno "+free.completedVeh+" · światła "+sig.completedVeh,70,140,"#7a2e5a",17);
+ txt(ui,"detektor 250 m: "+free.detectors[0].count+" poj (wolno), "+sig.detectors[0].count+" (światła)",70,180);
+ return {wolny:{czas:F(free.travelTime.mean,1),przepustowosc:F(free.throughputVehH,0)},
+  swiatla:{czas:F(sig.travelTime.mean,1),przepustowosc:F(sig.throughputVehH,0),zatrzymania:F(sig.avgStopsPerVeh)}};}},
+]});
+</script></body></html>

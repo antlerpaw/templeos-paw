@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>term · emulator terminala vt 💻 templeos-paw</title>
+<meta name="description" content="terminal vt: ansi, sgr truecolor, scrollback">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/term/index.mjs";
+mount({ title:"term · emulator terminala vt", emoji:"💻", desc:"emulator terminala: parser sekwencji vt/ansi, sgr z kolorami 256 i truecolor, scrollback, alternate screen, kodowanie klawiszy i myszy. sekwencje z pola naprawdę malują komórki silnika na canvasie (´꒳)♡",
+  source:"src/term", engine,
+  input:{label:"tekst z sekwencjami ansi (\\x1b = esc)", value:"\\x1b[1;35m sata andagi \\x1b[0m\\r\\n\\x1b[38;5;196mczerwony\\x1b[0m i \\x1b[38;2;20;180;160mtruecolor\\x1b[0m\\r\\nzwykła linia z kotem"},
+  demos:[
+    {label:"▶ wypisz ansi z pola na canvas", run:(e,ui)=>{
+      const t=new e.Terminal({cols:44,rows:12});
+      t.write(ui.input().replace(/\\x1b/g,"\x1b").replace(/\\r/g,"\r").replace(/\\n/g,"\n"));
+      const ctx=ui.ctx; ctx.fillStyle="#2b1a26"; ctx.fillRect(20,20,600,440);
+      ctx.font="20px ui-monospace,monospace"; ctx.textAlign="left";
+      const snap=e.snapshotBuffer(t.buffer);
+      snap.lines.forEach((line,y)=>{ line.cells.forEach((cell,x)=>{
+        if(!cell.ch||cell.ch===" ") return;
+        const fg=cell.attrs&&cell.attrs.fg;
+        const rgb=fg?(fg.type==="indexed"?e.indexedToRgb(fg.index):fg):null;
+        ctx.fillStyle=rgb?("rgb("+rgb.r+","+rgb.g+","+rgb.b+")"):"#ffe3f0";
+        ctx.fillText(cell.ch,36+x*13,58+y*32); }); });
+      return "kursor silnika: ("+t.cursorX+","+t.cursorY+"), linie: "+
+        [0,1,2].map(i=>JSON.stringify(t.getLineText(i))).join(" | ")+
+        "\nkolory komórek pochodzą z attrs silnika (sgr 256/truecolor)"; }},
+    {label:"▶ kolory: paleta 256 i konwersje", run:(e,ui)=>{
+      const ctx=ui.ctx;
+      for(let i=0;i<256;i++){ const c=e.indexedToRgb(i);
+        ctx.fillStyle="rgb("+c.r+","+c.g+","+c.b+")";
+        ctx.fillRect(32+(i%16)*36,40+Math.floor(i/16)*24,32,20); }
+      const back=e.rgbToIndexed(255,0,0);
+      return "paleta 256 kolorów z indexedToRgb silnika; rgbToIndexed(255,0,0) = "+back+
+             ", z powrotem: "+JSON.stringify(e.indexedToRgb(back))+
+             "\nstripAnsi: "+JSON.stringify(e.stripAnsi("\x1b[31mkot\x1b[0m")); }},
+    {label:"▶ klawisze, mysz i scrollback", run:(e,ui)=>{
+      const t=new e.Terminal({cols:20,rows:4});
+      t.write("jeden\r\ndwa\r\ntrzy\r\ncztery\r\npięć\r\nsześć");
+      const mouse=e.encodeMouse({type:"mousedown",button:0,x:2,y:3},{mouseMode:"normal",encoding:"sgr"});
+      ui.table([{rzecz:"encodeKey Enter",wynik:JSON.stringify(e.encodeKey({key:"Enter"}))},
+                {rzecz:"encodeKey strzałka",wynik:JSON.stringify(e.encodeKey({key:"ArrowUp"}))},
+                {rzecz:"encodeMouse press",wynik:JSON.stringify(mouse)},
+                {rzecz:"widoczne linie",wynik:[0,1,2,3].map(i=>t.getLineText(i)).join(" / ")}]);
+      return "scrollback silnika trzyma starsze linie; sekwencje klawiszy/myszy koduje term, nie strona"; }},
+
+  ]});
+</script></body></html>

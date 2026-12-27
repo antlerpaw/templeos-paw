@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>network: wirtualny lan ☁️ templeos-paw</title>
+<meta name="description" content="cały stos sieci w symulacji: ethernet, arp, ipv4, icmp ping, udp, tcp, dns, http i websocket na wirtualnych hostach ze switchem i zegarem">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/network/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"network: wirtualny lan", emoji:"🕸️", desc:"cały stos sieci w symulacji: ethernet, arp, ipv4, icmp ping, udp, tcp, dns, http i websocket na wirtualnych hostach ze switchem i zegarem",
+  source:"src/network", engine,
+  demos:[
+{label:"▶ ping przez switch (arp + icmp)",run:(e,ui)=>{
+ const net=new e.VirtualNetwork({seed:1234,cable:{latencyMs:1}});
+ const sw=net.createSwitch({name:"sw1"});
+ const alice=net.createHost({name:"alice",ip:"10.0.0.1"});
+ const bob=net.createHost({name:"bob",ip:"10.0.0.2"});
+ const carol=net.createHost({name:"carol",ip:"10.0.0.3"});
+ for(const h of [alice,bob,carol]) net.connectHostToSwitch(h,sw);
+ draw(ui,["alice","sw1","bob","carol"],[[0,1],[1,2],[1,3]]);
+ const s=alice.ping("10.0.0.2",{count:3}); net.clock.advance(200);
+ ui.log("alice → ping 10.0.0.2 x3 przez switch sw1");
+ ui.log("podsumowanie pinga:",s.summary());
+ ui.log("switch nauczył się maców (flood broadcast arp, potem unicast):");
+ ui.table(sw.macTableSnapshot());
+ ui.log("statystyki switcha:",sw.stats);
+}},
+{label:"▶ tcp: handshake, echo, close",run:(e,ui)=>{
+ const net=new e.VirtualNetwork({seed:7,cable:{latencyMs:1}});
+ const sw=net.createSwitch({name:"sw1"});
+ const alice=net.createHost({name:"alice",ip:"10.0.0.1"});
+ const bob=net.createHost({name:"bob",ip:"10.0.0.2"});
+ net.connectHostToSwitch(alice,sw); net.connectHostToSwitch(bob,sw);
+ draw(ui,["alice (klient)","bob:8080 (serwer)"],[[0,1]]);
+ let serverConn=null; const got=[];
+ bob.listenTcp(8080,(conn)=>{serverConn=conn;conn.onData=(d)=>{ui.log("bob odebrał:",e.bytesToString(d));conn.write("got:"+e.bytesToString(d));};});
+ const client=alice.connectTcp("10.0.0.2",8080);
+ client.onData=(d)=>got.push(e.bytesToString(d));
+ net.clock.advance(50);
+ ui.log("po handshake: klient",client.state,"serwer",serverConn.state);
+ client.write("hello tcp"); net.clock.advance(100);
+ ui.log("alice odebrała echo:",got.join(""));
+ client.close(); net.clock.advance(100);
+ ui.log("po FIN klienta: serwer",serverConn.state);
+ serverConn.close(); net.clock.advance(500);
+ ui.log("stany klienta po drodze:",client.stateHistory.map(x=>x.state).join(" → "));
+ ui.log("końcowe stany:",client.state,serverConn.state);
+}},
+{label:"▶ http router po symulowanym tcp",run:(e,ui)=>{
+ const net=new e.VirtualNetwork({seed:9,cable:{latencyMs:1}});
+ const sw=net.createSwitch({name:"sw1"});
+ const alice=net.createHost({name:"alice",ip:"10.0.0.1"});
+ const bob=net.createHost({name:"bob",ip:"10.0.0.2"});
+ net.connectHostToSwitch(alice,sw); net.connectHostToSwitch(bob,sw);
+ draw(ui,["alice","bob:80 http"],[[0,1]]);
+ const router=new e.HttpRouter();
+ router.get("/hello/:name",(req,res)=>res.json({hello:req.params.name,query:req.query.get("punct")??"!"}));
+ router.post("/echo",(req,res)=>res.status(201).type("text/plain").send("echo:"+req.bodyText));
+ router.get("/teapot",(req,res)=>res.status(418).send("sata andagi"));
+ bob.serveHttp(80,router);
+ const rows=[];
+ const {tcp,client}=alice.httpRequest("10.0.0.2",80,{method:"GET",path:"/hello/osaka?punct=~",host:"bob"},(err,r1)=>{
+   rows.push({zapytanie:"GET /hello/osaka?punct=~",status:r1.status,body:r1.bodyText});
+   client.post("/echo","paw paw",(err2,r2)=>{
+     rows.push({zapytanie:"POST /echo",status:r2.status,body:r2.bodyText});
+     client.get("/teapot",(err3,r3)=>rows.push({zapytanie:"GET /teapot",status:r3.status,body:r3.bodyText}));
+   });
+ });
+ net.clock.advance(500);
+ ui.log("trzy zapytania http na jednym połączeniu tcp (keep-alive), stan tcp:",tcp.state);
+ ui.table(rows);
+}},
+{label:"▶ dns: strefa, zapytania a/txt/nxdomain",run:(e,ui)=>{
+ const server=new e.DnsServer(); const zone=server.createZone("example.test");
+ zone.addA("www","10.0.0.2",120); zone.addAAAA("www","2001:db8::2",120);
+ zone.addCname("alias","www.example.test",60); zone.addTxt("www","sata andagi",60);
+ draw(ui,["klient","dns example.test"],[[0,1]]);
+ const rows=[];
+ for(const [name,type] of [["www.example.test","A"],["www.example.test","AAAA"],["alias.example.test","A"],["www.example.test","TXT"],["nope.example.test","A"]]){
+   const q=e.buildDnsQuery({id:rows.length+1,name,type});
+   const r=e.decodeDnsMessage(server.handleQuery(q));
+   rows.push({zapytanie:name+" "+type,rcode:r.rcode,odpowiedzi:r.answers.map(a=>a.type+"="+JSON.stringify(a.value)).join(", ")||"(brak)"});
+   ui.log("ramka zapytania",name,type,"ma",q.length,"bajtów na drucie");
+ }
+ ui.table(rows);
+}},
+]});
+</script></body></html>

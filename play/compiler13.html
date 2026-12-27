@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pawforth (compiler13) ☁️ templeos-paw</title>
+<meta name="description" content="pawforth: język stosowy forth ze słownikiem, słowami kolonowymi, dekompilatorem i repl w przeglądarce">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler13/index.mjs";
+
+mount({ title:"pawforth (compiler13)", emoji:"🧱",
+  desc:"prawdziwy forth w przeglądarce: stos danych, słowa kolonowe, zmienne, dekompilator, formatter i lint (´꒳)♡",
+  source:"src/compiler13", engine,
+  input:{label:"program pawforth", value:": SQUARE DUP * ;\n1 SQUARE . 2 SQUARE . 3 SQUARE . 4 SQUARE ."},
+  demos:[
+    {label:"▶ uruchom program z pola", run:(e,ui)=>{
+      try {
+        const r = e.runForth(ui.input());
+        const nums = (r.output.match(/-?\d+(\.\d+)?/g) || []).map(Number);
+        if (nums.length) ui.bars(nums.slice(0,16).map((v,i)=>({label:"wyjście "+(i+1), value:v})));
+        return "wyjście: " + r.output + "\nstos po programie: [" + r.stack.join(", ") + "]";
+      } catch (err) { return "oj, błąd silnika: " + err.message; }
+    }},
+    {label:"▶ stos krok po kroku", run:(e,ui)=>{
+      const steps = ["10", "10 20 +", "10 20 + 3 *", "10 20 + 3 * 5 -"];
+      ui.table(steps.map(s=>({program:s, stos:"[" + e.evaluateForth(s).stack.join(", ") + "]"})));
+      const ctx = ui.ctx;
+      ctx.fillStyle = "#7a2e5a"; ctx.font = "20px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("stos rośnie w górę, jak wieża z sata andagi", 320, 60);
+      [10, 30, 90, 85].forEach((v,i)=>{
+        ctx.fillStyle = ["#ffb7d5","#ffd9a0","#b8f0d8","#a8d8ff"][i];
+        ctx.fillRect(220, 380 - i*70, 200, 58);
+        ctx.strokeStyle = "#4a2c3a"; ctx.strokeRect(220, 380 - i*70, 200, 58);
+        ctx.fillStyle = "#4a2c3a"; ctx.fillText(String(v), 320, 416 - i*70);
+      });
+      return "każdy wiersz tabeli to prawdziwe evaluateForth tego prefiksu programu";
+    }},
+    {label:"▶ dekompilacja, format, lint", run:(e,ui)=>{
+      const vm = e.createPawForth();
+      vm.run(": SQ DUP * ; : CUBE DUP SQ * ;");
+      return "dekompilacja SQ:\n" + vm.decompile("SQ") +
+        "\ndekompilacja CUBE:\n" + vm.decompile("CUBE") +
+        "\nformatter pola:\n" + e.formatForth(ui.input()) +
+        "lint pola: " + e.lintForth(ui.input()).length + " uwag";
+    }},
+    {label:"▶ błędy pokazane, nie ukryte", run:(e,ui)=>{
+      const out = [];
+      for (const s of ["1 0 /", "NOSUCHWORD"]) {
+        try { e.runForth(s); out.push(s + "  ->  (bez błędu?)"); }
+        catch (err) { out.push(s + "  ->  " + err.message); }
+      }
+      return out.join("\n");
+    }},
+  ]});
+
+</script></body></html>

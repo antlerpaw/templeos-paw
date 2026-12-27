@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db9 ☁️ templeos-paw</title>
+<meta name="description" content="dokumentowa: filtry mongo, $group, update operatory">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db9/index.mjs";
+
+function seed(e) {
+  const db = e.createDatabase("play");
+  const users = db.collection("users");
+  users.insertMany([
+    { _id:1, name:"Ala", age:30, city:"Gdansk", tags:["a","b"], active:true },
+    { _id:2, name:"Bob", age:20, city:"Krakow", tags:["b"], active:false },
+    { _id:3, name:"Celina", age:40, city:"Gdansk", tags:["c","a"], active:true },
+    { _id:4, name:"Dan", age:25, city:"Warszawa", tags:[], active:true },
+    { _id:5, name:"Ela", age:35, city:"Krakow", tags:["a"], active:true },
+  ]);
+  return { db, users };
+}
+
+mount({ title:"db9 — dokumenty jak mongo", emoji:"🍃",
+  desc:"dokumentowa baza w stylu mongo: filtry $gt/$in, projekcje, update operatory i pipeline agregacji $group. wpisz filtr json (＾ω＾)",
+  source:"src/db9", engine,
+  input:{label:"filtr json do kolekcji users", value:"{\"city\":\"Gdansk\"}"},
+  demos:[
+ {label:"▶ find z filtrem json z pola", run:(e,ui)=>{
+   const { users } = seed(e);
+   const filter = JSON.parse(ui.input());
+   const rows = users.find(filter).sort({ age:-1 }).toArray()
+     .map(d=>({_id:d._id, name:d.name, age:d.age, city:d.city, tags:d.tags.join(","), active:d.active}));
+   ui.table(rows.length ? rows : [{wynik:"brak dokumentów"}]);
+   ui.log("countDocuments:", users.countDocuments(filter), "· miasta:", users.distinct("city").sort().join(", "));
+ }},
+ {label:"▶ agregacja $group po mieście", run:(e,ui)=>{
+   const { users } = seed(e);
+   const rows = users.aggregate([
+     { $match: { active: true } },
+     { $group: { _id:"$city", n:{ $sum:1 }, avgAge:{ $avg:"$age" }, names:{ $push:"$name" } } },
+     { $sort: { _id: 1 } },
+   ]);
+   ui.table(rows.map(r=>({miasto:r._id, n:r.n, avgAge:+r.avgAge.toFixed(1), names:r.names.join(", ")})));
+   ui.bars(rows.map(r=>({label:r._id, value:r.n})));
+ }},
+ {label:"▶ update operatory $inc/$push/$set", run:(e,ui)=>{
+   const { users } = seed(e);
+   users.updateOne({ _id:1 }, { $inc:{ age:2 }, $set:{ vip:true } });
+   users.updateOne({ _id:1 }, { $push:{ tags:"z" } });
+   const many = users.updateMany({ city:"Gdansk" }, { $set:{ region:"pomorskie" } });
+   ui.table(users.find({}).sort({ _id:1 }).toArray().map(d=>({_id:d._id, name:d.name, age:d.age, tags:d.tags.join(","), vip:d.vip ?? "", region:d.region ?? ""})));
+   ui.log("updateMany matched:", many.matchedCount);
+ }},
+]});
+</script></body></html>

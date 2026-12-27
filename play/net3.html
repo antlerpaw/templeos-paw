@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net3: quic-podobny transport ☁️ templeos-paw</title>
+<meta name="description" content="transport w stylu quic: handshake, multipleksowane streamy, datagramy, kontrola przepływu i przeciążenia, wykrywanie strat, migracja połączenia i deterministyczna sieć z utratą pakietów">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net3/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"net3: quic-podobny transport", emoji:"🚀", desc:"transport w stylu quic: handshake, multipleksowane streamy, datagramy, kontrola przepływu i przeciążenia, wykrywanie strat, migracja połączenia i deterministyczna sieć z utratą pakietów",
+  source:"src/net3", engine,
+  demos:[
+{label:"▶ handshake + echo na streamie",run:(e,ui)=>{
+ const enc=new TextEncoder(),dec=new TextDecoder();
+ const {client,server}=e.establishConnection({now:0});
+ draw(ui,["klient quic","serwer quic"],[[0,1]]);
+ ui.log("po handshake: klient",client.state,"serwer",server.state,"połączeni:",client.isConnected,server.isConnected);
+ const stream=client.openStream();
+ client.writeStream(stream.id,enc.encode("hello paw"),true);
+ const packets=client.flush(100);
+ ui.log("klient → serwer:",packets.length,"pakiet(ów), rozmiary:",packets.map(p=>p.length).join(","));
+ e.pumpPackets(client,server,packets,{now:100});
+ ui.log("serwer przeczytał ze streamu",stream.id+":",dec.decode(server.readStream(stream.id)));
+ server.writeStream(stream.id,enc.encode("hello osaka"),true);
+ e.pumpPackets(server,client,server.flush(200),{now:200});
+ ui.log("klient przeczytał odpowiedź:",dec.decode(client.readStream(stream.id)));
+ ui.log("self-check silnika:",e.net3SelfCheck());
+}},
+{label:"▶ 5 streamów naraz + datagram",run:(e,ui)=>{
+ const enc=new TextEncoder(),dec=new TextDecoder();
+ const {client,server}=e.establishConnection({now:0});
+ draw(ui,["klient","5 streamów","serwer"],[[0,1],[1,2]]);
+ const ids=[];
+ for(let i=0;i<5;i++){const s=client.openStream();ids.push(s.id);client.writeStream(s.id,enc.encode("stream-"+i),true);}
+ client.sendDatagram(enc.encode("unreliable!"));
+ const packets=client.flush(100);
+ ui.log("jeden flush wysyła",packets.length,"pakiet(ów) ze wszystkimi streamami i datagramem");
+ e.pumpPackets(client,server,packets,{now:100});
+ ui.table(ids.map(id=>({stream:id,odebrane:dec.decode(server.readStream(id))})));
+ ui.log("datagram (bez gwarancji dostarczenia):",dec.decode(server.receiveDatagram()));
+}},
+{label:"▶ stratne łącze + migracja adresu",run:(e,ui)=>{
+ const lossless=e.simulateTransfer({seed:7,packets:50,profile:e.LinkProfile.lossless(5)});
+ const lossy=e.simulateTransfer({seed:7,packets:50,profile:new e.LinkProfile({latencyMs:10,lossRate:0.5})});
+ ui.log("transfer 50 pakietów, seed 7 (deterministyczny):");
+ ui.bars([{label:"bez strat: doszło",value:lossless.received},{label:"50% strat: doszło",value:lossy.received},{label:"wysłano",value:50}]);
+ const {client,server}=e.establishConnection({now:0});
+ draw(ui,["klient 9.9.9.9","serwer"],[[0,1]]);
+ const migration=client.migrate("9.9.9.9:9999",100);
+ ui.log("migracja: klient wysyła",migration.packets.length,"pakiet(ów) path-challenge z nowego adresu");
+ const responses=[];
+ for(const p of migration.packets) responses.push(...server.receive(p,{from:"9.9.9.9:9999",now:110}));
+ for(const p of responses) client.receive(p,{from:server.localAddress,now:120});
+ ui.log("po walidacji ścieżki adres klienta:",client.migration.currentAddress);
+}},
+]});
+</script></body></html>

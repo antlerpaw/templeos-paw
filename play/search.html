@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>search ☁️ templeos-paw</title>
+<meta name="description" content="wyszukiwarka: bm25, fasety, fuzzy, suggest">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/search/index.js";
+
+const DOCS = [
+  { id:1, title:"The quick brown fox", body:"A quick brown fox jumps over the lazy dog. The fox is quick and clever.", tags:["animals","fox"], category:"nature", price:10, date:"2024-01-15", author:"Ada" },
+  { id:2, title:"Lazy dogs sleeping", body:"Dogs sleep all day. A lazy dog dreams about running and jumping.", tags:["animals","dogs"], category:"nature", price:20, date:"2024-03-20", author:"Bob" },
+  { id:3, title:"Search engines explained", body:"An inverted index maps terms to documents. BM25 ranking scores documents by term frequency.", tags:["search","tech"], category:"tech", price:50, date:"2024-06-01", author:"Ada" },
+  { id:4, title:"Building a search engine", body:"Tokenizers stem words and build inverted indexes. Phrase queries need positions in the index.", tags:["search","coding"], category:"tech", price:80, date:"2024-07-10", author:"Cid" },
+  { id:5, title:"Cooking with cats", body:"Cats watch cooking shows. A cat chef seasons the soup carefully.", tags:["cats","cooking"], category:"food", price:15, date:"2023-12-01", author:"Bob" },
+  { id:6, title:"Fox and cat friends", body:"The fox and the cat are friends. They run through the forest together.", tags:["animals","fox","cats"], category:"nature", price:12, date:"2024-02-01", author:"Ada" },
+];
+function seed(e) { const eng = e.createSearchEngine(); eng.addAll(DOCS); return eng; }
+
+mount({ title:"search — bm25 i fasety", emoji:"🔎",
+  desc:"silnik wyszukiwania: indeks odwrócony, ranking bm25, zapytania boolean/frazowe/fuzzy, fasety i podpowiedzi. wpisz zapytanie, np. fox AND cat (・ω・)ノ",
+  source:"src/search", engine,
+  input:{label:"zapytanie (spróbuj: fox AND cat, \"quick brown fox\", serch~2)", value:"fox"},
+  demos:[
+ {label:"▶ szukaj zapytania z pola (bm25 + fasety)", run:(e,ui)=>{
+   const eng = seed(e);
+   const r = eng.search(ui.input(), { facets:["category","author"], limit:10 });
+   ui.table(r.hits.length ? r.hits.map(h=>({id:h.id, title:h.doc?.title ?? h.title ?? "", score:+h.score.toFixed(3),
+     snippet:String(h.highlightedSnippet ?? "").replace(/<[^>]+>/g,"")})) : [{wynik:"brak trafień"}]);
+   ui.bars(r.hits.map(h=>({label:"#"+h.id, value:+h.score.toFixed(3)})));
+   ui.log("total:", r.total, "· fasety:", JSON.stringify(r.facets));
+ }},
+ {label:"▶ podpowiedzi i did-you-mean", run:(e,ui)=>{
+   const eng = seed(e);
+   const sugg = eng.suggest("sear");
+   ui.table(sugg.map(s=>({podpowiedz: s.text ?? String(s), score: s.score ?? ""})));
+   ui.log("didYouMean('serch'):", eng.didYouMean ? eng.didYouMean("serch") : "(brak metody)");
+   const fuzzy = eng.search("serch~2");
+   ui.log("fuzzy serch~2 trafień:", fuzzy.total, fuzzy.hits.map(h=>h.id).join(","));
+ }},
+ {label:"▶ tokenizer pl + indeks odwrócony", run:(e,ui)=>{
+   const tok = new e.Tokenizer({ language:"pl" });
+   const terms = tok.terms("Kot i pies w domu, żółte chmury nad łąką");
+   const index = new e.InvertedIndex();
+   index.addDocuments(DOCS);
+   ui.table(index.topTerms(8).map(t=>({term: t.term ?? t[0], df: t.df ?? t.docFreq ?? t[1]})));
+   ui.log("polskie termy:", terms.join(", "), "· foldDiacritics('Żółć'):", e.foldDiacritics("Żółć"),
+     "· dokumentów:", index.size, "słownik:", index.stats().vocabulary);
+ }},
+]});
+</script></body></html>

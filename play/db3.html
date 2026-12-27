@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db3 ☁️ templeos-paw</title>
+<meta name="description" content="baza grafowa: cypher, dijkstra, pagerank">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db3/index.mjs";
+
+function seed(e) {
+  const db = e.createGraphDB({ name: "social" });
+  db.createIndex("Person", "name");
+  db.query("CREATE (a:Person {name: 'Ada', age: 36, city: 'Krakow'}), (b:Person {name: 'Ben', age: 41, city: 'Krakow'}), (c:Person {name: 'Cid', age: 29, city: 'Gdansk'}), (d:Person {name: 'Dee', age: 33, city: 'Gdansk'})");
+  db.query("MATCH (a:Person {name: 'Ada'}), (b:Person {name: 'Ben'}) CREATE (a)-[:KNOWS {since: 2020, weight: 2}]->(b)");
+  db.query("MATCH (b:Person {name: 'Ben'}), (c:Person {name: 'Cid'}) CREATE (b)-[:KNOWS {since: 2021, weight: 1}]->(c)");
+  db.query("MATCH (c:Person {name: 'Cid'}), (d:Person {name: 'Dee'}) CREATE (c)-[:KNOWS {since: 2022, weight: 5}]->(d)");
+  db.query("MATCH (a:Person {name: 'Ada'}), (d:Person {name: 'Dee'}) CREATE (a)-[:KNOWS {since: 2023, weight: 10}]->(d)");
+  return db;
+}
+function idByName(db, name) { return db.findNodes({ label: "Person", prop: "name", value: name })[0].id; }
+
+mount({ title:"db3 — graf i cypher", emoji:"🕸️",
+  desc:"baza grafowa z językiem cypher: węzły, krawędzie KNOWS, najkrótsze ścieżki i pagerank. wpisz cypher, silnik policzy (・ω・)",
+  source:"src/db3", engine,
+  input:{label:"zapytanie cypher (osoby ada, ben, cid, dee)", value:"MATCH (p:Person) WHERE p.age >= 30 RETURN p.name AS name, p.age AS age, p.city AS city ORDER BY age DESC"},
+  demos:[
+ {label:"▶ wykonaj cypher z pola powyżej", run:(e,ui)=>{
+   const db = seed(e);
+   const r = db.query(ui.input());
+   ui.table(r.rows.length ? r.rows : [{wynik:"brak wierszy"}]);
+   ui.log("kolumny:", r.columns.join(", "), "· węzłów:", db.nodeCount, "krawędzi:", db.edgeCount);
+ }},
+ {label:"▶ najtańsza ścieżka ada → dee (dijkstra)", run:(e,ui)=>{
+   const db = seed(e);
+   const ada = idByName(db, "Ada"), dee = idByName(db, "Dee");
+   const weighted = db.shortestPath(ada, dee, { weightProp: "weight" });
+   const names = weighted.nodes.map(id => db.getNode(id).props.name);
+   ui.table(names.map((n,i)=>({krok:i, osoba:n})));
+   ui.log("koszt ważony:", weighted.cost, "· bez wag hops:", db.shortestPath(ada, dee).length, "(bezpośrednia krawędź waży aż 10!)");
+ }},
+ {label:"▶ pagerank + grupowanie miast", run:(e,ui)=>{
+   const db = seed(e);
+   const ranks = db.pageRank().map(r=>({osoba: db.getNode(r.id).props.name, score: +r.score.toFixed(4)}));
+   ui.table(ranks);
+   ui.bars(ranks.map(r=>({label:r.osoba, value:r.score})));
+   const g = db.query("MATCH (p:Person) RETURN p.city AS city, count(*) AS n, avg(p.age) AS avgAge ORDER BY city");
+   ui.log("miasta:", JSON.stringify(g.rows));
+ }},
+]});
+</script></body></html>

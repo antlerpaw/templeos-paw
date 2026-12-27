@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>daw9 · fortepian fizyczny ☁️ templeos-paw</title>
+<meta name="description" content="fortepian z fizycznym modelem strun i młotków: partytura tekstowa, presety dry studio i felt piano oraz analiza zanikania dźwięku, renderowane na żywo (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/daw9/index.mjs";
+
+const SR = 16000;
+function wave(ui, samples, label) {
+  const ctx = ui.ctx;
+  let peak = 0.001;
+  for (let i = 0; i < samples.length; i += 7) peak = Math.max(peak, Math.abs(samples[i]));
+  ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480);
+  ctx.strokeStyle = "#e5b8cf"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(20, 250); ctx.lineTo(620, 250); ctx.stroke();
+  ctx.fillStyle = "#b51e63";
+  const step = Math.max(1, Math.floor(samples.length / 600));
+  for (let x = 0; x < 600; x++) {
+    let lo = 1, hi = -1;
+    for (let i = 0; i < step; i++) { const v = samples[x * step + i] || 0; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const y1 = 250 - (hi / peak) * 190, y2 = 250 - (lo / peak) * 190;
+    ctx.fillRect(20 + x, y1, 1, Math.max(1, y2 - y1));
+  }
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "22px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(label, 320, 46);
+  ctx.font = "16px system-ui"; ctx.fillText("waveform z prawdziwego renderu silnika ♪", 320, 452);
+}
+
+mount({ title:"daw9 · fortepian fizyczny", emoji:"🎹", desc:"fortepian z fizycznym modelem strun i młotków: partytura tekstowa, presety dry studio i felt piano oraz analiza zanikania dźwięku, renderowane na żywo (´꒳)♡",
+  source:"src/daw9", engine,
+  input:{label:"partytura fortepianu (np. mf C4:q E4:q G4:q)", value:"mf C4:q E4:q G4:q"},
+  demos:[
+    {label:"▶ zagraj partyturę z pola (dry studio)", run:async(e,ui)=>{
+      const tekst=(ui.input().trim()||"mf C4:q E4:q G4:q").slice(0,80);
+      const r=e.renderScore(tekst,{bpm:220,sampleRate:SR,tailSec:0.25,preset:"dryStudio",wet:0,hall:"none",piano:{sympatheticAmount:0,sympatheticMax:0,maxVoices:16}});
+      wave(ui,r.left,"fortepian · dry studio");
+      ui.bars([{label:"peak",value:r.peak},{label:"rms",value:r.rms}]);
+      await ui.beep(r.left,SR);
+      return {preset:r.preset,nuty_midi:r.notes.map(n=>n.midi),czas_s:+r.durationSec.toFixed(2),peak:+r.peak.toFixed(3),uwaga:"bez rezonansu sympatycznego, żeby render na telefonie był krótki"};
+    }},
+    {label:"▶ felt piano, miękko jak chmurka", run:async(e,ui)=>{
+      const r=e.renderScore("mp C5:q A4:h",{bpm:220,sampleRate:SR,tailSec:0.25,preset:"feltPiano",wet:0,hall:"none",piano:{sympatheticAmount:0,sympatheticMax:0,maxVoices:16}});
+      wave(ui,r.left,"felt piano · C5 → A4");
+      ui.table(e.listPresets().map(p=>({preset:p.id,opis:p.description})));
+      await ui.beep(r.left,SR);
+      return {preset:r.preset,nuty_midi:r.notes.map(n=>n.midi),czas_s:+r.durationSec.toFixed(2),peak:+r.peak.toFixed(3)};
+    }},
+    {label:"▶ analiza A4: jak zanika dźwięk", run:async(e,ui)=>{
+      const r=e.renderNotes([{midi:69,start:0,duration:0.6,velocity:90}],{sampleRate:SR,tailSec:0.3,preset:"dryStudio",wet:0,hall:"none",piano:{sympatheticAmount:0,sympatheticMax:0,maxVoices:16}});
+      const a=e.analyzeRender(r);
+      wave(ui,r.left,"A4 · analiza zanikania");
+      ui.bars(a.windows.map(w=>({label:w.time.toFixed(2)+"s rms",value:w.rms})));
+      await ui.beep(r.left,SR);
+      return {czas_s:+a.durationSec.toFixed(2),peak:+a.peak.toFixed(3),korelacja_stereo:+a.stereoCorrelation.toFixed(3),okna:a.windows.length};
+    }},
+  ]});
+</script></body></html>

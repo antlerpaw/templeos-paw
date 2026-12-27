@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>netcode: snake multiplayer ☁️ templeos-paw</title>
+<meta name="description" content="deterministyczny netcode do snake'a: symulacja z checksumami, lockstep, rollback z predykcją, replaye, kompresja snapshotów, pakiety z fragmentacją i ranking elo">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/netcode/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"netcode: snake multiplayer", emoji:"🐍", desc:"deterministyczny netcode do snake'a: symulacja z checksumami, lockstep, rollback z predykcją, replaye, kompresja snapshotów, pakiety z fragmentacją i ranking elo",
+  source:"src/netcode", engine,
+  demos:[
+{label:"▶ mecz botów i rysunek planszy",run:(e,ui)=>{
+ const r=e.simulateBotMatch({seed:42,playerCount:4},5000);
+ ui.log("mecz botów: klatek",r.frames,"zwycięzca wąż nr",r.winner,"zakończony:",r.state.finished);
+ const c=ui.ctx,W=r.state.width,H=r.state.height,cell=Math.min(600/W,420/H);
+ c.fillStyle="#2b1a26";c.fillRect(20,20,W*cell,H*cell);
+ const colors=["#ff9ec7","#7ad9c2","#ffd166","#9ec7ff"];
+ r.state.snakes.forEach((s,i)=>{c.fillStyle=colors[i%4];for(const p of s.body)c.fillRect(20+(p%W)*cell,20+Math.floor(p/W)*cell,cell-1,cell-1);});
+ ui.table(r.state.snakes.map(s=>({waz:s.id,zyje:s.alive,dlugosc:s.body.length,punkty:s.score,zjedzone:s.foodEaten})));
+ ui.log("checksum końcowego stanu:",e.checksumState(r.state));
+}},
+{label:"▶ rollback przy opóźnionych inputach",run:(e,ui)=>{
+ const CONFIG={seed:1234,playerCount:4,width:32,height:24,respawnFrames:30};
+ const mk=(seed,n)=>{const rng=e.createRngState(seed);const out=[];let dir=e.rngNextInt(rng,4);
+   for(let f=0;f<n;f++){if(e.rngNextInt(rng,8)===0)dir=e.rngNextInt(rng,4);out.push(e.rngNextInt(rng,16)===0?e.INPUT_NONE:dir);}return out;};
+ const frames=400,delay=2,remoteDelay=6;
+ const local=mk(21,frames);
+ const remote=[null,mk(22,frames+1),mk(23,frames+1),mk(24,frames+1)];
+ const session=new e.RollbackSession(CONFIG,{localPlayerId:0,inputDelay:delay});
+ draw(ui,["gracz lokalny","rollback","zdalni +6 klatek"],[[0,1],[1,2]]);
+ for(let tick=0;tick<frames;tick++){
+   session.submitLocalInput(local[tick]); session.advance();
+   const df=tick+1-remoteDelay;
+   if(df>=1)for(let p=1;p<4;p++)session.receiveRemoteInput(p,df,remote[p][df]);
+ }
+ for(let f=frames-remoteDelay+1;f<=frames;f++)for(let p=1;p<4;p++)session.receiveRemoteInput(p,f,remote[p][f]);
+ ui.log("klatek:",session.frame,"potwierdzonych:",session.confirmedFrame);
+ ui.bars([{label:"rollbacki",value:session.stats.rollbacks},{label:"złe predykcje",value:session.stats.wrongPredictions}]);
+ ui.log("checksum po rollbackach zgadza się z potwierdzonym:",session.currentChecksum()===session.confirmedChecksum(),session.currentChecksum());
+}},
+{label:"▶ elo i kompresja snapshotu",run:(e,ui)=>{
+ draw(ui,["gracz 1600","gracz 1200"],[[0,1]]);
+ ui.log("szansa 1600 przeciw 1200:",e.expectedScore(1600,1200).toFixed(3));
+ const fav=e.eloUpdate(1600,1200,1),dog=e.eloUpdate(1600,1200,0);
+ ui.bars([{label:"faworyt wygrywa: delta",value:fav.deltaA},{label:"niespodzianka: delta słabszego",value:dog.deltaB}]);
+ const state=e.createSim({seed:5,playerCount:4});
+ for(let f=0;f<30;f++)e.stepSim(state,state.snakes.map(s=>e.botInput(state,s.id)));
+ const base=e.makeSnapshotPacket(state);
+ for(let f=0;f<30;f++)e.stepSim(state,state.snakes.map(s=>e.botInput(state,s.id)));
+ const snap=e.makeSnapshotPacket(state,base.raw);
+ const back=e.applySnapshotPacket(snap.packed,base.raw);
+ ui.log("snapshot klatki",snap.frame,"(delta względem klatki",base.frame+"): surowy",snap.raw.length,"bajtów, skompresowany",snap.packed.length,"bajtów");
+ ui.log("po rozpakowaniu checksum ten sam:",back.checksum===snap.checksum,back.checksum);
+}},
+]});
+</script></body></html>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>meshedit ☁️ templeos-paw</title>
+<meta name="description" content="edytor siatek: prymitywy, catmull-clark, boolean bsp i uv">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/meshedit/index.mjs";
+// rzut ukośny siatki silnika (positions + faces): tylko rysowanie
+function drawMesh(ctx, mesh, scale, color, step = 1, ox = 320, oy = 255) {
+  const px = p => ox + (p[0] + 0.42 * p[2]) * scale;
+  const py = p => oy - (p[1] + 0.26 * p[2]) * scale;
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+  mesh.faces.forEach((f, i) => {
+    if (i % step) return;
+    ctx.beginPath();
+    f.forEach((vi, j) => j ? ctx.lineTo(px(mesh.positions[vi]), py(mesh.positions[vi]))
+      : ctx.moveTo(px(mesh.positions[vi]), py(mesh.positions[vi])));
+    ctx.closePath(); ctx.stroke();
+  });
+}
+mount({ title:"meshedit", emoji:"🧸", desc:"edytor siatek 3d (´꒳)♡ half-edge, prymitywy, extrude i bevel, podziały catmulla-clarka i loopa, booleany bsp, uv unwrap, pędzle sculpt i io obj/stl/ply — topologię i objętości liczy silnik, strona tylko rysuje krawędzie",
+  source:"src/meshedit", engine,
+  demos:[
+    {label:"▶ prymitywy: sześcian, kula, torus", run:(e, ui)=>{
+      const parts = [
+        ["sześcian 2", e.cube(2)],
+        ["kula r=0.9", e.sphere({radius:0.9, widthSegs:28, heightSegs:20})],
+        ["torus", e.torus({radius:0.75, tube:0.3, radialSegs:36, tubeSegs:18})],
+        ["ikosaedr r=0.9", e.icosphere({radius:0.9, subdivisions:2})],
+      ];
+      drawMesh(ui.ctx, parts[2][1], 165, "#b51e63", 2);
+      ui.ctx.fillStyle = "#4a2c3a"; ui.ctx.font = "bold 18px system-ui"; ui.ctx.textAlign = "center";
+      ui.ctx.fillText("torus z silnika, siatka quadów", 320, 36);
+      ui.table(parts.map(([nazwa, m]) => ({
+        bryła:nazwa, wierzchołki:m.vertexCount, ścianki:m.faceCount,
+        objętość:m.volume().toFixed(3), pole:m.surfaceArea().toFixed(3),
+        euler:m.eulerCharacteristic(), zamknięta:m.isClosed() ? "tak" : "nie",
+      })));
+      return parts.map(([nazwa, m]) => ({nazwa, objętość:m.volume(), pole:m.surfaceArea(),
+        euler:m.eulerCharacteristic(), poprawna:m.validate().ok}));
+    }},
+    {label:"▶ catmull-clark: sześcian mięknie w poduszkę", run:(e, ui)=>{
+      const cube = e.cube(1);
+      const cc1 = e.catmullClark(cube);
+      const cc3 = e.subdivide(cube, {levels:3});
+      drawMesh(ui.ctx, cube, 190, "#c9a7b8", 1, 175, 255);
+      drawMesh(ui.ctx, cc3, 190, "#b51e63", 4, 465, 255);
+      const ctx = ui.ctx;
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("sześcian → 3 poziomy catmulla-clarka", 320, 36);
+      ctx.font = "16px system-ui";
+      ctx.fillText("6 ścianek", 175, 452);
+      ctx.fillText(cc3.faceCount + " ścianek, objętość " + cc3.volume().toFixed(3), 465, 452);
+      ui.bars([
+        {label:"objętość sześcianu", value:cube.volume()},
+        {label:"po 1 poziomie", value:cc1.volume()},
+        {label:"po 3 poziomach", value:cc3.volume()},
+        {label:"ścianki po 3 poziomach", value:cc3.faceCount},
+      ]);
+      return {sześcian:{ścianki:cube.faceCount, objętość:cube.volume()},
+        poziom1:{ścianki:cc1.faceCount, wierzchołki:cc1.vertexCount, objętość:cc1.volume()},
+        poziom3:{ścianki:cc3.faceCount, objętość:cc3.volume(), zamknięta:cc3.isClosed()}};
+    }},
+    {label:"▶ boolean bsp: kula minus sześcian + uv sześcianu", run:(e, ui)=>{
+      const ball = e.sphere({radius:0.65, widthSegs:28, heightSegs:20});
+      const cut = e.booleanSubtract(ball, e.cube(0.85));
+      drawMesh(ui.ctx, cut, 215, "#2a9d8f", 3, 215, 255);
+      const uvMesh = e.uvSmartProject(e.cube(1));
+      const stats = e.uvStats(uvMesh);
+      const ctx = ui.ctx;
+      ctx.strokeStyle = "#7a2e5a"; ctx.lineWidth = 2;
+      ctx.strokeRect(430, 105, 165, 300);
+      ctx.strokeStyle = "#e07a1f"; ctx.lineWidth = 1.6;
+      for (const f of uvMesh.faceUVs) {
+        ctx.beginPath();
+        f.forEach(([u, v], j) => {
+          const x = 430 + u * 165, y = 405 - v * 300;
+          j ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        });
+        ctx.closePath(); ctx.stroke();
+      }
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 17px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("kula − sześcian (bsp)", 215, 40);
+      ctx.fillText("wyspy uv sześcianu", 512, 40);
+      ui.bars([
+        {label:"objętość kuli", value:ball.volume()},
+        {label:"objętość po odjęciu", value:cut.volume()},
+        {label:"ścianki wyniku", value:cut.faceCount},
+        {label:"rozciągnięcie uv", value:stats.stretchRatio},
+      ]);
+      return {kulaObjętość:ball.volume(), wynikObjętość:cut.volume(), wynikŚcianki:cut.faceCount,
+        uv:{wyspy:e.findUVIslands(e.cube(1), Math.PI / 3).length, stretch:stats.stretchRatio,
+          wKwadracieJednostkowym:stats.insideUnitSquare}};
+    }},
+  ]});
+</script></body></html>

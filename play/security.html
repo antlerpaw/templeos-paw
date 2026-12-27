@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>security: konta i sesje ☁️ templeos-paw</title>
+<meta name="description" content="system bezpieczeństwa templeos: użytkownicy z polityką haseł i lockoutem, sesje, acl na plikach, totp z kodami zapasowymi, sandbox z capabilities i audyt z łańcuchem hashy">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/security/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"security: konta i sesje", emoji:"🛡️", desc:"system bezpieczeństwa templeos: użytkownicy z polityką haseł i lockoutem, sesje, acl na plikach, totp z kodami zapasowymi, sandbox z capabilities i audyt z łańcuchem hashy",
+  source:"src/security", engine,
+  demos:[
+{label:"▶ rejestracja, lockout i audyt",run:(e,ui)=>{
+ let now=1700000000000;
+ const system=new e.SecuritySystem({now:()=>now,iterations:300,sessionSecret:"test-session-secret-0123456789abcdef",
+   lockout:{maxFailures:3,baseLockMs:60000,maxLockMs:600000,failureWindowMs:900000},sessionTtlMs:60000,idleTtlMs:30000});
+ draw(ui,["osaka","security system"],[[0,1]]);
+ const user=system.register("osaka","Chmura-Paw-42-ksiezyc",{displayName:"Osaka"});
+ ui.log("zarejestrowano uid",user.uid,"katalog domowy istnieje:",system.vfs.exists("/home/osaka"));
+ ui.log("złe hasło:",JSON.stringify(system.login("osaka","Wrong-Password-99")));
+ system.login("osaka","Wrong-Password-99");
+ ui.log("trzecia pomyłka:",JSON.stringify(system.login("osaka","Wrong-Password-99")));
+ ui.log("dobre hasło w trakcie lockoutu:",JSON.stringify(system.login("osaka","Chmura-Paw-42-ksiezyc")));
+ now+=61000;
+ const ok=system.login("osaka","Chmura-Paw-42-ksiezyc");
+ ui.log("po 61 s logowanie ok:",ok.ok,"token ma kropkę:",ok.token.includes("."));
+ ui.log("token uwierzytelnia:",system.authenticateToken(ok.token).user.name);
+ const check=system.audit.verify();
+ ui.log("audyt hash-chain: ok",check.ok,"sprawdzonych wpisów",check.checked);
+ ui.table(system.audit.entries.slice(-5).map(x=>({seq:x.seq,kategoria:x.category,zdarzenie:x.event,wynik:x.outcome??""})));
+}},
+{label:"▶ totp: enrollment i logowanie kodem",run:(e,ui)=>{
+ let now=1700000000000;
+ const system=new e.SecuritySystem({now:()=>now,iterations:300,sessionSecret:"test-session-secret-0123456789abcdef"});
+ system.register("osaka","Chmura-Paw-42-ksiezyc");
+ draw(ui,["osaka","totp","logowanie"],[[0,1],[1,2]]);
+ const enr=system.beginTotpEnrollment("osaka");
+ ui.log("uri enrollmentu zaczyna się od otpauth://totp/:",enr.uri.startsWith("otpauth://totp/"),"| sekret base32 ma",enr.secretBase32.length,"znaków");
+ const code=e.totp(enr.secretBase32,now);
+ ui.log("kod z silnika na teraz:",code,"weryfikacja:",e.verifyTotp(enr.secretBase32,code,{atMs:now}).ok);
+ const confirmed=system.confirmTotpEnrollment("osaka",code);
+ ui.log("enrollment potwierdzony:",confirmed.ok,"kodów zapasowych:",confirmed.backupCodes.length);
+ ui.log("logowanie samym hasłem:",JSON.stringify(system.login("osaka","Chmura-Paw-42-ksiezyc")));
+ now+=31000;
+ const fresh=e.totp(enr.secretBase32,now);
+ ui.log("logowanie hasło + świeży kod",fresh+":",system.login("osaka","Chmura-Paw-42-ksiezyc",{totpCode:fresh}).ok);
+}},
+{label:"▶ polityka haseł i sandbox",run:(e,ui)=>{
+ const policy=new e.PasswordPolicy();
+ draw(ui,["hasło","polityka","sandbox"],[[0,1],[1,2]]);
+ ui.table(["password123","short","aaaaaaaaaaaa","Chmura-Paw-42-ksiezyc"].map(p=>{
+   const r=policy.evaluate(p,{username:"osaka"});
+   return {haslo:p,ok:r.ok,entropia_bit:Math.round(r.entropyBits??0),problemy:(r.problems??[]).map(x=>x.message??x.rule??String(x)).join("; ").slice(0,70)};
+ }));
+ let now=1700000000000;
+ const system=new e.SecuritySystem({now:()=>now,iterations:300,sessionSecret:"test-session-secret-0123456789abcdef"});
+ system.register("osaka","Chmura-Paw-42-ksiezyc");
+ system.writeFileAs("osaka","/home/osaka/note.txt","clouds are soft");
+ const denied=system.tryRunSandboxed('print(fs.read("/home/osaka/note.txt"))',{username:"osaka",capabilities:["print"]});
+ ui.log("sandbox bez capability fs.read:",denied.ok,denied.code);
+ const allowed=system.runSandboxed('print(fs.read("/home/osaka/note.txt"))',{username:"osaka",capabilities:["print","fs.read"]});
+ ui.log("sandbox z fs.read wypisuje:",allowed.output.join(" "),"| odczytów fs:",allowed.stats.fsReads);
+}},
+]});
+</script></body></html>

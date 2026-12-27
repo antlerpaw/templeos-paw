@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>sega saturn ☁️ templeos-paw</title>
+<meta name="description" content="emulator saturna: dwa cpu sh-2 (master + slave), vdp1 sprite-y/poligony i vdp2 warstwy tła 320x224, scsp, cd-block i asembler sh-2 (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/saturn/index.mjs";
+
+const hex = (v, n) => "0x" + (v >>> 0).toString(16).padStart(n || 4, "0");
+function blitRgba(ui, w, h, rgba) {
+  const off = document.createElement("canvas"); off.width = w; off.height = h;
+  off.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
+  const ctx = ui.ctx; ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#2b1a26"; ctx.fillRect(0, 0, 640, 480);
+  const s = Math.min(640 / w, 480 / h), dw = Math.floor(w * s), dh = Math.floor(h * s);
+  ctx.drawImage(off, Math.floor((640 - dw) / 2), Math.floor((480 - dh) / 2), dw, dh);
+  return dw + "x" + dh;
+}
+function blit32(ui, w, h, fb, argb) {
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const p = fb[i] >>> 0;
+    rgba[i * 4] = argb ? (p >> 16) & 255 : p & 255;
+    rgba[i * 4 + 1] = (p >> 8) & 255;
+    rgba[i * 4 + 2] = argb ? p & 255 : (p >> 16) & 255;
+    rgba[i * 4 + 3] = 255;
+  }
+  return blitRgba(ui, w, h, rgba);
+}
+function nonBlack(fb) { let n = 0; for (const p of fb) if ((p & 0xffffff) !== 0) n++; return n; }
+
+function regRows(sys) {
+  const c = sys.cpu.master;
+  return Array.from({ length: 6 }, (_, i) => ({ rejestr: "r" + i, hex: hex(c.regs[i], 8), dec: c.regs[i] >>> 0 }))
+    .concat([{ rejestr: "pc", hex: hex(c.pc, 8), dec: c.pc >>> 0 },
+             { rejestr: "sleeping", hex: c.sleeping, dec: "" }]);
+}
+function runToSleep(sys, max) {
+  let steps = 0;
+  while (!sys.cpu.master.sleeping && steps < (max || 5000)) { sys.cpu.master.step(); steps++; }
+  return steps;
+}
+mount({ title: "sega saturn", emoji: "🪐", source: "src/saturn", engine,
+  desc: "emulator saturna: dwa cpu sh-2 (master + slave), vdp1 sprite-y/poligony i vdp2 warstwy tła 320x224, scsp, cd-block i asembler sh-2 (´꒳)♡",
+  input: { label: "program sh-2 (asembler silnika, work ram high)", value: "mov #0, r0\nmov #1, r1\nmov #11, r2\nloop:\n  add r1, r0\n  add #1, r1\n  cmp/ge r2, r1\n  bf loop\n  sleep\n" },
+  demos: [
+    { label: "▶ uruchom program sh-2 z pola", run: (e, ui) => {
+      const sys = e.createSaturn();
+      const result = sys.assembleAndLoad(ui.input(), e.ADDR.workRamHigh);
+      sys.reset(e.ADDR.workRamHigh, e.ADDR.workRamHigh + 0x80000);
+      const steps = runToSleep(sys);
+      ui.table(regRows(sys));
+      return "złożono " + result.bytes.length + " bajtów sh-2, wykonano " + steps + " kroków mastera\n" +
+        "r0 = " + sys.cpu.master.regs[0] + " (suma 1..10), r1 = " + sys.cpu.master.regs[1] +
+        ", sleeping = " + sys.cpu.master.sleeping;
+    }},
+    { label: "▶ krok x12 (ślad pc mastera)", run: (e, ui) => {
+      const sys = e.createSaturn();
+      sys.assembleAndLoad(ui.input(), e.ADDR.workRamHigh);
+      sys.reset(e.ADDR.workRamHigh, e.ADDR.workRamHigh + 0x80000);
+      const rows = [];
+      for (let i = 0; i < 12; i++) {
+        const pc = sys.cpu.master.pc;
+        const text = e.disassemble(sys.bus.read16(pc), pc);
+        sys.cpu.master.step();
+        rows.push({ krok: i + 1, pc: hex(pc, 8), instrukcja: text, r0: sys.cpu.master.regs[0], r1: sys.cpu.master.regs[1] });
+      }
+      ui.table(rows);
+      return "12 kroków sh-2 master, pc teraz " + hex(sys.cpu.master.pc, 8) + ", r0 = " + sys.cpu.master.regs[0];
+    }},
+    { label: "▶ klatka vdp2 tło + vdp1 poligon", run: (e, ui) => {
+      const sys = e.createSaturn();
+      const vdp2 = sys.vdp2, vdp1 = sys.vdp1;
+      vdp2.setPalette(1, 0x7c00); vdp2.setPalette(2, 0x03e0); vdp2.setPalette(3, 0x001f); vdp2.setPalette(4, 0x7fe0);
+      vdp2.layers.nbg0.configure({ enabled: true, priority: 2, mapAddress: 0, charAddress: 0x1000 });
+      for (let t = 0; t < 4; t++) vdp2.writeCharPattern(0x1000 + t * 0x40, new Array(64).fill(t + 1), 0);
+      for (let y = 0; y < 28; y++) for (let x = 0; x < 40; x++) vdp2.writeTile("nbg0", x, y, (x + y) % 4);
+      const drawn = vdp1.drawPolygon([{ x: 110, y: 60 }, { x: 210, y: 60 }, { x: 235, y: 140 }, { x: 160, y: 185 }, { x: 85, y: 140 }],
+        { color: 0x7fff, priority: 5 });
+      vdp1.drawLine(20, 200, 300, 24, { color: 0x7fe0, priority: 6 });
+      vdp1.swapBuffers();
+      vdp2.render(vdp1);
+      const size = blit32(ui, sys.width, sys.height, vdp2.output, false);
+      ui.table(regRows(sys).slice(0, 4));
+      return "vdp2 tilemapa nbg0 + vdp1 poligon (" + drawn + " pikseli) i linia, klatka " +
+        sys.width + "x" + sys.height + " powiększona do " + size +
+        "\npiksel (0,0) = " + hex(vdp2.getPixel(0, 0), 8) + ", nieczarnych: " + nonBlack(vdp2.output);
+    }},
+    { label: "▶ lista komend vdp1 (jak prawdziwy sprzęt)", run: (e, ui) => {
+      const vdp1 = new e.VDP1({ width: 320, height: 224 });
+      vdp1.writeCommand(0, { type: 8, xa: 60, ya: 40 });
+      vdp1.writeCommand(32, { type: 3, color: 0x03e0, xa: 0, ya: 0, xb: 200, yb: 0, xc: 200, yc: 140, xd: 0, yd: 140 });
+      vdp1.writeCommand(64, { type: 3, color: 0x7c00, xa: 40, ya: 30, xb: 160, yb: 30, xc: 160, yc: 110, xd: 40, yd: 110 });
+      vdp1.writeCommand(96, { type: 0, end: true });
+      const count = vdp1.drawCommandList(0);
+      const rgba = new Uint8ClampedArray(320 * 224 * 4);
+      for (let i = 0; i < 320 * 224; i++) {
+        const c = vdp1.framebuffer[i];
+        rgba[i * 4] = ((c >> 10) & 31) * 255 / 31; rgba[i * 4 + 1] = ((c >> 5) & 31) * 255 / 31;
+        rgba[i * 4 + 2] = (c & 31) * 255 / 31; rgba[i * 4 + 3] = 255;
+      }
+      const size = blitRgba(ui, 320, 224, rgba);
+      return "vdp1 wykonało " + count + " komend z vram (local coord + 2 poligony), klatka powiększona do " + size +
+        "\npiksel (100,80) rgb555 = " + hex(vdp1.getPixel(100, 80), 4) + ", narysowanych pikseli: " + vdp1.countNonZero();
+    }},
+  ]});
+
+</script></body></html>

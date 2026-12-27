@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net8: mqtt broker ☁️ templeos-paw</title>
+<meta name="description" content="broker mqtt 5 i 3.1.1: publikacje qos 0/1/2, wildcardy tematów, retained messages, last will, sesje, acl i gateway mqtt-sn — wszystko w symulacji">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net8/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"net8: mqtt broker", emoji:"📡", desc:"broker mqtt 5 i 3.1.1: publikacje qos 0/1/2, wildcardy tematów, retained messages, last will, sesje, acl i gateway mqtt-sn — wszystko w symulacji",
+  source:"src/net8", engine,
+  demos:[
+{label:"▶ pub/sub qos 0, 1 i 2",run:async(e,ui)=>{
+ const sim=e.createSimulation();
+ const sub=sim.addClient("sub"); const pub=sim.addClient("pub");
+ draw(ui,["pub","broker mqtt","sub"],[[0,1],[1,2]]);
+ await sub.connect(); await pub.connect();
+ await sub.subscribe("chat/room",{qos:2});
+ await pub.publish("chat/room","zero",{qos:0});
+ await pub.publish("chat/room","one",{qos:1});
+ const r=await pub.publish("chat/room","two",{qos:2});
+ await e.flushMicrotasks();
+ ui.log("publikacja qos2 zakończona reasonCode:",r.reasonCode);
+ ui.table(sub.received.map(m=>({temat:m.topic,qos:m.qos,ladunek:new TextDecoder().decode(m.payload)})));
+}},
+{label:"▶ wildcardy i retained message",run:async(e,ui)=>{
+ const sim=e.createSimulation();
+ const pub=sim.addClient("pub"); await pub.connect();
+ await pub.publish("state/lamp","on",{qos:1,retain:true});
+ const sub=sim.addClient("sub"); await sub.connect();
+ draw(ui,["pub","broker","sub state/+"],[[0,1],[1,2]]);
+ await sub.subscribe("state/+",{qos:1});
+ await e.flushMicrotasks();
+ ui.log("subskrybent state/+ od razu dostał retained:",sub.received.map(m=>m.topic+"="+new TextDecoder().decode(m.payload)+" retain="+m.retain).join(", "));
+ await pub.publish("state/lamp","",{qos:1,retain:true});
+ const late=sim.addClient("late"); await late.connect();
+ await late.subscribe("state/+",{qos:1}); await e.flushMicrotasks();
+ ui.log("po wyczyszczeniu retained spóźniony klient dostał:",late.received.length,"wiadomości");
+ ui.table([["sensors/+/temp","sensors/kitchen/temp"],["sensors/#","sensors/kitchen/temp"],["sensors/+","sensors/kitchen/temp"]].map(([f,t])=>({filtr:f,temat:t,pasuje:e.topicMatches(f,t)})));
+}},
+{label:"▶ last will po awarii klienta",run:async(e,ui)=>{
+ const sim=e.createSimulation();
+ const watcher=sim.addClient("watcher"); await watcher.connect();
+ await watcher.subscribe("status/+",{qos:1});
+ draw(ui,["watcher","broker","dying"],[[0,1],[1,2]]);
+ const dying=sim.addClient("dying",{will:{topic:"status/dying",payload:"gone",qos:1,retain:false}});
+ await dying.connect();
+ dying.endpoint.close("crash");
+ await e.flushMicrotasks();
+ ui.log("dying padł bez pożegnania → watcher dostał will:",watcher.received.map(m=>m.topic+"="+new TextDecoder().decode(m.payload)).join(", "));
+ const polite=sim.addClient("polite",{will:{topic:"status/polite",payload:"gone",qos:1}});
+ await polite.connect(); await polite.disconnect(); await e.flushMicrotasks();
+ ui.log("polite rozłączył się grzecznie → will nie poszedł, wiadomości watchera nadal:",watcher.received.length);
+}},
+]});
+</script></body></html>

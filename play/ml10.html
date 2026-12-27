@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ml10 · nlp ☁️ templeos-paw</title>
+<meta name="description" content="nlp: lm, word2vec, klasyfikatory, ner">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/ml10/index.mjs";
+
+function plot(ui,series){const c=ui.ctx;c.fillStyle="#fff7fb";c.fillRect(0,0,640,480);
+ let lo=Infinity,hi=-Infinity,n=0;for(const s of series){n=Math.max(n,(s.offset||0)+s.data.length);for(const v of s.data){lo=Math.min(lo,v);hi=Math.max(hi,v);}}
+ if(hi===lo){hi+=1;lo-=1;}const pad=(hi-lo)*0.08;hi+=pad;lo-=pad;
+ c.strokeStyle="#e8b7cc";c.lineWidth=1;for(let i=0;i<=4;i++){const y=30+i*105;c.beginPath();c.moveTo(45,y);c.lineTo(615,y);c.stroke();}
+ c.fillStyle="#8a5a72";c.font="13px sans-serif";c.fillText(hi.toFixed(2),4,36);c.fillText(lo.toFixed(2),4,455);
+ for(const s of series){c.strokeStyle=s.color||"#e75480";c.lineWidth=2.5;c.beginPath();
+  s.data.forEach((v,i)=>{const x=45+570*((i+(s.offset||0))/Math.max(1,n-1));const y=30+420*(1-(v-lo)/(hi-lo));i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();
+  if(s.label){c.fillStyle=s.color||"#e75480";c.fillText(s.label,55,24+16*(s.row||0));}}
+ return {lo,hi,n};}
+
+mount({ title:"ml10 · nlp", emoji:"💬",
+  desc:"nlp po polsku i angielsku: tokenizery bpe/wordpiece, embeddingi word2vec, model językowy n-gram, klasyfikatory tekstu, sentyment i ner. mały korpus o kocie i psie, seedowane (・ω・)",
+  source:"src/ml10", engine,
+  input:{label:"tekst do analizy",value:"Jan Kowalski i kot: świetny film w Warszawie, 100 zł"},
+  demos:[
+{label:"▶ model językowy n-gram generuje",run:(e,ui)=>{
+   const corpus=Array(25).fill(["kot siedzi na macie i kot śpi","pies siedzi na macie i pies śpi","kot je rybę a pies je mięso","ryba pływa w wodzie szybko"]).flat();
+   const lm=new e.NGramLanguageModel({order:3,smoothing:"kneser-ney"}).train(corpus);
+   const text=lm.generate({prompt:"kot",maxTokens:8,seed:1});
+   ui.log(text);
+   ui.bars(lm.predictNext("kot",5).map(p=>({label:p.token,value:p.prob})));
+   return {text,perplexity:+lm.perplexity("kot siedzi na macie").toFixed(2)};
+ }},
+{label:"▶ word2vec: podobne słowa",run:(e,ui)=>{
+   const corpus=Array(25).fill(["kot siedzi na macie i kot śpi","pies siedzi na macie i pies śpi","kot je rybę a pies je mięso","ryba pływa w wodzie szybko"]).flat();
+   const emb=e.trainWord2Vec(corpus,{dim:16,epochs:12,window:3});
+   plot(ui,[{data:emb.trainingHistory.map(h=>h.loss),color:"#4a90d9",label:"loss"}]);
+   const sim=emb.mostSimilar("kot",5);
+   ui.bars(sim.map(s=>({label:s.word,value:s.score})));
+   return {similar:sim.map(s=>s.word),simKotPies:+emb.similarity("kot","pies").toFixed(3)};
+ }},
+{label:"▶ klasyfikator + sentyment + ner z tekstu",run:(e,ui)=>{
+   const texts=["kot pies zwierzę domowe","pies kot futro zwierzę","samochód silnik droga koła","auto silnik koła droga","kot mruczy zwierzę futro","samochód auto benzyna silnik"];
+   const labels=["zwierze","zwierze","auto","auto","zwierze","auto"];
+   const clf=new e.TextClassifier({model:"logreg",modelOptions:{epochs:80}}).fit(texts,labels);
+   const text=ui.input();
+   ui.bars(clf.predictProba(text).map(p=>({label:p.label,value:p.prob})));
+   const sent=new e.SentimentAnalyzer().analyze(text);
+   const ents=new e.NERExtractor().extract(text);
+   ui.table(ents.map(x=>({tekst:x.text,typ:x.type})));
+   ui.log("sentyment:",sent.label,"score",sent.score);
+   return {klasa:clf.predict(text),sentyment:sent.label,encje:ents.length};
+ }}
+  ]});
+</script></body></html>

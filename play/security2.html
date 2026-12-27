@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>security2: sejf i krypto ☁️ templeos-paw</title>
+<meta name="description" content="edukacyjny sejf haseł: sha1/256/512, hmac, pbkdf2/scrypt-lite/argon2-lite, chacha20-poly1305, totp, generator haseł i vault z folderami, tagami i wyszukiwaniem (nie do prawdziwych sekretów)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/security2/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"security2: sejf i krypto", emoji:"🔐", desc:"edukacyjny sejf haseł: sha1/256/512, hmac, pbkdf2/scrypt-lite/argon2-lite, chacha20-poly1305, totp, generator haseł i vault z folderami, tagami i wyszukiwaniem (nie do prawdziwych sekretów)",
+  source:"src/security2", engine,
+  demos:[
+{label:"▶ vault: wpisy, foldery, wyszukiwanie",run:(e,ui)=>{
+ const enc=t=>new TextEncoder().encode(t);
+ let now=1700000000000;
+ const vault=new e.Vault({now:()=>now,rng:e.makeSeededRng(enc("seed-vault")),autoLockMs:60000});
+ vault.create("correct horse battery",{kdfParams:{method:"scrypt-lite",N:16,r:8,p:1,keyLength:32}});
+ draw(ui,["hasło główne","vault","wpisy"],[[0,1],[1,2]]);
+ const folder=vault.addFolder("work");
+ const entry=vault.addEntry({title:"Example Mail",username:"osaka",password:"Tr0ub4dor&3xtra",url:"mail.example.invalid",folderId:folder.id,tags:["Mail","important"],favorite:true});
+ vault.addEntry({title:"Bank Demo",username:"osaka2",password:"password",url:"https://bank.example.invalid/login",tags:["finance"]});
+ ui.table(vault.listEntries().map(x=>({tytul:x.title,uzytkownik:x.username,tagi:(x.tags??[]).join(",")})));
+ ui.log("szukanie exam:",vault.search("exam").map(x=>x.title).join(", "));
+ ui.log("po domenie example.invalid:",vault.findByDomain("example.invalid").length,"wpisy");
+ ui.log("słabe wpisy wykryte przez silnik:",vault.weakEntries().map(x=>x.title).join(", "));
+ ui.log("notice silnika:",e.SECURITY2_EDUCATIONAL_NOTICE);
+}},
+{label:"▶ hashe, totp i generator haseł",run:(e,ui)=>{
+ const enc=t=>new TextEncoder().encode(t);
+ draw(ui,["tekst","sha256 / totp","generator"],[[0,1],[1,2]]);
+ ui.log("sha256(abc) =",e.bytesToHex(e.sha256(enc("abc"))));
+ ui.log("sha512(abc) =",e.bytesToHex(e.sha512(enc("abc"))).slice(0,64)+"…");
+ const secret=enc("12345678901234567890123456789012");
+ const code=e.totp(secret,{timeMs:59000,digits:8,algorithm:"sha256"});
+ ui.log("totp rfc6238 (t=59s, 8 cyfr):",code,"weryfikacja:",e.verifyTotp(secret,code,{timeMs:59000,digits:8,algorithm:"sha256",window:1}).valid);
+ const pw=e.generatePassword({length:24,symbols:true,rng:e.makeSeededRng(enc("gen"))});
+ const phrase=e.generatePassphrase({words:5,rng:e.makeSeededRng(enc("phrase"))});
+ ui.log("wygenerowane hasło (seed, deterministyczne):",pw);
+ ui.log("passphrase:",phrase);
+ ui.bars([{label:"długość hasła",value:pw.length},{label:"słów w passphrase",value:phrase.split("-").length}]);
+}},
+{label:"▶ chacha20-poly1305 i wykrywanie manipulacji",run:(e,ui)=>{
+ const enc=t=>new TextEncoder().encode(t);
+ const key=e.hexToBytes("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
+ const nonce=e.hexToBytes("070000004041424344454647");
+ const aad=e.hexToBytes("50515253c0c1c2c3c4c5c6c7");
+ const plain=enc("sata andagi cloud");
+ draw(ui,["jawny tekst","aead seal","szyfrogram+tag"],[[0,1],[1,2]]);
+ const sealed=e.chacha20Poly1305Encrypt(key,nonce,plain,aad);
+ ui.log("zaszyfrowano",plain.length,"bajtów → szyfrogram",sealed.ciphertext.length,"bajtów, tag",sealed.tag.length,"bajtów");
+ ui.log("szyfrogram hex:",e.bytesToHex(sealed.ciphertext));
+ const opened=e.chacha20Poly1305Decrypt(key,nonce,sealed.ciphertext,sealed.tag,aad);
+ ui.log("odszyfrowane:",new TextDecoder().decode(opened));
+ const tampered=new Uint8Array(sealed.ciphertext); tampered[0]^=1;
+ try{ e.chacha20Poly1305Decrypt(key,nonce,tampered,sealed.tag,aad); ui.log("manipulacja NIE wykryta (źle)"); }
+ catch(err){ ui.log("manipulacja wykryta przez tag:",err.message); }
+}},
+]});
+</script></body></html>

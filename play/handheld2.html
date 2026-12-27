@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>handheld2 ☁️ templeos-paw</title>
+<meta name="description" content="konsolka przenośna 160x144: cpu jak w game boy color, kafelki i sprite'y, audio, kartridż z assemblera silnika, framebuffer na canvasie">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/handheld2/index.mjs";
+
+const drawRGBA=(ui,data,w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(data),w,h),0,0);const x=ui.ctx;x.imageSmoothingEnabled=false;x.fillStyle="#201622";x.fillRect(0,0,640,480);const s=Math.min(640/w,480/h);x.drawImage(c,(640-w*s)/2,(480-h*s)/2,w*s,h*s);};
+const hex=(v,n=4)=>"0x"+(Number(v)>>>0).toString(16).padStart(n,"0");
+const wave=(ui,samples,label)=>{const x=ui.ctx;x.fillStyle="#201622";x.fillRect(0,0,640,480);x.strokeStyle="#ffb7d5";x.lineWidth=2;x.beginPath();const step=Math.max(1,Math.floor(samples.length/620));for(let i=0;i<620;i++){const v=samples[Math.min(samples.length-1,i*step)]||0;const y=240-v*180;i?x.lineTo(10+i,y):x.moveTo(10+i,y);}x.stroke();x.fillStyle="#ffe3f0";x.font="20px system-ui";x.textAlign="center";x.fillText(label,320,40);};
+
+const fromInput=(e,ui)=>{const{rom}=e.assembleToCartridge(ui.input(),{title:"PAW"});return new e.Handheld2({rom});};
+const regRows=(m)=>[{rejestr:"a",wartosc:hex(m.cpu.a,2)},{rejestr:"b",wartosc:hex(m.cpu.b,2)},{rejestr:"pc",wartosc:hex(m.cpu.pc)},{rejestr:"sp",wartosc:hex(m.cpu.sp)},{rejestr:"flagi z/c",wartosc:m.cpu.flagZ+"/"+m.cpu.flagC}];
+mount({title:"handheld2",emoji:"🎒",desc:"konsolka przenośna 160x144: cpu jak w game boy color, kafelki i sprite'y, kanały audio, kartridż budowany assemblerem silnika. framebuffer na canvasie (´꒳`)♡",source:"src/handheld2",engine,
+input:{label:"program konsolki (assembler silnika -> kartridż, kafelek + nuta)",value:"xor a\nldh ($40), a\nld a, $80\nldh ($26), a\nld a, $80\nldh ($11), a\nld a, $f0\nldh ($12), a\nxor a\nldh ($13), a\nld a, $87\nldh ($14), a\nld hl, $8010\nld b, 16\nfill_tile:\nld a, $ff\nld (hl+), a\ndec b\njr nz, fill_tile\nld a, 1\nld ($9800), a\nld a, $91\nldh ($40), a\njr $\n"},
+demos:[
+{label:"▶ kartridż z pola: klatka + nuta",run:async(e,ui)=>{const m=fromInput(e,ui);m.runFrame();m.video.renderFrameNow();
+  drawRGBA(ui,m.framebufferRgba(),e.SCREEN_WIDTH,e.SCREEN_HEIGHT);
+  const samples=m.drainAudioSamples();if(samples.length)await ui.beep(samples,44100);
+  ui.table(regRows(m));
+  return "klatka="+m.video.frameCount+" piksel(0,0)="+hex(m.video.getPixel(0,0),6)+" kanał1 audio="+m.audio.channel1.enabled+" próbek="+samples.length;}},
+{label:"▶ krok cpu x20",run:(e,ui)=>{const m=fromInput(e,ui);const rows=[];
+  for(let i=0;i<20;i++){const pc=m.cpu.pc;const cyc=m.stepInstruction();rows.push({krok:i+1,pc:hex(pc),cykle:cyc,a:hex(m.cpu.a,2)});}
+  ui.table(rows);m.runFrame();m.video.renderFrameNow();drawRGBA(ui,m.framebufferRgba(),e.SCREEN_WIDTH,e.SCREEN_HEIGHT);
+  return "po 20 krokach pc="+hex(m.cpu.pc)+" a="+hex(m.cpu.a,2);}},
+{label:"▶ arytmetyka + daa",run:(e,ui)=>{const{rom}=e.assembleToCartridge("ld a, $15\nadd a, $27\ndaa\nld ($c000), a\nld a, $ff\nadd a, 1\nld ($c001), a\njr $\n",{title:"PAW"});
+  const m=new e.Handheld2({rom});m.runCycles(500);m.runFrame();m.video.renderFrameNow();
+  drawRGBA(ui,m.framebufferRgba(),e.SCREEN_WIDTH,e.SCREEN_HEIGHT);
+  ui.table([{co:"$15+$27 po daa (bcd)",wartosc:hex(m.bus.read(0xc000),2)},{co:"$ff+1",wartosc:hex(m.bus.read(0xc001),2)},{co:"flaga z",wartosc:String(m.cpu.flagZ)},{co:"flaga c",wartosc:String(m.cpu.flagC)}]);
+  ui.log(e.formatDisassembly(e.disassembleBytes(e.assemble("ld a, $2a\njr $\n").bytes,0x150),{showCycles:true}));
+  return "cpu policzył bcd jak prawdziwa konsolka";}},
+]});
+
+</script></body></html>

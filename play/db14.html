@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db14 · baza grafowa 🕸️ templeos-paw</title>
+<meta name="description" content="graf: zapytania match, dijkstra, pagerank">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/db14/index.mjs";
+mount({ title:"db14 · baza grafowa", emoji:"🕸️", desc:"baza grafowa property graph: węzły, krawędzie, język zapytań jak cypher (match/where/return), traversale, dijkstra i pagerank. graf rysuje się na canvasie z prawdziwych danych silnika (´꒳)♡",
+  source:"src/db14", engine,
+  input:{label:"zapytanie grafowe", value:"MATCH (a:Person) WHERE a.city = 'Warsaw' RETURN a.name AS name, a.age AS age ORDER BY age DESC"},
+  demos:[
+    {label:"▶ zapytanie z pola + rysunek grafu", run:(e,ui)=>{
+      const db=new e.GraphDatabase(); e.seedSocialGraph(db);
+      const rows=db.queryRows(ui.input());
+      ui.table(rows);
+      const people=db.queryRows("MATCH (a:Person) RETURN a.name AS name ORDER BY name");
+      const edges=db.queryRows("MATCH (a:Person)-[:KNOWS]->(b:Person) RETURN a.name AS od, b.name AS do_");
+      const pos={}; const cx=320,cy=230,R=165;
+      people.forEach((p,i)=>{const t=i/people.length*Math.PI*2-Math.PI/2; pos[p.name]=[cx+Math.cos(t)*R,cy+Math.sin(t)*R*0.82];});
+      const ctx=ui.ctx; ctx.strokeStyle="#e5b8cf"; ctx.lineWidth=2;
+      for(const ed of edges){ if(!pos[ed.od]||!pos[ed.do_]) continue;
+        ctx.beginPath(); ctx.moveTo(pos[ed.od][0],pos[ed.od][1]); ctx.lineTo(pos[ed.do_][0],pos[ed.do_][1]); ctx.stroke(); }
+      ctx.textAlign="center"; ctx.font="bold 15px system-ui";
+      for(const p of people){ const [x,y]=pos[p.name];
+        ctx.fillStyle="#ff9ec7"; ctx.beginPath(); ctx.arc(x,y,24,0,7); ctx.fill();
+        ctx.strokeStyle="#4a2c3a"; ctx.stroke(); ctx.fillStyle="#4a2c3a"; ctx.fillText(p.name,x,y+5); }
+      return people.length+" osób i "+edges.length+" relacji KNOWS z seedSocialGraph silnika"; }},
+    {label:"▶ znajomi alice (1 i 2 skoki)", run:(e,ui)=>{
+      const db=new e.GraphDatabase(); e.seedSocialGraph(db);
+      const direct=db.queryRows("MATCH (a:Person {name: 'Alice'})-[:KNOWS]->(b:Person) RETURN b.name AS name ORDER BY name");
+      const two=db.queryRows("MATCH (a:Person {name: 'Alice'})-[:KNOWS*2..2]->(b:Person) RETURN DISTINCT b.name AS name ORDER BY name");
+      ui.table([{zasieg:"1 skok",osoby:direct.map(r=>r.name).join(", ")},
+                {zasieg:"2 skoki",osoby:two.map(r=>r.name).join(", ")}]);
+      return "ścieżki o zmiennej długości przeszukuje executor zapytań db14"; }},
+    {label:"▶ pagerank na grafie-gwieździe", run:(e,ui)=>{
+      const g=new e.PropertyGraph(); g.createNode([],{},"hub");
+      for(const id of ["a","b","c","d","e"]){ g.createNode([],{},id);
+        g.createEdge(id,"hub","LINK"); g.createEdge("hub",id,"LINK"); }
+      const ranks=e.pageRank(g);
+      const rows=[...ranks.entries()].map(([id,v])=>({label:id,value:v})).sort((x,y)=>y.value-x.value);
+      ui.bars(rows); ui.table(rows.map(r=>({wezel:r.label,pagerank:r.value.toFixed(4)})));
+      return "suma rang = "+rows.reduce((s,r)=>s+r.value,0).toFixed(6)+", hub wygrywa, jak trzeba ☁️"; }},
+
+  ]});
+</script></body></html>

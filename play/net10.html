@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net10 graphql ☁️ templeos-paw</title>
+<meta name="description" content="silnik graphql: parser, schema z sdl, resolverzy, walidacja, introspekcja i limity złożoności, wszystko w pamięci przeglądarki (˘꒳˘)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net10/index.mjs";
+mount({ title:"net10 graphql", emoji:"🕸️", desc:"silnik graphql: parser, schema z sdl, resolverzy, walidacja, introspekcja i limity złożoności, wszystko w pamięci przeglądarki (˘꒳˘)",
+  source:"src/net10", engine,
+  input:{label:"zapytanie graphql", value:"{ hello(name: \"osaka\") add(a: 2, b: 3) }"},
+  demos:[
+    {label:"▶ uruchom zapytanie z pola powyżej", run:async (e,ui)=>{
+  const schema=e.buildSchema("type Query { hello(name:String=\"world\"): String! add(a:Int!,b:Int!): Int! }",{resolvers:{Query:{hello:(_,a)=>"hello "+a.name,add:(_,a)=>a.a+a.b}}});
+  const r=await e.graphql({schema,source:ui.input()});
+  ui.log("wynik silnika:"); return r;
+}},
+    {label:"▶ walidacja i złożoność zapytania", run:(e,ui)=>{
+  const schema=e.buildSchema("type Query { hello: String! user(id:ID!): String }",{resolvers:{Query:{hello:()=>"hi",user:(_,a)=>a.id}}});
+  const bad=e.validate(schema,e.parse("{ hello nope }")).map(x=>x.message);
+  const c=e.analyzeComplexity(schema,e.parse("{ hello user(id:\"1\") }"));
+  ui.log("błędy walidacji:",bad); ui.bars([{label:"complexity",value:c.complexity},{label:"depth",value:c.depth},{label:"fields",value:c.fieldCount}]);
+  return c;
+}},
+    {label:"▶ introspekcja i print schema", run:async (e,ui)=>{
+  const schema=e.buildSchema("type Query { hello: String! } enum Role { ADMIN USER }",{resolvers:{Query:{hello:()=>"hi"}}});
+  const r=await e.graphql({schema,source:"{ __schema { types { name kind } } }"});
+  ui.table(r.data.__schema.types.filter(t=>!t.name.startsWith("__")));
+  ui.log(e.printSchema(schema)); return e.print(e.parse("{ hello }"));
+}}
+  ]});
+</script></body></html>

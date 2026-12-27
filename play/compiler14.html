@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pawprolog (compiler14) ☁️ templeos-paw</title>
+<meta name="description" content="pawprolog: prolog z unifikacją, backtrackingiem, dcg i kompilatorem wam w przeglądarce">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler14/index.mjs";
+
+mount({ title:"pawprolog (compiler14)", emoji:"🦉",
+  desc:"prawdziwy prolog w przeglądarce: fakty, reguły, unifikacja z backtrackingiem i kompilator wam z disasemblacją (´꒳)♡",
+  source:"src/compiler14", engine,
+  input:{label:"fakty i reguły pawprolog", value:"parent(tom, bob).\nparent(bob, ann).\nparent(ann, zoe).\ngrandparent(X, Z) :- parent(X, Y), parent(Y, Z).\nancestor(X, Y) :- parent(X, Y).\nancestor(X, Y) :- parent(X, Z), ancestor(Z, Y)."},
+  demos:[
+    {label:"▶ kto jest potomkiem toma?", run:(e,ui)=>{
+      const p = e.createPawProlog();
+      try {
+        p.consult(ui.input());
+        const sols = p.solutionStrings("ancestor(tom, Who).");
+        ui.table(sols.map((s,i)=>({rozwiązanie:i+1, podstawienie:s})));
+        return "ancestor(tom, Who) ma " + sols.length + " rozwiązań (backtracking po kolei)";
+      } catch (err) { return "oj, błąd silnika: " + err.message; }
+    }},
+    {label:"▶ dziadkowie i wynik jako js", run:(e,ui)=>{
+      const p = e.createPawProlog();
+      p.consult(ui.input());
+      const js = p.solutionsAsJS("grandparent(tom, Who).");
+      ui.table(js.map((s,i)=>({rozwiązanie:i+1, Who:String(s.Who)})));
+      return "prove(parent(tom,bob)) = " + p.prove("parent(tom, bob).") +
+        "\npredykatów użytkownika: " + p.predicates().length;
+    }},
+    {label:"▶ kompilator wam", run:(e,ui)=>{
+      const p = e.createPawProlog();
+      p.consult(ui.input());
+      const stats = p.wamStats();
+      ui.bars(Object.entries(stats.byOpcode).map(([k,v])=>({label:k, value:v})));
+      return "instrukcji wam: " + stats.instructions + ", predykatów: " + stats.predicates +
+        "\npoczątek disasemblacji:\n" + String(p.wamDisassembly()).slice(0, 1100);
+    }},
+    {label:"▶ błędy pokazane, nie ukryte", run:(e,ui)=>{
+      const out = [];
+      try { e.createPawProlog().consult("parent(tom,)."); } catch (err) { out.push("consult parent(tom,).  ->  " + err.message); }
+      const p = e.createPawProlog(); p.consult(ui.input());
+      try { p.solutionStrings("ancestor(tom, Who"); } catch (err) { out.push("zapytanie bez nawiasu  ->  " + err.message); }
+      return out.join("\n");
+    }},
+  ]});
+
+</script></body></html>

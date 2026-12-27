@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net9: protobuf + grpc ☁️ templeos-paw</title>
+<meta name="description" content="protobuf z kodekiem wire i parserem .proto oraz grpc na http/2 w pamięci: wywołania unary i streamingowe, metadane, statusy błędów i interceptory (bez gzip, shim zlib nie ma inflate)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net9/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"net9: protobuf + grpc", emoji:"🧩", desc:"protobuf z kodekiem wire i parserem .proto oraz grpc na http/2 w pamięci: wywołania unary i streamingowe, metadane, statusy błędów i interceptory (bez gzip, shim zlib nie ma inflate)",
+  source:"src/net9", engine,
+  input:{"label": "definicja .proto do sparsowania i wywołania", "value": "syntax = \"proto3\";\npackage echo;\nmessage Ping { string text = 1; }\nmessage Pong { string text = 1; }\nservice Echo { rpc Ping(Ping) returns (Pong); }"},
+  demos:[
+{label:"▶ protobuf: kodowanie wire",run:(e,ui)=>{
+ const Inner=e.defineMessage("Inner",[{name:"a",number:1,type:"int32"}]);
+ const Msg=e.defineMessage("Msg",[{name:"b",number:2,type:"string"},{name:"d",number:4,type:"int32",label:"repeated"}]);
+ draw(ui,["obiekt","bajty wire","obiekt"],[[0,1],[1,2]]);
+ const b1=e.encodeMessage(Inner,{a:150});
+ ui.log("{a:150} → hex",e.bytesToHex(b1),"→ z powrotem",JSON.stringify(e.decodeMessage(Inner,b1)));
+ const b2=e.encodeMessage(Msg,{b:"testing",d:[3,270,86942]});
+ ui.log("string + packed repeated →",b2.length,"bajtów hex",e.bytesToHex(b2));
+ ui.log("dekodowanie:",JSON.stringify(e.decodeMessage(Msg,b2)));
+ const neg=e.encodeMessage(Inner,{a:-1});
+ ui.bars([{label:"a=150 (bajty)",value:b1.length},{label:"a=-1 varint (bajty)",value:neg.length},{label:"msg z listą (bajty)",value:b2.length}]);
+}},
+{label:"▶ grpc unary + streaming w pamięci",run:async(e,ui)=>{
+ const HelloRequest=e.defineMessage("HelloRequest",[{name:"name",number:1,type:"string"},{name:"count",number:2,type:"int32"}]);
+ const HelloReply=e.defineMessage("HelloReply",[{name:"message",number:1,type:"string"},{name:"total",number:2,type:"int32"}]);
+ const Greeter=e.defineService("Greeter",[
+   {name:"SayHello",input:HelloRequest,output:HelloReply},
+   {name:"Count",input:HelloRequest,output:HelloReply,serverStreaming:true},
+ ],{fullName:"demo.Greeter",package:"demo"});
+ const server=new e.GrpcServer();
+ server.registerService(Greeter,{
+   SayHello(req,ctx){ctx.sendMetadata(new e.Metadata({"x-server":"net9"}));ctx.setTrailer("x-trailer","done");
+     return {message:"hello "+(ctx.metadata.getOne("x-who")??req.name),total:req.count};},
+   async *Count(req){for(let i=1;i<=req.count;i++) yield {message:"tick "+i,total:i};},
+ });
+ const channel=e.createInMemoryChannel(server);
+ const client=e.createClient(Greeter,channel);
+ draw(ui,["klient grpc","http/2 w pamięci","serwer"],[[0,1],[1,2]]);
+ let meta,trailers;
+ const reply=await client.sayHello({name:"osaka",count:3},{metadata:{"x-who":"ivi"},onMetadata:m=>meta=m,onTrailers:m=>trailers=m});
+ ui.log("unary sayHello →",JSON.stringify(reply));
+ ui.log("metadane serwera x-server:",meta.getOne("x-server"),"| trailery x-trailer:",trailers.getOne("x-trailer"),"grpc-status:",trailers.getOne("grpc-status"));
+ const ticks=[];
+ for await(const m of client.count({name:"osaka",count:3})) ticks.push(m.message);
+ ui.log("server-streaming count →",ticks.join(", "));
+ channel.close();
+}},
+{label:"▶ .proto z pola powyżej: parse i wywołanie",run:async(e,ui)=>{
+ const file=e.parseProto(ui.input(),{strict:true});
+ draw(ui,[".proto","deskryptory","serwis echo"],[[0,1],[1,2]]);
+ ui.log("pakiet:",file.package??"(brak)","| wiadomości:",file.messages.map(m=>m.name).join(", "),"| serwisy:",file.services.map(s=>s.name).join(", "));
+ const server=new e.GrpcServer();
+ server.registerService(file.services[0],{Ping:(req)=>({text:"pong:"+req.text})});
+ const channel=e.createInMemoryChannel(server);
+ const client=e.createClient(file.services[0],channel);
+ const reply=await client.ping({text:"sata andagi"});
+ ui.log("wywołanie Ping(sata andagi) →",JSON.stringify(reply));
+ channel.close();
+}},
+]});
+</script></body></html>

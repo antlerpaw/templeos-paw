@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>webengine · silnik przeglądarki 🧭 templeos-paw</title>
+<meta name="description" content="przeglądarka: html, css, layout, framebuffer">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/webengine/index.mjs";
+mount({ title:"webengine · silnik przeglądarki", emoji:"🧭", desc:"silnik przeglądarki od zera: parser html, dom, selektory css, kaskada stylów, layout i malowanie do framebuffera. strona poniżej jest renderowana przez silnik i kopiowana na canvas piksel po pikselu (´꒳)♡",
+  source:"src/webengine", engine,
+  input:{label:"html do wyrenderowania", value:"<style>body{margin:0;background:#ffe3f0}h1{color:#b51e63;font-size:34px;margin:16px}.box{width:220px;height:90px;background:linear-gradient(90deg,#ff9ec7,#7ad9c2);border-radius:18px;margin:16px}p{margin:16px;font-size:20px;color:#4a2c3a}</style><h1>sata andagi</h1><div class=box></div><p>kot śpi na chmurze ☁️</p>"},
+  demos:[
+    {label:"▶ renderuj html z pola", run:(e,ui)=>{
+      const {document,displayList,framebuffer}=e.renderStatic(ui.input(),{width:640,height:480});
+      const img=ui.ctx.createImageData(640,480); img.data.set(framebuffer.data);
+      ui.ctx.putImageData(img,0,0);
+      return "tytuł/tekst dokumentu: "+(document.body?document.body.textContent.trim().slice(0,80):"")+
+             "\nkomend malowania (display list): "+displayList.length+
+             "\nframebuffer silnika: "+framebuffer.width+"×"+framebuffer.height+", piksel (20,20) = "+JSON.stringify(framebuffer.getPixel(20,20)); }},
+    {label:"▶ pudełka, z-index i gradient", run:(e,ui)=>{
+      const html="<style>body{margin:0;background:white}.back{position:absolute;left:30px;top:30px;width:300px;height:220px;background:#ff9ec7;z-index:1}.front{position:absolute;left:150px;top:110px;width:300px;height:220px;background:linear-gradient(90deg,red,blue);z-index:2;border-radius:24px}</style><div class=back></div><div class=front></div>";
+      const {displayList,framebuffer}=e.renderStatic(html,{width:640,height:480});
+      const img=ui.ctx.createImageData(640,480); img.data.set(framebuffer.data); ui.ctx.putImageData(img,0,0);
+      return "display list: "+displayList.map(i=>i.type).join(", ")+
+             "\npiksel na różowym: "+JSON.stringify(framebuffer.getPixel(60,60))+
+             "\npiksel na gradiencie: "+JSON.stringify(framebuffer.getPixel(300,200)); }},
+    {label:"▶ selektory i specyficzność", run:(e,ui)=>{
+      const {document}=e.renderStatic("<ul><li class=kot>ala</li><li>bob</li><li class=kot>cy</li></ul>",{width:400,height:300});
+      const cats=[...document.querySelectorAll("li.kot")].map(n=>n.textContent);
+      const spec=e.specificityOfComplex(e.parseSelectorList("#id .klasa li")[0]);
+      ui.table([{selektor:"li.kot",wynik:cats.join(", ")},
+                {selektor:"#id .klasa li",wynik:"specyficzność "+JSON.stringify(spec)},
+                {selektor:"decodeEntities",wynik:e.decodeEntities("&lt;kot&gt; &amp; paw")}]);
+      return "dom i selektory działają w silniku, nie w prawdziwej przeglądarce strony"; }},
+
+  ]});
+</script></body></html>

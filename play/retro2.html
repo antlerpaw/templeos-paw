@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>retro2 ☁️ templeos-paw</title>
+<meta name="description" content="konsola retro 256x224: cpu 65c816-podobne, demo-rom PAW RETRO2 z tytułem i sprite'em, audio pulse/triangle/noise, mappery i savestate">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/retro2/index.mjs";
+
+const drawRGBA=(ui,data,w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(data),w,h),0,0);const x=ui.ctx;x.imageSmoothingEnabled=false;x.fillStyle="#201622";x.fillRect(0,0,640,480);const s=Math.min(640/w,480/h);x.drawImage(c,(640-w*s)/2,(480-h*s)/2,w*s,h*s);};
+const hex=(v,n=4)=>"0x"+(Number(v)>>>0).toString(16).padStart(n,"0");
+const wave=(ui,samples,label)=>{const x=ui.ctx;x.fillStyle="#201622";x.fillRect(0,0,640,480);x.strokeStyle="#ffb7d5";x.lineWidth=2;x.beginPath();const step=Math.max(1,Math.floor(samples.length/620));for(let i=0;i<620;i++){const v=samples[Math.min(samples.length-1,i*step)]||0;const y=240-v*180;i?x.lineTo(10+i,y):x.moveTo(10+i,y);}x.stroke();x.fillStyle="#ffe3f0";x.font="20px system-ui";x.textAlign="center";x.fillText(label,320,40);};
+
+const drawFb=(ui,rc)=>{const fb=rc.video.framebuffer;const data=new Uint8ClampedArray(fb.length*4);for(let i=0;i<fb.length;i++){const p=fb[i]>>>0;data[i*4]=(p>>>16)&255;data[i*4+1]=(p>>>8)&255;data[i*4+2]=p&255;data[i*4+3]=255;}drawRGBA(ui,data,256,224);};
+mount({title:"retro2",emoji:"📺",desc:"konsola retro 256x224: cpu w stylu 65c816, demo-rom PAW RETRO2 z tytułem, sprite'em i scrollowaniem, audio pulse/triangle/noise, savestate. framebuffer na canvasie (´꒳`)♡",source:"src/retro2",engine,
+input:{label:"program retro2 (assembler silnika, origin $d000)",value:"lda #$2a\nsta $0200\nldx #$0007\nloop:\ndex\nbne loop\nhalt:\njmp halt\n"},
+demos:[
+{label:"▶ demo-rom 3 klatki",run:async(e,ui)=>{const rc=new e.RetroConsole();const info=rc.loadDemo();const frames=rc.runFrames(3);
+  drawFb(ui,rc);const samples=frames[0].samples;if(samples&&samples.length)await ui.beep(samples,44100);
+  ui.log(rc.describe().cpu);ui.table([{co:"kartridż",wartosc:info.title+" ("+info.mapperName+")"},{co:"klatki",wartosc:rc.frameCount},{co:"cykle",wartosc:rc.totalCycles},{co:"scroll",wartosc:rc.video.scrollX+","+rc.video.scrollY}]);
+  return "demo-rom działa, pc="+hex(rc.cpu.pc);}},
+{label:"▶ krok cpu x20",run:(e,ui)=>{const rc=new e.RetroConsole();rc.loadDemo();const rows=[];
+  for(let i=0;i<20;i++){const pc=rc.cpu.pc;const cyc=rc.stepInstruction();rows.push({krok:i+1,pc:hex(pc),cykle:cyc,a:rc.cpu.a,x:rc.cpu.x});}
+  ui.table(rows);rc.runFrame();drawFb(ui,rc);
+  return "po 20 krokach "+rc.describe().cpu;}},
+{label:"▶ assembler + disasembler",run:(e,ui)=>{const asm=e.assemble(ui.input(),{origin:0xd000});
+  const dis=e.disassembleBytes(asm.bytes,0xd000);
+  ui.table(dis.map(d=>({adres:hex(d.address),instrukcja:d.text||d.mnemonic})));
+  ui.bars([{label:"bajtów kodu",value:asm.bytes.length},{label:"instrukcji",value:dis.length}]);
+  const x=ui.ctx;x.fillStyle="#201622";x.fillRect(0,0,640,480);x.fillStyle="#ffb7d5";x.font="24px ui-monospace,monospace";x.textAlign="left";
+  dis.forEach((d,i)=>x.fillText(hex(d.address)+"  "+(d.text||d.mnemonic),60,80+i*36));
+  return "assembler silnika: "+asm.bytes.length+" bajtów, symbole: "+[...asm.symbols.keys()].join(", ");}},
+]});
+
+</script></body></html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>engine3d · rasterizer 3d ☁️ templeos-paw</title>
+<meta name="description" content="programowy rasterizer: torus, kula i pudełko ze światłem Phong, paleta TempleOS 16 kolorów z ditheringiem oraz teren">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/engine3d/index.mjs";
+
+const F=(v,n=2)=>Number(v).toFixed(n);
+function bg(ui,t){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 21px system-ui";c.textAlign="left";c.fillText(t,18,32);}
+function txt(ui,t,x,y,col="#4a2c3a",size=15){const c=ui.ctx;c.fillStyle=col;c.font=size+"px system-ui";c.textAlign="left";c.fillText(t,x,y);}
+function plot(ui,series,xlab,ylab){const c=ui.ctx,X=74,Y=58,W=520,Hh=336;
+ const xs=series.flatMap(s=>s.pts.map(p=>p[0])),ys=series.flatMap(s=>s.pts.map(p=>p[1]));
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys);
+ if(y1===y0)y1=y0+1; if(x1===x0)x1=x0+1;
+ c.strokeStyle="#4a2c3a";c.lineWidth=2;c.strokeRect(X,Y,W,Hh);
+ txt(ui,ylab,14,Y+14);txt(ui,F(y1),14,Y+34);txt(ui,F(y0),14,Y+Hh);
+ txt(ui,xlab,X+W-150,Y+Hh+30);txt(ui,F(x0),X,Y+Hh+30);txt(ui,F(x1),X+W-44,Y+Hh+30);
+ for(const s of series){c.strokeStyle=s.color;c.lineWidth=3;c.beginPath();
+  s.pts.forEach((p,i)=>{const px=X+(p[0]-x0)/(x1-x0)*W,py=Y+Hh-(p[1]-y0)/(y1-y0)*Hh;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();}
+ series.forEach((s,i)=>{c.fillStyle=s.color;c.fillRect(X+12,Y+10+i*21,18,8);txt(ui,s.label,X+36,Y+19+i*21);});
+}
+function blit(ui,rgba,w,h,dx,dy,dw,dh){const c=document.createElement("canvas");c.width=w;c.height=h;
+ const x=c.getContext("2d"),im=x.createImageData(w,h);im.data.set(rgba);x.putImageData(im,0,0);
+ ui.ctx.imageSmoothingEnabled=false;ui.ctx.drawImage(c,dx,dy,dw,dh);}
+
+function sceneDemo(e,angle){const scene=new e.Scene();scene.background=new e.Color(0.72,0.86,1);
+ scene.fog={type:"linear",near:9,far:30,color:new e.Color(0.7,0.82,0.95)};
+ const checker=e.Texture.checker(64,8,e.Color.white(),new e.Color(0.35,0.55,0.95));
+ checker.generateMipmaps();checker.filter=e.FilterMode.Trilinear;
+ const ground=e.createMeshNode("ground",e.createPlane(14,14,1,1),new e.Material({texture:checker,color:e.Color.white()}));
+ ground.setPosition(new e.Vec3(0,-1.15,0));scene.add(ground);
+ const torus=e.createMeshNode("torus",e.createTorus(0.95,0.34,28,14),new e.Material({color:new e.Color(1,0.45,0.65),shading:"phong"}));
+ torus.setEuler(0.5,angle,0.2);scene.add(torus);
+ const sphere=e.createMeshNode("sphere",e.createSphere(0.58,24,16),new e.Material({color:new e.Color(0.3,0.8,0.9),shading:"phong"}));
+ sphere.setPosition(new e.Vec3(1.9,-0.45,-0.6));scene.add(sphere);
+ const box=e.createMeshNode("box",e.createBox(0.95,0.95,0.95),new e.Material({color:new e.Color(1,0.8,0.3),shading:"flat"}));
+ box.setPosition(new e.Vec3(-2,-0.55,-0.4));box.setEuler(0.4,0.7,0);scene.add(box);
+ scene.addLight(new e.AmbientLight({intensity:0.45}));
+ scene.addLight(new e.DirectionalLight({direction:new e.Vec3(-0.5,-1,-0.3)}));
+ scene.addLight(new e.PointLight({position:new e.Vec3(3,3,3),color:new e.Color(1,0.8,0.6),range:20}));
+ return scene;}
+function showFb(ui,fb){const rgba=new Uint8ClampedArray(fb.width*fb.height*4);
+ for(let y=0;y<fb.height;y++)for(let x=0;x<fb.width;x++){const p=fb.getPixel(x,y),i=(y*fb.width+x)*4;
+  rgba[i]=255*Math.min(1,Math.max(0,p.r));rgba[i+1]=255*Math.min(1,Math.max(0,p.g));
+  rgba[i+2]=255*Math.min(1,Math.max(0,p.b));rgba[i+3]=255;}
+ blit(ui,rgba,fb.width,fb.height,20,45,600,405);}
+mount({title:"engine3d · rasterizer 3d",emoji:"🧊",desc:"rasterizer programowy: Phong, tekstury, mgła, paleta 16 kolorów i teren",source:"src/engine3d",engine,demos:[
+{label:"▶ scena 256×192: torus, kula, pudełko",run:(e,ui)=>{bg(ui,"renderSceneToFramebuffer 320×240");
+ const cam=new e.Camera({position:new e.Vec3(0,1.4,6.4),target:e.Vec3.zero()});
+ const out=e.renderSceneToFramebuffer(sceneDemo(e,0.6),cam,256,192);
+ showFb(ui,out.framebuffer);return {statystyki:out.stats,trojkatySceny:sceneDemo(e,0).totalTriangles()};}},
+{label:"▶ paleta TempleOS 16 kolorów + dither",run:(e,ui)=>{bg(ui,"ta sama scena, palette16 i dithering");
+ const cam=new e.Camera({position:new e.Vec3(0,1.4,6.4),target:e.Vec3.zero()});
+ const out=e.renderSceneToFramebuffer(sceneDemo(e,1.4),cam,208,156,{palette16:true,dither:true});
+ showFb(ui,out.framebuffer);
+ return {histogramPalety:out.framebuffer.paletteHistogram(),statystyki:out.stats};}},
+{label:"▶ teren z siatki + kamera orbit",run:(e,ui)=>{bg(ui,"createTerrain + kula nad terenem");
+ const scene=new e.Scene();scene.background=new e.Color(0.75,0.88,1);
+ const terrain=e.createMeshNode("terrain",e.createTerrain(13,26,1.5,2),new e.Material({color:new e.Color(0.45,0.75,0.45),shading:"gouraud"}));
+ terrain.setPosition(new e.Vec3(0,-1.4,0));scene.add(terrain);
+ const ball=e.createMeshNode("ball",e.createIcosphere(0.7,2),new e.Material({color:new e.Color(1,0.5,0.7),shading:"phong"}));
+ ball.setPosition(new e.Vec3(0,0.7,0));scene.add(ball);
+ scene.addLight(new e.AmbientLight({intensity:0.5}));
+ scene.addLight(new e.DirectionalLight({direction:new e.Vec3(-0.4,-1,-0.2)}));
+ const cam=new e.Camera({position:new e.Vec3(4.5,3.2,7),target:new e.Vec3(0,-0.4,0)});
+ const out=e.renderSceneToFramebuffer(scene,cam,256,192);
+ showFb(ui,out.framebuffer);
+ const picked=e.pickScene(new e.Ray(new e.Vec3(0,0.7,8),new e.Vec3(0,0,-1)),scene);
+ return {statystyki:out.stats,trafionyObiekt:picked?picked.node.name:null};}},
+]});
+</script></body></html>

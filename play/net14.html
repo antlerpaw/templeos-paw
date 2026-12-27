@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net14 poczta ☁️ templeos-paw</title>
+<meta name="description" content="poczta w symulacji: adresy rfc5322, mime z załącznikami, smtp serwer i klient w pamięci oraz spf, bez wysyłania prawdziwych maili (˘꒳˘)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net14/index.mjs";
+mount({ title:"net14 poczta", emoji:"✉️", desc:"poczta w symulacji: adresy rfc5322, mime z załącznikami, smtp serwer i klient w pamięci oraz spf, bez wysyłania prawdziwych maili (˘꒳˘)",
+  source:"src/net14", engine,
+  input:{label:"treść listu", value:"hello plain\nsata andagi na śniadanie"},
+  demos:[
+    {label:"▶ zbuduj list mime i sparsuj go z powrotem", run:(e,ui)=>{
+  const raw=e.buildMessage({from:"osaka@example.com",to:["ivi@example.com"],subject:"sata andagi",text:ui.input(),html:"<p>hello</p>"});
+  const p=e.parseMessage(raw);
+  ui.log(String(raw).split("\n").slice(0,6).join("\n"));
+  return {temat:p.subject,od:p.from[0].address,tekst:p.text,messageId:!!p.messageId};
+}},
+    {label:"▶ smtp: dostarczenie w pamięci", run:(e,ui)=>{
+  const server=new e.SmtpServer({hostname:"mx.example.com"});
+  const data=e.buildMessage({from:"a@x.com",to:["b@y.com"],subject:"hi",text:".starts with dot"});
+  const r=e.deliverInMemory({from:"a@x.com",to:["b@y.com","c@y.com"],data,server});
+  ui.log("odpowiedź serwera:",r.reply.code,r.reply.text);
+  ui.log("wiadomości na serwerze:",server.messages.length,"od:",server.messages[0].mailFrom);
+  return {accepted:r.accepted,rejected:r.rejected};
+}},
+    {label:"▶ adresy, kodowanie i spf", run:(e,ui)=>{
+  const list=e.flattenAddresses(e.parseAddressList("Team: a@x.com, \"B, C\" <b@x.com>; d@x.com"));
+  ui.table(list.map(a=>({adres:a.address,nazwa:a.name||""})));
+  const qp=e.encodeQuotedPrintable("zażółć = test");
+  ui.log("quoted-printable:",qp,"->",e.decodeQuotedPrintable(qp).toString("utf8"));
+  const spf=e.evaluateSpf({ip:"192.0.2.10",domain:"example.com",sender:"a@example.com",record:"v=spf1 ip4:192.0.2.0/24 -all",dns:{}});
+  ui.log("spf dla 192.0.2.10:",spf.result);
+  return {adresow:list.length,spf:spf.result};
+}}
+  ]});
+</script></body></html>

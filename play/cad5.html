@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>cad5 ☁️ templeos-paw</title>
+<meta name="description" content="cfd naviera-stokesa: wnęka, poiseuille, wiry taylora-greena">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/cad5/index.mjs";
+mount({ title:"cad5", emoji:"🌊", desc:"cfd naviera-stokesa na siatce mac (´꒳)♡ projekcja ciśnienia, adwekcja semi-lagrangian i maccormack, przeszkody sdf, dym i temperatura, lbm d2q9 — pola prędkości liczy silnik krok po kroku, strona tylko koloruje komórki i rysuje strzałki",
+  source:"src/cad5", engine,
+  demos:[
+    {label:"▶ wnęka z ruchomą pokrywą (lid-driven cavity)", run:(e, ui)=>{
+      const solver = e.createCavitySolver({nx:18, ny:18, reynolds:100});
+      solver.run(38);
+      const g = solver.grid, ctx = ui.ctx, cell = 21, ox = 130, oy = 55;
+      const vmax = Math.max(g.maxSpeed(), 1e-9);
+      for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
+        const k = g.centerSpeed(i, j) / vmax;
+        ctx.fillStyle = "rgb(" + Math.round(255 - 60 * k) + "," + Math.round(240 - 150 * k) + "," + Math.round(250 - 60 * k) + ")";
+        ctx.fillRect(ox + i * cell, oy + (g.ny - 1 - j) * cell, cell - 1, cell - 1);
+      }
+      ctx.strokeStyle = "#4a2c3a"; ctx.lineWidth = 2;
+      for (let j = 1; j < g.ny; j += 3) for (let i = 1; i < g.nx; i += 3) {
+        const x = ox + (i + 0.5) * cell, y = oy + (g.ny - 0.5 - j) * cell;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        ctx.lineTo(x + g.centerU(i, j) * 34, y - g.centerV(i, j) * 34); ctx.stroke();
+      }
+      ctx.fillStyle = "#b51e63"; ctx.fillRect(ox, oy - 12, g.nx * cell, 8);
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("pokrywa jedzie w prawo → wir w środku (re=100, 38 kroków)", 320, 32);
+      ui.bars([
+        {label:"max prędkość", value:g.maxSpeed()},
+        {label:"energia kinetyczna", value:g.kineticEnergy()},
+        {label:"max dywergencja", value:g.maxAbsDivergence()},
+      ]);
+      return {kroki:g.stepCount, czas:g.time, maxPrędkość:g.maxSpeed(),
+        energiaKinetyczna:g.kineticEnergy(), maxDywergencja:g.maxAbsDivergence()};
+    }},
+    {label:"▶ przepływ poiseuille'a: profil paraboliczny", run:(e, ui)=>{
+      const r = e.runPoiseuilleValidation({nx:8, ny:24, steps:60, initializeAnalytic:true});
+      const ctx = ui.ctx, maxU = Math.max(...r.profile.map(p => Math.max(p.numeric, p.analytic)));
+      const px = u => 110 + (u / maxU) * 430, py = y => 430 - y * 380;
+      ctx.strokeStyle = "#c9a7b8"; ctx.lineWidth = 5; ctx.beginPath();
+      r.profile.forEach((p, i) => i ? ctx.lineTo(px(p.analytic), py(p.y)) : ctx.moveTo(px(p.analytic), py(p.y)));
+      ctx.stroke();
+      ctx.strokeStyle = "#b51e63"; ctx.lineWidth = 4; ctx.beginPath();
+      r.profile.forEach((p, i) => i ? ctx.lineTo(px(p.numeric), py(p.y)) : ctx.moveTo(px(p.numeric), py(p.y)));
+      ctx.stroke();
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("różowa: solver silnika · szara: parabola analityczna", 320, 34);
+      ui.bars([
+        {label:"max prędkość solvera", value:r.numericMax},
+        {label:"max prędkość analityczna", value:r.maxVelocity},
+        {label:"względny błąd rms", value:r.relativeRmsError},
+      ]);
+      return {błądRms:r.relativeRmsError, maxSolver:r.numericMax, maxAnalityczna:r.maxVelocity, dywergencja:r.divergence};
+    }},
+    {label:"▶ wiry taylora-greena gasną powoli", run:(e, ui)=>{
+      const solver = e.createSolverPreset("taylor-green", {nx:24, ny:24, viscosity:0.01});
+      const energies = [solver.grid.kineticEnergy()];
+      for (let k = 0; k < 5; k++) { solver.run(4); energies.push(solver.grid.kineticEnergy()); }
+      solver.computeVorticity();
+      const g = solver.grid, ctx = ui.ctx, cell = 15, ox = 140, oy = 60;
+      const stats = g.fieldStats(g.vorticity), vmax = Math.max(Math.abs(stats.max), Math.abs(stats.min), 1e-9);
+      for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
+        const w = g.vorticity[g.cellIndex(i, j)] / vmax;
+        ctx.fillStyle = w >= 0
+          ? "rgb(255," + Math.round(240 - 160 * w) + "," + Math.round(245 - 120 * w) + ")"
+          : "rgb(" + Math.round(245 + 160 * w) + "," + Math.round(245 + 60 * w) + ",255)";
+        ctx.fillRect(ox + i * cell, oy + (g.ny - 1 - j) * cell, cell - 1, cell - 1);
+      }
+      ctx.fillStyle = "#4a2c3a"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("wirowość po 20 krokach: różowe kręci się w jedną, niebieskie w drugą", 320, 34);
+      ui.bars(energies.map((v, i) => ({label:"energia po " + (i * 4) + " krokach", value:v})));
+      return {energiaStart:energies[0], energiaKoniec:energies[energies.length - 1],
+        wirowośćMin:stats.min, wirowośćMax:stats.max, maxDywergencja:g.maxAbsDivergence()};
+    }},
+  ]});
+</script></body></html>

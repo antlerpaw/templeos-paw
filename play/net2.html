@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net2: dns + http/2 + hpack ☁️ templeos-paw</title>
+<meta name="description" content="autorytatywny dns ze strefami i resolverem z cache, kompresja nagłówków hpack z huffmanem oraz połączenia http/2 z ramkami, pingiem i streamami">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net2/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"net2: dns + http/2 + hpack", emoji:"🧭", desc:"autorytatywny dns ze strefami i resolverem z cache, kompresja nagłówków hpack z huffmanem oraz połączenia http/2 z ramkami, pingiem i streamami",
+  source:"src/net2", engine,
+  demos:[
+{label:"▶ dns: serwer autorytatywny + resolver z cache",run:async(e,ui)=>{
+ const zoneText=["$ORIGIN example.com.","$TTL 3600","@ IN SOA ns1 admin.example.com. ( 2026122601 7200 3600 1209600 300 )","@ IN NS ns1","@ IN MX 10 mail","@ IN TXT \"v=spf1 -all\"","@ IN A 192.0.2.10","ns1 IN A 192.0.2.1","mail IN A 192.0.2.25","www IN CNAME @","*.wild IN A 192.0.2.99"].join("\n");
+ const server=new e.AuthoritativeServer(e.Zone.fromText(zoneText));
+ draw(ui,["resolver","dns example.com"],[[0,1]]);
+ let exchanges=0;
+ const resolver=new e.StubResolver({transport:async(wire)=>{exchanges++;ui.log("→ ramka dns na drucie:",wire.length,"bajtów");return server.handleBuffer(wire);}});
+ ui.log("resolve4 www.example.com (cname chase):",await resolver.resolve4("www.example.com"));
+ ui.log("drugie zapytanie idzie z cache, wymian na drucie nadal:",exchanges,await resolver.resolve4("www.example.com"));
+ const nx=await resolver.resolve("missing.example.com","A");
+ ui.log("missing.example.com → rcode",nx.rcode,"(nxdomain, też cache'owane negatywnie)");
+ const wild=server.handleMessage(e.buildQuery("cokolwiek.wild.example.com","A"));
+ ui.log("wildcard *.wild odpowiada:",wild.answers.map(a=>a.type+" "+(a.data.address??"")).join(", "));
+ ui.bars([{label:"wymiany na drucie",value:exchanges},{label:"zapytania razem",value:4}]);
+}},
+{label:"▶ hpack: kompresja nagłówków + huffman",run:(e,ui)=>{
+ const headers=[[":method","GET"],[":scheme","https"],[":path","/sata-andagi"],[":authority","example.com"],["x-paw","andagi"],["accept","text/html"]];
+ const enc=new e.HpackEncoder({huffman:true}); const dec=new e.HpackDecoder();
+ const first=enc.encode(headers);
+ const second=enc.encode(headers);
+ const plain=headers.map(h=>h.join(": ")).join("\r\n").length;
+ ui.log("pierwsza lista nagłówków →",first.length,"bajtów:",first.toString("hex"));
+ ui.log("ta sama lista drugi raz (tabela dynamiczna) →",second.length,"bajtów:",second.toString("hex"));
+ ui.log("dekoder odtwarza:",dec.decode(first));
+ ui.bars([{label:"tekst jawny (bajty)",value:plain},{label:"hpack 1. raz",value:first.length},{label:"hpack 2. raz",value:second.length}]);
+ draw(ui,["nagłówki","hpack","ramka http/2"],[[0,1],[1,2]]);
+}},
+{label:"▶ http/2: klient ↔ serwer, ramki i ping",run:(e,ui)=>{
+ const client=new e.Http2Connection("client"); const server=new e.Http2Connection("server");
+ draw(ui,["klient http/2","serwer http/2"],[[0,1]]);
+ const preface=client.clientPreface({MAX_CONCURRENT_STREAMS:50});
+ ui.log("klient → preface+settings:",preface.length,"bajtów");
+ let r=server.receiveBytes(preface);
+ ui.log("serwer zdarzenia:",r.events.map(x=>x.type).join(", "),"| odsyła",r.outbound.length,"ramkę (settings ack)");
+ r=client.receiveBytes(Buffer.concat([server.serverInitialSettings(),...r.outbound]));
+ ui.log("klient zdarzenia:",r.events.map(x=>x.type).join(", "));
+ const stream=client.openStream();
+ const hf=client.sendHeaders(stream.id,[[":method","GET"],[":scheme","https"],[":path","/"],[":authority","example.com"]]);
+ r=server.receiveBytes(Buffer.concat(hf));
+ ui.log("serwer dostał nagłówki streamu",stream.id,":",r.events.find(x=>x.type==="headers").headers.map(h=>h.join(" ")).join(" · "));
+ const {frames}=client.sendData(stream.id,Buffer.from("hello paw"),{endStream:true});
+ r=server.receiveBytes(Buffer.concat(frames));
+ const data=r.events.find(x=>x.type==="data");
+ ui.log("serwer dostał data:",data.data.toString(),"| stan streamu:",server.streams.get(stream.id).state);
+ const ping=server.receiveBytes(client.sendPing(Buffer.from("pingdata")));
+ const pong=e.decodeFrame(ping.outbound[0]).frame;
+ ui.log("ping → pong ack:",pong.ack,"opaque:",pong.opaque.toString());
+}},
+]});
+</script></body></html>

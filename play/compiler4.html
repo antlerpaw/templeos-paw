@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>compiler4: rust po łapkach ☁️ templeos-paw</title>
+<meta name="description" content="rustowy język z borrow checkerem, vm i backendem js">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler4/index.mjs";
+mount({ title:"compiler4: rust po łapkach", emoji:"🦀", desc:"język w stylu rusta: structy, enumy, traity, borrow checker z kodami błędów jak e0382, vm i backend generujący javascript (´꒳)♡",
+  source:"src/compiler4", engine,
+  input:{label:"program", value:"fn fib(n: i64) -> i64 {\n  if n < 2 { n } else { fib(n - 1) + fib(n - 2) }\n}\nfn main() -> i64 {\n  println!(\"fib(15) = {}\", fib(15));\n  fib(15)\n}"},
+  demos:[
+    {label:"▶ uruchom: vm kontra js", run:(e, ui) => {
+      const vm = e.run(ui.input());
+      const js = e.runJS(ui.input());
+      ui.bars([
+        { label: "wartość vm", value: Number(vm.value) || 0 },
+        { label: "wartość js", value: Number(js.value) || 0 },
+      ]);
+      return "vm: value=" + vm.value + " output=" + JSON.stringify(vm.output) +
+        "\njs: value=" + js.value + " output=" + JSON.stringify(js.output) +
+        "\nzgodne=" + (vm.value === js.value && vm.output === js.output);
+    }},
+    {label:"▶ ir i wygenerowany js", run:(e, ui) => {
+      const result = e.compile(ui.input());
+      if (!result.ok) return "błędy:\n" + result.diagnostics.formatAll(ui.input());
+      return "compile ok=true\n--- ir ---\n" + e.compileToIRText(ui.input()).slice(0, 1200) +
+        "\n--- js ---\n" + e.compileToJS(ui.input()).slice(0, 1200);
+    }},
+    {label:"▶ borrow checker łapie move", run:(e, ui) => {
+      const bad = "fn take(s: String) -> i64 { s.len() }\n" +
+        "fn main() -> i64 { let s = \"hi\"; let n = take(s); println!(\"{}\", s); n }";
+      const badResult = e.compile(bad);
+      const good = "fn main() -> i64 { let x = 21; let y = x; x + y }";
+      ui.bars([
+        { label: "błędów po move Stringa", value: badResult.diagnostics.codes().length },
+        { label: "copy i64: x + y", value: e.run(good).value },
+      ]);
+      return "use after move ok=" + badResult.ok + " kody=" + badResult.diagnostics.codes().join(",") +
+        "\n" + badResult.diagnostics.formatAll(bad) +
+        "\ncopy types działają: " + e.run(good).value;
+    }},
+  ]});
+</script></body></html>

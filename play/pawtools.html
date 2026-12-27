@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pawtools: narzędzia pawlang ☁️ templeos-paw</title>
+<meta name="description" content="formatter, linter, docgen, lsp i rejestr paczek pawlang">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/pawtools/index.mjs";
+mount({ title:"pawtools: narzędzia pawlang", emoji:"🧰", desc:"narzędzia do pawlang: lexer, parser, formatter, linter z autofixami, analiza zakresów, docgen, lsp, repl i rejestr paczek z semver (´꒳)♡",
+  source:"src/pawtools", engine,
+  input:{label:"kod pawlang", value:"var old = 1\nlet unused = 2\nfn add(a,b){return a+b}\nprint(add(2,3) + old)"},
+  demos:[
+    {label:"▶ formatuj i lintuj", run:(e, ui) => {
+      const src = ui.input();
+      const diags = e.lintSource(src);
+      ui.table(diags.length ? diags.map((d) => ({
+        reguła: d.rule, linia: d.loc ? d.loc.line : "", wiadomość: d.message,
+      })) : [{ reguła: "(czysto)", linia: "", wiadomość: "brak uwag lintera" }]);
+      const fixed = e.applyFixes(src, diags);
+      return "--- sformatowane ---\n" + e.formatSource(src) +
+        "--- po autofixach ---\n" + fixed.source +
+        "\npodsumowanie: " + JSON.stringify(e.lintSummary(diags));
+    }},
+    {label:"▶ analiza, ast i docgen", run:(e, ui) => {
+      const analysis = e.analyze(e.parseSource(ui.input()).program);
+      ui.table(analysis.declarations.map((d) => ({
+        deklaracja: d.name, rodzaj: d.kind, referencji: d.references.length,
+      })));
+      const docSrc = "/// Adds two numbers.\n/// @param {num} a first operand\n" +
+        "/// @param b second operand\n/// @returns {num} the sum\nfn add(a, b) { return a + b }";
+      const docs = e.generateDocs(docSrc);
+      return "węzłów ast: " + e.countNodes(e.parseSource(ui.input()).program) +
+        ", niezdefiniowanych referencji: " + analysis.undefinedReferences.length +
+        "\n--- docgen (markdown) ---\n" + docs.markdown.slice(0, 1200);
+    }},
+    {label:"▶ rejestr paczek i semver", run:(e, ui) => {
+      const reg = new e.Registry();
+      reg.publish({ name: "b", version: "1.0.0" }, { "index.paw": "fn b() {}" });
+      reg.publish({ name: "b", version: "1.5.0" }, { "index.paw": "fn b() { return 2 }" });
+      reg.publish({ name: "b", version: "2.0.0" }, { "index.paw": "fn b() { return 3 }" });
+      reg.publish({ name: "a", version: "1.0.0", dependencies: { b: "^1.0.0" } }, { "index.paw": "fn a() {}" });
+      const resolved = reg.resolve({ a: "^1.0.0", b: "^1.0.0" });
+      ui.table(Object.entries(resolved).map(([paczka, wersja]) => ({ paczka, wersja })));
+      const sum = e.checksum("hello");
+      return "resolve {a: ^1.0.0, b: ^1.0.0} = " + JSON.stringify(resolved) +
+        "\nlatest b=" + reg.latest("b") +
+        ", maxSatisfying ^1.0.0=" + e.maxSatisfying(["1.0.0", "1.4.0", "2.0.0"], "^1.0.0") +
+        "\nchecksum(hello)=" + sum.slice(0, 42) + "…, verify=" + e.verifyChecksum("hello", sum);
+    }},
+  ]});
+</script></body></html>

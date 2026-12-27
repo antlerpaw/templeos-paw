@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>imageedit · edytor obrazów ☁️ templeos-paw</title>
+<meta name="description" content="obraz RGBA, filtry splotowe, paleta TempleOS 16 kolorów z ditheringiem, warstwy z trybami mieszania i histogram">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/imageedit/index.js";
+
+const F=(v,n=2)=>Number(v).toFixed(n);
+function bg(ui,t){const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);c.fillStyle="#7a2e5a";c.font="bold 21px system-ui";c.textAlign="left";c.fillText(t,18,32);}
+function txt(ui,t,x,y,col="#4a2c3a",size=15){const c=ui.ctx;c.fillStyle=col;c.font=size+"px system-ui";c.textAlign="left";c.fillText(t,x,y);}
+function plot(ui,series,xlab,ylab){const c=ui.ctx,X=74,Y=58,W=520,Hh=336;
+ const xs=series.flatMap(s=>s.pts.map(p=>p[0])),ys=series.flatMap(s=>s.pts.map(p=>p[1]));
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys);
+ if(y1===y0)y1=y0+1; if(x1===x0)x1=x0+1;
+ c.strokeStyle="#4a2c3a";c.lineWidth=2;c.strokeRect(X,Y,W,Hh);
+ txt(ui,ylab,14,Y+14);txt(ui,F(y1),14,Y+34);txt(ui,F(y0),14,Y+Hh);
+ txt(ui,xlab,X+W-150,Y+Hh+30);txt(ui,F(x0),X,Y+Hh+30);txt(ui,F(x1),X+W-44,Y+Hh+30);
+ for(const s of series){c.strokeStyle=s.color;c.lineWidth=3;c.beginPath();
+  s.pts.forEach((p,i)=>{const px=X+(p[0]-x0)/(x1-x0)*W,py=Y+Hh-(p[1]-y0)/(y1-y0)*Hh;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();}
+ series.forEach((s,i)=>{c.fillStyle=s.color;c.fillRect(X+12,Y+10+i*21,18,8);txt(ui,s.label,X+36,Y+19+i*21);});
+}
+function blit(ui,rgba,w,h,dx,dy,dw,dh){const c=document.createElement("canvas");c.width=w;c.height=h;
+ const x=c.getContext("2d"),im=x.createImageData(w,h);im.data.set(rgba);x.putImageData(im,0,0);
+ ui.ctx.imageSmoothingEnabled=false;ui.ctx.drawImage(c,dx,dy,dw,dh);}
+
+function sample(e){const img=e.RGBAImage.gradient(80,60,{r:30,g:60,b:160,a:255},{r:255,g:180,b:90,a:255});
+ e.drawEllipse(img,40,30,20,14,{r:255,g:105,b:180,a:255},true);
+ e.drawEllipse(img,25,20,8,8,{r:255,g:240,b:160,a:255},true);
+ e.drawRect(img,55,37,17,14,{r:60,g:200,b:170,a:255},true);
+ return img;}
+function showImg(ui,img,dx,dy,dw,dh){blit(ui,img.data,img.width,img.height,dx,dy,dw,dh);}
+mount({title:"imageedit · edytor obrazów",emoji:"🎨",desc:"filtry splotowe, paleta TempleOS 16 kolorów, warstwy i histogram",source:"src/imageedit",engine,demos:[
+{label:"▶ oryginał / blur / krawędzie / paleta 16",run:(e,ui)=>{bg(ui,"ten sam obraz, cztery prawdziwe filtry silnika");
+ const img=sample(e);
+ showImg(ui,img,25,60,285,200);txt(ui,"oryginał",25,282);
+ showImg(ui,e.gaussianBlur(img,2),330,60,285,200);txt(ui,"gaussianBlur r=2",330,282);
+ showImg(ui,e.edgeDetect(img,"sobel"),25,300,285,160);txt(ui,"edgeDetect sobel",25,478);
+ showImg(ui,e.templeOSQuantize(img),330,300,285,160);txt(ui,"templeOSQuantize (16 kolorów)",330,478);
+ return {statystyki:e.imageStats(img).r,dominujace:e.dominantColors(img,3)};}},
+{label:"▶ histogram luminancji + wyrównanie",run:(e,ui)=>{bg(ui,"histogram 256 binów z silnika");
+ const img=sample(e),hist=e.histogram(img,"luminance"),c=ui.ctx;
+ const max=Math.max(...hist);
+ for(let i=0;i<256;i++){const h=hist[i]/max*280;c.fillStyle="#e2548a";c.fillRect(60+i*2,400-h,2,h);}
+ c.strokeStyle="#4a2c3a";c.strokeRect(60,120,512,280);
+ const eq=e.equalizeHistogram(img);
+ showImg(ui,eq,430,55,170,128);txt(ui,"po equalizeHistogram",430,200,"#7a2e5a",13);
+ return {otsu:e.otsuThreshold(img),sredniaR:F(e.imageStats(img).r.mean,1),binow:hist.length};}},
+{label:"▶ warstwy: blend modes i spłaszczanie",run:(e,ui)=>{bg(ui,"LayerStack: baza + warstwa multiply/screen");
+ const base=sample(e);
+ const mk=(mode,op)=>{const st=new e.LayerStack(80,60);
+  st.addImage(base.clone(),{name:"base"});
+  const top=new e.RGBAImage(80,60,{r:120,g:200,b:255,a:255});
+  e.drawEllipse(top,40,30,25,18,{r:255,g:220,b:80,a:255},true);
+  st.addImage(top,{name:"top"});
+  st.layers[1].setOpacity(op);st.layers[1].setBlendMode(mode);return st.flatten();};
+ showImg(ui,mk("multiply",1),25,70,285,214);txt(ui,"multiply",25,306);
+ showImg(ui,mk("screen",1),330,70,285,214);txt(ui,"screen",330,306);
+ showImg(ui,mk("normal",0.45),180,320,285,140);txt(ui,"normal 45% krycia",180,478);
+ const ppm=e.encodePPM(base),back=e.decodePPM(ppm);
+ return {ppmBajty:ppm.length,roundtripPPM:base.equals(back),paletaTempleOS:e.TEMPLEOS_PALETTE.length};}},
+]});
+</script></body></html>

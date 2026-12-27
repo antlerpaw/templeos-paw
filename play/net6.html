@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net6: sip i voip ☁️ templeos-paw</title>
+<meta name="description" content="telefonia sip: wiadomości i transakcje invite, registrar, proxy, dialogi, digest auth, sdp oraz rtp z dtmf i kodekiem g.711 — cała rozmowa dwóch ua w symulacji">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/net6/index.mjs";
+
+const draw=(ui,nodes,edges=[])=>{const c=ui.ctx;c.fillStyle="#fff6df";c.fillRect(0,0,640,480);
+ c.font="19px system-ui";c.textAlign="center";
+ const pos=nodes.map((n,i)=>[115+(i%3)*205,125+Math.floor(i/3)*190]);
+ c.strokeStyle="#b51e63";c.lineWidth=3;
+ for(const [a,b] of edges){c.beginPath();c.moveTo(pos[a][0],pos[a][1]);c.lineTo(pos[b][0],pos[b][1]);c.stroke();}
+ nodes.forEach((n,i)=>{c.fillStyle="#ffd9ea";c.beginPath();c.arc(pos[i][0],pos[i][1],54,0,7);c.fill();
+  c.strokeStyle="#4a2c3a";c.lineWidth=2;c.stroke();c.fillStyle="#4a2c3a";
+  const words=String(n).split(" ");const lines=[];let cur="";
+  for(const w of words){if((cur+" "+w).trim().length>14){lines.push(cur.trim());cur=w;}else cur+=" "+w;}
+  if(cur.trim())lines.push(cur.trim());
+  lines.forEach((ln,j)=>c.fillText(ln,pos[i][0],pos[i][1]+(j-(lines.length-1)/2)*22+6));});};
+
+mount({ title:"net6: sip i voip", emoji:"☎️", desc:"telefonia sip: wiadomości i transakcje invite, registrar, proxy, dialogi, digest auth, sdp oraz rtp z dtmf i kodekiem g.711 — cała rozmowa dwóch ua w symulacji",
+  source:"src/net6", engine,
+  demos:[
+{label:"▶ rozmowa dwóch ua od register do bye",run:(e,ui)=>{
+ const r=e.simulateCall({});
+ draw(ui,["alice ua","proxy/registrar","bob ua"],[[0,1],[1,2]]);
+ ui.log("zarejestrowani:",JSON.stringify(r.registered));
+ ui.table(r.trace.map((t,i)=>({krok:i+1,wiadomosc:t.kind})));
+ ui.log("stany połączeń:",r.call.state,"/",r.bobCall.state,"call-id:",r.call.callId);
+ ui.bars([{label:"pakiety media rtp odebrane",value:r.media.received.length}]);
+ ui.log("dtmf wybrane w trakcie rozmowy:",r.media.dtmf);
+}},
+{label:"▶ registrar: bindingi i wygasanie",run:(e,ui)=>{
+ const clock=new e.VirtualClock();
+ const registrar=new e.Registrar({clock,domain:"example.com",minExpires:60});
+ draw(ui,["alice","registrar example.com"],[[0,1]]);
+ const reg=(expires,cseq)=>e.buildRequest({method:"REGISTER",uri:"sip:example.com",
+   via:"SIP/2.0/UDP 10.0.0.1;branch=z9hG4bKr"+cseq,
+   from:"<sip:alice@example.com>;tag=t",to:"<sip:alice@example.com>",
+   callId:"reg-call",cseq,contact:"<sip:alice@10.0.0.1:5060>;expires="+expires+";q=0.8"});
+ ui.log("register z expires=30 (za krótko) → status",registrar.handleRegister(reg(30,1)).status,"(interval too brief)");
+ ui.log("register z expires=3600 → status",registrar.handleRegister(reg(3600,2)).status);
+ ui.log("lookup alice:",registrar.lookup("sip:alice@example.com").length,"binding, cel:",registrar.resolveTargets("sip:alice@example.com")[0].host);
+ clock.advance(3601*1000);
+ ui.log("po 3601 s wirtualnego zegara bindingów:",registrar.lookup("sip:alice@example.com").length,"(wygasł)");
+}},
+{label:"▶ zajęte, anulowane i options",run:(e,ui)=>{
+ draw(ui,["alice","bob"],[[0,1]]);
+ const busy=e.simulateBusy();
+ ui.log("bob zajęty → stan",busy.call.state,"finalny status",busy.call.finalStatus,"(busy here)");
+ const cancelled=e.simulateCancel();
+ ui.log("alice anuluje → stan",cancelled.call.state,"finalny status",cancelled.call.finalStatus,"(request terminated)");
+ const options=e.simulateOptions();
+ ui.log("options → odpowiedź",options.alice.inbox[0].status,"z sdp:",options.alice.inbox[0].body.includes("m=audio")?"tak, zawiera m=audio":"nie");
+ ui.bars([{label:"status busy",value:busy.call.finalStatus},{label:"status cancel",value:cancelled.call.finalStatus},{label:"status options",value:options.alice.inbox[0].status}]);
+}},
+]});
+</script></body></html>

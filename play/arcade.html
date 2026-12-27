@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>arcade ☁️ templeos-paw</title>
+<meta name="description" content="automat arcade 6502: demo-rom PAW ARCADE z napisem i monetą, wideo kafelkowe 256x240, psg z nutami, dip-switche i savestate">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/arcade/index.mjs";
+
+const drawRGBA=(ui,data,w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(data),w,h),0,0);const x=ui.ctx;x.imageSmoothingEnabled=false;x.fillStyle="#201622";x.fillRect(0,0,640,480);const s=Math.min(640/w,480/h);x.drawImage(c,(640-w*s)/2,(480-h*s)/2,w*s,h*s);};
+const hex=(v,n=4)=>"0x"+(Number(v)>>>0).toString(16).padStart(n,"0");
+const wave=(ui,samples,label)=>{const x=ui.ctx;x.fillStyle="#201622";x.fillRect(0,0,640,480);x.strokeStyle="#ffb7d5";x.lineWidth=2;x.beginPath();const step=Math.max(1,Math.floor(samples.length/620));for(let i=0;i<620;i++){const v=samples[Math.min(samples.length-1,i*step)]||0;const y=240-v*180;i?x.lineTo(10+i,y):x.moveTo(10+i,y);}x.stroke();x.fillStyle="#ffe3f0";x.font="20px system-ui";x.textAlign="center";x.fillText(label,320,40);};
+
+mount({title:"arcade",emoji:"👾",desc:"automat arcade na 6502: demo-rom PAW ARCADE z napisem i monetą, wideo kafelkowe 256x240, psg z nutami, dip-switche, savestate. framebuffer na canvasie (´꒳`)♡",source:"src/arcade",engine,
+input:{label:"program 6502 (assembler silnika, origin $8000)",value:"lda #$2a\nsta $0200\nldx #$07\nloop:\ndex\nbne loop\nhalt:\njmp halt\n"},
+demos:[
+{label:"▶ demo-rom + moneta",run:(e,ui)=>{const m=e.createDemoMachine({watchdog:false});m.insertCoin(0);m.runFrames(3);
+  m.writeMemory(0x2000,0x80);const fb=m.frameBuffer();drawRGBA(ui,fb.data,fb.width,fb.height);
+  ui.log("uwaga: demo-rom ustawia rejestr $2000 na pustą połowę chr, więc demo przełącza go przez writeMemory na połowę z fontem, inaczej napis jest niewidoczny");
+  ui.log(m.statusReport());
+  return "kredyty="+m.input.coin.credits+" ram[$13]="+m.ram[0x13]+" klatka="+m.frameCount;}},
+{label:"▶ krok cpu x10 (program z pola)",run:(e,ui)=>{const asm=e.assemble(ui.input(),{origin:0x8000});
+  const mem=new e.FlatMemory();mem.load(0x8000,asm.bytes);mem.writeWord(0xfffc,0x8000);
+  const cpu=new e.Cpu6502(mem);cpu.reset();
+  ui.log(e.disassemble(asm.bytes,0x8000).map(d=>d.text).join(" · "));
+  const rows=[];for(let i=0;i<10;i++){const cyc=cpu.step();rows.push({krok:i+1,cykle:cyc,pc:hex(cpu.pc),a:hex(cpu.a,2),x:hex(cpu.x,2)});}
+  ui.table(rows);
+  return cpu.registersToString()+" · mem[$0200]="+mem.read(0x0200);}},
+{label:"▶ psg nuta a4 ♪",run:async(e,ui)=>{const psg=new e.Psg({sampleRate:44100});
+  const freq=psg.playNote(0,e.noteNameToMidi("A4"),15);const samples=psg.renderSeconds(0.4);
+  wave(ui,samples,"psg a4 — fala z silnika");
+  await ui.beep(samples,44100);
+  ui.table([{co:"częstotliwość zadana",wartosc:freq.toFixed(1)+" hz"},{co:"oszacowana z próbek",wartosc:e.estimateFrequency(samples,44100)+" hz"},{co:"rms",wartosc:e.measureRms(samples).toFixed(3)}]);
+  return "psg zagrał a4 ("+samples.length+" próbek) ♪";}},
+]});
+
+</script></body></html>

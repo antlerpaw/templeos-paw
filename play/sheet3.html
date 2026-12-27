@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>sheet3 · arkusz kalkulacyjny 3 📈 templeos-paw</title>
+<meta name="description" content="arkusz: 150+ funkcji, finanse, pivot, formaty">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/sheet3/index.mjs";
+mount({ title:"sheet3 · arkusz kalkulacyjny 3", emoji:"📈", desc:"większy arkusz: ponad 150 funkcji (finansowe, tekstowe, daty, lookupy), formatowanie wartości, pivoty, wykresy svg i reguły. formuły liczy prawdziwy evaluator (´꒳)♡",
+  source:"src/sheet3", engine,
+  input:{label:"formuła", value:"=SUMPRODUCT({1,2,3},{4,5,6})+PMT(0.05/12,360,-200000)"},
+  demos:[
+    {label:"▶ policz formułę z pola", run:(e,ui)=>{
+      const v=e.evaluateWithData(ui.input().trim());
+      return ui.input().trim()+"\n= "+JSON.stringify(v)+
+        "\n(spróbuj =TEXTJOIN(\"-\",TRUE,\"sata\",\"andagi\") albo =NETWORKDAYS(DATE(2024,1,1),DATE(2024,1,7)))"; }},
+    {label:"▶ arkusz: statystyki i kryteria", run:(e,ui)=>{
+      const wb=new e.Workbook(); const s=wb.activeSheet;
+      s.setCells([[10,"a"],[20,"b"],[30,"a"],[40,"b"]],"A1");
+      s.setCell("C1","=AVERAGE(A1:A4)"); s.setCell("C2","=MEDIAN(A1:A4)");
+      s.setCell("C3",'=COUNTIF(B1:B4,"a")'); s.setCell("C4",'=SUMIF(B1:B4,"a",A1:A4)');
+      s.setCell("C5",'=SUMIFS(A1:A4,B1:B4,"b",A1:A4,">25")'); s.setCell("C6","=LARGE(A1:A4,2)");
+      const labels=["AVERAGE","MEDIAN","COUNTIF a","SUMIF a","SUMIFS b>25","LARGE 2"];
+      const vals=["C1","C2","C3","C4","C5","C6"].map(a=>s.getValue(a));
+      ui.table(labels.map((l,i)=>({funkcja:l,wynik:vals[i]})));
+      ui.bars([10,20,30,40].map((n,i)=>({label:"A"+(i+1),value:n})));
+      return "wszystkie wyniki z evaluatora sheet3, funkcji zarejestrowanych: "+e.functionNames().length; }},
+    {label:"▶ finanse + formatowanie", run:(e,ui)=>{
+      const rows=[["PMT(5%/12,360,-200000)","=PMT(0.05/12,360,-200000)"],
+                  ["FV(5%/12,120,-100)","=FV(0.05/12,120,-100)"],
+                  ["ROMAN(2024)","=ROMAN(2024)"],
+                  ["TEXT(0.5,\"0%\")",'=TEXT(0.5,"0%")'],
+                  ["DATEDIF lata",'=DATEDIF(DATE(2020,1,15),DATE(2024,3,20),"Y")']];
+      ui.table(rows.map(([opis,f])=>({obliczenie:opis,wynik:JSON.stringify(e.evaluateWithData(f))})));
+      const svg=e.renderChartSVG({type:"bar",categories:["a","b","c"],series:[{name:"s",values:[3,7,5]}]});
+      return "renderChartSVG silnika: "+svg.length+" znaków svg; formatValue(0.5,'0%') = "+e.formatValue(0.5,"0%"); }},
+
+  ]});
+</script></body></html>

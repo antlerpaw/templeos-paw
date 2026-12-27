@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ml15 · wizja komputerowa ☁️ templeos-paw</title>
+<meta name="description" content="wizja: canny, hough, cnn kształtów">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/ml15/index.mjs";
+
+function plot(ui,series){const c=ui.ctx;c.fillStyle="#fff7fb";c.fillRect(0,0,640,480);
+ let lo=Infinity,hi=-Infinity,n=0;for(const s of series){n=Math.max(n,(s.offset||0)+s.data.length);for(const v of s.data){lo=Math.min(lo,v);hi=Math.max(hi,v);}}
+ if(hi===lo){hi+=1;lo-=1;}const pad=(hi-lo)*0.08;hi+=pad;lo-=pad;
+ c.strokeStyle="#e8b7cc";c.lineWidth=1;for(let i=0;i<=4;i++){const y=30+i*105;c.beginPath();c.moveTo(45,y);c.lineTo(615,y);c.stroke();}
+ c.fillStyle="#8a5a72";c.font="13px sans-serif";c.fillText(hi.toFixed(2),4,36);c.fillText(lo.toFixed(2),4,455);
+ for(const s of series){c.strokeStyle=s.color||"#e75480";c.lineWidth=2.5;c.beginPath();
+  s.data.forEach((v,i)=>{const x=45+570*((i+(s.offset||0))/Math.max(1,n-1));const y=30+420*(1-(v-lo)/(hi-lo));i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();
+  if(s.label){c.fillStyle=s.color||"#e75480";c.fillText(s.label,55,24+16*(s.row||0));}}
+ return {lo,hi,n};}
+
+
+function blitIdx(ui,fb,colors){const pix=fb.pixels||fb.data,w=fb.width,h=fb.height;
+ const img=ui.ctx.createImageData(640,480),d=img.data;
+ for(let y=0;y<480;y++){const sy=Math.min(h-1,(y*h/480)|0)*w;
+  for(let x=0;x<640;x++){const rgb=colors[pix[sy+Math.min(w-1,(x*w/640)|0)]&15];const o=(y*640+x)*4;
+   d[o]=rgb[0];d[o+1]=rgb[1];d[o+2]=rgb[2];d[o+3]=255;}}
+ ui.ctx.putImageData(img,0,0);}
+function blitRgba(ui,fb){const w=fb.width,h=fb.height,src=fb.data;
+ const img=ui.ctx.createImageData(640,480),d=img.data;
+ for(let y=0;y<480;y++){const sy=Math.min(h-1,(y*h/480)|0)*w;
+  for(let x=0;x<640;x++){const so=(sy+Math.min(w-1,(x*w/640)|0))*4,o=(y*640+x)*4;
+   d[o]=src[so];d[o+1]=src[so+1];d[o+2]=src[so+2];d[o+3]=src[so+3];}}
+ ui.ctx.putImageData(img,0,0);}
+function blitGray(ui,im){const w=im.width,h=im.height,src=im.data;
+ const img=ui.ctx.createImageData(640,480),d=img.data;
+ for(let y=0;y<480;y++){const sy=Math.min(h-1,(y*h/480)|0)*w;
+  for(let x=0;x<640;x++){let v=src[sy+Math.min(w-1,(x*w/640)|0)];v=v<0?0:v>255?255:v;const o=(y*640+x)*4;
+   d[o]=v;d[o+1]=v;d[o+2]=v;d[o+3]=255;}}
+ ui.ctx.putImageData(img,0,0);}
+
+mount({ title:"ml15 · wizja komputerowa", emoji:"👁️",
+  desc:"wizja: filtry i krawędzie canny, segmentacja, hough (linie i koła), deskryptory hog i mała cnn klasyfikująca kształty. obrazy generuje silnik, rysuję piksele na canvas ☁️",
+  source:"src/ml15", engine,
+  
+  demos:[
+{label:"▶ scena silnika + krawędzie canny",run:(e,ui)=>{
+   const scene=e.generateScene({seed:8,objectCount:4,width:96,height:96});
+   const gray=e.toGrayscale(scene.image);
+   const can=e.cannyLite(gray,{low:10,high:30});
+   blitGray(ui,can.edges);
+   let n=0;for(const v of can.edges.data)if(v>0)n++;
+   ui.table(scene.objects.map(o=>({typ:o.type,x:o.x,y:o.y})));
+   return {obiekty:scene.objects.length,pikseleKrawedzi:n};
+ }},
+{label:"▶ cnn uczy się kształtów",run:(e,ui)=>{
+   const r=e.trainShapeClassifier({perClass:12,epochs:7,inputSize:16,filters1:4});
+   plot(ui,[{data:r.model.history.map(h=>h.loss),color:"#e75480",label:"loss",row:0},
+     {data:r.model.history.map(h=>h.accuracy),color:"#57b06a",label:"accuracy",row:1}]);
+   const pred=r.model.predictImage(e.generateShapeImage("circle",{seed:123}));
+   ui.bars([{label:"train acc",value:r.trainMetrics.accuracy},{label:"test acc",value:r.testMetrics.accuracy}]);
+   return {trainAcc:+r.trainMetrics.accuracy.toFixed(3),testAcc:+r.testMetrics.accuracy.toFixed(3),kolo:pred.labelName};
+ }},
+{label:"▶ hough: koło i linia",run:(e,ui)=>{
+   const img=e.generateCircleScene({width:96,height:96,cx:48,cy:48,radius:24});
+   const circles=e.houghCircles(img,{minRadius:16,maxRadius:32,threshold:20});
+   blitGray(ui,img);
+   const c=ui.ctx;c.strokeStyle="#e75480";c.lineWidth=3;
+   for(const k of circles.slice(0,2)){c.beginPath();c.arc(k.x*640/96,k.y*480/96,k.radius*640/96,0,7);c.stroke();}
+   const lineImg=e.generateLineScene({width:96,height:96,rho:40,theta:Math.PI/4});
+   const lines=e.houghLines(lineImg,{threshold:20});
+   return {kola:circles.slice(0,2).map(k=>({x:Math.round(k.x),y:Math.round(k.y),r:Math.round(k.radius)})),
+     linia:lines[0]?{rho:+lines[0].rho.toFixed(1),theta:+lines[0].theta.toFixed(3)}:null};
+ }}
+  ]});
+</script></body></html>

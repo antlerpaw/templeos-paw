@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>services ☁️ templeos-paw</title>
+<meta name="description" content="usługi jak systemd w symulacji: unity i zależności, cron, konfiguracja ini, journal i magistrala wiadomości na wirtualnym zegarze (˘꒳˘)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/services/index.mjs";
+mount({ title:"services", emoji:"⚙️", desc:"usługi jak systemd w symulacji: unity i zależności, cron, konfiguracja ini, journal i magistrala wiadomości na wirtualnym zegarze (˘꒳˘)",
+  source:"src/services", engine,
+  demos:[
+    {label:"▶ boot targetu z zależnościami unitów", run:(e,ui)=>{
+  const clock=new e.VirtualClock(0); const units=new e.UnitManager(clock,{journal:new e.Journal(clock)});
+  units.define({name:"network.target",allowNoExec:true});
+  units.define({name:"db.service",execStart:"/bin/db",after:["network.target"],requires:["network.target"]});
+  units.define({name:"app.service",execStart:"/bin/app",after:["db.service"],requires:["db.service"]});
+  units.define({name:"multi-user.target",allowNoExec:true,wants:["app.service"]});
+  const boot=units.boot("multi-user.target");
+  ui.log("kolejność startu:",boot.order.join(" -> "));
+  ui.log(units.dependencyTree("app.service").join("\n"));
+  ui.log(units.status("app.service"));
+  return {active:units.isActive("app.service")};
+}},
+    {label:"▶ cron: następne uruchomienia", run:(e,ui)=>{
+  const cron=new e.CronExpression("*/15 9-17 * * 1-5");
+  const runs=cron.nextRuns(Date.UTC(2026,11,28,8,0,0),5);
+  ui.table(runs.map(t=>({start:new Date(t).toISOString()})));
+  ui.log("opis:",cron.describe());
+  return {runs:runs.length};
+}},
+    {label:"▶ konfiguracja ini i duracje", run:(e,ui)=>{
+  const cfg=e.parseIni("[osaka]\nfood = sata andagi\nnap = 5\n[server]\nport = 8080\ndebug = yes\n");
+  ui.log(JSON.stringify(cfg,null,1));
+  ui.log("flatten:",JSON.stringify(e.flattenConfig(cfg)));
+  ui.bars([{label:"1h30min w min",value:e.parseDuration("1h 30min")/60000},{label:"2d w h",value:e.parseDuration("2d")/3600000}]);
+  return cfg;
+}}
+  ]});
+</script></body></html>

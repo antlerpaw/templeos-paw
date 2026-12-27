@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>raft ☁️ templeos-paw</title>
+<meta name="description" content="raft w symulacji: wybory lidera, replikacja logu, kv state machine, snapshoty i sprawdzanie niezmienników klastra (・ω・)">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/raft/index.mjs";
+mount({ title:"raft", emoji:"🛶", desc:"raft w symulacji: wybory lidera, replikacja logu, kv state machine, snapshoty i sprawdzanie niezmienników klastra (・ω・)",
+  source:"src/raft", engine,
+  demos:[
+    {label:"▶ klaster 3 węzłów: lider i zapis", run:(e,ui)=>{
+  const cluster=e.createCluster(3,{seed:"osaka"});
+  cluster.waitForLeader(5000);
+  const put=cluster.put("hello","world");
+  cluster.waitForConvergence(5000);
+  ui.table(cluster.allNodes().map(n=>({wezel:n.id,rola:n.role,term:n.currentTerm,commit:n.commitIndex})));
+  ui.log("put ok:",put.ok,"odczyt liniowy:",JSON.stringify(cluster.readLinearizable("hello")));
+  ui.log("wszystkie kv równe:",cluster.allKvEqual());
+  return {lider:cluster.leader().id};
+}},
+    {label:"▶ kv state machine: cas i batch", run:(e,ui)=>{
+  const kv=new e.KvStateMachine();
+  kv.apply(e.KvCommands.put("x",10),1,0);
+  ui.log("incr x o 5:",kv.apply(e.KvCommands.incr("x",5),2,0).value);
+  ui.log("cas 15->20:",kv.apply(e.KvCommands.cas("x",15,20),3,0).ok,"cas zły:",kv.apply(e.KvCommands.cas("x",15,99),4,0).ok);
+  const batch=kv.apply(e.KvCommands.batch([e.KvCommands.put("y",1),e.KvCommands.incr("x",1)]),5,0);
+  ui.log("batch ok:",batch.ok,"x:",kv.get("x").value,"y:",kv.get("y").value);
+  return {x:kv.get("x").value};
+}},
+    {label:"▶ niezmienniki i quorum", run:(e,ui)=>{
+  const cluster=e.createCluster(3,{seed:"raft-basic"});
+  cluster.waitForLeader(5000); cluster.put("k","v"); cluster.waitForConvergence(5000);
+  const violations=e.checkInvariants(cluster.allNodes(),new e.HistoryRecorder(),cluster.now);
+  ui.log("naruszeń niezmienników:",violations.length);
+  ui.bars([{label:"quorum z 3",value:e.quorumSize(3)},{label:"quorum z 5",value:e.quorumSize(5)},{label:"quorum z 1",value:e.quorumSize(1)}]);
+  return {violations:violations.length};
+}}
+  ]});
+</script></body></html>

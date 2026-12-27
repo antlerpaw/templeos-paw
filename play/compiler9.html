@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>compiler9: php po łapkach ☁️ templeos-paw</title>
+<meta name="description" content="php z tablicami, klasami i server-lite">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler9/index.mjs";
+mount({ title:"compiler9: php po łapkach", emoji:"🐘", desc:"php w przeglądarce: tablice asocjacyjne, klasy, referencje, formatter i server-lite z routingiem, sesjami i superglobalami (´꒳)♡",
+  source:"src/compiler9", engine,
+  input:{label:"program php", value:"<?php\n$name = \"osaka\";\n$xs = [1, 2, 3, 4];\necho \"hi $name, suma=\" . array_sum($xs) . \"\\n\";\necho implode(\",\", array_map(fn($x) => $x * $x, $xs));"},
+  demos:[
+    {label:"▶ uruchom php", run:(e, ui) => {
+      const r = e.run(ui.input());
+      return "output:\n" + r.output;
+    }},
+    {label:"▶ server-lite: routing i post", run:(e, ui) => {
+      const server = new e.PawServer();
+      server.get("/hello/{name}", "<?php echo \"hello \" . $_ROUTE_PARAMS[\"name\"] . \" q=\" . $_GET[\"q\"];");
+      server.post("/submit", "<?php echo $_POST[\"title\"] . \":\" . $_SERVER[\"REQUEST_METHOD\"];");
+      const hello = server.handle({ method: "GET", url: "/hello/paw?q=1" });
+      const submit = server.handle({ method: "POST", url: "/submit",
+        headers: { "content-type": "application/x-www-form-urlencoded" }, body: "title=temple+paw" });
+      const missing = server.handle({ method: "GET", url: "/nope" });
+      ui.table([
+        { zapytanie: "GET /hello/paw?q=1", status: hello.status, body: hello.body },
+        { zapytanie: "POST /submit", status: submit.status, body: submit.body },
+        { zapytanie: "GET /nope", status: missing.status, body: missing.body },
+      ]);
+      return "server-lite działa w całości w przeglądarce, bez sieci (´꒳)♡";
+    }},
+    {label:"▶ formatter php", run:(e, ui) => {
+      const messy = "<?php class Cat{public function speak(){return 'miau';}} $c=new Cat; " +
+        "if($c->speak()==='miau'){echo 'yes';}else{echo 'no';} foreach([1,2] as $n){echo $n;}";
+      const formatted = e.formatPhp(messy);
+      const check = e.checkFormatting(messy);
+      return "--- sformatowane (stabilne=" + check.stable + ") ---\n" + formatted +
+        "\n--- output po formatowaniu: " + e.run(formatted).output + " ---";
+    }},
+  ]});
+</script></body></html>

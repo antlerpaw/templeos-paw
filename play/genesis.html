@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>sega genesis ☁️ templeos-paw</title>
+<meta name="description" content="emulator genesis / mega drive: cpu 68000 + z80, vdp z plane-ami i sprite-ami 320x224, dźwięk ym2612 + psg sn76489 i asembler 68k (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/genesis/index.mjs";
+
+const hex = (v, n) => "0x" + (v >>> 0).toString(16).padStart(n || 4, "0");
+function blitRgba(ui, w, h, rgba) {
+  const off = document.createElement("canvas"); off.width = w; off.height = h;
+  off.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
+  const ctx = ui.ctx; ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#2b1a26"; ctx.fillRect(0, 0, 640, 480);
+  const s = Math.min(640 / w, 480 / h), dw = Math.floor(w * s), dh = Math.floor(h * s);
+  ctx.drawImage(off, Math.floor((640 - dw) / 2), Math.floor((480 - dh) / 2), dw, dh);
+  return dw + "x" + dh;
+}
+function blit32(ui, w, h, fb, argb) {
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const p = fb[i] >>> 0;
+    rgba[i * 4] = argb ? (p >> 16) & 255 : p & 255;
+    rgba[i * 4 + 1] = (p >> 8) & 255;
+    rgba[i * 4 + 2] = argb ? p & 255 : (p >> 16) & 255;
+    rgba[i * 4 + 3] = 255;
+  }
+  return blitRgba(ui, w, h, rgba);
+}
+function nonBlack(fb) { let n = 0; for (const p of fb) if ((p & 0xffffff) !== 0) n++; return n; }
+
+function wave(ui, samples) {
+  const ctx = ui.ctx; ctx.fillStyle = "#2b1a26"; ctx.fillRect(0, 0, 640, 480);
+  ctx.strokeStyle = "#ff9ec7"; ctx.lineWidth = 3; ctx.beginPath();
+  const step = Math.max(1, Math.floor(samples.length / 640));
+  for (let x = 0; x < 640; x++) {
+    const v = samples[Math.min(samples.length - 1, x * step)] || 0;
+    const y = 240 - v * 200;
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function withProgram(e, src) {
+  const assembled = e.assemble(src, { origin: 0x200 });
+  return { sys: e.createGenesisWithProgram(assembled.bytes), assembled };
+}
+function regRows(sys) {
+  const rows = [];
+  for (let i = 0; i < 4; i++) rows.push({ rejestr: "d" + i, hex: hex(sys.cpu.d[i], 8), dec: sys.cpu.d[i] >>> 0 });
+  for (let i = 0; i < 4; i++) rows.push({ rejestr: "a" + i, hex: hex(sys.cpu.a[i], 8), dec: sys.cpu.a[i] >>> 0 });
+  rows.push({ rejestr: "pc", hex: hex(sys.cpu.pc, 8), dec: sys.cpu.pc >>> 0 });
+  rows.push({ rejestr: "sr", hex: hex(sys.cpu.sr, 4), dec: sys.cpu.sr });
+  return rows;
+}
+mount({ title: "sega genesis", emoji: "🦔", source: "src/genesis", engine,
+  desc: "emulator genesis / mega drive: cpu 68000 + z80, vdp z plane-ami i sprite-ami 320x224, dźwięk ym2612 + psg sn76489 i asembler 68k (´꒳)♡",
+  input: { label: "program 68000 (asembler silnika, origin 0x200)", value: "moveq #0,d0\nmoveq #1,d1\nloop:\n  add.l d1,d0\n  addq.l #1,d1\n  cmpi.l #11,d1\n  bne loop\ndone:\n  bra done\n" },
+  demos: [
+    { label: "▶ uruchom program 68k z pola", run: (e, ui) => {
+      const { sys, assembled } = withProgram(e, ui.input());
+      sys.cpu.runInstructions(100);
+      ui.table(regRows(sys));
+      return "złożono " + assembled.bytes.length + " bajtów 68k, wykonano 100 instrukcji\n" +
+        "d0 = " + sys.cpu.d[0] + " (suma 1..10), d1 = " + sys.cpu.d[1] + ", pc = " + hex(sys.cpu.pc, 8);
+    }},
+    { label: "▶ krok x12 (ślad pc)", run: (e, ui) => {
+      const { sys, assembled } = withProgram(e, ui.input()); const rows = [];
+      for (let i = 0; i < 12; i++) {
+        const pc = sys.cpu.pc;
+        const cycles = sys.cpu.step();
+        rows.push({ krok: i + 1, pc: hex(pc, 8), cykle: cycles, d0: sys.cpu.d[0], d1: sys.cpu.d[1] });
+      }
+      ui.table(rows);
+      return "12 kroków 68000, pc teraz " + hex(sys.cpu.pc, 8) + "\ndisasembler:\n" + e.formatDisassembly(assembled.bytes, 0x200);
+    }},
+    { label: "▶ klatka vdp (plane a + sprite)", run: (e, ui) => {
+      const { sys } = withProgram(e, "loop:\n  bra loop\n");
+      const vdp = sys.vdp;
+      vdp.writeRegister(1, 0x44); vdp.writeRegister(2, 0x30); vdp.writeRegister(4, 0x07);
+      vdp.writeRegister(5, 0x78); vdp.writeRegister(12, 0x81); vdp.writeRegister(16, 0x01);
+      vdp.setPalette(0, 0x0000); vdp.setPalette(1, 0x000e); vdp.setPalette(2, 0x00e0);
+      vdp.setPalette(3, 0x0e00); vdp.setPalette(17, 0x0eee);
+      const solid = (n) => Array.from({ length: 8 }, () => Array(8).fill(n));
+      vdp.writeTile(1, solid(1)); vdp.writeTile(2, solid(2)); vdp.writeTile(3, solid(3));
+      for (let y = 0; y < 28; y++) for (let x = 0; x < 40; x++)
+        vdp.setNameTableEntry(vdp.planeABase(), x, y, e.VDP.makeEntry(1 + ((x + y) % 3), 0, 1));
+      vdp.writeSprite(0, { x: 152, y: 104, widthTiles: 2, heightTiles: 2, tile: 1, palette: 1, priority: 1, link: 0 });
+      const frame = vdp.renderFrame();
+      const rgba = new Uint8ClampedArray(frame.width * frame.height * 4);
+      for (let y = 0; y < frame.height; y++)
+        rgba.set(vdp.framebuffer.subarray(y * 320 * 4, y * 320 * 4 + frame.width * 4), y * frame.width * 4);
+      const size = blitRgba(ui, frame.width, frame.height, rgba);
+      ui.table(regRows(sys).slice(0, 4));
+      return "vdp wyrenderowało " + frame.width + "x" + frame.height + ", powiększone do " + size +
+        "\npiksel (0,0) rgba = " + vdp.pixelAt(0, 0).join(",") + ", sprite-ów: " + vdp.readSprites().length;
+    }},
+    { label: "▶ dźwięk psg sn76489 (gra i rysuje falę)", run: async (e, ui) => {
+      const psg = new e.SN76489({ sampleRate: 44100 });
+      psg.setTone(0, 440, 2); psg.setTone(1, 660, 6); psg.setNoise(0, 12);
+      const samples = psg.render(22050);
+      wave(ui, samples);
+      await ui.beep(samples, 44100);
+      return "psg: 3 kanały (440 hz + 660 hz + szum), " + samples.length + " próbek\n" +
+        "rms = " + e.rms(samples).toFixed(4) + ", peak = " + e.peak(samples).toFixed(4) +
+        ", częstotliwość kanału 0 = " + psg.toneFrequency(0).toFixed(1) + " hz";
+    }},
+  ]});
+
+</script></body></html>

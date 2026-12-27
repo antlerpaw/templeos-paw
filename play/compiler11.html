@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pawerlang (compiler11) ☁️ templeos-paw</title>
+<meta name="description" content="pawerlang: język erlangowy z pattern matchingiem, lekkimi procesami, skrzynkami i supervisorami w przeglądarce">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/compiler11/index.mjs";
+
+mount({ title:"pawerlang (compiler11)", emoji:"📬",
+  desc:"prawdziwy erlang w przeglądarce: pattern matching, atomy, tuple, lekkie procesy ze skrzynkami, moduły i wirtualny czas (´꒳)♡",
+  source:"src/compiler11", engine,
+  input:{label:"wyrażenie pawerlang (z kropką na końcu)", value:"lists:map(fun(X) -> X * X end, lists:seq(1, 8))."},
+  demos:[
+    {label:"▶ uruchom wyrażenie z pola", run:(e,ui)=>{
+      const vm = e.createPawErlang();
+      try {
+        const v = vm.eval(ui.input());
+        if (Array.isArray(v) && v.every(x=>typeof x==="number"))
+          ui.bars(v.slice(0,16).map((x,i)=>({label:"#"+(i+1), value:x})));
+        return "wynik: " + e.formatTerm(v);
+      } catch (err) { return "oj, błąd silnika: " + err.message; }
+    }},
+    {label:"▶ proces i skrzynka pocztowa", run:(e,ui)=>{
+      const vm = e.createPawErlang();
+      const pid = vm.spawnEval("receive {add, A, B, From} -> From ! {sum, A + B}; stop -> ok end.");
+      vm.send(pid, e.tuple(e.atom("noise"), 1));
+      vm.send(pid, e.tuple(e.atom("add"), 20, 22, vm.self()));
+      const reply = vm.waitRecv(100);
+      ui.table([
+        {krok:"spawn", co:"proces " + e.formatTerm(pid) + " czeka w receive"},
+        {krok:"send", co:"{noise,1} (nie pasuje, zostaje w skrzynce)"},
+        {krok:"send", co:"{add,20,22,self()}"},
+        {krok:"reply", co:e.formatTerm(reply)},
+        {krok:"żyje?", co:String(vm.isAlive(pid))},
+      ]);
+      return "selektywne receive ominęło {noise,1} i odpowiedziało: " + e.formatTerm(reply);
+    }},
+    {label:"▶ mapy, tuple i formatter", run:(e,ui)=>{
+      const vm = e.createPawErlang();
+      const exprs = ["{ok, maps:get(a, #{a => 42})}.", "lists:sum([1,2,3,4]).", "[X*X || X <- lists:seq(1,5)]."];
+      ui.table(exprs.map(s=>({wyrażenie:s, wynik:e.formatTerm(vm.eval(s))})));
+      return "modułów w vm: " + vm.moduleNames().length + " (" + vm.moduleNames().slice(0,8).join(", ") + ", …)\nformatter:\n" + e.formatSource("f(X)->X+1.");
+    }},
+    {label:"▶ błędy pokazane, nie ukryte", run:(e,ui)=>{
+      const out = [];
+      for (const s of ["1 + .", "X = 1, X = 2."]) {
+        try { e.createPawErlang().eval(s); out.push(s + "  ->  (bez błędu?)"); }
+        catch (err) { out.push(s + "  ->  " + err.message); }
+      }
+      return out.join("\n");
+    }},
+  ]});
+
+</script></body></html>

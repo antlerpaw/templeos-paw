@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>daw8 · chór formantowy ☁️ templeos-paw</title>
+<meta name="description" content="chór SATB z syntezą formantową: samogłoski i sylaby, presety od intymnego po gregoriański, partytura akordów i poziomy miksu, wszystko renderowane na żywo w przeglądarce (´꒳)♡">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/daw8/index.mjs";
+
+const SR = 16000;
+function wave(ui, samples, label) {
+  const ctx = ui.ctx;
+  let peak = 0.001;
+  for (let i = 0; i < samples.length; i += 7) peak = Math.max(peak, Math.abs(samples[i]));
+  ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480);
+  ctx.strokeStyle = "#e5b8cf"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(20, 250); ctx.lineTo(620, 250); ctx.stroke();
+  ctx.fillStyle = "#b51e63";
+  const step = Math.max(1, Math.floor(samples.length / 600));
+  for (let x = 0; x < 600; x++) {
+    let lo = 1, hi = -1;
+    for (let i = 0; i < step; i++) { const v = samples[x * step + i] || 0; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const y1 = 250 - (hi / peak) * 190, y2 = 250 - (lo / peak) * 190;
+    ctx.fillRect(20 + x, y1, 1, Math.max(1, y2 - y1));
+  }
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "22px system-ui"; ctx.textAlign = "center";
+  ctx.fillText(label, 320, 46);
+  ctx.font = "16px system-ui"; ctx.fillText("waveform z prawdziwego renderu silnika ♪", 320, 452);
+}
+
+mount({ title:"daw8 · chór formantowy", emoji:"🎼", desc:"chór SATB z syntezą formantową: samogłoski i sylaby, presety od intymnego po gregoriański, partytura akordów i poziomy miksu, wszystko renderowane na żywo w przeglądarce (´꒳)♡",
+  source:"src/daw8", engine,
+  input:{label:"sylaba do akordu (np. a, o, lu)", value:"a"},
+  demos:[
+    {label:"▶ akord C-dur na sylabie z pola", run:async(e,ui)=>{
+      const sylaba=(ui.input().trim()||"a").slice(0,12);
+      const eng=e.createChoirEngine({sampleRate:SR,preset:"intimate",seed:42});
+      const r=eng.chord([60,64,67,72],{duration:0.9,syllable:sylaba,singersPerSection:1,reverb:false});
+      wave(ui,r.buffer.channels[0],"akord C-dur · „"+sylaba+"”");
+      ui.bars([{label:"peak",value:r.levels.peak},{label:"rms",value:r.levels.rms}]);
+      await ui.beep(r.buffer.channels[0],SR);
+      return {preset:"intimate",sylaba,czas_s:+r.duration.toFixed(2),peak:+r.levels.peak.toFixed(3),rms:+r.levels.rms.toFixed(3)};
+    }},
+    {label:"▶ unison gregoriański „o” + presety", run:async(e,ui)=>{
+      const eng=e.createChoirEngine({sampleRate:SR,preset:"gregorian",seed:7});
+      const r=eng.unison(69,{duration:0.9,syllable:"o",singersPerSection:1,reverb:false});
+      wave(ui,r.buffer.channels[0],"unison A4 · gregorian");
+      ui.table(e.listPresets().map(p=>({preset:p.id,opis:p.label})));
+      await ui.beep(r.buffer.channels[0],SR);
+      return {preset:"gregorian",czas_s:+r.duration.toFixed(2),peak:+r.levels.peak.toFixed(3),rms:+r.levels.rms.toFixed(3),presetow:e.listPresets().length};
+    }},
+    {label:"▶ partytura Ave: F → C", run:async(e,ui)=>{
+      const eng=e.createChoirEngine({sampleRate:SR,preset:"chamber",seed:42});
+      const c=eng.compile({title:"Ave",tempo:200,chords:[{chord:"F",duration:"q",syllable:"a"},{chord:"C",duration:"q",syllable:"ve"}]});
+      const r=eng.render(c,{singersPerSection:1,reverb:false,tailSec:0.15});
+      const stats=eng.stats(c);
+      wave(ui,r.buffer.channels[0],"Ave · F → C");
+      ui.bars(Object.entries(stats.sections).map(([k,v])=>({label:k,value:v})));
+      await ui.beep(r.buffer.channels[0],SR);
+      return {tytul:stats.title,nut:stats.notes,czas_s:+r.duration.toFixed(2),zakres_midi:[stats.low,stats.high],rms:+r.levels.rms.toFixed(3)};
+    }},
+  ]});
+</script></body></html>

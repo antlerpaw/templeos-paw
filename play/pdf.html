@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pdf ☁️ templeos-paw</title>
+<meta name="description" content="silnik PDF: pisanie dokumentów, parsowanie, ekstrakcja tekstu, fonty i kolory">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/pdf/index.mjs";
+mount({ title:"pdf", emoji:"📄", desc:"pisze prawdziwe pliki PDF, parsuje je z powrotem, wyciąga tekst i mierzy fonty; demo bez kompresji, bo inflate nie działa synchronicznie w przeglądarce ☁️",
+  source:"src/pdf", engine,
+  input:{label:"tekst na stronę pdf", value:"Sata andagi\nchmurka plynie powoli nad szkolna klasa i mysli o cieplych sata andagi"},
+  demos:[
+    {label:"▶ zbuduj pdf z tekstu i sparsuj z powrotem", run:(e,ui)=>{
+      const buf=e.mergeTextPages([ui.input()],{compress:false,metadata:{title:"Chmurka",author:"Osaka"}});
+      const v=e.validatePdf(buf), info=e.inspectPdf(buf);
+      ui.table([{bajtów:buf.length,poprawny:v.valid,stron:info.pageCount,wersja:info.version,tytuł:info.info.title,autor:info.info.author}]);
+      const lines=e.wrapTextWithWidths(ui.input().replace(/\n/g," "),"Helvetica",12,300);
+      ui.ctx.fillStyle="#ffffff"; ui.ctx.fillRect(120,30,400,420);
+      ui.ctx.strokeStyle="#4a2c3a"; ui.ctx.strokeRect(120,30,400,420);
+      ui.ctx.fillStyle="#4a2c3a"; ui.ctx.font="16px system-ui"; ui.ctx.textAlign="left";
+      lines.slice(0,18).forEach((l,i)=>ui.ctx.fillText(l.text,150,80+i*22));
+      return {wyciągnięty_tekst:info.text};
+    }},
+    {label:"▶ dwie strony z outline", run:(e,ui)=>{
+      const buf=e.mergeTextPages(["Sata andagi\nchmurka plynie powoli","Druga strona\nosaka patrzy w pustke i czeka"],
+        {compress:false,outlineFromTitles:true,metadata:{title:"Chmurka",author:"Osaka"}});
+      const v=e.validatePdf(buf), info=e.inspectPdf(buf);
+      ui.bars(info.pages.map((p,i)=>({label:"strona "+(i+1)+" szerokość pt",value:Math.round(p.width)})));
+      ui.table(info.pages.map((p,i)=>({strona:i+1,szerokość_pt:Math.round(p.width),wysokość_pt:Math.round(p.height),tekst:info.text[i]})));
+      return {poprawny:v.valid,problemy:v.problems,outline:info.outline};
+    }},
+    {label:"▶ miary fontu i kolory", run:(e,ui)=>{
+      const lines=e.wrapTextWithWidths("chmurka plynie powoli nad szkolna klasa i mysli o sata andagi","Helvetica",12,140);
+      ui.table(lines.map(l=>({linia:l.text,szerokość_pt:+l.width.toFixed(1)})));
+      const pink=e.parseColor("#ffb7d5"), ink=e.parseColor("#4a2c3a");
+      ui.ctx.fillStyle="#ffb7d5"; ui.ctx.fillRect(80,80,220,160);
+      ui.ctx.fillStyle="#4a2c3a"; ui.ctx.fillRect(340,80,220,160);
+      ui.ctx.font="20px system-ui"; ui.ctx.textAlign="center";
+      ui.ctx.fillStyle="#4a2c3a"; ui.ctx.fillText("#ffb7d5",190,280);
+      ui.ctx.fillText("#4a2c3a",450,280);
+      return {szerokość_sata_andagi_pt:+e.measureText("Sata andagi","Helvetica",12).toFixed(2),
+        kontrast:+e.contrastRatio(pink,ink).toFixed(2),cmyk_różu:e.toCmyk(pink)};
+    }},
+  ]});
+</script></body></html>

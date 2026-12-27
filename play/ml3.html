@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ml3: dyfuzja 🌫️ templeos-paw</title>
+<meta name="description" content="modele dyfuzyjne: harmonogramy szumu, mlp denoiser na księżycach, unet-lite na wzorkach 8x8, próbkowanie ddpm/ddim i inpainting">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/ml3/index.mjs";
+
+const PAL = ["#e75480", "#4a90d9", "#3cb371", "#f39c12", "#9b59b6", "#e74c3c", "#16a085", "#7a2e5a"];
+const fmt = (v, d = 3) => Number.isFinite(v) ? Number(v).toFixed(d) : String(v);
+const smooth = (a, win = 10) => a.map((_, i) => { const s = a.slice(Math.max(0, i - win + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; });
+const cum = (a) => { let s = 0; return a.map((v) => (s += v)); };
+function ttl(ctx, s, x = 320, y = 26, size = 19) { ctx.fillStyle = "#7a2e5a"; ctx.font = "bold " + size + "px system-ui"; ctx.textAlign = "center"; ctx.fillText(s, x, y); }
+function frame(ctx, x, y, w, h) { ctx.strokeStyle = "#c98aa9"; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); }
+function plot(ctx, series, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 175;
+  const tr = o.log ? (v) => Math.log10(Math.max(v, 1e-9)) : (v) => v;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of series) for (const v of s.data) { const t = tr(v); if (Number.isFinite(t)) { lo = Math.min(lo, t); hi = Math.max(hi, t); } }
+  if (o.ymin !== undefined) lo = tr(o.ymin); if (o.ymax !== undefined) hi = tr(o.ymax);
+  if (!(hi > lo)) { hi = lo + 1; }
+  frame(ctx, x, y, w, h);
+  ctx.fillStyle = "#7a2e5a"; ctx.font = "12px system-ui"; ctx.textAlign = "right";
+  ctx.fillText(fmt(o.log ? 10 ** hi : hi, 2), x - 5, y + 12);
+  ctx.fillText(fmt(o.log ? 10 ** lo : lo, 2), x - 5, y + h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  series.forEach((s, si) => {
+    ctx.strokeStyle = s.color || PAL[si % PAL.length]; ctx.lineWidth = 2.5; ctx.beginPath();
+    s.data.forEach((v, i) => { const px = x + (s.data.length < 2 ? 0 : i / (s.data.length - 1) * w); const py = y + h - (tr(v) - lo) / (hi - lo) * h; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke();
+    if (s.label) { ctx.fillStyle = s.color || PAL[si % PAL.length]; ctx.font = "bold 13px system-ui"; ctx.textAlign = "left"; ctx.fillText(s.label, x + 8 + si * 150, y + 16); }
+  });
+}
+function scatter(ctx, pts, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 270, w = o.w ?? 530, h = o.h ?? 180;
+  let x0 = o.x0 ?? Math.min(...pts.map(p => p.x)), x1 = o.x1 ?? Math.max(...pts.map(p => p.x));
+  let y0 = o.y0 ?? Math.min(...pts.map(p => p.y)), y1 = o.y1 ?? Math.max(...pts.map(p => p.y));
+  if (x1 - x0 < 1e-9) { x1 = x0 + 1; } if (y1 - y0 < 1e-9) { y1 = y0 + 1; }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  for (const p of pts) { ctx.fillStyle = p.c || PAL[0]; ctx.beginPath(); ctx.arc(x + (p.x - x0) / (x1 - x0) * w, y + h - (p.y - y0) / (y1 - y0) * h, p.r || 3, 0, 7); ctx.fill(); }
+  return { x, y, w, h, x0, x1, y0, y1 };
+}
+function heat(ctx, grid, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 300;
+  const rows = grid.length, cols = grid[0].length;
+  let lo = o.min ?? Infinity, hi = o.max ?? -Infinity;
+  if (o.min === undefined) for (const r of grid) for (const v of r) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (!(hi > lo)) hi = lo + 1;
+  const cw = w / cols, ch = h / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const t = Math.max(0, Math.min(1, (grid[r][c] - lo) / (hi - lo)));
+    const a = t < 0.5 ? [255, 246, 223] : [231, 84, 128], b = t < 0.5 ? [231, 84, 128] : [74, 44, 58], k = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+    ctx.fillStyle = "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",") + ")";
+    ctx.fillRect(x + c * cw, y + r * ch, cw + 1, ch + 1);
+  }
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+}
+function wave(ctx, samples, o = {}) {
+  const x = o.x ?? 55, y = o.y ?? 48, w = o.w ?? 530, h = o.h ?? 150;
+  frame(ctx, x, y, w, h);
+  if (o.title) ttl(ctx, o.title, x + w / 2, y - 8, 15);
+  let peak = 0; for (const v of samples) peak = Math.max(peak, Math.abs(v)); if (!peak) peak = 1;
+  ctx.strokeStyle = o.color || PAL[0]; ctx.lineWidth = 1.6; ctx.beginPath();
+  const step = Math.max(1, Math.floor(samples.length / w));
+  for (let px = 0; px < w; px++) { const v = samples[Math.min(samples.length - 1, px * step)] / peak; const py = y + h / 2 - v * h / 2; px ? ctx.lineTo(x + px, py) : ctx.moveTo(x + px, py); }
+  ctx.stroke();
+}
+
+mount({ title:"ml3: dyfuzja", emoji:"🌫️", desc:"modele dyfuzyjne: harmonogramy szumu, mlp denoiser na księżycach, unet-lite na wzorkach 8x8, próbkowanie ddpm/ddim i inpainting",
+  source:"src/ml3", engine,
+  demos:[
+
+    {label:"▶ dyfuzja na księżycach: trenuj i próbkuj ddim", run:(e,ui)=>{
+      const ds = e.make2DDataset("moons", 256, new e.SeededRNG(1));
+      const sch = new e.NoiseSchedule({type:"cosine", T:50});
+      const model = new e.MLPDenoiser({inputDim:2, hiddenDim:24, depth:2, numClasses:2, seed:3});
+      const r = e.trainDiffusion({model, schedule:sch, dataset:ds, steps:40, batchSize:16, lr:0.003, seed:4, evaluate:true});
+      const samples = new e.Diffusion(sch).sampleDDIM(model, {batchSize:100, steps:15, eta:0, seed:8});
+      ttl(ui.ctx, "dyfuzja odszumia chmurę w księżyce ☾");
+      plot(ui.ctx, [{data:r.history.map(h=>h.smoothedLoss), label:"loss", color:PAL[0]}], {y:52, h:140, title:"krzywa loss treningu (40 kroków)"});
+      const real = []; for (let i=0;i<ds.data.length;i+=2) real.push({x:ds.data[i], y:ds.data[i+1], c:"rgba(74,144,217,0.45)", r:3});
+      const gen = []; for (let i=0;i<samples.length;i+=2) gen.push({x:samples[i], y:samples[i+1], c:PAL[0], r:3.5});
+      scatter(ui.ctx, real.concat(gen), {x:90,y:240,w:460,h:210,x0:-1.6,x1:1.6,y0:-1.2,y1:1.2,title:"niebieskie: prawdziwe moons, różowe: próbki ddim"});
+      ui.bars([{label:"eval loss przed", value:r.initialEvalLoss}, {label:"eval loss po", value:r.finalEvalLoss}]);
+      return "eval loss " + fmt(r.initialEvalLoss) + " -> " + fmt(r.finalEvalLoss) + "\npróbkowanie ddim: 15 kroków, eta 0, seed 8 (deterministyczne)";
+    }},
+    {label:"▶ harmonogramy szumu: jak znika obrazek", run:(e,ui)=>{
+      const rows = e.compareSchedules();
+      const types = ["linear","cosine","scaled_linear","quadratic","sigmoid"];
+      const series = types.map((t,i)=>{
+        const sch = new e.NoiseSchedule({type:t, T:100});
+        return {data:Array.from({length:41},(_,j)=>sch.alphabarAtFraction(j/40)), label:t, color:PAL[i]};
+      });
+      ttl(ui.ctx, "alphabar: ile sygnału zostaje w szumie…");
+      plot(ui.ctx, series, {y:58, h:190, ymin:0, ymax:1, title:"alphabar od t=0 do t=T dla 5 harmonogramów"});
+      const sch = new e.NoiseSchedule({type:"cosine", T:50});
+      const traj = e.forwardDiffusionTrajectory(sch, e.patternPixels("cross", 8), new e.SeededRNG(1));
+      [0,8,18,32,49].forEach((t,i)=>{
+        const g=[]; for (let r2=0;r2<8;r2++) g.push(Array.from(traj[t].slice(r2*8,(r2+1)*8)));
+        heat(ui.ctx, g, {x:45+i*116, y:300, w:100, h:100, min:-2.5, max:2.5, title:"t="+t});
+      });
+      ttl(ui.ctx, "krzyżyk 8x8 rozpływa się w szum (cosine, T=50)", 320, 435, 14);
+      ui.table(rows.map(r=>({harmonogram:r.name, "alphabar środek":fmt(r.alphabarMid), "alphabar koniec":fmt(r.alphabarLast,5)})));
+      return "cosine traci sygnał szybciej w środku niż linear — dlatego modele dyfuzyjne lubią cosine (◡‿◡)";
+    }},
+    {label:"▶ unet-lite: krótki trening i inpainting", run:(e,ui)=>{
+      const ds = e.makePatternDataset(128, new e.SeededRNG(2), {kinds:["cross","ring","hbars","diagonal"]});
+      const sch = new e.NoiseSchedule({type:"cosine", T:50});
+      const model = new e.UNetLite({baseChannels:4, imageSize:8, numClasses:4, seed:6});
+      const r = e.trainDiffusion({model, schedule:sch, dataset:ds, steps:4, batchSize:8, lr:0.002, seed:7, evaluate:true});
+      const known = e.patternPixels("cross", 8);
+      const mask = e.rectangularMask(8, 8, 2, 2, 4, 4);
+      const out = new e.Diffusion(sch).inpaint(model, {known, mask, batchSize:1, steps:10, labels:0, seed:4});
+      const toGrid = (a)=>{ const g=[]; for (let i=0;i<8;i++) g.push(Array.from(a.slice(i*8,(i+1)*8))); return g; };
+      ttl(ui.ctx, "unet-lite domalowuje środek krzyżyka ✚");
+      plot(ui.ctx, [{data:r.history.map(h=>h.loss), label:"loss", color:PAL[4]}], {y:52, h:110, title:"loss: tylko 4 kroki treningu (uczciwie krótko)"});
+      heat(ui.ctx, toGrid(known), {x:45, y:215, w:160, h:160, min:-1, max:1, title:"oryginał"});
+      heat(ui.ctx, toGrid(mask), {x:240, y:215, w:160, h:160, min:0, max:1, title:"maska (znane)"});
+      heat(ui.ctx, toGrid(out), {x:435, y:215, w:160, h:160, min:-1, max:1, title:"inpainting"});
+      let kept = 0, knownCount = 0;
+      for (let i=0;i<64;i++) if (mask[i] > 0.5) { knownCount++; if (Math.abs(out[i]-known[i]) < 1e-12) kept++; }
+      ui.bars([{label:"eval loss przed", value:r.initialEvalLoss}, {label:"eval loss po", value:r.finalEvalLoss}, {label:"znane piksele zachowane", value:kept/knownCount}]);
+      return "znane piksele zachowane co do bita: " + kept + "/" + knownCount + "\nśrodek domalował sampler, model widział tylko 4 kroki treningu — dlatego jest mgliście ☁";
+    }},
+
+  ]});
+</script></body></html>

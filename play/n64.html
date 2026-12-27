@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>n64 ☁️ templeos-paw</title>
+<meta name="description" content="emulator nintendo 64: cpu mips64 z cop0 i fpu, rsp, rdp z trójkątami i teksturami, rdram — program z assemblera i framebuffer rdp na canvasie">
+<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
+</head><body>
+<script type="module">
+import { mount } from "./_engine.mjs";
+import * as engine from "../src/n64/index.mjs";
+
+const drawRGBA=(ui,data,w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(data),w,h),0,0);const x=ui.ctx;x.imageSmoothingEnabled=false;x.fillStyle="#201622";x.fillRect(0,0,640,480);const s=Math.min(640/w,480/h);x.drawImage(c,(640-w*s)/2,(480-h*s)/2,w*s,h*s);};
+const hex=(v,n=4)=>"0x"+(Number(v)>>>0).toString(16).padStart(n,"0");
+const wave=(ui,samples,label)=>{const x=ui.ctx;x.fillStyle="#201622";x.fillRect(0,0,640,480);x.strokeStyle="#ffb7d5";x.lineWidth=2;x.beginPath();const step=Math.max(1,Math.floor(samples.length/620));for(let i=0;i<620;i++){const v=samples[Math.min(samples.length-1,i*step)]||0;const y=240-v*180;i?x.lineTo(10+i,y):x.moveTo(10+i,y);}x.stroke();x.fillStyle="#ffe3f0";x.font="20px system-ui";x.textAlign="center";x.fillText(label,320,40);};
+
+const drawRdp=(ui,rdp)=>{const data=new Uint8ClampedArray(rdp.width*rdp.height*4);for(let i=0;i<rdp.framebuffer.length;i++){const p=rdp.framebuffer[i]>>>0;data[i*4]=(p>>>24)&255;data[i*4+1]=(p>>>16)&255;data[i*4+2]=(p>>>8)&255;data[i*4+3]=255;}drawRGBA(ui,data,rdp.width,rdp.height);};
+mount({title:"n64",emoji:"🕹️",desc:"emulator nintendo 64: cpu mips64 z cop0 i fpu, rsp, rdp z trójkątami i teksturami, rdram. program z assemblera silnika i framebuffer rdp na canvasie (´꒳`)♡",source:"src/n64",engine,
+input:{label:"program mips64 (assembler silnika, suma 1..10 w t0)",value:"addiu t0, zero, 0\naddiu t1, zero, 1\naddiu t2, zero, 11\nloop:\n  addu t0, t0, t1\n  addiu t1, t1, 1\n  bne t1, t2, loop\n  nop\nhalt:\n  j halt\n  nop\n"},
+demos:[
+{label:"▶ program + trójkąt rdp",run:(e,ui)=>{const{system,assembled}=e.runProgram(ui.input(),{steps:100});
+  const rdp=system.rdp;rdp.clear(0x241433ff);rdp.fillRect(0,200,320,240,0xffb7d5ff);
+  rdp.rasterizeTriangle({x:30,y:25,color:0xff5a8aff},{x:285,y:45,color:0x7ad9c2ff},{x:60,y:195,color:0xffe28aff});
+  drawRdp(ui,rdp);
+  ui.log("pierwsza instrukcja: "+e.disassemble(assembled.words[0],0x80000400));
+  ui.table([8,9,10,29].map(i=>({rejestr:"r"+i,wartosc:String(system.cpu.regs[i])})));
+  return "pc="+hex(system.cpu.pc,8)+" t0="+system.cpu.regs[8]+" (suma 1..10) · trójkątów rdp: "+rdp.trianglesDrawn;}},
+{label:"▶ krok cpu x12",run:(e,ui)=>{const system=e.createSystem();const asm=e.assemble(ui.input(),0x80000400);system.loadProgram(asm.bytes,0x80000400);
+  const rows=[];for(let i=0;i<12;i++){const pc=system.cpu.pc;system.step();rows.push({krok:i+1,pc:hex(pc,8),t0:String(system.cpu.regs[8]),t1:String(system.cpu.regs[9])});}
+  ui.table(rows);ui.bars([{label:"t0 suma",value:Number(system.cpu.regs[8])},{label:"t1 licznik",value:Number(system.cpu.regs[9])}]);
+  return "po 12 krokach pc="+hex(system.cpu.pc,8);}},
+{label:"▶ rdp tekstura szachownica",run:(e,ui)=>{const rdp=new e.Rdp(320,240);rdp.clear(0x101828ff);
+  rdp.texture=e.Texture.checkerboard(8,8,4,0xff9ec7ff,0x7ad9c2ff);rdp.textureRect(0,0,320,240,0,0,1,1);
+  rdp.rasterizeTriangle({x:160,y:30,color:0xffffffcc},{x:260,y:200,color:0xffe28acc},{x:60,y:200,color:0xff5a8acc});
+  drawRdp(ui,rdp);
+  return "rdp: szachownica z Texture.checkerboard + trójkąt, piksel(4,4)="+hex(rdp.getPixel(4,4),8);}},
+]});
+
+</script></body></html>

@@ -52,7 +52,9 @@ fishing:["🎣 łowienie","● zarzuć, potem ● gdy znacznik jest w zielonym p
 cooking:["🍩 gotowanie","klikaj składniki na ekranie w kolejności zamówienia"],
 pet:["🐾 zwierzak","◀ nakarm sata, ▶ pogłaszcz, ▲ zabawa, ● drzemka. dbaj o paski"],
 school:["🏫 szkoła","◀ ▶ łap spadające pieczątki do plecaka, omijaj deszcz"],
-train:["🚃 pociąg","▲ ▼ tor (przyciski ◀ ▶ też), zbieraj pasażerów, omijaj chmury burzowe"]};
+train:["🚃 pociąg","▲ ▼ tor (przyciski ◀ ▶ też), zbieraj pasażerów, omijaj chmury burzowe"],
+bakery:["🍩 piekarnia","◀ ▶ koszyk (tap/swipe też), łap sata andagi 🍩 i pieczątki 🌸, omijaj deszcz 🌧️. ▲/● szerszy koszyk"],
+cafe:["☕ kawiarnia","klikaj napoje i ciasta w kolejności zamówienia gościa. ◀ ▶ ▲ wybierz, ● podaj. uważaj na cierpliwość!"]};
 const tabs=document.getElementById("tabs");
 for(const k in GAMES){const b=document.createElement("button");b.textContent=GAMES[k][0];b.dataset.g=k;
 b.onclick=()=>start(k);tabs.appendChild(b)}
@@ -68,6 +70,8 @@ if(g==="cooking")S={order:[ri(0,3),ri(0,3),ri(0,3)],at:0,done:0};
 if(g==="pet")S={food:70,happy:70,energy:80,bounce:0};
 if(g==="school")S={px:220,items:[],spawn:0,lives:3};
 if(g==="train")S={lane:1,items:[],spawn:0,speed:3,lives:3};
+if(g==="bakery")S={px:240,items:[],spawn:0,lives:3,caught:0,boost:0};
+if(g==="cafe")S={order:[ri(0,5),ri(0,5),ri(0,5)],at:0,done:0,sel:0,patience:100,lives:3,guest:"🦌"};
 }
 function bg(){const gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,"#bfe7ff");gr.addColorStop(1,"#ffe3f0");
 x.fillStyle=gr;x.fillRect(0,0,W,H);x.font="34px serif";
@@ -75,6 +79,12 @@ for(let i=0;i<5;i++)x.fillText("☁️",((i*137+t*.25)%560)-50,42+(i%3)*34);
 x.fillStyle="#b7e4a8";x.fillRect(0,322,W,38)}
 function txt(s,px,py,size=20,color="#4a2c3a",align="left"){x.fillStyle=color;x.font="800 "+size+"px system-ui";x.textAlign=align;x.fillText(s,px,py);x.textAlign="left"}
 function emoji(e,px,py,size=30){x.font=size+"px serif";x.textAlign="center";x.fillText(e,px,py);x.textAlign="left"}
+const CAFE=["☕","🍵","🧋","🍰","🍩","🥛"],CAFEN=["kawa","matcha","bubble tea","ciasto","sata","mleko"];
+function cafePick(i){if(i===S.order[S.at]){S.at++;score+=10;msg="dobrze! "+CAFEN[i];
+if(S.at>=S.order.length){S.done++;score+=30;S.patience=100;S.guest=["🦌","☁️","🐱","🌸"][S.done%4];
+msg="zamówienie podane! ☕ x"+S.done+" (˶ᵔᵕᵔ˶)♡";
+const n=S.done>=3?4:3;S.order=Array.from({length:n},()=>ri(0,5));S.at=0}}
+else{score=Math.max(0,score-5);S.patience=Math.max(0,S.patience-9);msg="ojej, gość chciał "+CAFEN[S.order[S.at]]}}
 function press(k){
 if(game==="snake"){const d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[k];
 if(d&&!(d[0]===-S.dir[0]&&d[1]===-S.dir[1]))S.next=d;if(k==="act"&&S.dead)start(game)}
@@ -90,11 +100,18 @@ if(k==="right"){S.happy=Math.min(100,S.happy+20);score+=5;msg="mrrr... (´꒳`)�
 if(k==="up"){S.happy=Math.min(100,S.happy+14);S.energy=Math.max(0,S.energy-10);score+=5;msg="zabawa!"}
 if(k==="act"){S.energy=Math.min(100,S.energy+30);score+=5;msg="drzemka... dobranoc ☁️"}S.bounce=12}
 else if(game==="train"){if(k==="left"||k==="up")S.lane=Math.max(0,S.lane-1);if(k==="right"||k==="down")S.lane=Math.min(2,S.lane+1)}
+else if(game==="bakery"){if(k==="left")S.px=Math.max(36,S.px-36);if(k==="right")S.px=Math.min(W-36,S.px+36);
+if(k==="up"||k==="act"){S.boost=110;msg="koszyk mofumofu szerszy! 🧺"}}
+else if(game==="cafe"){if(k==="left")S.sel=(S.sel+5)%6;if(k==="right")S.sel=(S.sel+1)%6;
+if(k==="up")S.sel=(S.sel+3)%6;if(k==="down")S.sel=(S.sel+3)%6;if(k==="act")cafePick(S.sel)}
 }
 function tap(px,py){const r=cv.getBoundingClientRect(),cx=(px-r.left)*W/r.width,cy=(py-r.top)*H/r.height;
 if(game==="cooking"){const i=Math.floor(cx/120);if(i<0||i>3)return;
 if(i===S.order[S.at]){S.at++;score+=10;msg="dobrze!";if(S.at>=S.order.length){S.done++;score+=30;msg="zamówienie gotowe! 🍩 x"+S.done;S.order=[ri(0,3),ri(0,3),ri(0,3),ri(0,3)];S.at=0}}
 else{score=Math.max(0,score-5);msg="ojej, nie ten składnik"}}
+else if(game==="bakery"){S.px=Math.max(36,Math.min(W-36,cx));if(cy<120)press("act")}
+else if(game==="cafe"){const col=Math.floor((cx-18)/152),row=Math.floor((cy-168)/92);
+if(col>=0&&col<3&&row>=0&&row<2){S.sel=row*3+col;cafePick(S.sel)}}
 else if(game==="rhythm"){S.lane=Math.min(3,Math.floor(cx/120));press("act")}
 else press("act")}
 function update(){t++;
@@ -127,6 +144,22 @@ for(const i of S.items)i.x-=S.speed+.02;
 S.items=S.items.filter(i=>{if(i.x<92&&i.x>40&&i.lane===S.lane){if(i.bad){S.lives--;msg="burzowa chmura! życia "+S.lives}else{score+=15;msg="pasażer wsiadł 🚃"}return false}
 return i.x>-40});
 if(S.lives<=0){msg="pociąg śpi na stacji ☁️ wynik "+score;S.lives=3;score=0;S.speed=3}}
+if(game==="bakery"){if(keys.left)S.px-=5.5;if(keys.right)S.px+=5.5;S.px=Math.max(36,Math.min(W-36,S.px));
+if(S.boost>0)S.boost--;
+if(++S.spawn>36){S.spawn=0;const r=Math.random();
+S.items.push({x:rnd(30,W-30),y:-24,kind:r<.62?"sata":r<.82?"stamp":"rain",vy:rnd(2.4,3.4)+score/450})}
+const half=S.boost>0?64:44;
+S.items=S.items.filter(i=>{i.y+=i.vy;
+if(i.y>292&&i.y<336&&Math.abs(i.x-S.px)<half){
+if(i.kind==="rain"){S.lives--;score=Math.max(0,score-10);msg="deszcz w koszyku! 🌧️ życia "+S.lives}
+else if(i.kind==="stamp"){score+=25;S.caught++;msg="pieczątka sakury +25 🌸"}
+else{score+=10;S.caught++;msg="sata andagi złapane! 🍩 x"+S.caught}return false}
+if(i.y>356){if(i.kind==="sata")msg="sata uciekło w chmury... ☁️";return false}return true});
+if(S.lives<=0){msg="piekarnia śpi, koszyk pełny snów ☁️ wynik "+score;S.lives=3;score=0;S.caught=0;S.items=[]}}
+if(game==="cafe"){S.patience-=.055;
+if(S.patience<=0){S.lives--;msg="gość wyszedł bez kawy... 🌧️ życia "+S.lives;
+S.patience=100;S.at=0;S.order=Array.from({length:S.done>=3?4:3},()=>ri(0,5));
+if(S.lives<=0){msg="kawiarnia śpi ☁️ wynik "+score;S.lives=3;score=0;S.done=0}}}
 }
 function draw(){bg();
 if(game==="snake"){x.fillStyle="#ffffff55";for(let i=0;i<24;i++)for(let j=0;j<18;j++)if((i+j)%2)x.fillRect(i*20,j*20,20,20);
@@ -159,6 +192,26 @@ x.beginPath();x.moveTo(0,y+22);x.lineTo(W,y+22);x.stroke();
 for(let i=0;i<12;i++){x.beginPath();x.moveTo(i*44-(t*2%44),y+14);x.lineTo(i*44-(t*2%44),y+30);x.stroke()}}
 for(const i of S.items)emoji(i.bad?"⛈️":"🧑",i.x,150+i.lane*72,38);
 emoji("🚃",66,158+S.lane*72,58);txt("życia "+"💗".repeat(Math.max(0,S.lives)),16,34,19)}
+if(game==="bakery"){x.fillStyle="#fffdf7";x.beginPath();x.roundRect(120,34,240,86,18);x.fill();
+x.strokeStyle="#4a2c3a";x.lineWidth=3;x.stroke();
+x.fillStyle="#ff8fbf";x.beginPath();x.roundRect(104,20,272,34,16);x.fill();x.stroke();
+txt("🌸 piekarnia chmurka",240,44,19,"#fff","center");emoji("🔥",168,92,34);emoji("🍩",240,94,38);emoji("🦌",316,94,36);
+for(const i of S.items)emoji(i.kind==="sata"?"🍩":i.kind==="stamp"?"🌸":"🌧️",i.x,i.y,36);
+if(S.boost>0){x.strokeStyle="#e7548c";x.lineWidth=4;x.beginPath();x.arc(S.px,312,58,0,7);x.stroke()}
+emoji("🧺",S.px,326,S.boost>0?72:58);emoji("☁️",S.px-52,300,30);
+txt("życia "+"💗".repeat(Math.max(0,S.lives))+"  złapane 🍩 x"+S.caught,16,34,18)}
+if(game==="cafe"){emoji(S.guest,74,104,66);emoji("☁️",404,86,44);
+x.fillStyle="#fff";x.beginPath();x.roundRect(126,52,300,76,18);x.fill();
+x.strokeStyle="#4a2c3a";x.lineWidth=3;x.stroke();
+txt("zamówienie gościa:",276,78,17,"#4a2c3a","center");
+S.order.forEach((o,i)=>{x.globalAlpha=i<S.at?.3:1;emoji(CAFE[o],196+i*54,116,40);x.globalAlpha=1});
+x.fillStyle="#fff";x.fillRect(126,138,300,14);x.fillStyle=S.patience<30?"#e75454":"#ff8fbf";
+x.fillRect(126,138,3*Math.max(0,S.patience),14);x.strokeStyle="#4a2c3a";x.lineWidth=2;x.strokeRect(126,138,300,14);
+CAFE.forEach((e,i)=>{const bx=18+(i%3)*152,by=168+Math.floor(i/3)*92;
+x.fillStyle=i===S.sel?"#ffe3f0":"#fff";x.beginPath();x.roundRect(bx,by,140,82,18);x.fill();
+x.strokeStyle=i===S.sel?"#e7548c":"#4a2c3a";x.lineWidth=i===S.sel?5:3;x.stroke();
+emoji(e,bx+70,by+44,46);txt(CAFEN[i],bx+70,by+74,15,"#4a2c3a","center")});
+txt("życia "+"💗".repeat(Math.max(0,S.lives))+"  podane ☕ x"+S.done,16,34,18)}
 hud.textContent=GAMES[game][0]+" · wynik "+score+(msg?" · "+msg:"");
 }
 function loop(){update();draw();requestAnimationFrame(loop)}

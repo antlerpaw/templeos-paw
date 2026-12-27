@@ -1,0 +1,458 @@
+// snake.paw -- TempleOS-paw Snake przepisany do PawLang (rewrite, Osaka).
+//
+// Zrodlo prawdy zachowania: wasm/snake.c (wersja WebAssembly tej samej gry,
+// zostaje bez zmian; to jest rownolegla implementacja PawLang, liczby 1:1).
+// Zero nowych funkcji gry wzgledem snake.c.
+//
+// Plansza 32x24, (0,0) lewy gorny rog, x w prawo, y w dol.
+// Start: dlugosc 4, glowa (16,12), cialo w lewo, kierunek w prawo.
+//   jablko:       +10 punktow, wzrost o 1
+//   sata andagi:  +50 punktow, wzrost o 2; pojawia sie co 120 tickow
+//                 (gdy nie ma jej na planszy), znika po 60 tickach
+// Kolizja ze sciana albo ze soba konczy gre; waz nie rusza sie w ticku
+// smierci. Wejscie w ogon, ktory wlasnie sie zwalnia, jest legalne
+// (chyba ze waz rosnie w tym ticku). Zapelnienie calej planszy = wygrana.
+// Skrety kolejkowane (glebokosc 4, jeden na tick), zawrocenie o 180
+// stopni odrzucane wzgledem ostatniego zakolejkowanego skretu.
+// RNG: xorshift32 jak w C (seed 0 -> 0x9E3779B9, 8 krokow rozgrzewki),
+// ten sam seed = ta sama sekwencja jablek/sata co w wasm.
+//
+// Host (kontrakt modulu): print, beep, gfx{clear,rect,pixel,line,text,
+// width,height}, keys{pressed,last}, timer{now}, storage{get,set,remove}.
+// Ten modul uzywa tylko gfx w draw(); logika jest czysta (bez beep --
+// dzwiek na zdarzenie "apple"/"sata"/"die" to decyzja hosta, jak w C).
+// Przyjete sygnatury gfx (do potwierdzenia przy integracji hosta):
+//   gfx.clear(color)
+//   gfx.rect(x, y, w, h, color)
+//   gfx.pixel(x, y, color)
+//   gfx.line(x1, y1, x2, y2, color)
+//   gfx.text(x, y, str, color)
+// Kolory 0-15 jak w starym szkicu pawlang/snake.paw i shellu play/:
+//   0 tlo, 2 cialo/szachownica, 10 glowa/ramka, 12 jablko,
+//   14 sata andagi, 15 tekst.
+//
+// Uzycie:
+//   let s = create_snake(1234)
+//   s.set_dir(0, -1)        // dx, dy: gora; kolejka skretow, bez 180
+//   let ev = s.step()       // "move"|"apple"|"sata"|"die"|"win"|"paused"
+//   s.draw(16, 64, 48)      // cell_px, ox, oy
+// step() w pauzie zwraca "paused" (odpowiednik statusu 2 w C; kontrakt
+// zdarzen go nie wymienial, wiec jest to jawne rozszerzenie, nie "move").
+
+export const WIDTH = 32
+export const HEIGHT = 24
+export const INITIAL_LENGTH = 4
+export const APPLE_SCORE = 10
+export const SATA_SCORE = 50
+export const SATA_PERIOD_TICKS = 120
+export const SATA_TTL_TICKS = 60
+export const DIR_QUEUE_CAPACITY = 4
+
+// kierunki jak w C: 0 gora, 1 prawo, 2 dol, 3 lewo
+const DIR_DX = [0, 1, 0, -1]
+const DIR_DY = [-1, 0, 1, 0]
+const MAX_LENGTH = WIDTH * HEIGHT
+
+const C_BG = 0
+const C_BODY = 2
+const C_HEAD = 10
+const C_APPLE = 12
+const C_SATA = 14
+const C_TEXT = 15
+
+export fn create_snake(seed = 1) {
+  // --- stan (odpowiednik statycznych zmiennych w snake.c) ---
+  let rng_state = 0
+  let seed_used = 1
+  let score_v = 0
+  let cells = []              // glowa pierwsza, kazda komorka [x, y]
+  let dir = 1                 // w prawo
+  let game_over = false
+  let won = false
+  let paused_v = false
+  let tick_count = 0
+  let apple_x = -1
+  let apple_y = -1
+  let sata_x = -1
+  let sata_y = -1
+  let sata_ttl = 0
+  let apples_eaten = 0
+  let sata_eaten = 0
+  let growth_pending = 0
+  let dir_queue = []
+
+  // --- xorshift32 na u32 ---
+  // PawLang/JS: ^ i << pracuja na i32 ze znakiem, a >> rozszerza znak,
+  // wiec przesuniecia robimy arytmetycznie i normalizujemy do 0..2^32-1.
+  fn xor32(a, b) {
+    let r = a ^ b
+    if r < 0 { r = r + 4294967296 }
+    return r
+  }
+
+  fn rng_next() {
+    let x = rng_state
+    x = xor32(x, (x * 8192) % 4294967296)   // x ^= x << 13
+    x = xor32(x, floor(x / 131072))         // x ^= x >> 17 (logiczne)
+    x = xor32(x, (x * 32) % 4294967296)     // x ^= x << 5
+    rng_state = x
+    return x
+  }
+
+  fn normalize_seed(s) {
+    let v = int(s)
+    if v == none { v = 0 }
+    v = v % 4294967296
+    if v < 0 { v = v + 4294967296 }
+    if v == 0 { v = 0x9E3779B9 }
+    return v
+  }
+
+  fn on_snake(x, y) {
+    for let i = 0; i < len(cells); i++ {
+      if cells[i][0] == x and cells[i][1] == y { return true }
+    }
+    return false
+  }
+
+  // losowa pusta komorka (nie na wezu, nie na drugim jedzeniu);
+  // jak w C: 1024 proby, potem deterministyczny skan wierszami
+  fn random_empty_cell(other_x, other_y) {
+    if len(cells) >= MAX_LENGTH { return none }
+    for let attempt = 0; attempt < 1024; attempt++ {
+      let x = rng_next() % WIDTH
+      let y = rng_next() % HEIGHT
+      if not on_snake(x, y) and not (x == other_x and y == other_y) {
+        return [x, y]
+      }
+    }
+    for let y = 0; y < HEIGHT; y++ {
+      for let x = 0; x < WIDTH; x++ {
+        if not on_snake(x, y) and not (x == other_x and y == other_y) {
+          return [x, y]
+        }
+      }
+    }
+    return none
+  }
+
+  fn place_apple() {
+    let p = random_empty_cell(sata_x, sata_y)
+    if p == none {
+      apple_x = -1
+      apple_y = -1
+    } else {
+      apple_x = p[0]
+      apple_y = p[1]
+    }
+  }
+
+  fn place_sata() {
+    let p = random_empty_cell(apple_x, apple_y)
+    if p == none {
+      sata_x = -1
+      sata_y = -1
+      sata_ttl = 0
+    } else {
+      sata_x = p[0]
+      sata_y = p[1]
+      sata_ttl = SATA_TTL_TICKS
+    }
+  }
+
+  // odpowiednik init(seed) z C; reset() bez seeda powtarza ostatni seed
+  fn reset_game(s) {
+    if s == none { s = seed_used }
+    seed_used = normalize_seed(s)
+    rng_state = seed_used
+    for let i = 0; i < 8; i++ { rng_next() }   // rozgrzewka jak w C
+
+    score_v = 0
+    dir = 1
+    game_over = false
+    won = false
+    paused_v = false
+    tick_count = 0
+    apples_eaten = 0
+    sata_eaten = 0
+    growth_pending = 0
+    dir_queue = []
+    sata_x = -1
+    sata_y = -1
+    sata_ttl = 0
+
+    cells = []
+    let head_x = floor(WIDTH / 2)
+    let head_y = floor(HEIGHT / 2)
+    for let i = 0; i < INITIAL_LENGTH; i++ {
+      push(cells, [head_x - i, head_y])
+    }
+
+    place_apple()
+    return state_string()
+  }
+
+  // kanoniczny zapis stanu do testow porownawczych z wasm:
+  // te same pola co bufor stanu w snake.c (bez kolejki skretow,
+  // ktorej bufor C tez nie wystawia)
+  fn state_string() {
+    let body_s = ""
+    for let i = 0; i < len(cells); i++ {
+      if i > 0 { body_s = body_s + ";" }
+      body_s = body_s + cells[i][0] + "," + cells[i][1]
+    }
+    let over = 0
+    if game_over { over = 1 }
+    let pau = 0
+    if paused_v { pau = 1 }
+    let wn = 0
+    if won { wn = 1 }
+    return "w=" + WIDTH + " h=" + HEIGHT
+      + " score=" + score_v + " len=" + len(cells) + " dir=" + dir
+      + " over=" + over + " paused=" + pau + " tick=" + tick_count
+      + " apple=" + apple_x + "," + apple_y
+      + " sata=" + sata_x + "," + sata_y + " ttl=" + sata_ttl
+      + " apples=" + apples_eaten + " won=" + wn
+      + " growth=" + growth_pending + " sata_eaten=" + sata_eaten
+      + " body=" + body_s
+  }
+
+  fn draw_board(cell_px, ox, oy) {
+    let cell = cell_px
+    if cell == none or cell < 1 { cell = 16 }
+    if ox == none { ox = 0 }
+    if oy == none { oy = 0 }
+
+    gfx.clear(C_BG)
+    // szachownica jak w shellu play/templeos.mjs
+    for let y = 0; y < HEIGHT; y++ {
+      for let x = 0; x < WIDTH; x++ {
+        if (x + y) % 2 == 1 {
+          gfx.rect(ox + x * cell, oy + y * cell, cell, cell, C_BODY)
+        }
+      }
+    }
+    let bw = WIDTH * cell
+    let bh = HEIGHT * cell
+    gfx.line(ox - 1, oy - 1, ox + bw, oy - 1, C_HEAD)
+    gfx.line(ox - 1, oy + bh, ox + bw, oy + bh, C_HEAD)
+    gfx.line(ox - 1, oy - 1, ox - 1, oy + bh, C_HEAD)
+    gfx.line(ox + bw, oy - 1, ox + bw, oy + bh, C_HEAD)
+
+    if apple_x >= 0 {
+      let pad = floor(cell / 4)
+      gfx.rect(ox + apple_x * cell + pad, oy + apple_y * cell + pad,
+        cell - pad * 2, cell - pad * 2, C_APPLE)
+      gfx.pixel(ox + apple_x * cell + floor(cell / 2),
+        oy + apple_y * cell + pad, C_HEAD)
+    }
+    if sata_x >= 0 {
+      gfx.rect(ox + sata_x * cell, oy + sata_y * cell, cell, cell, C_SATA)
+      let pad = floor(cell / 4)
+      gfx.rect(ox + sata_x * cell + pad, oy + sata_y * cell + pad,
+        cell - pad * 2, cell - pad * 2, C_BG)
+      gfx.pixel(ox + sata_x * cell + floor(cell / 2),
+        oy + sata_y * cell + floor(cell / 2), C_TEXT)
+    }
+
+    // cialo od ogona, glowa na wierzchu
+    for let i = len(cells) - 1; i >= 0; i-- {
+      let pad = 1
+      if i == 0 or cell <= 2 { pad = 0 }
+      let color = C_BODY
+      if i == 0 { color = C_HEAD }
+      gfx.rect(ox + cells[i][0] * cell + pad, oy + cells[i][1] * cell + pad,
+        cell - pad * 2, cell - pad * 2, color)
+    }
+    if cell >= 6 and len(cells) > 0 {
+      let hx = ox + cells[0][0] * cell
+      let hy = oy + cells[0][1] * cell
+      gfx.pixel(hx + floor(cell / 4), hy + floor(cell / 4), C_BG)
+      gfx.pixel(hx + cell - floor(cell / 4) - 1, hy + floor(cell / 4), C_BG)
+    }
+
+    gfx.text(ox, oy + bh + 4, "score " + score_v, C_TEXT)
+    if paused_v {
+      gfx.text(ox, oy + bh + 24, "paused", C_SATA)
+    } else if won {
+      gfx.text(ox, oy + bh + 24, "win", C_SATA)
+    } else if game_over {
+      gfx.text(ox, oy + bh + 24, "game over", C_APPLE)
+    }
+    return none
+  }
+
+  reset_game(seed)
+
+  return {
+    reset: fn(s = none) { return reset_game(s) },
+
+    // dx, dy jednostkowe; zwraca true gdy skret wszedl do kolejki.
+    // Odrzuca: zly wektor, ten sam kierunek, zawrocenie o 180 stopni
+    // (wzgledem ostatniego zakolejkowanego), pelna kolejke, game over.
+    set_dir: fn(dx, dy) {
+      let nd = -1
+      if dx == 0 and dy == -1 { nd = 0 }
+      if dx == 1 and dy == 0 { nd = 1 }
+      if dx == 0 and dy == 1 { nd = 2 }
+      if dx == -1 and dy == 0 { nd = 3 }
+      if nd < 0 or game_over { return false }
+      let last = dir
+      if len(dir_queue) > 0 { last = dir_queue[len(dir_queue) - 1] }
+      if nd == last { return false }
+      if nd == (last + 2) % 4 { return false }
+      if len(dir_queue) >= DIR_QUEUE_CAPACITY { return false }
+      push(dir_queue, nd)
+      return true
+    },
+
+    step: fn() {
+      if game_over {
+        if won { return "win" }
+        return "die"
+      }
+      if paused_v { return "paused" }
+
+      if len(dir_queue) > 0 {
+        dir = dir_queue[0]
+        // pop_front bez polegania na metodach tablicy hosta
+        let rest = []
+        for let i = 1; i < len(dir_queue); i++ { push(rest, dir_queue[i]) }
+        dir_queue = rest
+      }
+
+      let nx = cells[0][0] + DIR_DX[dir]
+      let ny = cells[0][1] + DIR_DY[dir]
+      tick_count = tick_count + 1
+
+      // sciana: waz nie rusza sie w ticku smierci
+      if nx < 0 or nx >= WIDTH or ny < 0 or ny >= HEIGHT {
+        game_over = true
+        return "die"
+      }
+
+      let eats_apple = nx == apple_x and ny == apple_y
+      let eats_sata = sata_x >= 0 and nx == sata_x and ny == sata_y
+      if eats_apple { growth_pending = growth_pending + 1 }
+      if eats_sata { growth_pending = growth_pending + 2 }
+
+      // kolizja ze soba; ogon zwalnia sie, gdy waz nie rosnie w tym ticku
+      let body_to_check = len(cells)
+      if growth_pending == 0 { body_to_check = len(cells) - 1 }
+      for let i = 0; i < body_to_check; i++ {
+        if cells[i][0] == nx and cells[i][1] == ny {
+          game_over = true
+          return "die"
+        }
+      }
+
+      // ruch: przesun cialo do ogona, nowa glowa na poczatku;
+      // wzrost zatrzymuje stary ogon (dlugosc +1 na tick)
+      let new_length = len(cells)
+      if growth_pending > 0 and len(cells) < MAX_LENGTH {
+        new_length = len(cells) + 1
+        growth_pending = growth_pending - 1
+      }
+      let moved = [[nx, ny]]
+      for let i = 0; i < new_length - 1; i++ { push(moved, cells[i]) }
+      cells = moved
+
+      let event = "move"
+      if eats_apple {
+        score_v = score_v + APPLE_SCORE
+        apples_eaten = apples_eaten + 1
+        event = "apple"
+        place_apple()
+      }
+      if eats_sata {
+        score_v = score_v + SATA_SCORE
+        sata_eaten = sata_eaten + 1
+        event = "sata"
+        sata_x = -1
+        sata_y = -1
+        sata_ttl = 0
+      }
+
+      // czas zycia sata / okresowe pojawianie (kolejnosc jak w C:
+      // zjedzona w ticku % 120 == 0 od razu losuje nastepna)
+      if sata_x >= 0 {
+        sata_ttl = sata_ttl - 1
+        if sata_ttl <= 0 {
+          sata_x = -1
+          sata_y = -1
+          sata_ttl = 0
+        }
+      } else if tick_count % SATA_PERIOD_TICKS == 0 {
+        place_sata()
+      }
+
+      if len(cells) >= MAX_LENGTH {
+        won = true
+        game_over = true
+        return "win"
+      }
+      return event
+    },
+
+    score: fn() { return score_v },
+    length: fn() { return len(cells) },
+    tick: fn() { return tick_count },
+    dir: fn() { return [DIR_DX[dir], DIR_DY[dir]] },
+    head: fn() { return [cells[0][0], cells[0][1]] },
+    body: fn() {
+      let out = []
+      for let i = 0; i < len(cells); i++ {
+        push(out, [cells[i][0], cells[i][1]])
+      }
+      return out
+    },
+    // none tylko gdy plansza pelna (w C apple_x = -1)
+    apple: fn() {
+      if apple_x < 0 { return none }
+      return [apple_x, apple_y]
+    },
+    sata: fn() {
+      if sata_x < 0 { return none }
+      return [sata_x, sata_y]
+    },
+    alive: fn() { return not game_over },
+    won: fn() { return won },
+    paused: fn() { return paused_v },
+    toggle_pause: fn() {
+      paused_v = not paused_v
+      return paused_v
+    },
+    set_paused: fn(p) {
+      if p { paused_v = true } else { paused_v = false }
+      return paused_v
+    },
+    draw: fn(cell_px = 16, ox = 0, oy = 0) {
+      return draw_board(cell_px, ox, oy)
+    },
+    state_string: fn() { return state_string() },
+
+    // debug jak w C (testy/host, nie rozgrywka): true = ustawione,
+    // false = odrzucone (poza plansza / na wezu / na drugim jedzeniu)
+    debug_set_apple: fn(x, y) {
+      if x < 0 or x >= WIDTH or y < 0 or y >= HEIGHT { return false }
+      if on_snake(x, y) { return false }
+      if x == sata_x and y == sata_y { return false }
+      apple_x = x
+      apple_y = y
+      return true
+    },
+    debug_set_sata: fn(x, y, ttl = 60) {
+      if x < 0 or x >= WIDTH or y < 0 or y >= HEIGHT { return false }
+      if on_snake(x, y) { return false }
+      if x == apple_x and y == apple_y { return false }
+      sata_x = x
+      sata_y = y
+      if ttl > 0 { sata_ttl = ttl } else { sata_ttl = SATA_TTL_TICKS }
+      return true
+    },
+    debug_set_tick: fn(t) {
+      if t < 0 { tick_count = 0 } else { tick_count = t }
+      return tick_count
+    }
+  }
+}

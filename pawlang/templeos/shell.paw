@@ -1,0 +1,658 @@
+// shell.paw — terminal paw> TempleOS-paw, przepisany 1:1 z play/templeos.mjs
+// (createShellCore + rysowanie terminala/overlayów z bootTempleOS).
+// Zero nowych komend. Stan trzyma closure create_shell(), bez globali.
+//
+// Kontrakt:
+//   create_shell() -> {
+//     lines()       tablica linii terminala [{text, color}] (kopia),
+//     prompt()      "paw>" albo "paw~>",
+//     submit(line)  wykonuje linię, zwraca tablicę linii odpowiedzi
+//                   [{text, color}] (echo promptu idzie do lines(),
+//                   nie do odpowiedzi — jak w oryginale),
+//     key(name)     klawisz w konwencji KeyboardEvent.key: znaki,
+//                   "Enter", "Backspace", "ArrowUp/Down/Left/Right",
+//                   "Escape", " " oraz "ctrl+l" / "ctrl+c";
+//                   strzałki góra/dół = historia, w snake'u kierunki
+//                   (strzałki/wasd), esc/q wyjście, enter restart po
+//                   game over; w doldoc spacja/enter/strzałka w prawo
+//                   = dalej, w lewo = wstecz, q/esc = wyjście;
+//                   overlaye colors/sata/sleep zamyka dowolny klawisz
+//                   (sleep dopiero po 500 ms, jak w oryginale),
+//     mode()        "shell" | "paw" | "snake" | "doldoc"
+//                   (colors/sleep/sata to overlaye wewnątrz "shell"),
+//     draw()        rysuje bieżący ekran przez gfx,
+//     input()       (ekstra) bieżąca edytowana linia,
+//     tick()        (ekstra) krok snake'a co 150 ms + zaplanowane beepy;
+//                   draw() woła tick() sama, host może wołać też z on_tick.
+//   }
+//
+// Zależności (inne klony): oracle.paw {SENTENCES, create_godword}
+//   — zakładam create_godword() -> obiekt z next() zwracającym zdanie,
+//   seed z daty liczy oracle.paw; doldoc.paw {PAGES, draw_page}
+//   — zakładam draw_page(index) rysuje stronę PAGES[index] przez gfx;
+//   snake.paw {create_snake} — create_snake(seed) -> maszyna stanów
+//   {step() -> zdarzenie, set_dir(dx, dy), body(), apple(), sata(),
+//   score(), alive()} na planszy 32x24 (API potwierdzone w snake.paw).
+//   boot.paw {draw_cloud, draw_andagi, text_centered} — moje.
+//
+// Host globale: gfx{clear,rect,pixel,line,text,width,height} (kształt
+// jak w boot.paw), beep(freq, ms), timer{now()} -> ms, oraz paw_eval.
+// paw_eval(code): host MUSI go wystawić (funkcję albo none), bo PawLang
+// nie ma try/catch ani sprawdzania, czy zmienna istnieje — odwołanie do
+// niezadeklarowanego globala to błąd interpretera. Oczekiwany wynik:
+// {value, output: [linie], error: none|tekst} albo goła wartość/none;
+// błędy kodu ma zwracać w polu error, nie rzucać (nie ma jak złapać).
+// Bez paw_eval (none) run/paw pokazują czytelny komunikat, jak oryginał
+// bez ../src/pawlang/index.mjs.
+
+import { SENTENCES, create_godword } from "templeos/oracle"
+import { PAGES, draw_page } from "templeos/doldoc"
+import { create_snake } from "templeos/snake"
+import { draw_cloud, draw_andagi, text_centered } from "templeos/boot"
+
+const HELP_LINES = [
+  "komendy TempleOS-paw:",
+  "  help          ta lista (senna, ale kompletna)",
+  "  clear         czysci terminal i framebuffer",
+  "  colors        16 kolorow palety TempleOS/CGA",
+  "  echo <tekst>  wypisuje tekst",
+  "  oracle        god word: 18 zdan pedala, seedowane data",
+  "  godword       to samo co oracle (jak w boot.paw)",
+  "  holyc         uklon w strone HolyC, kod pisze sie w PawLang",
+  "  ver           wersja i parametry swiatyni",
+  "  dir [prefix]  pliki swiatyni",
+  "  snake         gra: snake w PawLang",
+  "  doldoc        dokumentacja w stylu DolDoc",
+  "  run <kod>     wykonuje kod PawLang",
+  "  paw           tryb REPL PawLang (exit wraca)",
+  "  sleep         drzemka... dowolny klawisz budzi",
+  "  sata          sata andagi (najwazniejsza komenda)",
+  "strzalki gora/dol: historia. ctrl+l: clear. esc: wyjscie z trybow.",
+]
+
+const PALETTE_HEX = [
+  "#000000", "#0000AA", "#00AA00", "#00AAAA",
+  "#AA0000", "#AA00AA", "#AA5500", "#AAAAAA",
+  "#555555", "#5555FF", "#55FF55", "#55FFFF",
+  "#FF5555", "#FF55FF", "#FFFF55", "#FFFFFF",
+]
+
+const PALETTE_NAMES = [
+  "black", "blue", "green", "cyan", "red", "magenta", "brown", "lightgray",
+  "darkgray", "brightblue", "brightgreen", "brightcyan", "brightred",
+  "brightmagenta", "yellow", "white",
+]
+
+// dir: w oryginale pliki starego repo (play/, wasm/ itd.); tu moduły
+// rewrite'u, bo tamtych plików w nowej świątyni nie ma. Zachowanie
+// (prefix, komunikat o braku) bez zmian.
+const SHELL_FILES = [
+  "pawlang/templeos/boot.paw", "pawlang/templeos/shell.paw",
+  "pawlang/templeos/oracle.paw", "pawlang/templeos/doldoc.paw",
+  "pawlang/templeos/snake.paw",
+]
+
+// wrapLine z oryginału: zawija do 72 kolumn, łamie na spacjach.
+fn shell_wrap(text, cols) {
+  let out = []
+  for part in text.split("\n") {
+    if part.len <= cols {
+      out.push(part)
+    } else {
+      let rest = part
+      while rest.len > cols {
+        let cut = -1
+        let i = cols
+        while i >= 0 {
+          if rest[i] == " " { cut = i; i = -1 } else { i = i - 1 }
+        }
+        if cut < cols * 0.5 { cut = cols }
+        out.push(rest.slice(0, cut))
+        rest = rest.slice(cut).trim()
+      }
+      out.push(rest)
+    }
+  }
+  return out
+}
+
+fn shell_starts_with(s, prefix) {
+  return s.slice(0, prefix.len) == prefix
+}
+
+// parseCommand z oryginału: komenda małymi literami + reszta jako args.
+fn shell_parse(line) {
+  let trimmed = line.trim()
+  if trimmed == "" { return { cmd: "", args: "" } }
+  let i = 0
+  while i < trimmed.len {
+    let ch = trimmed[i]
+    if ch == " " or ch == "\t" {
+      return { cmd: trimmed.slice(0, i).lower(), args: trimmed.slice(i + 1).trim() }
+    }
+    i = i + 1
+  }
+  return { cmd: trimmed.lower(), args: "" }
+}
+
+export fn create_shell() {
+  let buf = []              // [{text, color}]
+  let mode = "shell"        // shell | paw | snake | doldoc
+  let overlay = none        // none | "colors" | "sleep" | "sata"
+  let history = []
+  let hist_idx = -1
+  let input = ""
+  let godword = create_godword()
+  let snake = none
+  let snake_over = false
+  let snake_last_step = 0
+  let doldoc_page = 0
+  let sleep_since = 0
+  let beep_queue = []       // [{at, freq, ms}] — oryginał: setTimeout
+  let started = timer.now()
+  let resp_now = none       // tablica odpowiedzi bieżącego submit()
+
+  let push_line = fn(text, color) {
+    let wrapped = shell_wrap(text, 72)
+    for w in wrapped {
+      buf.push({ text: w, color: color })
+    }
+    while buf.len > 400 { buf.pop_front() }
+    return wrapped
+  }
+
+  // linia odpowiedzi: do terminala i do wyniku submit()
+  let emit = fn(text, color) {
+    let wrapped = push_line(text, color)
+    if resp_now != none {
+      for w in wrapped {
+        resp_now.push({ text: w, color: color })
+      }
+    }
+  }
+
+  let prompt_text = fn() {
+    if mode == "paw" { return "paw~>" }
+    return "paw>"
+  }
+
+  let schedule_beep = fn(delay_ms, freq, ms) {
+    beep_queue.push({ at: timer.now() + delay_ms, freq: freq, ms: ms })
+  }
+
+  let process_beeps = fn() {
+    let now = timer.now()
+    let waiting = []
+    for b in beep_queue {
+      if now >= b.at { beep(b.freq, b.ms) } else { waiting.push(b) }
+    }
+    beep_queue = waiting
+  }
+
+  let run_paw = fn(code) {
+    if paw_eval == none {
+      emit("pawlang niedostepny: brak host paw_eval(code)", 12)
+      return
+    }
+    let result = paw_eval(code)
+    if type(result) == "object" {
+      if result.error != none {
+        emit("blad pawlang: " + str(result.error), 12)
+        beep(180, 120)
+        return
+      }
+      if result.output != none {
+        for l in result.output { emit(str(l), 15) }
+      }
+      let v = result.value
+      if v != none and v != "" { emit("=> " + str(v), 10) }
+    } else if result != none and result != "" {
+      emit("=> " + str(result), 10)
+    }
+  }
+
+  let start_snake = fn() {
+    let seed = int(timer.now() % 100000) + 1
+    snake = create_snake(seed)
+    snake_over = false
+    snake_last_step = timer.now()
+    mode = "snake"
+    beep(660, 70)
+  }
+
+  let exit_snake = fn() {
+    let score = 0
+    if snake != none { score = snake.score() }
+    let how = "przerwano."
+    if snake_over { how = "pieczatka game over przybita." }
+    push_line("snake: wynik " + score + " andagi. " + how, 11)
+    snake = none
+    mode = "shell"
+  }
+
+  let tick = fn() {
+    process_beeps()
+    if mode != "snake" or snake == none or snake_over { return }
+    let now = timer.now()
+    if now - snake_last_step < 150 { return }
+    snake_last_step = now
+    snake.step()
+    if not snake.alive() {
+      snake_over = true
+      beep(196, 220)
+      schedule_beep(180, 147, 320)
+    }
+  }
+
+  let handle_paw_line = fn(line) {
+    let trimmed = line.trim()
+    if trimmed == "" { return }
+    if trimmed == "exit" or trimmed == "quit" {
+      mode = "shell"
+      emit("wracam do shella. paw>", 13)
+      return
+    }
+    if trimmed == "help" {
+      emit("PawLang REPL: pisz kod, exit wraca. print/beep/oracle/draw dzialaja.", 11)
+      return
+    }
+    run_paw(line)
+  }
+
+  let handle_shell_line = fn(line) {
+    let parsed = shell_parse(line)
+    let cmd = parsed.cmd
+    let args = parsed.args
+    if cmd == "" {
+      return
+    } else if cmd == "help" {
+      for l in HELP_LINES { emit(l, 11) }
+    } else if cmd == "clear" {
+      // oryginał czyścił też framebuffer; tu draw() i tak maluje od zera
+      buf = []
+    } else if cmd == "colors" {
+      overlay = "colors"
+    } else if cmd == "echo" {
+      emit(args, 15)
+    } else if cmd == "oracle" {
+      beep(880, 90)
+      emit("oracle: " + godword.next(), 14)
+    } else if cmd == "godword" {
+      beep(330, 180)
+      emit("godword: " + godword.next(), 14)
+    } else if cmd == "holyc" {
+      emit("holyc: w TempleOS kod pisalo sie w HolyC, tu pisze sie w PawLang.", 11)
+      emit("sprobuj: run print(\"miau\")   albo   paw", 7)
+      if args != "" { emit("(nie wykonuje HolyC: " + args + ")", 8) }
+    } else if cmd == "ver" {
+      emit("TempleOS-paw, pelna wersja w przegladarce", 14)
+      emit("framebuffer 640x480, paleta 16 kolorow", 7)
+      emit("oracle/godword: " + SENTENCES.len + " zdan pedala, seed = data + licznik", 7)
+      emit("pawlang: run/paw, snake: PawLang", 7)
+    } else if cmd == "dir" {
+      let shown = []
+      for f in SHELL_FILES {
+        if args == "" or shell_starts_with(f, args) { shown.push(f) }
+      }
+      if shown.len == 0 { emit("dir: nic pod \"" + args + "\"", 12) }
+      for f in shown { emit("  " + f, 7) }
+    } else if cmd == "snake" {
+      emit("snake: budze weza... (strzalki/wasd, swipe albo przyciski; esc = wyjscie)", 10)
+      start_snake()
+    } else if cmd == "doldoc" {
+      doldoc_page = 0
+      mode = "doldoc"
+    } else if cmd == "run" {
+      if args == "" {
+        emit("uzycie: run <kod pawlang>   np. run print(\"miau\")", 12)
+      } else {
+        run_paw(args)
+      }
+    } else if cmd == "paw" {
+      if paw_eval == none {
+        emit("pawlang niedostepny: brak host paw_eval(code)", 12)
+        emit("(host musi wystawic paw_eval, zeby REPL dzialal)", 8)
+      } else {
+        mode = "paw"
+        emit("PawLang REPL. exit wraca do shella. pisz powoli...", 13)
+      }
+    } else if cmd == "sleep" {
+      emit("dobranoc... zzz (dowolny klawisz budzi)", 9)
+      overlay = "sleep"
+      sleep_since = timer.now()
+    } else if cmd == "sata" {
+      emit("sata andagi! chrupiaca z zewnatrz, miekka w srodku. najlepsza.", 14)
+      overlay = "sata"
+      beep(523, 110)
+      schedule_beep(120, 659, 110)
+      schedule_beep(240, 784, 110)
+    } else if cmd == "exit" or cmd == "quit" {
+      emit("nie ma dokad wyjsc. tu sa chmury. (help = komendy)", 11)
+    } else {
+      emit("nie znam komendy \"" + cmd + "\". moze help? albo sata?", 12)
+      beep(220, 80)
+    }
+  }
+
+  let submit = fn(line) {
+    if line == none { line = "" }
+    line = str(line)
+    if mode == "snake" or mode == "doldoc" {
+      // jak w oryginale: w tych trybach pisze się klawiszami, nie liniami
+      return []
+    }
+    if line.trim() != "" { history.push(line) }
+    hist_idx = -1
+    let echo_color = 10
+    if mode == "paw" { echo_color = 13 }
+    push_line(prompt_text() + " " + line, echo_color)
+    let resp = []
+    resp_now = resp
+    if mode == "paw" { handle_paw_line(line) } else { handle_shell_line(line) }
+    resp_now = none
+    return resp
+  }
+
+  let key = fn(name) {
+    process_beeps()
+    if overlay == "sleep" {
+      if timer.now() - sleep_since > 500 {
+        overlay = none
+        push_line("...mmm. juz nie spie. paw>", 11)
+      }
+      return
+    }
+    if overlay == "colors" or overlay == "sata" {
+      overlay = none
+      return
+    }
+    if mode == "doldoc" {
+      if name == "Escape" or name == "q" {
+        mode = "shell"
+      } else if name == " " or name == "Enter" or name == "ArrowRight" {
+        doldoc_page = doldoc_page + 1
+        if doldoc_page >= PAGES.len {
+          doldoc_page = 0
+          mode = "shell"
+        }
+      } else if name == "ArrowLeft" and doldoc_page > 0 {
+        doldoc_page = doldoc_page - 1
+      }
+      return
+    }
+    if mode == "snake" {
+      let dir = none
+      if name == "ArrowUp" or name == "w" or name == "W" { dir = [0, -1] }
+      if name == "ArrowDown" or name == "s" or name == "S" { dir = [0, 1] }
+      if name == "ArrowLeft" or name == "a" or name == "A" { dir = [-1, 0] }
+      if name == "ArrowRight" or name == "d" or name == "D" { dir = [1, 0] }
+      if dir != none and snake != none and not snake_over {
+        snake.set_dir(dir[0], dir[1])
+      } else if name == "Escape" or name == "q" {
+        exit_snake()
+      } else if name == "Enter" and snake_over {
+        start_snake()
+      }
+      return
+    }
+    // terminal (shell / paw)
+    if name == "Enter" {
+      let line = input
+      input = ""
+      submit(line)
+    } else if name == "Backspace" {
+      if input.len > 0 { input = input.slice(0, input.len - 1) }
+    } else if name == "ArrowUp" {
+      if history.len > 0 {
+        if hist_idx < 0 { hist_idx = history.len - 1 }
+        else if hist_idx > 0 { hist_idx = hist_idx - 1 }
+        input = history[hist_idx]
+      }
+    } else if name == "ArrowDown" {
+      if hist_idx >= 0 {
+        hist_idx = hist_idx + 1
+        if hist_idx >= history.len {
+          hist_idx = -1
+          input = ""
+        } else {
+          input = history[hist_idx]
+        }
+      }
+    } else if name == "ctrl+l" {
+      buf = []
+    } else if name == "ctrl+c" {
+      push_line(prompt_text() + " " + input + "^C", 12)
+      input = ""
+    } else if name.len == 1 {
+      input = input + name
+    }
+  }
+
+  // ---------------------------------------------------------- rysowanie
+
+  let draw_header = fn(now, w) {
+    gfx.rect(0, 0, w, 44, 1)
+    let drift = (now / 90) % (w + 160) - 80
+    draw_cloud(drift, 20, 0.55, 11)
+    draw_cloud(w - drift * 0.7, 14, 0.4, 15)
+    gfx.text(14, 8, "TempleOS-paw", 14)
+    let right = "640x480 · 16 kolorow · paw>"
+    gfx.text(w - 14 - right.len * 9, 14, right, 11)
+    gfx.rect(0, 44, w, 3, 14)
+  }
+
+  let draw_terminal = fn(now, w, h) {
+    gfx.clear(0)
+    draw_header(now, w)
+    let line_h = 19
+    let top = 58
+    let max_rows = int((h - top - 34) / line_h)
+    let visible = buf.slice(-max_rows)
+    let i = 0
+    while i < visible.len {
+      gfx.text(14, top + i * line_h, visible[i].text, visible[i].color)
+      i = i + 1
+    }
+    let y = h - 30
+    gfx.rect(0, y - 6, w, 2, 8)
+    let prompt = prompt_text() + " "
+    let prompt_color = 10
+    if mode == "paw" { prompt_color = 13 }
+    gfx.text(14, y, prompt, prompt_color)
+    let prompt_w = prompt.len * 9
+    gfx.text(14 + prompt_w, y, input, 15)
+    // mrugający kursor, senny więc wolny
+    if int(now / 550) % 2 == 0 {
+      gfx.rect(16 + prompt_w + input.len * 9, y + 2, 9, 16, 14)
+    }
+    if input == "" and mode == "shell" {
+      gfx.text(14 + prompt_w + 16, y, "...help? snake? sata?", 8)
+    }
+  }
+
+  let draw_colors = fn(w, h) {
+    gfx.clear(0)
+    gfx.text(24, 18, "16 kolorow. wiecej nie trzeba.", 14)
+    let i = 0
+    while i < 16 {
+      let x = 24 + (i % 4) * 152
+      let y = 64 + int(i / 4) * 92
+      gfx.rect(x, y, 132, 52, i)
+      gfx.line(x, y, x + 132, y, 7)
+      gfx.line(x, y + 52, x + 132, y + 52, 7)
+      gfx.line(x, y, x, y + 52, 7)
+      gfx.line(x + 132, y, x + 132, y + 52, 7)
+      let label_color = i
+      if i == 0 { label_color = 8 }
+      gfx.text(x, y + 58, i + " " + PALETTE_NAMES[i], label_color)
+      let hex = PALETTE_HEX[i]
+      gfx.text(x + 132 - hex.len * 9, y + 58, hex, 7)
+      i = i + 1
+    }
+    gfx.text(24, h - 30, "dowolny klawisz: powrot do paw>", 8)
+  }
+
+  let draw_sleep = fn(now, w, h) {
+    gfx.clear(0)
+    // gwiazdki, deterministyczne pozycje
+    let i = 0
+    while i < 70 {
+      if (int(now / 700) + i) % 3 != 0 {
+        gfx.rect((i * 173) % w, (i * 97) % 340, 3, 3, 14)
+      }
+      i = i + 1
+    }
+    // księżyc: żółte koło i czarne koło na wierzchu (bez elips w gfx,
+    // więc księżyc składam z prostokątów jak chmury w boot.paw)
+    let moon = fn(cx, cy, r, color) {
+      let yy = -r
+      while yy <= r {
+        let half = sqrt(max(0, r * r - yy * yy))
+        gfx.rect(cx - half, cy + yy, half * 2, 2, color)
+        yy = yy + 2
+      }
+    }
+    moon(520, 90, 38, 14)
+    moon(540, 78, 34, 0)
+    draw_cloud(150, 330, 1.2, 8)
+    draw_andagi(150, 300, 34)
+    // bob bez sin(): trójkątna fala z czasu, wystarczająco senna
+    let phase = (now % 3600) / 3600
+    let bob = (phase * 2 - 1)
+    if bob < 0 { bob = -bob }
+    bob = (bob * 2 - 1) * 6
+    gfx.text(210, 250 + bob, "z", 11)
+    gfx.text(236, 224 + bob, "z", 11)
+    gfx.text(270, 192 + bob, "Z", 11)
+    text_centered("drzemka... dowolny klawisz budzi", w / 2, h - 40, 8)
+  }
+
+  let draw_sata = fn(now, w, h) {
+    gfx.clear(3)  // cyan niebo
+    let phase = (now % 3000) / 3000
+    let sway = (phase * 2 - 1)
+    if sway < 0 { sway = -sway }
+    sway = (sway * 2 - 1) * 12
+    let bob = sway * 0.66
+    draw_cloud(100 + sway, 70, 1, 15)
+    draw_cloud(500, 110, 0.8, 15)
+    draw_cloud(320, 420, 1.1, 11)
+    draw_andagi(w / 2, 235 + bob, 105)
+    draw_andagi(120, 330 - bob, 38)
+    draw_andagi(530, 320 + bob, 44)
+    text_centered("sata andagi", w / 2, 36, 14)
+    text_centered("ulubione jedzenie Osaki. i snake'a.", w / 2, 392, 15)
+    text_centered("dowolny klawisz: powrot", w / 2, h - 30, 1)
+  }
+
+  let draw_snake = fn(now, w, h) {
+    gfx.clear(0)
+    draw_header(now, w)
+    if snake == none {
+      gfx.text(24, 80, "budze weza...", 10)
+      return
+    }
+    let body = snake.body()
+    let apple = snake.apple()
+    let bonus = snake.sata()
+    let bw = 32
+    let bh = 24
+    let cell = int(min((w - 32) / bw, (h - 130) / bh))
+    let ox = int((w - cell * bw) / 2)
+    let oy = 64
+    let y = 0
+    while y < bh {
+      let x = 0
+      while x < bw {
+        if (x + y) % 2 == 1 {
+          gfx.rect(ox + x * cell, oy + y * cell, cell, cell, 2)
+        }
+        x = x + 1
+      }
+      y = y + 1
+    }
+    gfx.line(ox - 1, oy - 1, ox + cell * bw + 1, oy - 1, 10)
+    gfx.line(ox - 1, oy + cell * bh + 1, ox + cell * bw + 1, oy + cell * bh + 1, 10)
+    gfx.line(ox - 1, oy - 1, ox - 1, oy + cell * bh + 1, 10)
+    gfx.line(ox + cell * bw + 1, oy - 1, ox + cell * bw + 1, oy + cell * bh + 1, 10)
+    if apple != none {
+      draw_andagi(ox + apple[0] * cell + cell / 2,
+                  oy + apple[1] * cell + cell / 2, cell * 0.52)
+    }
+    if bonus != none {
+      let sx = ox + bonus[0] * cell
+      let sy = oy + bonus[1] * cell
+      gfx.line(sx - 2, sy - 2, sx + cell + 2, sy - 2, 14)
+      gfx.line(sx - 2, sy + cell + 2, sx + cell + 2, sy + cell + 2, 14)
+      gfx.line(sx - 2, sy - 2, sx - 2, sy + cell + 2, 14)
+      gfx.line(sx + cell + 2, sy - 2, sx + cell + 2, sy + cell + 2, 14)
+      draw_andagi(sx + cell / 2, sy + cell / 2, cell * 0.62)
+    }
+    let i = 0
+    while i < body.len {
+      let seg = body[i]
+      let pad = 1
+      let color = 2
+      if i == 0 { pad = 0; color = 10 }
+      gfx.rect(ox + seg[0] * cell + pad, oy + seg[1] * cell + pad,
+               cell - pad * 2, cell - pad * 2, color)
+      if i == 0 {
+        gfx.rect(ox + seg[0] * cell + cell * 0.22, oy + seg[1] * cell + cell * 0.28, 3, 3, 0)
+        gfx.rect(ox + seg[0] * cell + cell * 0.62, oy + seg[1] * cell + cell * 0.28, 3, 3, 0)
+      }
+      i = i + 1
+    }
+    let score = snake.score()
+    gfx.text(16, h - 32, "andagi: " + score + "   [pawlang]   esc: wyjscie", 14)
+    if snake_over {
+      // pieczątka game over; oryginał ją obracał, gfx nie umie rotacji,
+      // więc pieczątka leży prosto i śpi
+      let cx = w / 2
+      let cy = h / 2
+      gfx.line(cx - 190, cy - 58, cx + 190, cy - 58, 12)
+      gfx.line(cx - 190, cy + 58, cx + 190, cy + 58, 12)
+      gfx.line(cx - 190, cy - 58, cx - 190, cy + 58, 12)
+      gfx.line(cx + 190, cy - 58, cx + 190, cy + 58, 12)
+      gfx.line(cx - 178, cy - 46, cx + 178, cy - 46, 12)
+      gfx.line(cx - 178, cy + 46, cx + 178, cy + 46, 12)
+      gfx.line(cx - 178, cy - 46, cx - 178, cy + 46, 12)
+      gfx.line(cx + 178, cy - 46, cx + 178, cy + 46, 12)
+      text_centered("GAME OVER", cx, cy - 38, 12)
+      text_centered("wynik: " + score + " andagi", cx, cy + 12, 12)
+      text_centered("enter: jeszcze raz   esc: paw>", cx, h - 62, 15)
+    }
+  }
+
+  let draw = fn() {
+    tick()
+    let w = gfx.width or 640
+    let h = gfx.height or 480
+    let now = timer.now() - started
+    if overlay == "colors" {
+      draw_colors(w, h)
+    } else if overlay == "sleep" {
+      draw_sleep(now, w, h)
+    } else if overlay == "sata" {
+      draw_sata(now, w, h)
+    } else if mode == "doldoc" {
+      draw_page(doldoc_page)
+    } else if mode == "snake" {
+      draw_snake(now, w, h)
+    } else {
+      draw_terminal(now, w, h)
+    }
+  }
+
+  push_line("TempleOS-paw gotowy. wpisz help.", 14)
+
+  return {
+    lines: fn() { return buf.slice() },
+    prompt: fn() { return prompt_text() },
+    submit: submit,
+    key: key,
+    mode: fn() { return mode },
+    draw: draw,
+    input: fn() { return input },
+    tick: tick,
+  }
+}

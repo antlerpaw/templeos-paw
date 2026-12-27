@@ -1,0 +1,120 @@
+// boot.paw — ekran boot TempleOS-paw, przepisany 1:1 z play/templeos.mjs
+// (BOOT_LINES + drawBoot + cloud/andagi). Zero nowych funkcji: te same
+// linie, kolory, chmury i sata andagi, tylko w PawLang i przez host gfx.
+//
+// Kontrakt:
+//   boot_lines()   -> tablica par [tekst, kolor] (jak BOOT_LINES w oryginale)
+//   draw_boot(t)   -> rysuje ekran boot; t = ms od startu bootu, linie
+//                     odsłaniają się co 260 ms (jak setInterval w oryginale),
+//                     dowolny klawisz pomija boot — to obsługuje host.
+//   BOOT_MS        -> 2600, po tylu ms boot sam przechodzi do terminala.
+//
+// Host gfx (wspólny kształt swarmu, jak u klonów snake/doldoc/screen):
+//   gfx.clear(color)                 color = indeks palety 0-15
+//   gfx.rect(x, y, w, h, color)
+//   gfx.pixel(x, y, color)
+//   gfx.line(x1, y1, x2, y2, color)
+//   gfx.text(x, y, text, color)  lewy górny róg, monospace
+//   gfx.width / gfx.height           640 / 480
+// gfx nie ma rozmiaru fontu ani align; znak monospace ma 9 px
+// (CHAR_W ze screen.paw), centrowanie liczę sama. Tytuł bootu był
+// w oryginale 40 px — tu rysuje się fontem hosta, pozycja ta sama.
+//
+// Ekstra eksporty dla shell.paw (te same rysunki co w oryginale):
+//   draw_cloud(x, y, scale, color), draw_andagi(cx, cy, r),
+//   text_centered(text, cx, y, color)
+
+export const BOOT_MS = 2600
+
+const BOOT_LINES = [
+  ["TempleOS-paw  (640x480, 16 kolorow, 1 drzemka)", 14],
+  ["framebuffer ............ ok", 10],
+  ["paleta CGA ............. 16/16", 10],
+  ["chmury ................. plyna", 11],
+  ["sata andagi ............ ciepla", 14],
+  ["pawlang ................ leniwie (run / paw)", 7],
+  ["snake .................. leniwie (snake)", 7],
+  ["oracle ................. seedowane, senne", 13],
+  ["", 7],
+  ["wpisz help. albo sata. obie decyzje sa dobre.", 11],
+]
+
+export fn boot_lines() {
+  // kopia, żeby wołający nie przestawił chmur w oryginale
+  let out = []
+  for line in BOOT_LINES {
+    out.push([line[0], line[1]])
+  }
+  return out
+}
+
+// PawLang nie ma sin() w stdlib, więc mały Taylor z redukcją zakresu.
+// Wystarcza do dryfowania chmurki o +-10 px, powoli.
+fn boot_sin(x) {
+  let two_pi = 6.283185307179586
+  let pi = 3.141592653589793
+  let t = x - floor(x / two_pi) * two_pi
+  if t > pi { t = t - two_pi }
+  let t2 = t * t
+  return t * (1 - t2 / 6 * (1 - t2 / 20 * (1 - t2 / 42)))
+}
+
+// Koło z poziomych prostokątów, bo gfx nie ma elipsy (oryginał: arc()).
+fn boot_disc(cx, cy, r, color) {
+  if r <= 0 { return }
+  let step = 2
+  if r < 12 { step = 1 }
+  let y = -r
+  while y <= r {
+    let half = sqrt(max(0, r * r - y * y))
+    gfx.rect(cx - half, cy + y, half * 2, step, color)
+    y = y + step
+  }
+}
+
+export fn draw_cloud(x, y, scale, color) {
+  boot_disc(x, y, 16 * scale, color)
+  boot_disc(x + 20 * scale, y - 8 * scale, 20 * scale, color)
+  boot_disc(x + 42 * scale, y, 15 * scale, color)
+  gfx.rect(x - 14 * scale, y, 72 * scale, 12 * scale, color)
+}
+
+// Sata andagi: złota kulka z pęknięciem na górze i senną minką.
+export fn draw_andagi(cx, cy, r) {
+  boot_disc(cx, cy, r, 6)                          // brown
+  boot_disc(cx - r * 0.25, cy - r * 0.3, r * 0.72, 14)  // yellow, rumiana skórka
+  boot_disc(cx, cy - r * 0.72, r * 0.34, 6)
+  // pęknięcie
+  gfx.line(cx - r * 0.3, cy - r * 0.85, cx - r * 0.05, cy - r * 0.55, 0)
+  gfx.line(cx - r * 0.05, cy - r * 0.55, cx + r * 0.28, cy - r * 0.82, 0)
+  // senna minka: zamknięte oczy i mały uśmiech
+  let eye = max(2, r * 0.09)
+  gfx.rect(cx - r * 0.38, cy - r * 0.05, eye * 2.4, eye, 0)
+  gfx.rect(cx + r * 0.18, cy - r * 0.05, eye * 2.4, eye, 0)
+  gfx.line(cx - r * 0.14, cy + r * 0.24, cx, cy + r * 0.38, 0)
+  gfx.line(cx, cy + r * 0.38, cx + r * 0.14, cy + r * 0.24, 0)
+}
+
+export fn text_centered(text, cx, y, color) {
+  gfx.text(cx - text.len * 9 / 2, y, text, color)
+}
+
+export fn draw_boot(t_ms) {
+  let w = gfx.width or 640
+  let h = gfx.height or 480
+  gfx.clear(1)  // blue niebo
+  draw_cloud(90 + boot_sin(t_ms / 900) * 10, 70, 1.1, 15)
+  draw_cloud(470, 52, 0.8, 11)
+  draw_cloud(300, 410, 0.9, 11)
+  draw_andagi(540, 390, 42)
+  text_centered("TempleOS-paw", w / 2, 120, 14)
+  text_centered("maly system, duza drzemka", w / 2, 168, 11)
+  let step = int(t_ms / 260)
+  if step > BOOT_LINES.len { step = BOOT_LINES.len }
+  let i = 0
+  while i < step {
+    gfx.text(90, 212 + i * 21, BOOT_LINES[i][0], BOOT_LINES[i][1])
+    i = i + 1
+  }
+  text_centered("(dowolny klawisz pomija boot)", w / 2, h - 34, 7)
+}

@@ -1,5 +1,17 @@
 // PawLang parser — recursive descent, semicolons optional.
 // Grammar summary lives in docs/pawlang.md. AST nodes: { kind, line, ... }
+// Modules (rewrite): real import/export —
+//   import { a, b as c } from "templeos/oracle"
+//   import "templeos/oracle" as oracle      (namespace object)
+//   import "templeos/oracle"                (bare, side effects only)
+//   import * as oracle from "templeos/oracle"   (tolerated alias form)
+//   import oracle from "templeos/oracle"    (default export if present,
+//                                            otherwise the namespace)
+//   export let/const/var X = ..., export fn name(...) {...}
+//   export { a, b as c }   export { a } from "mod"   export * from "mod"
+//   export default <expr>
+//   module temple_0000      (legacy declaration line, still a no-op)
+// Errors: try { ... } catch e { ... } finally { ... }, throw <expr>
 import { tokenize, PawError } from "./lexer.mjs";
 
 const ASSIGN_OPS = ["=", "+=", "-=", "*=", "/=", "%=", "^=", "&=", "|="];
@@ -83,12 +95,26 @@ export class Parser {
         case "break": this.next(); return { kind: "break", line: t.line };
         case "continue": this.next(); return { kind: "continue", line: t.line };
         case "match": return this.parseMatch();
-        case "import": case "module": {
+        case "import": return this.parseImport();
+        case "export": return this.parseExport();
+        case "try": return this.parseTry();
+        case "throw": {
+          this.next();
+          if (this.peek().line !== t.line || this.at(";") || this.at("}")
+              || this.peek().type === "eof") {
+            this.fail("expected a value after 'throw'", t);
+          }
+          return { kind: "throw", expr: this.parseExpression(), line: t.line };
+        }
+        case "module": {
+          // legacy `module temple_0000` declaration line: still a no-op,
+          // the module's real name is the one host.loadModule was asked for
           this.next();
           const arg = this.peek();
-          if (arg.type === "str" || arg.type === "ident") this.next();
-          else this.fail(`expected a name after '${t.value}'`);
-          return { kind: "noop", what: t.value, name: arg.value, line: t.line };
+          if (arg.type === "str" && !arg.parts) this.next();
+          else if (arg.type === "ident") this.next();
+          else this.fail("expected a name after 'module'");
+          return { kind: "noop", what: "module", name: arg.value, line: t.line };
         }
       }
     }
@@ -264,6 +290,142 @@ export class Parser {
     }
     this.expect("}");
     return { kind: "match", subject, arms, line: kw.line };
+  }
+
+  // ---- modules ----
+
+  // "as" / "from" / "default" are contextual: plain identifiers that only
+  // mean something in these positions.
+  atWord(word) { const t = this.peek(); return t.type === "ident" && t.value === word; }
+  eatWord(word) { if (this.atWord(word)) { this.pos++; return true; } return false; }
+  expectWord(word, context) {
+    if (!this.eatWord(word)) {
+      this.fail(`expected '${word}' ${context} but found '${this.peek().value}'`);
+    }
+  }
+  expectIdent(context) {
+    const t = this.peek();
+    if (t.type !== "ident") this.fail(`expected ${context} but found '${t.value}'`);
+    return this.next();
+  }
+  // module specifier: a plain string (no ${...}), or a bare legacy name
+  parseModuleName() {
+    const t = this.peek();
+    if (t.type === "str") {
+      if (t.parts) this.fail("module name must be a plain string, no ${...}", t);
+      this.next();
+      return t.value;
+    }
+    if (t.type === "ident") { this.next(); return t.value; }
+    this.fail(`expected a module name string but found '${t.value}'`);
+  }
+  // { a, b as c, } — names are { first, second } (second defaults to first)
+  parseNameList(context) {
+    this.expect("{");
+    const names = [];
+    if (!this.at("}")) {
+      do {
+        if (this.at("}")) break; // trailing comma
+        const first = this.expectIdent(`a name in ${context}`).value;
+        const second = this.eatWord("as")
+          ? this.expectIdent("a name after 'as'").value : first;
+        names.push({ first, second });
+      } while (this.eat(","));
+    }
+    this.expect("}");
+    return names;
+  }
+
+  parseImport() {
+    const kw = this.expect("import");
+    const node = {
+      kind: "import", source: null, names: [], namespace: null,
+      defaultLocal: null, line: kw.line,
+    };
+    if (this.peek().type === "str" || (this.peek().type === "ident"
+        && !["from", ","].includes(this.peek(1).value))) {
+      // import "mod"  /  import "mod" as ns  /  legacy import oracle
+      node.source = this.parseModuleName();
+      if (this.eatWord("as")) {
+        node.namespace = this.expectIdent("a namespace name after 'as'").value;
+      }
+      return node;
+    }
+    if (this.eat("*")) {
+      this.expectWord("as", "after 'import *'");
+      node.namespace = this.expectIdent("a namespace name after 'as'").value;
+    } else {
+      if (this.peek().type === "ident") {
+        node.defaultLocal = this.next().value;
+        if (this.eat(",")) {
+          if (this.eat("*")) {
+            this.expectWord("as", "after 'import name, *'");
+            node.namespace = this.expectIdent("a namespace name after 'as'").value;
+          } else {
+            node.names = this.parseNameList("import { ... }")
+              .map(({ first, second }) => ({ imported: first, local: second }));
+          }
+        }
+      } else if (this.at("{")) {
+        node.names = this.parseNameList("import { ... }")
+          .map(({ first, second }) => ({ imported: first, local: second }));
+      } else {
+        this.fail("expected a module name, '{' or '*' after 'import'");
+      }
+    }
+    this.expectWord("from", "in import statement");
+    node.source = this.parseModuleName();
+    return node;
+  }
+
+  parseExport() {
+    const kw = this.expect("export");
+    const t = this.peek();
+    if (t.type === "kw" && ["let", "const", "var"].includes(t.value)) {
+      return { kind: "exportDecl", decl: this.parseDecl(), line: kw.line };
+    }
+    if (t.type === "kw" && (t.value === "fn" || t.value === "function")) {
+      if (this.peek(1).type !== "ident") this.fail("expected a function name after 'export fn'");
+      return { kind: "exportDecl", decl: this.parseFnDecl(), line: kw.line };
+    }
+    if (this.at("{")) {
+      const names = this.parseNameList("export { ... }")
+        .map(({ first, second }) => ({ local: first, exported: second }));
+      const source = this.eatWord("from") ? this.parseModuleName() : null;
+      return { kind: "exportList", names, source, line: kw.line };
+    }
+    if (this.eat("*")) {
+      this.expectWord("from", "after 'export *'");
+      return { kind: "exportAll", source: this.parseModuleName(), line: kw.line };
+    }
+    if (this.eatWord("default")) {
+      return { kind: "exportDefault", expr: this.parseExpression(), line: kw.line };
+    }
+    this.fail("expected 'let', 'const', 'var', 'fn', '{', '*' or 'default' after 'export'");
+  }
+
+  parseTry() {
+    const kw = this.expect("try");
+    const body = this.parseBlock();
+    let catchName = null, catchBody = null, finallyBody = null;
+    this.skipSemis();
+    if (this.at("catch")) {
+      this.next();
+      if (this.eat("(")) {
+        catchName = this.expectIdent("a name in 'catch (e)'").value;
+        this.expect(")");
+      } else if (this.peek().type === "ident") {
+        catchName = this.next().value;
+      }
+      catchBody = this.parseBlock();
+      this.skipSemis();
+    }
+    if (this.at("finally")) {
+      this.next();
+      finallyBody = this.parseBlock();
+    }
+    if (!catchBody && !finallyBody) this.fail("'try' needs a 'catch' or 'finally'", kw);
+    return { kind: "try", body, catchName, catchBody, finallyBody, line: kw.line };
   }
 
   // ---- expressions ----

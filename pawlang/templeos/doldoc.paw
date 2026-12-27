@@ -1,0 +1,95 @@
+// doldoc.paw - DolDoc, rewrite TempleOS do PawLang (klon Osaki, swarm)
+// Zrodlo zachowania: play/templeos.mjs (DOLDOC_PAGES, drawDoldoc).
+// Zero nowych funkcji i zero nowych stron: te same 4 strony, ten sam uklad
+// (biale tlo 15, niebieski naglowek 1, tytul strony w kolorze 1, reszta 0),
+// tylko rysowane przez host gfx zamiast canvasa. Chmurka i sata andagi
+// z drawDoldoc pominiete: kontrakt gfx ma tylko clear/rect/pixel/line/text,
+// bez elips. Import: import { PAGES, page_count, draw_page, first_line }
+//                       from "templeos/doldoc"
+
+// Strony dokumentu, identyczne co do znaku z DOLDOC_PAGES w templeos.mjs.
+// Pierwsza linia pierwszej strony: "doldoc: o świątyni".
+export const PAGES = [
+  [
+    "doldoc: o świątyni",
+    "TempleOS-paw :: DolDoc",
+    "",
+    "Witaj w malym systemie operacyjnym,",
+    "ktory mieszka w przegladarce i lubi drzemki.",
+    "",
+    "Framebuffer ma 640x480 pikseli i dokladnie",
+    "16 kolorow. Ani jednego wiecej. Chmury",
+    "musza sie zmiescic w palecie, i mieszcza sie.",
+    "",
+    "[spacja] dalej   [q] wyjscie",
+  ],
+  [
+    "PawLang",
+    "",
+    "run <kod>   wykonuje jedna porcje kodu",
+    "paw         wchodzi do REPL-a, exit wraca",
+    "",
+    "Program moze: print, beep(freq, ms),",
+    "oracle() i draw(...) prosto na framebuffer.",
+    "Jesli cos narysuje, shell pokaze obraz.",
+    "",
+    "[spacja] dalej   [q] wyjscie",
+  ],
+  [
+    "Snake i sata andagi",
+    "",
+    "snake laduje ../wasm/loader.mjs + snake.wasm.",
+    "Gdy wasm jest niedostepny, wlacz sie JS snake",
+    "i terminal uczciwie o tym napisze.",
+    "",
+    "Jedzenie to oczywiscie sata andagi.",
+    "Komenda sata tez istnieje. Powinna.",
+    "",
+    "[spacja] dalej   [q] wyjscie",
+  ],
+  [
+    "Oracle i sen",
+    "",
+    "oracle mowi seedowanymi zdaniami:",
+    "ten sam seed, ta sama przepowiednia.",
+    "",
+    "sleep gasi ekran do drzemki.",
+    "Dowolny klawisz budzi. Powoli, prosze.",
+    "",
+    "koniec dokumentu. dobranoc.",
+    "[q] wyjscie",
+  ],
+]
+
+export fn page_count() {
+  return PAGES.len
+}
+
+export fn first_line() {
+  return PAGES[0][0]
+}
+
+// Rysuje strone i (0..page_count()-1; poza zakresem przycina do brzegu,
+// shell w templeos.mjs i tak pilnuje zakresu) jak drawDoldoc:
+// tlo 15, pasek naglowka 640x40 w kolorze 1, "DolDoc - strona i+1/N"
+// na (18, 10) w kolorze 15, linie od (36, 70) co 26 px, pierwsza linia
+// w kolorze 1, pozostale w kolorze 0. Kolory tylko indeksy palety 0-15.
+// Zalozenie kontraktu hosta: gfx.clear(color), gfx.rect(x, y, w, h, color),
+// gfx.text(x, y, tekst, color).
+export fn draw_page(i) {
+  if i < 0 { i = 0 }
+  if i >= PAGES.len { i = PAGES.len - 1 }
+  gfx.clear(15)
+  gfx.rect(0, 0, 640, 40, 1)
+  gfx.text(18, 10, "DolDoc - strona " + (i + 1) + "/" + PAGES.len, 15)
+  let page = PAGES[i]
+  let row = 0
+  while row < page.len {
+    let color = 0
+    if row == 0 { color = 1 }
+    gfx.text(36, 70 + row * 26, page[row], color)
+    row = row + 1
+  }
+}
+
+// - osaka

@@ -1,4 +1,4 @@
-// PawLang lexer — templeos-paw (Osaka swarm piece)
+// PawLang lexer — templeos-paw (Osaka swarm piece, module rewrite)
 // Tokens: { type, value, line, col }  type: num|str|ident|kw|punct|eof
 // String tokens carry `parts` when they contain ${...} interpolation:
 //   parts = [{text:"..."} | {expr:"source", line:n}, ...]
@@ -16,6 +16,10 @@ export const KEYWORDS = new Set([
   "while", "for", "in", "of", "loop", "break", "continue",
   "true", "false", "null", "none", "and", "or", "not",
   "match", "import", "module", "print",
+  "export", "try", "catch", "finally", "throw",
+  // note: "as", "from", "default" stay plain identifiers and are parsed
+  // contextually in import/export statements, so .paw code may still
+  // use them as ordinary variable names everywhere else.
 ]);
 
 const PUNCTS = [

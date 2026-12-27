@@ -1,67 +1,223 @@
 <!doctype html>
-<html lang="pl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#ffb7d5">
-<title>pawlang: język świątyni ☁️ templeos-paw</title>
-<meta name="description" content="oryginalny język pawlang z hooki print/beep/draw/oracle">
-<script type="importmap">{"imports":{"node:crypto":"./shims/node-crypto.mjs","node:fs":"./shims/node-fs.mjs","node:fs/promises":"./shims/node-fs-promises.mjs","node:path":"./shims/node-path.mjs","node:url":"./shims/node-url.mjs","node:zlib":"./shims/node-zlib.mjs"}}</script>
-</head><body>
-<script type="module">
-import { mount } from "./_engine.mjs";
-import * as engine from "../src/pawlang/index.mjs";
-mount({ title:"pawlang: język świątyni", emoji:"🐾", desc:"oryginalny język templeos-paw: funkcje, tablice, obiekty, stdlib oraz host hooki print, beep, draw i oracle (´꒳)♡",
-  source:"src/pawlang", engine,
-  input:{label:"program pawlang", value:"fn fib(n) {\n  if n < 2 { return n }\n  return fib(n - 1) + fib(n - 2)\n}\nprint(\"fib(15) =\", fib(15))\nlet xs = [1, 2, 3, 4]\nprint(xs, len(xs))"},
-  demos:[
-    {label:"▶ uruchom program", run:(e, ui) => {
-      const r = e.runPawLang(ui.input());
-      return "output:\n" + r.output.join("\n") + "\nvalue: " + e.formatValue(r.value);
-    }},
-    {label:"▶ repl trzyma stan i tokeny", run:(e, ui) => {
-      const repl = e.createInterpreter();
-      const steps = [
-        ["let x = 40", repl.eval("let x = 40").value],
-        ["x + 2", repl.eval("x + 2").value],
-        ["fn double(n) { return n * 2 }", repl.eval("fn double(n) { return n * 2 }").value],
-        ["double(x)", repl.eval("double(x)").value],
-      ];
-      ui.table(steps.map(([kod, wynik]) => ({ kod, wynik: e.formatValue(wynik) })));
-      const tokens = e.tokenize(ui.input());
-      return "repl pamięta x między wywołaniami (´꒳)♡\ntokenów w twoim programie: " + tokens.length +
-        "\npierwsze tokeny: " + tokens.slice(0, 12).map((t) => t.type + ":" + String(t.value)).join(" ");
-    }},
-    {label:"▶ hooki: draw, oracle, beep", run:async (e, ui) => {
-      const draws = [], beeps = [];
-      const r = e.runPawLang(
-        "draw.paw_stamp(x = 140, y = 160, color = 14)\n" +
-        "draw.paw_stamp(x = 320, y = 260, color = 11)\n" +
-        "draw.paw_stamp(x = 500, y = 160, color = 13)\n" +
-        "beep(880, 120)\nprint(oracle(123))",
-        { draw: (...args) => draws.push(args), beep: (f, ms) => beeps.push([f, ms]) });
-      const ctx = ui.ctx;
-      const colors = ["#ff9ec7", "#7ad9c2", "#ffd166"];
-      draws.forEach((args, i) => {
-        const opts = args[args.length - 1] || {};
-        const x = opts.x ?? 320, y = opts.y ?? 240;
-        ctx.fillStyle = colors[i % colors.length];
-        ctx.beginPath(); ctx.ellipse(x, y + 26, 44, 34, 0, 0, 7); ctx.fill();
-        [[-46, -22], [-16, -42], [16, -42], [46, -22]].forEach(([dx, dy]) => {
-          ctx.beginPath(); ctx.ellipse(x + dx, y + dy, 16, 22, 0, 0, 7); ctx.fill();
-        });
-        ctx.strokeStyle = "#4a2c3a"; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(x, y + 26, 44, 34, 0, 0, 7); ctx.stroke();
-      });
-      ctx.fillStyle = "#7a2e5a"; ctx.font = "20px system-ui"; ctx.textAlign = "center";
-      ctx.fillText("łapki narysowane przez draw.paw_stamp z pawlang", 320, 440);
-      if (beeps.length) {
-        const [freq, ms] = beeps[0];
-        const n = Math.floor(44100 * ms / 1000);
-        const samples = Array.from({ length: n }, (_, i) =>
-          Math.sin(2 * Math.PI * freq * i / 44100) * 0.35 * (1 - i / n));
-        await ui.beep(samples, 44100);
+<title>templeos-paw w pawlang ☁️🍩</title>
+<style>
+  /* cute pastel / sata andagi, jak strony run24. zero deps, zero assetów. */
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100dvh;
+    font-family: ui-rounded, system-ui, sans-serif;
+    color: #4a2c3a;
+    text-align: center;
+    background: linear-gradient(#bfe7ff, #ffe3f0 70%, #fff6df);
+    padding:
+      calc(12px + env(safe-area-inset-top))
+      calc(12px + env(safe-area-inset-right))
+      calc(12px + env(safe-area-inset-bottom))
+      calc(12px + env(safe-area-inset-left));
+    overflow-x: hidden;
+  }
+  h1 { margin: 6px 0 2px; font-size: clamp(26px, 6vw, 42px); color: #7a2e5a; text-shadow: 2px 2px 0 #fff; }
+  .tagline { margin: 0 0 8px; font-weight: 700; color: #8a4a6a; }
+  a { color: #b51e63; font-weight: 800; }
+  .top-links { margin: 6px 0 10px; font-size: 17px; }
+  main { width: min(96vw, 760px); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .screen-wrap {
+    position: relative;
+    width: min(100%, calc((100dvh - 300px) * 4 / 3));
+    min-width: min(100%, 300px);
+    line-height: 0;
+  }
+  canvas#screen {
+    width: 100%; height: auto; aspect-ratio: 4 / 3; display: block;
+    background: #0000AA;
+    border: 4px solid #4a2c3a; border-radius: 20px;
+    box-shadow: 6px 6px 0 #4a2c3a;
+    image-rendering: pixelated;
+    touch-action: none; /* swipe należy do templeos, nie do scrolla */
+  }
+  /* mobilna klawiatura: prawdziwy <input>, bo sam keydown na canvasie
+     nie otwiera klawiatury na telefonie. prawie niewidoczny (tekst rysuje
+     templeos na canvasie), ale NIE display:none / visibility:hidden —
+     takich inputów przeglądarki odmawiają fokusować. font-size 16px,
+     żeby iOS nie zoomował strony przy fokusie. */
+  #kbd-input {
+    position: absolute; left: 10px; bottom: 10px;
+    width: 120px; height: 32px; margin: 0; padding: 0 6px;
+    font-size: 16px; font-family: inherit;
+    color: #fff; background: #000;
+    border: 2px solid #ff55ff; border-radius: 8px;
+    caret-color: #ffff55;
+    opacity: 0.01; pointer-events: none;
+  }
+  #kbd-input:focus { opacity: 0.85; outline: 2px solid #ffff55; }
+  #status { min-height: 24px; font-weight: 800; font-size: 16px; color: #7a2e5a; }
+  .quick, .pad { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  button {
+    font: inherit; font-weight: 800; color: #4a2c3a; background: #fff;
+    border: 3px solid #4a2c3a; border-radius: 999px;
+    padding: 12px 18px; min-height: 52px; min-width: 52px;
+    box-shadow: 3px 3px 0 #4a2c3a; cursor: pointer;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #4a2c3a; }
+  .quick button[data-cmd="snake"] { background: #b7e4a8; }
+  .quick button[data-cmd="sata"] { background: #ffe066; }
+  .quick button[data-cmd="oracle"] { background: #ffb7d5; }
+  .quick button[data-cmd="paw"] { background: #a8e6ff; }
+  .quick button[data-kbd] { background: #ffe066; }
+  .quick button[data-kbd][aria-pressed="true"] { background: #ff8fbf; color: #fff; }
+  .controls {
+    width: 100%; display: flex; justify-content: space-between;
+    align-items: center; gap: 12px;
+  }
+  .dpad { display: grid; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 60px); gap: 6px; }
+  .dpad button { padding: 0; font-size: 24px; border-radius: 18px; }
+  .dpad .up { grid-area: 1 / 2; }
+  .dpad .left { grid-area: 2 / 1; }
+  .dpad .mid { grid-area: 2 / 2; display: grid; place-items: center; font-size: 26px; }
+  .dpad .right { grid-area: 2 / 3; }
+  .dpad .down { grid-area: 3 / 2; }
+  .pad { flex-direction: column; align-items: stretch; }
+  .pad button { font-size: 18px; }
+  .pad button[data-key="Enter"] { background: #b7e4a8; }
+  .pad button[data-key="Escape"] { background: #ffb3b3; }
+  .hint { line-height: 1.6; max-width: 640px; margin: 4px auto; font-weight: 600; }
+  /* czytelny ekran błędu (moduł .paw się nie wczytał / nie sparsował) */
+  #error-screen {
+    display: none; width: min(96vw, 640px); margin: 12px auto;
+    background: #fff; border: 4px solid #b51e63; border-radius: 20px;
+    box-shadow: 6px 6px 0 #4a2c3a; padding: 20px; text-align: left;
+  }
+  #error-screen.show { display: block; }
+  #error-screen h2 { margin: 0 0 8px; color: #b51e63; font-size: 24px; }
+  #error-screen pre {
+    white-space: pre-wrap; word-break: break-word;
+    background: #ffe3f0; border-radius: 12px; padding: 12px;
+    font-family: "Courier New", ui-monospace, monospace; font-size: 14px;
+  }
+  /* landscape (telefon na boku): ekran duży, kontrolki po bokach */
+  @media (orientation: landscape) and (max-height: 600px) {
+    header, .hint, .top-links { display: none; }
+    main { flex-direction: row; width: auto; justify-content: center; }
+    .screen-wrap { width: min(100%, calc((100dvh - 24px) * 4 / 3)); }
+    .side { display: flex; flex-direction: column; gap: 10px; align-items: center; max-height: 100dvh; overflow-y: auto; padding: 4px; }
+    .quick { flex-direction: column; flex-wrap: nowrap; }
+    .controls { flex-direction: column; width: auto; }
+    #status { display: none; }
+  }
+  @media (orientation: portrait) { .side { display: contents; } }
+</style>
+</head>
+<body>
+  <header>
+    <h1>templeos-paw ☁️🍩</h1>
+    <p class="tagline">cały templeos przepisany do pawlang · 640×480 · 16 kolorów · sata andagi</p>
+  </header>
+  <div class="top-links"><a href="../index.html">← powrót do strony głównej</a></div>
+
+  <main>
+    <div class="side">
+      <nav class="quick" aria-label="szybkie komendy">
+        <button type="button" data-cmd="help">help</button>
+        <button type="button" data-cmd="snake">snake</button>
+        <button type="button" data-cmd="oracle">oracle</button>
+        <button type="button" data-cmd="paw">paw</button>
+        <button type="button" data-cmd="sata">sata</button>
+        <button type="button" data-kbd aria-pressed="false"
+          aria-label="pokaż albo schowaj klawiaturę ekranową">⌨ klawiatura</button>
+      </nav>
+    </div>
+
+    <div class="screen-wrap">
+      <canvas id="screen" width="640" height="480"
+        aria-label="ekran templeos-paw uruchomionego z pawlang"></canvas>
+      <!-- fokusowany tapnięciem ekranu albo przyciskiem klawiatura.
+           wartość to tylko wartownik (sentinel) dla Backspace na
+           androidzie; prawdziwa linia żyje w templeos na canvasie. -->
+      <input id="kbd-input" type="text" value=" "
+        autocomplete="off" autocorrect="off" autocapitalize="none"
+        spellcheck="false" enterkeyhint="go" inputmode="text"
+        aria-label="wpisz komendę templeos-paw, na przykład help">
+    </div>
+
+    <div class="side">
+      <div class="controls">
+        <div class="dpad" aria-label="strzałki">
+          <button type="button" class="up" data-key="ArrowUp" aria-label="góra">▲</button>
+          <button type="button" class="left" data-key="ArrowLeft" aria-label="lewo">◀</button>
+          <span class="mid" aria-hidden="true">🍩</span>
+          <button type="button" class="right" data-key="ArrowRight" aria-label="prawo">▶</button>
+          <button type="button" class="down" data-key="ArrowDown" aria-label="dół">▼</button>
+        </div>
+        <div class="pad">
+          <button type="button" data-key="Enter">enter ⏎</button>
+          <button type="button" data-key="Backspace">⌫</button>
+          <button type="button" data-key=" ">spacja</button>
+          <button type="button" data-key="Escape">esc</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <p id="status" role="status">budzę templeos z pawlang… ☁️</p>
+
+  <section id="error-screen" role="alert" aria-live="assertive">
+    <h2>ojej… templeos się nie obudził (´･ω･`)</h2>
+    <p id="error-what">coś poszło nie tak przy wczytywaniu modułów pawlang.</p>
+    <pre id="error-detail"></pre>
+    <p>
+      sprawdź, czy strona jest otwarta przez http (nie file://) i czy moduły
+      <b>.paw</b> leżą obok, w <b>pawlang/templeos/</b>.
+    </p>
+    <p>
+      <button type="button" id="error-retry">spróbuj jeszcze raz ↻</button>
+      <a href="../index.html">← powrót do strony głównej</a>
+    </p>
+  </section>
+
+  <p class="hint">
+    pisz na klawiaturze: <b>help</b>, <b>snake</b>, <b>sata</b>.
+    na telefonie: tapnij ekran albo <b>⌨ klawiatura</b> i pisz;
+    swipe po ekranie też działa, a duże przyciski są pod kciukiem 🐾
+  </p>
+
+  <!-- host: fetch modułów .paw, interpreter pawlang, canvas, klawiatura.
+       ES modules wymagają http — file:// nie zadziała. -->
+  <script>
+    // siatka bezpieczeństwa: gdyby pawlang-host.mjs albo interpreter
+    // w ogóle się nie wczytały (np. brak ../src/pawlang/index.mjs),
+    // pokaż czytelny błąd zamiast pustego ekranu.
+    window.__pawlangBootError = function (msg) {
+      var box = document.getElementById('error-screen');
+      var detail = document.getElementById('error-detail');
+      var status = document.getElementById('status');
+      if (detail) detail.textContent = String(msg || 'nieznany błąd');
+      if (box) box.classList.add('show');
+      if (status) status.textContent = 'templeos śpi dalej… zobacz błąd poniżej ☁️';
+    };
+    window.addEventListener('error', function (e) {
+      if (!window.__pawlangBooted) {
+        window.__pawlangBootError((e && e.message) || 'błąd wczytywania skryptu');
       }
-      return "draw wywołań: " + draws.length + ", beep: " + JSON.stringify(beeps) +
-        "\noracle(123) mówi:\n" + r.output.join("\n");
-    }},
-  ]});
-</script></body></html>
+    });
+    document.getElementById('error-retry').addEventListener('click', function () {
+      location.reload();
+    });
+    setTimeout(function () {
+      if (!window.__pawlangBooted && !window.__pawlangBootFailed) {
+        window.__pawlangBootError(
+          'host pawlang nie wystartował w 15 sekund. ' +
+          'czy strona idzie przez http i czy istnieje ../src/pawlang/index.mjs ' +
+          'oraz ../pawlang/templeos/main.paw?');
+      }
+    }, 15000);
+  </script>
+  <script type="module" src="./pawlang-host.mjs"></script>
+</body>
+</html>

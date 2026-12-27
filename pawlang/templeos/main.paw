@@ -1,0 +1,790 @@
+// main.paw - klej calosci TempleOS-paw w PawLang (rewrite, klon Osaki).
+// Odpowiednik bootTempleOS() z play/templeos.mjs: maszyna stanow ekranow
+// boot -> shell, a z shella snake / doldoc / desktop i z powrotem.
+// Zero nowych funkcji TempleOS i zero WASM: te same ekrany, te same
+// czasy (boot 260 ms na linie, snake co 150 ms), te same klawisze
+// (dowolny klawisz pomija boot, esc/q wychodzi z snake i doldoc,
+// spacja/enter/strzalka przewija doldoc, enter po smierci snake'a
+// zaczyna gre od nowa).
+//
+// Import: import { create_templeos } from "templeos/main"
+//   let os = create_templeos()
+//   os.start()          boot; rejestruje on_key/on_tick, jesli host je ma
+//   os.tick(t_ms)       czas: boot->shell po (linie+1)*260 ms, krok snake
+//   os.key(name)        klawisz jak w DOM: "Enter", "Escape", "ArrowUp",
+//                       " ", pojedyncze znaki (aliasy enter/esc/space/up
+//                       tez dzialaja)
+//   os.submit(line)     linia terminala, delegowana do shella
+//   os.pointer(x,y,down) mysz/dotyk, delegowane do desktopu w jego trybie
+//   os.draw()           rysuje aktywny ekran przez gfx
+//   os.mode()           "boot"|"shell"|"snake"|"doldoc"|"desktop"
+// Maszyna dziala tez recznie z testow, bez on_key/on_tick: tick/key/
+// submit/draw nie rysuja same z siebie (rysuje tylko draw() i callbacki
+// hosta), a kazda metoda zwraca biezacy tryb.
+//
+// Kontrakt modulow siostrzanych (robia je inni kloni rownolegle):
+//   templeos/boot    boot_lines() -> [[tekst, kolor], ...]
+//                    draw_boot(t_ms)   t_ms = ms od startu bootu
+//   templeos/shell   create_shell(hooks?) -> { submit(line), draw(),
+//                    key(name)?, tick(t_ms)?, mode? }
+//                    submit/key moga zwrocic tryb ("snake" itd.) albo
+//                    {mode: "snake"}; bez sygnalu main sam rozpoznaje
+//                    komendy snake/doldoc/desktop jak shell z templeos.mjs.
+//                    UWAGA: obecny shell.paw sam trzyma snake i doldoc
+//                    w srodku (mode() -> "snake"/"doldoc", wlasny tick/
+//                    key/draw). Wtedy main tylko lustrzanie odbija jego
+//                    tryb i deleguje tick/key/draw do shella, zamiast
+//                    prowadzic drugiego weza rownolegle. Kanonicznie
+//                    lepiej, zeby shell zwracal sygnal, a snake/doldoc
+//                    nalezaly do main - do rozstrzygniecia przy integracji.
+//   templeos/snake   create_snake(seed?) -> { step() -> zdarzenie,
+//                    set_dir(dx, dy), draw(cell, ox, oy), alive(), score() }
+//   templeos/doldoc  draw_page(i), PAGES = [[linia, ...], ...]
+//   templeos/desktop create_desktop() -> { draw(), pointer(x, y, down),
+//                    key(name)?, tick(t_ms)? }
+//   templeos/oracle  create_godword() -> { next() }
+//   templeos/screen  paleta i helpery rysowania (ten sam swarm)
+// hooks dla shella (jak createShellCore w templeos.mjs):
+//   { godword, oracle, print, beep, gfx, term, timer, storage }
+// Wywolania sa przycinane do liczby parametrow funkcji (PawLang rzuca
+// przy nadmiarowych argumentach), wiec create_shell() bez parametrow
+// i create_shell(hooks) oba dzialaja.
+//
+// Host globale: print, beep, gfx{clear,rect,pixel,line,text,width,height},
+// term{print,clear}, keys{pressed,last}, timer{now}, storage{get,set,
+// remove}, on_key/on_tick. on_key/on_tick maja byc funkcjami rejestracji
+// albo null - PawLang nie umie sprawdzic, czy zmienna istnieje, wiec host
+// musi je zdefiniowac (chocby jako null). Sygnatury gfx jak w screen.paw:
+// gfx.text(x, y, tekst, color), kolory tylko indeksy palety 0-15.
+// Tryby sleep/sata/colors/canvas z templeos.mjs nie sa trybami main:
+// obsluguje je shell wewnetrznie (kontrakt trybow main ich nie wymienia).
+
+import { boot_lines, draw_boot } from "templeos/boot"
+import { create_shell } from "templeos/shell"
+import { create_snake } from "templeos/snake"
+import { draw_page, PAGES } from "templeos/doldoc"
+import { create_desktop } from "templeos/desktop"
+import { create_godword } from "templeos/oracle"
+import { WIDTH, HEIGHT, draw_text, draw_text_centered, draw_text_lines,
+         draw_frame, draw_header, draw_cloud, stamp_sata } from "templeos/screen"
+
+// Czasy z templeos.mjs: setInterval bootu 260 ms, snake'a 150 ms.
+export const BOOT_LINE_MS = 260
+export const SNAKE_STEP_MS = 150
+export const MODES = ["boot", "shell", "snake", "doldoc", "desktop"]
+
+fn is_mode(name) {
+  return name == "boot" or name == "shell" or name == "snake"
+    or name == "doldoc" or name == "desktop"
+}
+
+// Wola f z argumentami przycietymi do liczby jej parametrow, jesli
+// interpreter ja wystawia (f.params). Bez tego PawLang rzuca bledem
+// przy wywolaniu z nadmiarowymi argumentami.
+fn call_trimmed(f, args) {
+  if type(f) != "fn" { return none }
+  if has(f, "params") and args.len > f.params.len {
+    args = args.slice(0, f.params.len)
+  }
+  return f(...args)
+}
+
+// Wartosc albo wynik funkcji bez argumentow (alive/score/mode bywaja
+// raz polem, raz metoda - zalezy od klona).
+fn value_of(v) {
+  if type(v) == "fn" { return call_trimmed(v, []) }
+  return v
+}
+
+fn first_word(line) {
+  let parts = split(trim(line))
+  if parts.len == 0 { return "" }
+  return lower(parts[0])
+}
+
+// Nazwy klawiszy jak w DOM (pressKey w templeos.mjs), z aliasami hosta.
+fn normalize_key(name) {
+  if name == "enter" { return "Enter" }
+  if name == "esc" or name == "escape" { return "Escape" }
+  if name == "space" { return " " }
+  if name == "backspace" { return "Backspace" }
+  if name == "up" { return "ArrowUp" }
+  if name == "down" { return "ArrowDown" }
+  if name == "left" { return "ArrowLeft" }
+  if name == "right" { return "ArrowRight" }
+  return name
+}
+
+// Kierunek snake'a dla klawisza: [dx, dy, nazwa] albo none.
+// Strzalki i wasd, jak w templeos.mjs.
+fn dir_for_key(name) {
+  if name == "ArrowUp" or name == "w" or name == "W" { return [0, -1, "up"] }
+  if name == "ArrowRight" or name == "d" or name == "D" { return [1, 0, "right"] }
+  if name == "ArrowDown" or name == "s" or name == "S" { return [0, 1, "down"] }
+  if name == "ArrowLeft" or name == "a" or name == "A" { return [-1, 0, "left"] }
+  return none
+}
+
+export fn create_templeos() {
+  let current_mode = "boot"
+  let started_at = none
+  let last_elapsed = 0
+  let boot_elapsed = 0
+  let last_snake_at = 0
+  let snake_dead = false
+  let doldoc_page = 0
+  let input_buffer = ""
+  let history = []
+  let history_index = -1
+  let registered = false
+  let seen_modes = {}
+  // kto prowadzi snake/doldoc: "main" (wlasne moduly) albo "shell"
+  // (shell.paw trzyma je w srodku, main tylko odbija jego mode())
+  let snake_owner = "main"
+  let doldoc_owner = "main"
+
+  let godword = call_trimmed(create_godword, [])
+  let shell = none
+  let snake = none
+  let desktop = none
+
+  fn oracle_next() {
+    if type(godword) == "fn" { return godword() }
+    if godword != none and type(godword.next) == "fn" {
+      return godword.next()
+    }
+    return none
+  }
+
+  fn hooks() {
+    return {
+      godword: godword,
+      oracle: oracle_next,
+      print: print,
+      beep: beep,
+      gfx: gfx,
+      term: term,
+      timer: timer,
+      storage: storage,
+    }
+  }
+
+  fn timer_now() {
+    if timer != none and type(timer.now) == "fn" { return timer.now() }
+    return clock()
+  }
+
+  fn term_print(text, color = 7) {
+    if term != none and type(term.print) == "fn" {
+      call_trimmed(term.print, [text, color])
+    }
+  }
+
+  fn beep_safe(freq, ms) {
+    if type(beep) == "fn" { beep(freq, ms) }
+  }
+
+  // Linie bootu z modulu boot (funkcja albo tablica - tolerujemy oba).
+  fn boot_line_list() {
+    let lines = value_of(boot_lines)
+    if type(lines) == "array" { return lines }
+    return []
+  }
+
+  // Boot konczy sie jak w templeos.mjs: krok co 260 ms, wyjscie gdy
+  // krok przekroczy liczbe linii, czyli po (linie + 1) * 260 ms.
+  // Dla 10 linii to 2860 ms (boot.paw podaje BOOT_MS = 2600 - roznica
+  // jednego kroku, tu trzymamy sie templeos.mjs).
+  fn boot_duration() {
+    let count = boot_line_list().len
+    if count == 0 { count = 10 }
+    return (count + 1) * BOOT_LINE_MS
+  }
+
+  fn doldoc_page_count() {
+    if type(PAGES) == "array" and PAGES.len > 0 { return PAGES.len }
+    return 4
+  }
+
+  fn make_snake() {
+    // seed jak w templeos.mjs: (Date.now() % 100000) + 1
+    let seed = int(timer_now() % 100000) + 1
+    return call_trimmed(create_snake, [seed])
+  }
+
+  fn enter_mode(next) {
+    if not is_mode(next) { return current_mode }
+    current_mode = next
+    if next == "snake" {
+      snake_owner = "main"
+      snake = make_snake()
+      snake_dead = false
+      last_snake_at = last_elapsed
+      beep_safe(660, 70)
+    }
+    if next == "doldoc" {
+      doldoc_owner = "main"
+      doldoc_page = 0
+    }
+    if next == "desktop" and desktop == none {
+      desktop = call_trimmed(create_desktop, [hooks()])
+    }
+    return current_mode
+  }
+
+  fn finish_boot() {
+    if current_mode == "boot" { enter_mode("shell") }
+    return current_mode
+  }
+
+  // Sygnal zmiany trybu od komponentu: "snake" albo {mode: "snake"}.
+  fn apply_signal(sig) {
+    if type(sig) == "string" and is_mode(sig) {
+      enter_mode(sig)
+      return true
+    }
+    if type(sig) == "object" and sig != none {
+      let m = sig.mode
+      if m == none { m = sig.request }
+      if m == none { m = sig.next_mode }
+      if type(m) == "string" and is_mode(m) {
+        enter_mode(m)
+        return true
+      }
+    }
+    return false
+  }
+
+  // Komponent moze tez trzymac tryb w polu .mode; reagujemy tylko na
+  // zmiane wartosci, zeby stary "snake" w shellu nie wciagal z powrotem
+  // po wyjsciu z gry.
+  fn check_component_mode(name, obj) {
+    if obj == none or type(obj) != "object" { return }
+    let m = obj.mode
+    if type(m) != "string" { return }
+    if seen_modes[name] == m { return }
+    seen_modes[name] = m
+    if is_mode(m) and m != current_mode { enter_mode(m) }
+  }
+
+  // Lustro trybu shella: shell.paw sam wchodzi w snake/doldoc i sam
+  // z nich wychodzi (mode() -> "shell"/"paw"). Main odbija to w swoim
+  // trybie i deleguje tick/key/draw do shella, bez drugiego weza.
+  fn check_shell_mirror() {
+    if shell == none { return false }
+    let m = value_of(shell.mode)
+    if type(m) != "string" { return false }
+    if current_mode == "shell" and (m == "snake" or m == "doldoc") {
+      current_mode = m
+      if m == "snake" { snake_owner = "shell" }
+      if m == "doldoc" { doldoc_owner = "shell" }
+      return true
+    }
+    if current_mode == "snake" and snake_owner == "shell"
+        and (m == "shell" or m == "paw") {
+      current_mode = "shell"
+      snake_owner = "main"
+      return true
+    }
+    if current_mode == "doldoc" and doldoc_owner == "shell"
+        and (m == "shell" or m == "paw") {
+      current_mode = "shell"
+      doldoc_owner = "main"
+      return true
+    }
+    return false
+  }
+
+  fn snake_alive() {
+    if snake == none { return false }
+    let a = value_of(snake.alive)
+    if type(a) == "boolean" { return a }
+    return not snake_dead
+  }
+
+  fn snake_score() {
+    if snake == none { return 0 }
+    let s = value_of(snake.score)
+    if type(s) == "number" { return s }
+    return 0
+  }
+
+  fn exit_snake() {
+    // jak exitOverlay w templeos.mjs: wynik laduje w terminalu
+    if snake_dead {
+      term_print("snake: wynik " + snake_score()
+        + " andagi. pieczatka game over przybita.", 11)
+    } else {
+      term_print("snake: wynik " + snake_score() + " andagi. przerwano.", 11)
+    }
+    enter_mode("shell")
+    return current_mode
+  }
+
+  fn set_snake_dir(name) {
+    let dir = dir_for_key(name)
+    if dir == none or snake == none or snake_dead { return }
+    if type(snake.set_dir) == "fn" {
+      // kanonicznie set_dir(dx, dy); starszy wariant set_dir("up") tez ujdzie
+      if has(snake.set_dir, "params") and snake.set_dir.params.len == 1 {
+        snake.set_dir(dir[2])
+      } else {
+        call_trimmed(snake.set_dir, [dir[0], dir[1]])
+      }
+    } else if type(snake.key) == "fn" {
+      call_trimmed(snake.key, [name])
+    }
+  }
+
+  fn start() {
+    current_mode = "boot"
+    boot_elapsed = 0
+    last_elapsed = 0
+    doldoc_page = 0
+    input_buffer = ""
+    history_index = -1
+    started_at = timer_now()
+    register_callbacks()
+    // jak w templeos.mjs: gotowosc laduje w terminalu jeszcze w boot
+    term_print("TempleOS-paw gotowy. wpisz help.", 14)
+    return current_mode
+  }
+
+  fn register_callbacks() {
+    if registered { return }
+    registered = true
+    if type(on_key) == "fn" {
+      on_key(fn(name) { key(name) draw() })
+    }
+    if type(on_tick) == "fn" {
+      on_tick(fn(t_ms) { tick(t_ms) draw() })
+    }
+  }
+
+  // t_ms: znacznik czasu hosta (jak performance.now / timer.now) albo
+  // ms od startu - obie konwencje dzialaja, bo ujemny elapsed czytamy
+  // jako czas od bootu. Bez argumentu bierzemy timer.now().
+  fn elapsed_of(t_ms) {
+    let now_ms = t_ms
+    if type(now_ms) != "number" { now_ms = timer_now() }
+    if started_at == none { started_at = now_ms }
+    let elapsed = now_ms - started_at
+    if elapsed < 0 { elapsed = now_ms }
+    if elapsed < 0 { elapsed = 0 }
+    return elapsed
+  }
+
+  fn tick(t_ms = none) {
+    last_elapsed = elapsed_of(t_ms)
+    if current_mode == "boot" {
+      boot_elapsed = last_elapsed
+      if boot_elapsed >= boot_duration() { finish_boot() }
+    } else if current_mode == "snake" and snake_owner == "shell" {
+      // waz nalezy do shella: jego tick robi krok co 150 ms
+      if shell != none and type(shell.tick) == "fn" {
+        call_trimmed(shell.tick, [last_elapsed])
+      }
+      check_shell_mirror()
+    } else if current_mode == "doldoc" and doldoc_owner == "shell" {
+      if shell != none and type(shell.tick) == "fn" {
+        call_trimmed(shell.tick, [last_elapsed])
+      }
+      check_shell_mirror()
+    } else if current_mode == "snake" {
+      // krok co 150 ms jak setInterval w templeos.mjs; jeden krok na
+      // tick, bez nadrabiania zaleglosci po dlugiej przerwie hosta
+      if not snake_dead and snake != none
+          and last_elapsed - last_snake_at >= SNAKE_STEP_MS {
+        last_snake_at = last_elapsed
+        let event = none
+        if type(snake.step) == "fn" {
+          event = call_trimmed(snake.step, [])
+        }
+        if event == "die" or event == "win" or not snake_alive() {
+          snake_dead = true
+          beep_safe(196, 220)
+        }
+      }
+    } else if current_mode == "shell" {
+      if shell != none and type(shell.tick) == "fn" {
+        let sig = call_trimmed(shell.tick, [last_elapsed])
+        if not apply_signal(sig) {
+          check_component_mode("shell", shell)
+          check_shell_mirror()
+        }
+      }
+    } else if current_mode == "desktop" {
+      if desktop != none and type(desktop.tick) == "fn" {
+        let sig = call_trimmed(desktop.tick, [last_elapsed])
+        if not apply_signal(sig) { check_component_mode("desktop", desktop) }
+      }
+    }
+    return current_mode
+  }
+
+  fn submit(line) {
+    if line == none { line = "" }
+    line = "" + line
+    if current_mode == "boot" { finish_boot() }
+    if current_mode != "shell" { return current_mode }
+    if trim(line) != "" {
+      history.push(line)
+      history_index = -1
+    }
+    let sig = none
+    if shell != none and type(shell.submit) == "fn" {
+      sig = call_trimmed(shell.submit, [line])
+    } else if shell != none and type(shell.handle_line) == "fn" {
+      sig = call_trimmed(shell.handle_line, [line])
+    } else {
+      term_print("paw> " + line, 10)
+    }
+    if apply_signal(sig) { return current_mode }
+    check_component_mode("shell", shell)
+    check_shell_mirror()
+    if current_mode != "shell" { return current_mode }
+    // Shell bez sygnalu: komendy ekranow rozpoznajemy sami, jak
+    // startSnake/showDoldoc w templeos.mjs. W REPL-u PawLanga (tryb
+    // shella "paw") linia to kod, nie komenda, wiec nie podgladamy.
+    let shell_mode = none
+    if shell != none { shell_mode = value_of(shell.mode) }
+    if shell_mode != "paw" {
+      let cmd = first_word(line)
+      if cmd == "snake" or cmd == "doldoc" or cmd == "desktop" {
+        enter_mode(cmd)
+      }
+    }
+    return current_mode
+  }
+
+  fn key(name) {
+    if name == none { return current_mode }
+    name = normalize_key("" + name)
+    if current_mode == "boot" {
+      // dowolny klawisz pomija boot, jak w templeos.mjs
+      finish_boot()
+      return current_mode
+    }
+    if (current_mode == "snake" and snake_owner == "shell")
+        or (current_mode == "doldoc" and doldoc_owner == "shell") {
+      // klawisze naleza do shella, wlacznie z esc/q i restartem
+      if shell != none and type(shell.key) == "fn" {
+        call_trimmed(shell.key, [name])
+      }
+      check_shell_mirror()
+      return current_mode
+    }
+    if current_mode == "snake" {
+      if dir_for_key(name) != none {
+        set_snake_dir(name)
+      } else if name == "Escape" or name == "q" {
+        exit_snake()
+      } else if name == "Enter" and snake_dead {
+        enter_mode("snake")
+      } else if (name == "p" or name == "P") and snake != none
+          and type(snake.toggle_pause) == "fn" {
+        snake.toggle_pause()
+      }
+      return current_mode
+    }
+    if current_mode == "doldoc" {
+      if name == "Escape" or name == "q" {
+        enter_mode("shell")
+      } else if name == " " or name == "Enter" or name == "ArrowRight" {
+        doldoc_page = doldoc_page + 1
+        if doldoc_page >= doldoc_page_count() { enter_mode("shell") }
+      } else if name == "ArrowLeft" and doldoc_page > 0 {
+        doldoc_page = doldoc_page - 1
+      }
+      return current_mode
+    }
+    if current_mode == "desktop" {
+      let handler = none
+      if desktop != none and type(desktop.key) == "fn" {
+        handler = desktop.key
+      } else if desktop != none and type(desktop.handle_key) == "fn" {
+        handler = desktop.handle_key
+      }
+      if handler != none {
+        let sig = call_trimmed(handler, [name])
+        if not apply_signal(sig) { check_component_mode("desktop", desktop) }
+      } else if name == "Escape" {
+        enter_mode("shell")
+      }
+      return current_mode
+    }
+    // shell: klawisze naleza do shella, jesli je obsluguje; inaczej
+    // main trzyma bufor linii jak pressKey w templeos.mjs
+    if shell != none and type(shell.key) == "fn" {
+      let sig = call_trimmed(shell.key, [name])
+      if not apply_signal(sig) {
+        check_component_mode("shell", shell)
+        check_shell_mirror()
+      }
+      return current_mode
+    }
+    if name == "Enter" {
+      let line = input_buffer
+      input_buffer = ""
+      submit(line)
+    } else if name == "Backspace" {
+      if input_buffer.len > 0 {
+        input_buffer = input_buffer.slice(0, input_buffer.len - 1)
+      }
+    } else if name == "ArrowUp" {
+      if history.len > 0 {
+        if history_index < 0 {
+          history_index = history.len - 1
+        } else if history_index > 0 {
+          history_index = history_index - 1
+        }
+        input_buffer = history[history_index]
+      }
+    } else if name == "ArrowDown" {
+      if history_index >= 0 {
+        history_index = history_index + 1
+        if history_index >= history.len {
+          history_index = -1
+          input_buffer = ""
+        } else {
+          input_buffer = history[history_index]
+        }
+      }
+    } else if name.len == 1 {
+      input_buffer = input_buffer + name
+    }
+    return current_mode
+  }
+
+  fn pointer(x, y, down = true) {
+    if current_mode == "boot" {
+      if down { finish_boot() }
+      return current_mode
+    }
+    if current_mode != "desktop" or desktop == none {
+      return current_mode
+    }
+    let handler = none
+    if type(desktop.pointer) == "fn" {
+      handler = desktop.pointer
+    } else if type(desktop.handle_pointer) == "fn" {
+      handler = desktop.handle_pointer
+    } else if type(desktop.mouse) == "fn" {
+      handler = desktop.mouse
+    }
+    if handler != none {
+      let sig = call_trimmed(handler, [x, y, down])
+      if not apply_signal(sig) { check_component_mode("desktop", desktop) }
+    }
+    return current_mode
+  }
+
+  // --- rysowanie: delegacja do ekranow, z awaryjnym rysunkiem main
+  // --- tylko tam, gdzie komponent nie ma wlasnego draw()
+
+  fn fallback_boot() {
+    gfx.clear(1)
+    draw_cloud(90, 70, 1.1, 15)
+    draw_cloud(470, 52, 0.8, 11)
+    draw_cloud(300, 410, 0.9, 11)
+    stamp_sata(540, 390, 42)
+    draw_text_centered(WIDTH / 2, 120, "TempleOS-paw", 14)
+    draw_text_centered(WIDTH / 2, 168, "maly system, duza drzemka", 11)
+    let lines = boot_line_list()
+    let step = floor(boot_elapsed / BOOT_LINE_MS)
+    if step > lines.len { step = lines.len }
+    let visible = []
+    for let i = 0; i < step; i++ { visible.push(lines[i]) }
+    draw_text_lines(visible, 90, 212, 7, 21)
+    draw_text_centered(WIDTH / 2, HEIGHT - 34,
+      "(dowolny klawisz pomija boot)", 7)
+  }
+
+  fn fallback_shell() {
+    gfx.clear(0)
+    draw_header(last_elapsed)
+    if shell != none and type(value_of(shell.lines)) == "array" {
+      let lines = value_of(shell.lines)
+      let max_rows = 20
+      let first = 0
+      if lines.len > max_rows { first = lines.len - max_rows }
+      let visible = []
+      for let i = first; i < lines.len; i++ { visible.push(lines[i]) }
+      draw_text_lines(visible, 14, 58, 7, 19)
+    }
+    let y = HEIGHT - 30
+    gfx.rect(0, y - 6, WIDTH, 2, 8)
+    draw_text(14, y, "paw> " + input_buffer, 10)
+    // senny kursor: mruga co 550 ms, jak w drawTerminal
+    if floor(last_elapsed / 550) % 2 == 0 {
+      gfx.rect(14 + (5 + input_buffer.len) * 9, y + 2, 9, 16, 14)
+    }
+    if input_buffer == "" {
+      draw_text(14 + 6 * 9 + 16, y, "...help? snake? sata?", 8)
+    }
+  }
+
+  fn fallback_snake() {
+    gfx.clear(0)
+    draw_header(last_elapsed)
+    // plansza 32x24 klona snake: komorka 14 px, jak drawSnake
+    // dobierala cell do framebuffera 640x480
+    let cell = 14
+    let ox = floor((WIDTH - cell * 32) / 2)
+    let oy = 64
+    draw_frame(ox - 2, oy - 2, cell * 32 + 4, cell * 24 + 4, 10, 2)
+    if snake != none and type(snake.apple) == "fn" {
+      let apple = snake.apple()
+      if type(apple) == "array" {
+        stamp_sata(ox + apple[0] * cell + 7, oy + apple[1] * cell + 7, 7)
+      }
+    }
+    if snake != none and type(snake.body) == "fn" {
+      let body = snake.body()
+      for let i = body.len - 1; i >= 0; i-- {
+        let color = 2
+        let pad = 1
+        if i == 0 { color = 10 pad = 0 }
+        gfx.rect(ox + body[i][0] * cell + pad, oy + body[i][1] * cell + pad,
+          cell - pad * 2, cell - pad * 2, color)
+      }
+    }
+    draw_text(16, HEIGHT - 32,
+      "andagi: " + snake_score() + "   esc: wyjscie", 14)
+  }
+
+  fn draw_snake_screen() {
+    if snake != none and type(snake.draw) == "fn" {
+      // snake.draw sam czysci ekran, wiec naglowek rysujemy po nim;
+      // plansza 32x24 po 14 px od (96, 64) nie wchodzi w naglowek
+      call_trimmed(snake.draw, [14, 96, 64])
+      draw_header(last_elapsed)
+      draw_text(16, HEIGHT - 32,
+        "andagi: " + snake_score() + "   esc: wyjscie", 14)
+    } else {
+      fallback_snake()
+    }
+    if snake_dead {
+      // pieczatka game over jak w drawSnake (bez rotacji: gfx nie umie)
+      draw_frame(WIDTH / 2 - 190, HEIGHT / 2 - 58, 380, 116, 12, 5)
+      draw_frame(WIDTH / 2 - 178, HEIGHT / 2 - 46, 356, 92, 12, 2)
+      draw_text_centered(WIDTH / 2, HEIGHT / 2 - 38, "GAME OVER", 12)
+      draw_text_centered(WIDTH / 2, HEIGHT / 2 + 12,
+        "wynik: " + snake_score() + " andagi", 12)
+      draw_text_centered(WIDTH / 2, HEIGHT - 62,
+        "enter: jeszcze raz   esc: paw>", 15)
+    }
+  }
+
+  fn fallback_doldoc() {
+    gfx.clear(15)
+    gfx.rect(0, 0, WIDTH, 40, 1)
+    draw_text(18, 10, "DolDoc - strona " + (doldoc_page + 1)
+      + "/" + doldoc_page_count(), 15)
+    if type(PAGES) == "array" and doldoc_page < PAGES.len {
+      draw_text_lines(PAGES[doldoc_page], 36, 70, 0, 26)
+    }
+  }
+
+  fn fallback_desktop() {
+    gfx.clear(3)
+    draw_cloud(100, 70, 1, 15)
+    draw_cloud(500, 110, 0.8, 15)
+    stamp_sata(WIDTH / 2, 235, 60)
+    draw_text_centered(WIDTH / 2, 36, "TempleOS-paw desktop", 14)
+  }
+
+  fn draw(t_ms = none) {
+    if type(t_ms) == "number" {
+      last_elapsed = elapsed_of(t_ms)
+      if current_mode == "boot" { boot_elapsed = last_elapsed }
+    }
+    if current_mode == "boot" {
+      if type(draw_boot) == "fn" {
+        call_trimmed(draw_boot, [boot_elapsed])
+      } else {
+        fallback_boot()
+      }
+    } else if (current_mode == "snake" and snake_owner == "shell")
+        or (current_mode == "doldoc" and doldoc_owner == "shell") {
+      // ekran rysuje shell, wlacznie z naglowkiem i game over
+      if shell != none and type(shell.draw) == "fn" {
+        call_trimmed(shell.draw, [last_elapsed])
+      } else if current_mode == "snake" {
+        draw_snake_screen()
+      } else {
+        fallback_doldoc()
+      }
+    } else if current_mode == "snake" {
+      draw_snake_screen()
+    } else if current_mode == "doldoc" {
+      if type(draw_page) == "fn" {
+        call_trimmed(draw_page, [doldoc_page])
+        // chmurka i andagi z drawDoldoc w templeos.mjs, ktore klon
+        // doldoc pominial - dokladamy je tu, zeby ekran byl kompletny
+        draw_cloud(560, 18, 0.45, 11)
+        stamp_sata(580, 420, 30)
+      } else {
+        fallback_doldoc()
+      }
+    } else if current_mode == "desktop" {
+      if desktop != none and type(desktop.draw) == "fn" {
+        call_trimmed(desktop.draw, [last_elapsed])
+      } else {
+        fallback_desktop()
+      }
+    } else {
+      if shell != none and type(shell.draw) == "fn" {
+        call_trimmed(shell.draw, [last_elapsed])
+      } else {
+        fallback_shell()
+      }
+    }
+    return current_mode
+  }
+
+  shell = call_trimmed(create_shell, [hooks()])
+
+  return {
+    start: start,
+    tick: tick,
+    key: key,
+    submit: submit,
+    pointer: pointer,
+    draw: draw,
+    mode: fn() { return current_mode },
+    input: fn() { return input_buffer },
+    oracle: oracle_next,
+    godword: godword,
+    shell: shell,
+    snake: fn() { return snake },
+    desktop: fn() { return desktop },
+    boot_step: fn() {
+      let step = floor(boot_elapsed / BOOT_LINE_MS)
+      let count = boot_line_list().len
+      if step > count { step = count }
+      return step
+    },
+    doldoc_page: fn() { return doldoc_page },
+    // jak setDir w API bootTempleOS: kierunek z przyciskow/swipe
+    set_dir: fn(name) {
+      if current_mode == "snake" and snake_owner == "shell" {
+        // kierunek z przyciskow/swipe idzie do shella jako klawisz
+        let dir = dir_for_key(normalize_key("" + name))
+        if dir != none and shell != none and type(shell.key) == "fn" {
+          let arrow = "ArrowUp"
+          if dir[2] == "right" { arrow = "ArrowRight" }
+          if dir[2] == "down" { arrow = "ArrowDown" }
+          if dir[2] == "left" { arrow = "ArrowLeft" }
+          call_trimmed(shell.key, [arrow])
+          check_shell_mirror()
+        }
+      } else if current_mode == "snake" {
+        set_snake_dir(normalize_key("" + name))
+      }
+      return current_mode
+    },
+  }
+}
+
+// - osaka

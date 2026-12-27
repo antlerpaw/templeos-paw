@@ -1,0 +1,130 @@
+// oracle.paw - god word, rewrite TempleOS do PawLang (klon Osaki, swarm)
+// Zrodlo zachowania: play/templeos.mjs (ORACLE, godWordPick, seedToday,
+// createGodWord). Zero nowych funkcji: te same 18 zdan pedala, ten sam
+// xorshift32, seed = data Europe/Warsaw (YYYYMMDD) + licznik pytan w boot.
+// Import: import { SENTENCES, godword_pick, seed_today, create_godword }
+//           from "templeos/oracle"
+
+// 18 zdan pedala, identycznych co do znaku z ORACLE w templeos.mjs.
+export const SENTENCES = [
+  "poczekaj powoli, świątynia też się budzi",
+  "podejść czasem znaczy po prostu zostać",
+  "ogonek na miejscu, dusza na miejscu",
+  "jeleń stoi, bo ktoś musi pilnować snu",
+  "pieczątka «poczekać» jest też modlitwą",
+  "nie zgub sata andagi, reszta się znajdzie",
+  "szesnaście kolorów, najpiękniejszy ten, co czeka",
+  "terminal mruga, więc świątynia oddycha",
+  "kto liczy linie, ten nie słyszy beepa",
+  "poroże w górę, wątpliwości w dół",
+  "menu jest krótkie, bo droga jest prosta",
+  "wąż nie śpieszy się do raju, wąż go okrąża",
+  "pieczątka na dziś: zrobiłeś dość, idź spać",
+  "god word nie krzyczy, god word mruga kursorem",
+  "sata andagi w kieszeni, strach zostaje za drzwiami",
+  "boot to tylko świątynia otwierająca oczy",
+  "jeśli zgubisz drogę, wpisz help i poczekaj",
+  "cisza po beepie też jest odpowiedzią",
+]
+
+// xorshift32 dokladnie jak godWordPick w templeos.mjs:
+//   x = (seed_date + counter) ^ 0x9e3779b9, zero nigdy nie blokuje,
+//   x ^= x << 13; x ^= x >>> 17; x ^= x << 5; zdanie = SENTENCES[x % 18]
+// PawLang nie ma >>> (>> jest arytmetyczne, ze znakiem), wiec przesuniecie
+// logiczne w prawo o 17 emuluje maska: (x >> 17) & 0x7fff daje te same bity
+// co x >>> 17. Wynik koncowy tez jest ze znakiem, wiec przed % dodajemy
+// 2^32, gdy x < 0 (odpowiednik x >>> 0 w JS).
+export fn godword_pick(seed_date, counter) {
+  let x = (seed_date + counter) ^ 0x9e3779b9
+  if x == 0 { x = 0x9e3779b9 }
+  x = x ^ (x << 13)
+  x = x ^ ((x >> 17) & 0x7fff)
+  x = x ^ (x << 5)
+  let u = x
+  if u < 0 { u = u + 4294967296 }
+  return SENTENCES[u % SENTENCES.len]
+}
+
+// seedToday z templeos.mjs: data Europe/Warsaw jako YYYYMMDD.
+// PawLang nie ma dat ani stref czasowych, wiec bierzemy czas z hosta
+// (timer.now() = ms od epoch, jak Date.now) i sami liczymy date warszawska:
+// offset CET/CEST wedlug reguly UE (czas letni od ostatniej niedzieli marca
+// 01:00 UTC do ostatniej niedzieli pazdziernika 01:00 UTC), a date cywilna
+// z liczby dni algorytmem civil-from-days. Zalozenie: timer.now() w ms.
+export fn seed_today() {
+  let ms = timer.now()
+  return yyyymmdd(ms + warsaw_offset_ms(ms))
+}
+
+// Kolejne pytania w jednym boot: licznik rosnie o 1 (jak createGodWord).
+// Bez argumentu seed = seed_today(); z argumentem - podany seed_date.
+export fn create_godword(seed_date = seed_today()) {
+  let counter = 0
+  return {
+    seed_date: seed_date,
+    next: fn() {
+      let sentence = godword_pick(seed_date, counter)
+      counter = counter + 1
+      return sentence
+    },
+    counter: fn() { return counter },
+  }
+}
+
+// --- wnetrze: data warszawska z ms od epoch (bez nowych zachowan) ---
+
+fn warsaw_offset_ms(ms) {
+  let year = civil_year(floor(ms / 86400000))
+  let dst_start = last_sunday_ms(year, 3) + 3600000
+  let dst_end = last_sunday_ms(year, 10) + 3600000
+  if ms >= dst_start and ms < dst_end { return 7200000 }
+  return 3600000
+}
+
+// ms o polnocy UTC ostatniej niedzieli miesiaca (m = 3 albo 10).
+fn last_sunday_ms(year, month) {
+  let last_day = days_from_civil(year, month + 1, 1) - 1
+  // 1970-01-01 to czwartek; dow: 0 = niedziela .. 6 = sobota
+  let dow = ((last_day % 7) + 11) % 7
+  return (last_day - dow) * 86400000
+}
+
+fn yyyymmdd(ms) {
+  let c = civil_from_days(floor(ms / 86400000))
+  return c[0] * 10000 + c[1] * 100 + c[2]
+}
+
+fn civil_year(days) {
+  return civil_from_days(days)[0]
+}
+
+// Dni od 1970-01-01 -> [rok, miesiac, dzien] (civil-from-days, H. Hinnant).
+fn civil_from_days(days) {
+  let z = days + 719468
+  let era = floor(z / 146097)
+  let doe = z - era * 146097
+  let yoe = floor((doe - floor(doe / 1460) + floor(doe / 36524)
+    - floor(doe / 146096)) / 365)
+  let y = yoe + era * 400
+  let doy = doe - (365 * yoe + floor(yoe / 4) - floor(yoe / 100))
+  let mp = floor((5 * doy + 2) / 153)
+  let d = doy - floor((153 * mp + 2) / 5) + 1
+  let m = mp + 3
+  if mp >= 10 { m = mp - 9 }
+  if m <= 2 { y = y + 1 }
+  return [y, m, d]
+}
+
+// [rok, miesiac, dzien] -> dni od 1970-01-01 (odwrotnosc powyzszego).
+fn days_from_civil(y, m, d) {
+  if m <= 2 { y = y - 1 }
+  let era = floor(y / 400)
+  let yoe = y - era * 400
+  let mp = m - 3
+  if m <= 2 { mp = m + 9 }
+  let doy = floor((153 * mp + 2) / 5) + d - 1
+  let doe = yoe * 365 + floor(yoe / 4) - floor(yoe / 100) + doy
+  return era * 146097 + doe - 719468
+}
+
+// - osaka

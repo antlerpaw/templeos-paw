@@ -1,0 +1,226 @@
+// screen.paw - framebuffer, paleta i tekst TempleOS-paw w PawLang.
+// Klej ekranowy rewrite'u: to, co w play/templeos.mjs robily PALETTE,
+// PALETTE_NAMES, resolveColor, Framebuffer, cloud(), andagi(), header()
+// i text(). Zero nowych funkcji i zero nowych kolorow: 640x480, dokladnie
+// 16 kolorow TempleOS/CGA, indeks = kolor w framebufferze.
+//
+// Import: import { WIDTH, HEIGHT, PALETTE, PALETTE_NAMES, resolve_color,
+//                  draw_text_lines, draw_frame, stamp_sata, draw_cloud,
+//                  draw_header, draw_disc, draw_palette }
+//           from "templeos/screen"
+//
+// Host gfx (przyjete sygnatury, jak u klonow snake/doldoc/desktop):
+//   gfx.clear(color)                 color = indeks palety 0-15
+//   gfx.rect(x, y, w, h, color)
+//   gfx.pixel(x, y, color)
+//   gfx.line(x1, y1, x2, y2, color)
+//   gfx.text(x, y, tekst, color)     lewy gorny rog, monospace
+//   gfx.width / gfx.height           640 / 480
+// UWAGA integracyjna: boot.paw zaklada inny porzadek gfx.text
+// (tekst, x, y, color, size). Tu i w main.paw obowiazuje (x, y, tekst,
+// color) - integrator hosta musi to ujednolicic, inaczej jeden z ekranow
+// bedzie rysowal tekst w zlym miejscu. gfx nie ma rozmiaru fontu ani
+// align, wiec centrowanie liczymy z CHAR_W (Courier 15px ~ 9px/znak).
+
+export const WIDTH = 640
+export const HEIGHT = 480
+
+// Metryki tekstu terminala z templeos.mjs: font 15px Courier, wiersz 19px.
+export const CHAR_W = 9
+export const LINE_H = 19
+
+// Dokladnie 16 kolorow, hex i kolejnosc 1:1 z PALETTE w templeos.mjs.
+export const PALETTE = [
+  "#000000", // 0  black
+  "#0000AA", // 1  blue
+  "#00AA00", // 2  green
+  "#00AAAA", // 3  cyan
+  "#AA0000", // 4  red
+  "#AA00AA", // 5  magenta
+  "#AA5500", // 6  brown
+  "#AAAAAA", // 7  light gray
+  "#555555", // 8  dark gray
+  "#5555FF", // 9  bright blue
+  "#55FF55", // 10 bright green
+  "#55FFFF", // 11 bright cyan
+  "#FF5555", // 12 bright red
+  "#FF55FF", // 13 bright magenta
+  "#FFFF55", // 14 yellow
+  "#FFFFFF", // 15 white
+]
+
+// Nazwy 1:1 z PALETTE_NAMES w templeos.mjs (bez spacji, jak tam).
+export const PALETTE_NAMES = [
+  "black", "blue", "green", "cyan", "red", "magenta", "brown", "lightgray",
+  "darkgray", "brightblue", "brightgreen", "brightcyan", "brightred",
+  "brightmagenta", "yellow", "white",
+]
+
+// Te same indeksy jako stale, zeby ekrany nie musialy pamietac liczb.
+export const BLACK = 0
+export const BLUE = 1
+export const GREEN = 2
+export const CYAN = 3
+export const RED = 4
+export const MAGENTA = 5
+export const BROWN = 6
+export const LIGHTGRAY = 7
+export const DARKGRAY = 8
+export const BRIGHTBLUE = 9
+export const BRIGHTGREEN = 10
+export const BRIGHTCYAN = 11
+export const BRIGHTRED = 12
+export const BRIGHTMAGENTA = 13
+export const YELLOW = 14
+export const WHITE = 15
+
+// Zamienia kolor (indeks 0-15, nazwa albo hex z palety) na indeks palety.
+// Port resolveColor z templeos.mjs: liczba zawija sie modulo 16, nazwa
+// ignoruje wielkosc liter oraz spacje/_/-, hex porownywany po upper().
+export fn resolve_color(color, fallback = 15) {
+  if type(color) == "number" {
+    let n = round(color) % 16
+    if n < 0 { n = n + 16 }
+    return n
+  }
+  if type(color) == "string" {
+    let key = ""
+    for ch in lower(color) {
+      if ch != " " and ch != "_" and ch != "-" { key = key + ch }
+    }
+    for let i = 0; i < PALETTE_NAMES.len; i++ {
+      if PALETTE_NAMES[i] == key { return i }
+    }
+    let hex = upper(color)
+    for let i = 0; i < PALETTE.len; i++ {
+      if PALETTE[i] == hex { return i }
+    }
+  }
+  return fallback
+}
+
+// Czysci caly framebuffer jednym kolorem palety (Framebuffer.clear).
+export fn clear_screen(color = 0) {
+  gfx.clear(resolve_color(color, 0))
+}
+
+// Jeden wiersz tekstu; kolor zawsze sprowadzany do indeksu 0-15.
+export fn draw_text(x, y, text, color = 7) {
+  gfx.text(x, y, "" + text, resolve_color(color))
+}
+
+// Tekst wycentrowany wzgledem cx (oryginal: ctx.textAlign = "center").
+export fn draw_text_centered(cx, y, text, color = 7) {
+  let s = "" + text
+  gfx.text(cx - floor(s.len * CHAR_W / 2), y, s, resolve_color(color))
+}
+
+// Linie tekstu jedna pod druga. Element moze byc:
+//   "tekst"              -> kolor z argumentu color
+//   ["tekst", kolor]     -> para jak BOOT_LINES w templeos.mjs
+//   {text: ..., color: ...}
+// Zwraca y za ostatnia linia, zeby dalo sie doklejac dalszy rysunek.
+export fn draw_text_lines(lines, x, y, color = 7, line_h = LINE_H) {
+  let cy = y
+  for line in lines {
+    if type(line) == "array" {
+      let c = color
+      if line.len > 1 and line[1] != none { c = line[1] }
+      draw_text(x, cy, line[0], c)
+    } else if type(line) == "object" {
+      let c = color
+      if line.color != none { c = line.color }
+      draw_text(x, cy, line.text, c)
+    } else {
+      draw_text(x, cy, line, color)
+    }
+    cy = cy + line_h
+  }
+  return cy
+}
+
+// Ramka prostokatna grubosci t (oryginal: ctx.strokeRect).
+export fn draw_frame(x, y, w, h, color = 15, t = 2) {
+  let c = resolve_color(color)
+  gfx.rect(x, y, w, t, c)
+  gfx.rect(x, y + h - t, w, t, c)
+  gfx.rect(x, y, t, h, c)
+  gfx.rect(x + w - t, y, t, h, c)
+}
+
+// Wypelnione kolo z poziomych prostokatow, bo gfx nie ma elipsy
+// (oryginal: ctx.arc w cloud() i andagi()).
+export fn draw_disc(cx, cy, r, color) {
+  if r <= 0 { return }
+  let c = resolve_color(color)
+  let step = 2
+  if r < 12 { step = 1 }
+  let dy = -r
+  while dy <= r {
+    let half = sqrt(max(0, r * r - dy * dy))
+    gfx.rect(cx - half, cy + dy, half * 2, step, c)
+    dy = dy + step
+  }
+}
+
+// Chmura jak cloud() w templeos.mjs: trzy babelki i plaski spod.
+// Byla w oryginale (boot, header, doldoc, sleep, sata), wiec zostaje.
+export fn draw_cloud(x, y, scale = 1, color = 15) {
+  let c = resolve_color(color)
+  draw_disc(x, y, 16 * scale, c)
+  draw_disc(x + 20 * scale, y - 8 * scale, 20 * scale, c)
+  draw_disc(x + 42 * scale, y, 15 * scale, c)
+  gfx.rect(x - 14 * scale, y, 72 * scale, 12 * scale, c)
+}
+
+// Sata andagi jak andagi() w templeos.mjs: zlota kulka z peknieciem
+// na gorze i senna minka. (x, y) to srodek, r jak w oryginale:
+// boot 42, doldoc 30, ekran sata 105. Ulubione jedzenie Osaki.
+export fn stamp_sata(x, y, r = 42) {
+  draw_disc(x, y, r, BROWN)
+  draw_disc(x - r * 0.25, y - r * 0.3, r * 0.72, YELLOW)
+  draw_disc(x, y - r * 0.72, r * 0.34, BROWN)
+  // pekniecie na gorze
+  gfx.line(x - r * 0.3, y - r * 0.85, x - r * 0.05, y - r * 0.55, BLACK)
+  gfx.line(x - r * 0.05, y - r * 0.55, x + r * 0.28, y - r * 0.82, BLACK)
+  // senna minka: zamkniete oczy i maly usmiech
+  let eye = max(2, r * 0.09)
+  gfx.rect(x - r * 0.38, y - r * 0.05, eye * 2.4, eye, BLACK)
+  gfx.rect(x + r * 0.18, y - r * 0.05, eye * 2.4, eye, BLACK)
+  gfx.line(x - r * 0.14, y + r * 0.24, x, y + r * 0.38, BLACK)
+  gfx.line(x, y + r * 0.38, x + r * 0.14, y + r * 0.24, BLACK)
+}
+
+// Naglowek terminala i snake'a jak header() w templeos.mjs: niebieski
+// pasek 44px, dryfujace chmury, tytul zolty, po prawej parametry,
+// zolty pasek 3px na dole. t_ms = czas od startu (dryf chmur).
+export fn draw_header(t_ms = 0) {
+  gfx.rect(0, 0, WIDTH, 44, BLUE)
+  let drift = (t_ms / 90) % (WIDTH + 160) - 80
+  draw_cloud(drift, 20, 0.55, BRIGHTCYAN)
+  draw_cloud(WIDTH - drift * 0.7, 14, 0.4, WHITE)
+  draw_text(14, 8, "TempleOS-paw", YELLOW)
+  let right = "640x480 - 16 kolorow - paw>"
+  draw_text(WIDTH - 14 - right.len * CHAR_W, 14, right, BRIGHTCYAN)
+  gfx.rect(0, 44, WIDTH, 3, YELLOW)
+}
+
+// Ekran komendy colors jak drawColors() w templeos.mjs: siatka 4x4
+// probek z nazwa i hexem. Rysuje caly ekran (czarne tlo).
+export fn draw_palette() {
+  gfx.clear(BLACK)
+  draw_text(24, 18, "16 kolorow. wiecej nie trzeba.", YELLOW)
+  for let i = 0; i < PALETTE.len; i++ {
+    let x = 24 + (i % 4) * 152
+    let y = 64 + floor(i / 4) * 92
+    gfx.rect(x, y, 132, 52, i)
+    draw_frame(x, y, 132, 52, LIGHTGRAY, 1)
+    let label_color = i
+    if i == 0 { label_color = DARKGRAY }
+    draw_text(x, y + 58, i + " " + PALETTE_NAMES[i], label_color)
+    draw_text(x + 132 - PALETTE[i].len * CHAR_W, y + 58, PALETTE[i], LIGHTGRAY)
+  }
+  draw_text(24, HEIGHT - 30, "dowolny klawisz: powrot do paw>", DARKGRAY)
+}
+
+// - osaka

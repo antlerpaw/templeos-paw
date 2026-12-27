@@ -1,0 +1,2156 @@
+// desktop.paw - desktop TempleOS-paw przepisany do PawLang (klon Osaki)
+// Zrodlo prawdy: play/desktop.html (powloka 640x480, 16 kolorow) oraz
+// src/browser/shell.mjs + apps.mjs + palette.mjs + vfs.mjs, ktore ta
+// strona laduje przez bootOnCanvas. Zero nowych aplikacji i zero nowych
+// funkcji: ikony, okna, taskbar, start menu i 6 aplikacji (Terminal,
+// Files, Notepad, Paint, Clock, About) jak w oryginale.
+// Host: gfx{clear,rect,pixel,line,text,width,height}, beep(freq,ms),
+// timer{now}, storage{get,set,remove}. Zalozenie sygnatur gfx jak
+// u klona doldoc: gfx.rect(x,y,w,h,color), gfx.text(x,y,tekst,color),
+// gfx.line(x1,y1,x2,y2,color), gfx.pixel(x,y,color), kolory 0-15.
+// Import: import { create_desktop } from "templeos/desktop"
+
+import { create_shell } from "templeos/shell"
+import { create_godword } from "templeos/oracle"
+import { draw_page, PAGES } from "templeos/doldoc"
+import { create_snake } from "templeos/snake"
+
+// Moduly siostrzane sa podlinkowane, ale desktop z desktop.html nie ma
+// aplikacji Snake/DolDoc/Oracle, a jego Terminal ma wlasne komendy
+// (HELP/LS/CAT...), inne niz shell z templeos.mjs. Dodanie ich jako
+// aplikacji byloby nowa funkcja, wiec tu tylko referencja, bez uzycia.
+let linked_modules = [create_shell, create_godword, draw_page, PAGES, create_snake]
+
+export const SCREEN_W = 640
+export const SCREEN_H = 480
+export const TASKBAR_HEIGHT = 32
+export const TITLEBAR_HEIGHT = 20
+
+// Paleta CGA dokladnie jak COLOR w palette.mjs: indeksy 0-15.
+export const COLOR = {
+  BLACK: 0, BLUE: 1, GREEN: 2, CYAN: 3, RED: 4, MAGENTA: 5, BROWN: 6,
+  LIGHT_GRAY: 7, DARK_GRAY: 8, LIGHT_BLUE: 9, LIGHT_GREEN: 10,
+  LIGHT_CYAN: 11, LIGHT_RED: 12, LIGHT_MAGENTA: 13, YELLOW: 14, WHITE: 15,
+}
+export const COLOR_NAMES = [
+  "black", "blue", "green", "cyan", "red", "magenta", "brown", "lightGray",
+  "darkGray", "lightBlue", "lightGreen", "lightCyan", "lightRed",
+  "lightMagenta", "yellow", "white",
+]
+
+export const APP_IDS = ["terminal", "notepad", "paint", "files", "clock", "about"]
+
+// Ikony pulpitu w kolejnosci i kolorach DESKTOP_ICONS z shell.mjs.
+export const DESKTOP_ICONS = [
+  { id: "terminal", label: "Terminal", color: 0, glyph: ">_" },
+  { id: "files", label: "Files", color: 14, glyph: "[]" },
+  { id: "notepad", label: "Notepad", color: 15, glyph: "Tx" },
+  { id: "paint", label: "Paint", color: 13, glyph: "Px" },
+  { id: "clock", label: "Clock", color: 11, glyph: "()" },
+  { id: "about", label: "About", color: 9, glyph: "?!" },
+]
+
+// Kursor jak CURSOR_SPRITE w shell.mjs: F = bialy 15, 0 = czarny 0.
+let CURSOR_ROWS = [
+  "F...........",
+  "FF..........",
+  "F0F.........",
+  "F00F........",
+  "F000F.......",
+  "F0000F......",
+  "F00000F.....",
+  "F000000F....",
+  "F0000000F...",
+  "F00000FFFF..",
+  "F00F00F.....",
+  "F0F.F00F....",
+  "FF..F00F....",
+  "F....F00F...",
+  "......F00F..",
+  ".......FF...",
+]
+
+// PawLang nie ma sin/cos, a zegar analogowy ich potrzebuje: tabele
+// sin/cos co minute (60 krokow) razy 1000, wartosci zaokraglone.
+let SIN60 = [0, 105, 208, 309, 407, 500, 588, 669, 743, 809, 866, 914, 951,
+  978, 995, 1000, 995, 978, 951, 914, 866, 809, 743, 669, 588, 500, 407, 309,
+  208, 105, 0, -105, -208, -309, -407, -500, -588, -669, -743, -809, -866,
+  -914, -951, -978, -995, -1000, -995, -978, -951, -914, -866, -809, -743,
+  -669, -588, -500, -407, -309, -208, -105]
+let COS60 = [1000, 995, 978, 951, 914, 866, 809, 743, 669, 588, 500, 407, 309,
+  208, 105, 0, -105, -208, -309, -407, -500, -588, -669, -743, -809, -866,
+  -914, -951, -978, -995, -1000, -995, -978, -951, -914, -866, -809, -743,
+  -669, -588, -500, -407, -309, -208, -105, 0, 105, 208, 309, 407, 500, 588,
+  669, 743, 809, 866, 914, 951, 978, 995]
+
+fn clamp(v, lo, hi) {
+  if v < lo { return lo }
+  if v > hi { return hi }
+  return v
+}
+
+fn in_rect(x, y, rx, ry, rw, rh) {
+  return x >= rx and x < rx + rw and y >= ry and y < ry + rh
+}
+
+fn pad2(n) {
+  if n < 10 { return "0" + n }
+  return "" + n
+}
+
+fn text_w(s) {
+  // font 8x8 jak font8x8.mjs: znak ma 8 px szerokosci
+  return s.len * 8
+}
+
+fn ellipsize(s, max_w) {
+  let max_chars = floor(max_w / 8)
+  if max_chars < 0 { max_chars = 0 }
+  if s.len <= max_chars { return s }
+  if max_chars <= 3 { return s.slice(0, max_chars) }
+  return s.slice(0, max_chars - 3) + "..."
+}
+
+fn wrap_line(s, max_w) {
+  // zawijanie jak wrapText: lamie po slowach, dlugie slowa tnie
+  let max_chars = floor(max_w / 8)
+  if max_chars < 1 { max_chars = 1 }
+  if s.len <= max_chars { return [s] }
+  let out = []
+  let rest = s
+  while rest.len > max_chars {
+    let cut = -1
+    let i = max_chars
+    while i > 0 {
+      if rest[i] == " " { cut = i break }
+      i = i - 1
+    }
+    if cut <= 0 {
+      out.push(rest.slice(0, max_chars))
+      rest = rest.slice(max_chars)
+    } else {
+      out.push(rest.slice(0, cut))
+      rest = rest.slice(cut + 1)
+    }
+  }
+  out.push(rest)
+  return out
+}
+
+// --- czas: tick(t_ms) albo timer.now(), strefa Europe/Warsaw ---
+// Oryginal uzywa czasu lokalnego przegladarki; host nie daje strefy,
+// wiec jak klon oracle liczymy Warszawe (CET/CEST wedlug reguly UE).
+
+fn civil_from_days(days) {
+  let z = days + 719468
+  let era = floor(z / 146097)
+  let doe = z - era * 146097
+  let yoe = floor((doe - floor(doe / 1460) + floor(doe / 36524)
+    - floor(doe / 146096)) / 365)
+  let y = yoe + era * 400
+  let doy = doe - (365 * yoe + floor(yoe / 4) - floor(yoe / 100))
+  let mp = floor((5 * doy + 2) / 153)
+  let d = doy - floor((153 * mp + 2) / 5) + 1
+  let m = mp + 3
+  if mp >= 10 { m = mp - 9 }
+  if m <= 2 { y = y + 1 }
+  return [y, m, d]
+}
+
+fn days_from_civil(y, m, d) {
+  if m <= 2 { y = y - 1 }
+  let era = floor(y / 400)
+  let yoe = y - era * 400
+  let mp = m - 3
+  if m <= 2 { mp = m + 9 }
+  let doy = floor((153 * mp + 2) / 5) + d - 1
+  let doe = yoe * 365 + floor(yoe / 4) - floor(yoe / 100) + doy
+  return era * 146097 + doe - 719468
+}
+
+fn warsaw_offset_ms(ms) {
+  let year = civil_from_days(floor(ms / 86400000))[0]
+  let start_day = days_from_civil(year, 4, 1) - 1
+  let start_dow = ((start_day % 7) + 11) % 7
+  let dst_start = (start_day - start_dow) * 86400000 + 3600000
+  let end_day = days_from_civil(year, 11, 1) - 1
+  let end_dow = ((end_day % 7) + 11) % 7
+  let dst_end = (end_day - end_dow) * 86400000 + 3600000
+  if ms >= dst_start and ms < dst_end { return 7200000 }
+  return 3600000
+}
+
+// ms -> {year, month, day, hour, minute, second, ms} czasu warszawskiego
+fn local_time(ms) {
+  let local = ms + warsaw_offset_ms(ms)
+  let days = floor(local / 86400000)
+  let day_ms = local - days * 86400000
+  let date = civil_from_days(days)
+  return {
+    year: date[0], month: date[1], day: date[2],
+    hour: floor(day_ms / 3600000),
+    minute: floor(day_ms / 60000) % 60,
+    second: floor(day_ms / 1000) % 60,
+    ms: day_ms % 1000,
+    weekday: ((days % 7) + 11) % 7,
+  }
+}
+
+// --- wirtualny dysk: drzewo domyslne jak defaultTree w vfs.mjs ---
+// Wezel: {name, kind: "dir"|"file", content, children: [wezly]}
+
+fn make_dir(name) {
+  return { name: name, kind: "dir", content: "", children: [] }
+}
+
+fn make_file(name, content) {
+  return { name: name, kind: "file", content: content, children: [] }
+}
+
+fn default_tree() {
+  let root = make_dir("")
+  let home = make_dir("Home")
+  home.children.push(make_file("Welcome.TXT",
+    "Welcome to TempleOS-paw in your browser.\n\n"
+    + "This little computer lives in localStorage.\n"
+    + "Open Terminal and type HELP, or double-click\n"
+    + "an icon on the desktop.\n\n"
+    + "God said 640x480, 16 colours. We listened."))
+  home.children.push(make_file("Notes.TXT",
+    "sata andagi shopping list:\n- flour\n- sugar\n- eggs\n- clouds\n"))
+  let doc = make_dir("Doc")
+  doc.children.push(make_file("Keys.TXT",
+    "F1 help        Alt+Tab switch window\n"
+    + "Esc close menu Ctrl+S save in Notepad\n"
+    + "Drag title bars. Drag corners to resize."))
+  let apps = make_dir("Apps")
+  apps.children.push(make_file("About.TXT",
+    "TempleOS-paw browser runtime.\nCanvas + WebAudio + localStorage VFS.\n"))
+  let tmp = make_dir("Tmp")
+  tmp.children.push(make_file(".keep", ""))
+  root.children.push(home)
+  root.children.push(doc)
+  root.children.push(apps)
+  root.children.push(tmp)
+  root.children.push(make_dir("System"))
+  return root
+}
+
+// sciezka wzgledna/bezwzgledna -> kanoniczna "/Home/Notes.TXT"
+fn normalize_path(path, cwd) {
+  let raw = path
+  if raw == "" { raw = "." }
+  let joined = raw
+  if raw.slice(0, 1) != "/" { joined = cwd + "/" + raw }
+  let parts = []
+  for part in joined.split("/") {
+    if part == "" or part == "." {
+      // pomijamy
+    } else if part == ".." {
+      if parts.len > 0 { pop(parts) }
+    } else {
+      parts.push(part)
+    }
+  }
+  return "/" + join(parts, "/")
+}
+
+fn parent_path(path) {
+  if path == "/" { return "/" }
+  let cut = -1
+  let i = 0
+  while i < path.len {
+    if path[i] == "/" { cut = i }
+    i = i + 1
+  }
+  if cut <= 0 { return "/" }
+  return path.slice(0, cut)
+}
+
+fn base_name(path) {
+  if path == "/" { return "/" }
+  let cut = -1
+  let i = 0
+  while i < path.len {
+    if path[i] == "/" { cut = i }
+    i = i + 1
+  }
+  return path.slice(cut + 1)
+}
+
+export fn create_desktop() {
+  let width = SCREEN_W
+  let height = SCREEN_H
+  if type(gfx.width) == "number" and gfx.width > 0 { width = gfx.width }
+  if type(gfx.height) == "number" and gfx.height > 0 { height = gfx.height }
+
+  let root = default_tree()
+  let cwd = "/Home"
+  let wins = []
+  let focused_id = null
+  let next_id = 1
+  let cascade = 0
+  let selected_icon = null
+  let last_icon_click = { id: null, at: 0 }
+  let last_title_click = { id: null, at: 0 }
+  let last_file_click = { index: -1, at: 0 }
+  let drag = null
+  let start_menu_open = false
+  let toasts = []
+  let now_ms = 0
+  let have_tick = false
+  let pointer_x = -1
+  let pointer_y = -1
+  let pointer_down = false
+
+  fn now() {
+    if have_tick { return now_ms }
+    if type(timer) == "object" and type(timer.now) == "fn" {
+      let t = timer.now()
+      if type(t) == "number" { return t }
+    }
+    return 0
+  }
+
+  fn sound(freq, ms) {
+    if type(beep) == "fn" { beep(freq, ms) }
+  }
+
+  // --- dysk ---
+  fn find_node(path) {
+    let node = root
+    if path == "/" { return node }
+    for part in path.slice(1).split("/") {
+      let found = null
+      for child in node.children {
+        if child.name == part { found = child }
+      }
+      if found == null { return null }
+      node = found
+    }
+    return node
+  }
+
+  fn list_dir(path) {
+    let node = find_node(path)
+    if node == null or node.kind != "dir" { return null }
+    let out = []
+    for child in node.children {
+      let child_path = path + "/" + child.name
+      if path == "/" { child_path = "/" + child.name }
+      out.push({ name: child.name, kind: child.kind,
+        size: child.content.len, path: child_path })
+    }
+    return out
+  }
+
+  fn read_file(path) {
+    let node = find_node(path)
+    if node == null or node.kind != "file" { return null }
+    return node.content
+  }
+
+  fn write_file(path, content) {
+    let parent = find_node(parent_path(path))
+    if parent == null or parent.kind != "dir" { return false }
+    let name = base_name(path)
+    for child in parent.children {
+      if child.name == name {
+        if child.kind != "file" { return false }
+        child.content = content
+        persist(path, content)
+        return true
+      }
+    }
+    parent.children.push(make_file(name, content))
+    persist(path, content)
+    return true
+  }
+
+  fn persist(path, content) {
+    // oryginal trzyma caly VFS w localStorage; tu host storage per plik
+    if type(storage) == "object" and type(storage.set) == "fn" {
+      storage.set(path, content)
+    }
+  }
+
+  fn stored(path) {
+    if type(storage) == "object" and type(storage.get) == "fn" {
+      let value = storage.get(path)
+      if type(value) == "string" { return value }
+    }
+    return null
+  }
+
+  fn remove_path(path, recursive) {
+    let parent = find_node(parent_path(path))
+    if parent == null { return false }
+    let name = base_name(path)
+    let kept = []
+    let removed = false
+    for child in parent.children {
+      if child.name == name {
+        if child.kind == "dir" and child.children.len > 0 and not recursive {
+          return false
+        }
+        removed = true
+      } else {
+        kept.push(child)
+      }
+    }
+    if removed {
+      parent.children = kept
+      if type(storage) == "object" and type(storage.remove) == "fn" {
+        storage.remove(path)
+      }
+    }
+    return removed
+  }
+
+  fn tree_lines(node, path, depth, out) {
+    for child in node.children {
+      let line = ""
+      let i = 0
+      while i < depth { line = line + "  " i = i + 1 }
+      line = line + child.name
+      if child.kind == "dir" { line = line + "/" }
+      out.push(line)
+      if child.kind == "dir" {
+        tree_lines(child, path + "/" + child.name, depth + 1, out)
+      }
+    }
+  }
+
+  fn usage(node, acc) {
+    for child in node.children {
+      if child.kind == "dir" {
+        acc.dirs = acc.dirs + 1
+        usage(child, acc)
+      } else {
+        acc.files = acc.files + 1
+        acc.bytes = acc.bytes + child.content.len
+      }
+    }
+  }
+
+  // --- stany aplikacji (jak klasy z apps.mjs) ---
+  fn new_app_state(app_id) {
+    if app_id == "terminal" {
+      return { lines: ["TempleOS-paw shell. Type HELP.", ""], input: "",
+        history: [], history_index: -1, scroll: 0 }
+    }
+    if app_id == "notepad" {
+      let path = "/Home/Notes.TXT"
+      let text = stored(path)
+      if text == null { text = read_file(path) }
+      if text == null { text = "" }
+      return { path: path, text: text, cursor: text.len,
+        dirty: false, status: path }
+    }
+    if app_id == "paint" {
+      let pixels = []
+      let i = 0
+      while i < 96 * 64 { pixels.push(15) i = i + 1 }
+      return { pixels: pixels, color: 0, brush: 1, tool: "pencil",
+        drawing: false, last_cx: -1, last_cy: -1, undo: [] }
+    }
+    if app_id == "files" {
+      return { path: "/Home", selected: 0, message: "" }
+    }
+    if app_id == "clock" {
+      return { mode: "analog" }
+    }
+    return { page: 0 }
+  }
+
+  fn app_title(app_id) {
+    for icon in DESKTOP_ICONS {
+      if icon.id == app_id { return icon.label }
+    }
+    return app_id
+  }
+
+  fn app_size(app_id) {
+    if app_id == "terminal" { return [440, 300] }
+    if app_id == "notepad" { return [420, 320] }
+    if app_id == "paint" { return [420, 340] }
+    if app_id == "files" { return [380, 300] }
+    if app_id == "clock" { return [300, 320] }
+    return [380, 260]
+  }
+
+  fn find_win(id) {
+    for win in wins {
+      if win.id == id { return win }
+    }
+    return null
+  }
+
+  fn focused_win() {
+    if focused_id == null { return null }
+    return find_win(focused_id)
+  }
+
+  fn sync_focus() {
+    for win in wins { win.focused = win.id == focused_id }
+  }
+
+  fn focus_win(id) {
+    let index = -1
+    let i = 0
+    while i < wins.len {
+      if wins[i].id == id { index = i }
+      i = i + 1
+    }
+    if index < 0 { return null }
+    let win = wins[index]
+    let rest = []
+    i = 0
+    while i < wins.len {
+      if i != index { rest.push(wins[i]) }
+      i = i + 1
+    }
+    rest.push(win)
+    wins = rest
+    win.minimized = false
+    focused_id = id
+    sync_focus()
+    return win
+  }
+
+  fn clamp_win(win) {
+    win.w = clamp(win.w, 180, width)
+    win.h = clamp(win.h, 110, height - TASKBAR_HEIGHT)
+    win.x = clamp(win.x, -win.w + 64, width - 64)
+    win.y = clamp(win.y, 0, height - TASKBAR_HEIGHT - TITLEBAR_HEIGHT)
+  }
+
+  fn open_app(name) {
+    let app_id = lower(name)
+    let known = false
+    for id in APP_IDS {
+      if id == app_id { known = true }
+    }
+    if not known { return null }
+    for win in wins {
+      if win.app == app_id {
+        win.minimized = false
+        focus_win(win.id)
+        return win_info(win)
+      }
+    }
+    let size = app_size(app_id)
+    cascade = (cascade + 1) % 6
+    let win = {
+      id: next_id, app: app_id, title: app_title(app_id),
+      x: 110 + cascade * 24, y: 36 + cascade * 20,
+      w: size[0], h: size[1],
+      minimized: false, maximized: false, focused: false,
+      restore: null, state: new_app_state(app_id),
+    }
+    next_id = next_id + 1
+    clamp_win(win)
+    wins.push(win)
+    focus_win(win.id)
+    sound(660, 50)
+    return win_info(win)
+  }
+
+  fn win_info(win) {
+    return { title: win.title, x: win.x, y: win.y,
+      w: win.w, h: win.h, focused: win.focused }
+  }
+
+  fn close_win(id) {
+    let kept = []
+    let found = false
+    for win in wins {
+      if win.id == id { found = true } else { kept.push(win) }
+    }
+    if not found { return false }
+    wins = kept
+    if focused_id == id {
+      focused_id = null
+      let i = wins.len - 1
+      while i >= 0 {
+        if not wins[i].minimized { focused_id = wins[i].id break }
+        i = i - 1
+      }
+      sync_focus()
+    }
+    sound(440, 50)
+    return true
+  }
+
+  fn minimize_win(id) {
+    let win = find_win(id)
+    if win == null { return false }
+    win.minimized = true
+    if focused_id == id {
+      focused_id = null
+      let i = wins.len - 1
+      while i >= 0 {
+        if not wins[i].minimized { focused_id = wins[i].id break }
+        i = i - 1
+      }
+      sync_focus()
+    }
+    return true
+  }
+
+  fn toggle_maximize(id) {
+    let win = find_win(id)
+    if win == null { return false }
+    if win.maximized {
+      if win.restore != null {
+        win.x = win.restore.x
+        win.y = win.restore.y
+        win.w = win.restore.w
+        win.h = win.restore.h
+      }
+      win.maximized = false
+    } else {
+      win.restore = { x: win.x, y: win.y, w: win.w, h: win.h }
+      win.x = 0
+      win.y = 0
+      win.w = width
+      win.h = height - TASKBAR_HEIGHT
+      win.maximized = true
+    }
+    focus_win(id)
+    return true
+  }
+
+  fn snap_win(id, side) {
+    let win = find_win(id)
+    if win == null { return false }
+    let half = floor(width / 2)
+    let work_h = height - TASKBAR_HEIGHT
+    if side == "left" {
+      win.x = 0 win.y = 0 win.w = half win.h = work_h
+    } else if side == "right" {
+      win.x = half win.y = 0 win.w = width - half win.h = work_h
+    } else if side == "top" {
+      return toggle_maximize(id)
+    } else {
+      return false
+    }
+    win.maximized = false
+    focus_win(id)
+    return true
+  }
+
+  fn cycle_windows(direction) {
+    let visible = []
+    for win in wins {
+      if not win.minimized { visible.push(win) }
+    }
+    if visible.len == 0 { return null }
+    let index = -1
+    let i = 0
+    while i < visible.len {
+      if visible[i].id == focused_id { index = i }
+      i = i + 1
+    }
+    let next = visible[((index + direction) % visible.len + visible.len) % visible.len]
+    focus_win(next.id)
+    return next
+  }
+
+  fn toast(message) {
+    toasts.push({ message: message, at: now(), color: 14 })
+    if toasts.len > 4 {
+      let kept = []
+      let i = toasts.len - 4
+      while i < toasts.len { kept.push(toasts[i]) i = i + 1 }
+      toasts = kept
+    }
+  }
+
+  fn prune_toasts() {
+    let kept = []
+    for entry in toasts {
+      if now() - entry.at < 3600 { kept.push(entry) }
+    }
+    toasts = kept
+  }
+
+  // --- Terminal: komendy jak TERMINAL_COMMANDS w apps.mjs ---
+  fn term_print(state, text) {
+    for line in text.split("\n") { state.lines.push(line) }
+    if state.lines.len > 400 {
+      let kept = []
+      let i = state.lines.len - 400
+      while i < state.lines.len { kept.push(state.lines[i]) i = i + 1 }
+      state.lines = kept
+    }
+    state.scroll = 0
+  }
+
+  fn tokenize_command(command) {
+    let tokens = []
+    let current = ""
+    let quote = ""
+    let i = 0
+    while i < command.len {
+      let ch = command[i]
+      if quote != "" {
+        if ch == quote { quote = "" } else { current = current + ch }
+      } else if ch == "\"" or ch == "'" {
+        quote = ch
+      } else if ch == " " or ch == "\t" {
+        if current != "" { tokens.push(current) current = "" }
+      } else {
+        current = current + ch
+      }
+      i = i + 1
+    }
+    if current != "" { tokens.push(current) }
+    return tokens
+  }
+
+  fn term_exec(state, raw) {
+    let trimmed = trim(raw)
+    if trimmed == "" { return }
+    let tokens = tokenize_command(trimmed)
+    let name = lower(tokens[0])
+    let args = []
+    let i = 1
+    while i < tokens.len { args.push(tokens[i]) i = i + 1 }
+    let output = null
+
+    if name == "help" {
+      output = "Commands:\n"
+        + "  LS [dir]      list files        CD <dir>   change dir\n"
+        + "  CAT <file>    show file         PWD        where am I\n"
+        + "  ECHO <text>   print text        MKDIR <d>  make dir\n"
+        + "  TOUCH <file>  create file       RM <path>  remove\n"
+        + "  TREE          directory tree    DF         storage usage\n"
+        + "  DATE          clock             BEEP       PC speaker\n"
+        + "  PLAY <mml>    play a tune       CLEAR      clear screen\n"
+        + "  ABOUT         about this OS     WHOAMI     identity"
+    } else if name == "ls" or name == "dir" {
+      let path = cwd
+      if args.len > 0 { path = normalize_path(args[0], cwd) }
+      let entries = list_dir(path)
+      if entries == null {
+        output = "error: no such directory: " + path
+      } else if entries.len == 0 {
+        output = "(empty)"
+      } else {
+        let lines = []
+        for entry in entries {
+          if entry.kind == "dir" {
+            lines.push(entry.name + "/")
+          } else {
+            lines.push(entry.name + "  " + entry.size + "b")
+          }
+        }
+        output = join(lines, "\n")
+      }
+    } else if name == "cd" {
+      if args.len == 0 {
+        cwd = "/Home"
+        output = cwd
+      } else {
+        let path = normalize_path(args[0], cwd)
+        let node = find_node(path)
+        if node == null or node.kind != "dir" {
+          output = "error: no such directory: " + path
+        } else {
+          cwd = path
+          output = cwd
+        }
+      }
+    } else if name == "pwd" {
+      output = cwd
+    } else if name == "cat" or name == "type" {
+      if args.len == 0 {
+        output = "usage: CAT <file>"
+      } else {
+        let path = normalize_path(args[0], cwd)
+        let content = read_file(path)
+        if content == null {
+          output = "error: no such file: " + path
+        } else {
+          output = content
+        }
+      }
+    } else if name == "echo" {
+      let redirect = -1
+      i = 0
+      while i < args.len {
+        if args[i] == ">" { redirect = i }
+        i = i + 1
+      }
+      if redirect >= 0 {
+        let words = []
+        i = 0
+        while i < redirect { words.push(args[i]) i = i + 1 }
+        if redirect + 1 >= args.len {
+          output = "usage: ECHO text > file"
+        } else {
+          let target = args[redirect + 1]
+          let path = normalize_path(target, cwd)
+          if write_file(path, join(words, " ") + "\n") {
+            output = "wrote " + target
+          } else {
+            output = "error: cannot write " + path
+          }
+        }
+      } else {
+        output = join(args, " ")
+      }
+    } else if name == "mkdir" {
+      if args.len == 0 {
+        output = "usage: MKDIR <dir>"
+      } else {
+        let path = normalize_path(args[0], cwd)
+        let parent = find_node(parent_path(path))
+        if parent == null or find_node(path) != null {
+          output = "error: cannot create " + path
+        } else {
+          parent.children.push(make_dir(base_name(path)))
+          output = "created " + path
+        }
+      }
+    } else if name == "touch" {
+      if args.len == 0 {
+        output = "usage: TOUCH <file>"
+      } else {
+        let path = normalize_path(args[0], cwd)
+        if read_file(path) == null and not write_file(path, "") {
+          output = "error: cannot create " + path
+        } else {
+          output = path
+        }
+      }
+    } else if name == "rm" {
+      let recursive = false
+      let target = null
+      for arg in args {
+        if arg == "-r" or arg == "-rf" { recursive = true }
+        else if arg.slice(0, 1) != "-" { target = arg }
+      }
+      if target == null {
+        output = "usage: RM [-r] <path>"
+      } else {
+        let path = normalize_path(target, cwd)
+        if remove_path(path, recursive) {
+          output = "removed " + target
+        } else {
+          output = "error: cannot remove " + path
+        }
+      }
+    } else if name == "tree" {
+      let lines = ["/"]
+      tree_lines(root, "", 1, lines)
+      output = join(lines, "\n")
+    } else if name == "df" {
+      let acc = { files: 0, dirs: 0, bytes: 0 }
+      usage(root, acc)
+      let quota = 4 * 1024 * 1024
+      let percent = floor(acc.bytes * 100 / quota)
+      output = "files " + acc.files + "  dirs " + acc.dirs + "\n"
+        + "used " + acc.bytes + " of " + quota + " bytes (" + percent + "%)\n"
+        + "free " + (quota - acc.bytes) + " bytes"
+    } else if name == "date" {
+      let t = local_time(now())
+      output = t.year + "-" + pad2(t.month) + "-" + pad2(t.day) + " "
+        + pad2(t.hour) + ":" + pad2(t.minute) + ":" + pad2(t.second)
+    } else if name == "beep" {
+      sound(880, 120)
+      output = "beep."
+    } else if name == "play" {
+      // oryginal gra MML na glosniku; host ma tylko beep(freq, ms),
+      // wiec gramy jeden ton i uczciwie piszemy to samo co oryginal
+      // o liczbie nut tylko dla domyslnej melodii nie da sie policzyc
+      sound(880, 120)
+      output = "playing (host beep only, no MML player)"
+    } else if name == "clear" or name == "cls" {
+      state.lines = []
+      output = ""
+    } else if name == "about" {
+      output = "TempleOS-paw browser runtime\n"
+        + "640x480, 16 colours, one PC speaker, localStorage soul."
+    } else if name == "whoami" {
+      output = "osaka (guest of the temple)"
+    } else if name == "ver" {
+      output = "TempleOS-paw 3.0 (browser run)"
+    } else if name == "god" {
+      let words = ["cloud", "paw", "temple", "sata", "andagi",
+        "sky", "song", "light"]
+      let picks = []
+      i = 0
+      while i < 5 {
+        picks.push(words[random(0, words.len - 1)])
+        i = i + 1
+      }
+      output = join(picks, " ")
+    } else {
+      output = "unknown command: " + name + " (try HELP)"
+    }
+    if output != null and output != "" { term_print(state, output) }
+  }
+
+  fn term_complete(state) {
+    let words = state.input.split(" ")
+    let last = words[words.len - 1]
+    if words.len <= 1 {
+      let commands = ["help", "ls", "dir", "cd", "pwd", "cat", "type",
+        "echo", "mkdir", "touch", "rm", "tree", "df", "date", "beep",
+        "play", "clear", "cls", "about", "whoami", "ver", "god"]
+      let matches = []
+      for command in commands {
+        if command.slice(0, last.len) == lower(last) {
+          matches.push(command)
+        }
+      }
+      if matches.len == 1 {
+        state.input = matches[0] + " "
+      } else if matches.len > 1 {
+        term_print(state, join(matches, "  "))
+      }
+      return
+    }
+    let entries = list_dir(cwd)
+    if entries == null { return }
+    let matches = []
+    for entry in entries {
+      if lower(entry.name).slice(0, last.len) == lower(last) {
+        matches.push(entry.name)
+      }
+    }
+    if matches.len == 1 {
+      words[words.len - 1] = matches[0]
+      state.input = join(words, " ")
+    } else if matches.len > 1 {
+      term_print(state, join(matches, "  "))
+    }
+  }
+
+  // --- klawiatura aplikacji; name znormalizowane malymi literami ---
+  fn app_key(win, name) {
+    let state = win.state
+    if win.app == "terminal" {
+      if name == "enter" {
+        let command = state.input
+        term_print(state, cwd + "> " + command)
+        state.input = ""
+        if trim(command) != "" {
+          state.history.push(command)
+          state.history_index = state.history.len
+        }
+        term_exec(state, command)
+        return true
+      }
+      if name == "backspace" {
+        if state.input.len > 0 {
+          state.input = state.input.slice(0, state.input.len - 1)
+        }
+        return true
+      }
+      if name == "up" {
+        if state.history_index > 0 {
+          state.history_index = state.history_index - 1
+          state.input = state.history[state.history_index]
+        }
+        return true
+      }
+      if name == "down" {
+        if state.history_index < state.history.len {
+          state.history_index = state.history_index + 1
+          if state.history_index < state.history.len {
+            state.input = state.history[state.history_index]
+          } else {
+            state.input = ""
+          }
+        }
+        return true
+      }
+      if name == "tab" { term_complete(state) return true }
+      if name == "pageup" { state.scroll = state.scroll + 8 return true }
+      if name == "pagedown" {
+        state.scroll = max(0, state.scroll - 8)
+        return true
+      }
+      if name == "ctrl+l" { state.lines = [] return true }
+      if name == "ctrl+c" {
+        term_print(state, cwd + "> " + state.input + "^C")
+        state.input = ""
+        return true
+      }
+      return false
+    }
+    if win.app == "notepad" {
+      if name == "ctrl+s" {
+        write_file(state.path, state.text)
+        state.dirty = false
+        state.status = "saved " + state.path + " (" + state.text.len + " chars)"
+        sound(880, 40)
+        return true
+      }
+      if name == "enter" { note_insert(state, "\n") return true }
+      if name == "backspace" {
+        if state.cursor > 0 {
+          state.text = state.text.slice(0, state.cursor - 1)
+            + state.text.slice(state.cursor)
+          state.cursor = state.cursor - 1
+          state.dirty = true
+        }
+        return true
+      }
+      if name == "delete" {
+        if state.cursor < state.text.len {
+          state.text = state.text.slice(0, state.cursor)
+            + state.text.slice(state.cursor + 1)
+          state.dirty = true
+        }
+        return true
+      }
+      if name == "left" {
+        state.cursor = max(0, state.cursor - 1)
+        return true
+      }
+      if name == "right" {
+        state.cursor = min(state.text.len, state.cursor + 1)
+        return true
+      }
+      if name == "home" or name == "end"
+          or name == "up" or name == "down" {
+        let pos = note_line_col(state)
+        let lines = state.text.split("\n")
+        if name == "home" {
+          state.cursor = state.cursor - pos.col
+        } else if name == "end" {
+          state.cursor = state.cursor - pos.col + lines[pos.line].len
+        } else {
+          let target = clamp(pos.line + (name == "up" ? -1 : 1),
+            0, lines.len - 1)
+          let offset = 0
+          let i = 0
+          while i < target {
+            offset = offset + lines[i].len + 1
+            i = i + 1
+          }
+          state.cursor = offset + min(pos.col, lines[target].len)
+        }
+        return true
+      }
+      if name == "tab" { note_insert(state, "  ") return true }
+      return false
+    }
+    if win.app == "paint" {
+      if name == "ctrl+z" {
+        if state.undo.len > 0 { state.pixels = pop(state.undo) }
+        return true
+      }
+      if name == "e" { state.tool = "eraser" return true }
+      if name == "p" { state.tool = "pencil" return true }
+      if name == "f" { state.tool = "fill" return true }
+      if name == "[" {
+        state.brush = max(1, state.brush - 1)
+        return true
+      }
+      if name == "]" {
+        state.brush = min(7, state.brush + 1)
+        return true
+      }
+      if name == "c" {
+        paint_push_undo(state)
+        let i = 0
+        while i < state.pixels.len { state.pixels[i] = 15 i = i + 1 }
+        return true
+      }
+      return false
+    }
+    if win.app == "files" {
+      let entries = list_dir(state.path)
+      if entries == null { entries = [] }
+      if name == "down" {
+        state.selected = min(entries.len - 1, state.selected + 1)
+        if state.selected < 0 { state.selected = 0 }
+        return true
+      }
+      if name == "up" {
+        state.selected = max(0, state.selected - 1)
+        return true
+      }
+      if name == "enter" { files_open_selected(state) return true }
+      if name == "backspace" {
+        if state.path != "/" {
+          state.path = parent_path(state.path)
+          state.selected = 0
+        }
+        return true
+      }
+      return false
+    }
+    if win.app == "clock" {
+      if name == "space" {
+        state.mode = state.mode == "analog" ? "digital" : "analog"
+        return true
+      }
+      if name == "b" { sound(880, 120) return true }
+      return false
+    }
+    if win.app == "about" {
+      if name == "right" or name == "space" {
+        state.page = (state.page + 1) % 3
+        return true
+      }
+      if name == "left" {
+        state.page = (state.page + 2) % 3
+        return true
+      }
+      return false
+    }
+    return false
+  }
+
+  fn note_insert(state, text) {
+    state.text = state.text.slice(0, state.cursor) + text
+      + state.text.slice(state.cursor)
+    state.cursor = state.cursor + text.len
+    state.dirty = true
+  }
+
+  fn note_line_col(state) {
+    let before = state.text.slice(0, state.cursor)
+    let lines = before.split("\n")
+    return { line: lines.len - 1, col: lines[lines.len - 1].len }
+  }
+
+  fn files_open_selected(state) {
+    let entries = list_dir(state.path)
+    if entries == null or state.selected >= entries.len { return }
+    let entry = entries[state.selected]
+    if entry.kind == "dir" {
+      state.path = entry.path
+      state.selected = 0
+      state.message = entry.path
+      return
+    }
+    state.message = "open " + entry.path
+    let ext = ""
+    let dot = -1
+    let i = 0
+    while i < entry.name.len {
+      if entry.name[i] == "." { dot = i }
+      i = i + 1
+    }
+    if dot >= 0 { ext = lower(entry.name.slice(dot + 1)) }
+    if ext == "txt" or ext == "md" {
+      open_app("notepad")
+      let win = focused_win()
+      if win != null and win.app == "notepad" {
+        let text = stored(entry.path)
+        if text == null { text = read_file(entry.path) }
+        if text == null { text = "" }
+        win.state.path = entry.path
+        win.state.text = text
+        win.state.cursor = 0
+        win.state.dirty = false
+        win.state.status = entry.path
+      }
+    } else {
+      toast(entry.path)
+    }
+  }
+
+  fn app_text(win, ch) {
+    if ch.len != 1 or ch < " " { return false }
+    if win.app == "terminal" {
+      win.state.input = win.state.input + ch
+      return true
+    }
+    if win.app == "notepad" {
+      note_insert(win.state, ch)
+      return true
+    }
+    // Paint/Clock/About reagowaly w oryginale na keydown liter
+    return app_key(win, lower(ch))
+  }
+
+  // --- Paint: wskaznik jak PaintApp.handlePointer ---
+  fn paint_push_undo(state) {
+    state.undo.push(state.pixels.slice(0, state.pixels.len))
+    if state.undo.len > 24 {
+      let kept = []
+      let i = state.undo.len - 24
+      while i < state.undo.len { kept.push(state.undo[i]) i = i + 1 }
+      state.undo = kept
+    }
+  }
+
+  fn paint_stamp(state, cx, cy) {
+    let half = floor(state.brush / 2)
+    let dy = -half
+    while dy <= half {
+      let dx = -half
+      while dx <= half {
+        let x = cx + dx
+        let y = cy + dy
+        if x >= 0 and y >= 0 and x < 96 and y < 64 {
+          state.pixels[y * 96 + x] = state.tool == "eraser" ? 15 : state.color
+        }
+        dx = dx + 1
+      }
+      dy = dy + 1
+    }
+  }
+
+  fn paint_fill(state, cx, cy) {
+    let target = state.pixels[cy * 96 + cx]
+    if target == state.color { return }
+    let stack = [[cx, cy]]
+    while stack.len > 0 {
+      let cell = pop(stack)
+      let x = cell[0]
+      let y = cell[1]
+      if x >= 0 and y >= 0 and x < 96 and y < 64
+          and state.pixels[y * 96 + x] == target {
+        state.pixels[y * 96 + x] = state.color
+        stack.push([x + 1, y])
+        stack.push([x - 1, y])
+        stack.push([x, y + 1])
+        stack.push([x, y - 1])
+      }
+    }
+  }
+
+  fn paint_cell(win, x, y) {
+    let cx0 = win.x + 3
+    let cy0 = win.y + TITLEBAR_HEIGHT + 2
+    let cw = max(10, win.w - 6)
+    let ch = max(10, win.h - TITLEBAR_HEIGHT - 5)
+    let area_y = cy0 + 22
+    let area_h = ch - 22
+    if x < cx0 or y < area_y or x >= cx0 + cw or y >= area_y + area_h {
+      return null
+    }
+    return [floor((x - cx0) / cw * 96), floor((y - area_y) / area_h * 64)]
+  }
+
+  fn paint_pointer(win, x, y, phase) {
+    let state = win.state
+    let cx0 = win.x + 3
+    let cy0 = win.y + TITLEBAR_HEIGHT + 2
+    let cw = max(10, win.w - 6)
+    if phase == "down" {
+      if y >= cy0 and y < cy0 + 22 {
+        let swatch = floor(cw / 16)
+        let index = floor((x - cx0) / max(1, swatch))
+        if index >= 0 and index < 16 {
+          state.color = index
+          state.tool = "pencil"
+          return true
+        }
+        return false
+      }
+      let cell = paint_cell(win, x, y)
+      if cell == null { return false }
+      paint_push_undo(state)
+      if state.tool == "fill" {
+        paint_fill(state, cell[0], cell[1])
+        return true
+      }
+      state.drawing = true
+      state.last_cx = cell[0]
+      state.last_cy = cell[1]
+      paint_stamp(state, cell[0], cell[1])
+      return true
+    }
+    if phase == "move" and state.drawing {
+      let cell = paint_cell(win, x, y)
+      if cell != null and state.last_cx >= 0 {
+        let steps = max(abs(cell[0] - state.last_cx),
+          abs(cell[1] - state.last_cy))
+        if steps < 1 { steps = 1 }
+        let i = 0
+        while i <= steps {
+          paint_stamp(state,
+            round(state.last_cx + (cell[0] - state.last_cx) * i / steps),
+            round(state.last_cy + (cell[1] - state.last_cy) * i / steps))
+          i = i + 1
+        }
+        state.last_cx = cell[0]
+        state.last_cy = cell[1]
+      }
+      return true
+    }
+    if phase == "up" {
+      state.drawing = false
+      state.last_cx = -1
+      state.last_cy = -1
+      return true
+    }
+    return false
+  }
+
+  fn files_pointer(win, x, y) {
+    let state = win.state
+    let cy0 = win.y + TITLEBAR_HEIGHT + 2
+    let index = floor((y - (cy0 + 30)) / 14)
+    let entries = list_dir(state.path)
+    if entries == null or index < 0 or index >= entries.len {
+      return false
+    }
+    let is_double = state.selected == index
+      and last_file_click.index == index
+      and now() - last_file_click.at < 450
+    state.selected = index
+    last_file_click = { index: index, at: now() }
+    if is_double { files_open_selected(state) }
+    return true
+  }
+
+  // --- geometria pulpitu jak shell.mjs ---
+  fn icon_rect(index) {
+    let col = floor(index / 5)
+    let row = index % 5
+    return { x: 14 + col * 84, y: 14 + row * 76, w: 72, h: 68 }
+  }
+
+  fn start_button_rect() {
+    return { x: 4, y: height - TASKBAR_HEIGHT + 4, w: 92, h: 24 }
+  }
+
+  fn start_menu_rect() {
+    let menu_h = DESKTOP_ICONS.len * 30 + 44
+    return { x: 4, y: height - TASKBAR_HEIGHT - menu_h, w: 220, h: menu_h }
+  }
+
+  fn taskbar_buttons() {
+    let start_x = 104
+    let available = width - start_x - 128
+    let count = max(1, wins.len)
+    let button_w = min(150, floor(available / count))
+    let out = []
+    let i = 0
+    while i < wins.len {
+      out.push({ id: wins[i].id, title: wins[i].title,
+        active: wins[i].id == focused_id and not wins[i].minimized,
+        minimized: wins[i].minimized,
+        x: start_x + i * (button_w + 4),
+        y: height - TASKBAR_HEIGHT + 4, w: button_w, h: 24 })
+      i = i + 1
+    }
+    return out
+  }
+
+  fn win_at(x, y) {
+    let i = wins.len - 1
+    while i >= 0 {
+      let win = wins[i]
+      if not win.minimized and in_rect(x, y, win.x, win.y, win.w, win.h) {
+        return win
+      }
+      i = i - 1
+    }
+    return null
+  }
+
+  fn resize_handle(win, x, y) {
+    let grab = 5
+    let left = abs(x - win.x) <= grab
+    let right = abs(x - (win.x + win.w - 1)) <= grab
+    let top = abs(y - win.y) <= grab
+    let bottom = abs(y - (win.y + win.h - 1)) <= grab
+    let inside_x = x >= win.x - grab and x < win.x + win.w + grab
+    let inside_y = y >= win.y - grab and y < win.y + win.h + grab
+    if not inside_x or not inside_y { return null }
+    if top and left { return "nw" }
+    if top and right { return "ne" }
+    if bottom and left { return "sw" }
+    if bottom and right { return "se" }
+    if top { return "n" }
+    if bottom { return "s" }
+    if left { return "w" }
+    if right { return "e" }
+    return null
+  }
+
+  fn apply_resize(win, handle, dx, dy) {
+    let x = win.x
+    let y = win.y
+    let w = win.w
+    let h = win.h
+    if handle.index_of("e") >= 0 { w = max(180, w + dx) }
+    if handle.index_of("s") >= 0 { h = max(110, h + dy) }
+    if handle.index_of("w") >= 0 {
+      let new_w = max(180, w - dx)
+      x = x + (w - new_w)
+      w = new_w
+    }
+    if handle.index_of("n") >= 0 {
+      let new_h = max(110, h - dy)
+      y = y + (h - new_h)
+      h = new_h
+    }
+    win.x = x
+    win.y = y
+    win.w = w
+    win.h = h
+  }
+
+  // --- wskaznik: down=true nacisniecie/trzymanie, false puszczenie ---
+  fn pointer(x, y, down) {
+    pointer_x = x
+    pointer_y = y
+    if down and not pointer_down {
+      pointer_down = true
+      on_press(x, y)
+    } else if down and pointer_down {
+      on_drag(x, y)
+    } else if not down and pointer_down {
+      pointer_down = false
+      on_release(x, y)
+    }
+    return true
+  }
+
+  fn on_press(x, y) {
+    let menu = start_menu_rect()
+    let button = start_button_rect()
+    let in_menu = start_menu_open
+      and in_rect(x, y, menu.x, menu.y, menu.w, menu.h)
+    let in_button = in_rect(x, y, button.x, button.y, button.w, button.h)
+    if start_menu_open and not in_menu and not in_button {
+      start_menu_open = false
+    }
+    if in_menu {
+      let index = floor((y - menu.y - 36) / 30)
+      if index >= 0 and index < DESKTOP_ICONS.len {
+        open_app(DESKTOP_ICONS[index].id)
+      }
+      start_menu_open = false
+      return
+    }
+    if y >= height - TASKBAR_HEIGHT {
+      on_taskbar_press(x, y)
+      return
+    }
+    let win = win_at(x, y)
+    if win != null {
+      focus_win(win.id)
+      let size = 16
+      let by = win.y + 2
+      if in_rect(x, y, win.x + win.w - size - 3, by, size, size) {
+        close_win(win.id)
+        return
+      }
+      if in_rect(x, y, win.x + win.w - size * 3 - 9, by, size, size) {
+        minimize_win(win.id)
+        return
+      }
+      if in_rect(x, y, win.x + win.w - size * 2 - 6, by, size, size) {
+        toggle_maximize(win.id)
+        return
+      }
+      if in_rect(x, y, win.x, win.y, win.w, TITLEBAR_HEIGHT) {
+        let is_double = last_title_click.id == win.id
+          and now() - last_title_click.at < 450
+        last_title_click = { id: win.id, at: now() }
+        if is_double {
+          toggle_maximize(win.id)
+          return
+        }
+        drag = { kind: "move", id: win.id,
+          offset_x: x - win.x, offset_y: y - win.y,
+          start_x: x, start_y: y,
+          start_w: win.w, start_h: win.h,
+          start_wx: win.x, start_wy: win.y, handle: "" }
+        return
+      }
+      let handle = resize_handle(win, x, y)
+      if handle != null and not win.maximized {
+        drag = { kind: "resize", id: win.id,
+          offset_x: 0, offset_y: 0, start_x: x, start_y: y,
+          start_w: win.w, start_h: win.h,
+          start_wx: win.x, start_wy: win.y, handle: handle }
+        return
+      }
+      let cx0 = win.x + 3
+      let cy0 = win.y + TITLEBAR_HEIGHT + 2
+      let cw = max(10, win.w - 6)
+      let ch = max(10, win.h - TITLEBAR_HEIGHT - 5)
+      if in_rect(x, y, cx0, cy0, cw, ch) {
+        if win.app == "paint" { paint_pointer(win, x, y, "down") }
+        if win.app == "files" { files_pointer(win, x, y) }
+      }
+      return
+    }
+    on_desktop_press(x, y)
+  }
+
+  fn on_desktop_press(x, y) {
+    let i = 0
+    while i < DESKTOP_ICONS.len {
+      let rect = icon_rect(i)
+      if in_rect(x, y, rect.x, rect.y, rect.w, rect.h) {
+        let icon = DESKTOP_ICONS[i]
+        let is_double = last_icon_click.id == icon.id
+          and now() - last_icon_click.at < 450
+        selected_icon = icon.id
+        last_icon_click = { id: icon.id, at: now() }
+        focused_id = null
+        sync_focus()
+        if is_double {
+          open_app(icon.id)
+          last_icon_click = { id: null, at: 0 }
+        } else {
+          sound(880, 40)
+        }
+        return
+      }
+      i = i + 1
+    }
+    selected_icon = null
+    focused_id = null
+    sync_focus()
+  }
+
+  fn on_taskbar_press(x, y) {
+    let button = start_button_rect()
+    if in_rect(x, y, button.x, button.y, button.w, button.h) {
+      start_menu_open = not start_menu_open
+      sound(880, 40)
+      return
+    }
+    if start_menu_open {
+      start_menu_open = false
+      return
+    }
+    for entry in taskbar_buttons() {
+      if in_rect(x, y, entry.x, entry.y, entry.w, entry.h) {
+        let win = find_win(entry.id)
+        if win != null {
+          if win.minimized or focused_id != win.id {
+            focus_win(win.id)
+          } else {
+            minimize_win(win.id)
+          }
+        }
+        return
+      }
+    }
+    if x > width - 120 { open_app("clock") }
+  }
+
+  fn on_drag(x, y) {
+    if drag != null {
+      let win = find_win(drag.id)
+      if win == null {
+        drag = null
+        return
+      }
+      if drag.kind == "move" {
+        win.x = x - drag.offset_x
+        win.y = y - drag.offset_y
+        win.maximized = false
+        clamp_win(win)
+      } else {
+        win.x = drag.start_wx
+        win.y = drag.start_wy
+        win.w = drag.start_w
+        win.h = drag.start_h
+        apply_resize(win, drag.handle, x - drag.start_x, y - drag.start_y)
+        clamp_win(win)
+      }
+      return
+    }
+    let win = focused_win()
+    if win != null and win.app == "paint" {
+      paint_pointer(win, x, y, "move")
+    }
+  }
+
+  fn on_release(x, y) {
+    if drag != null {
+      let win = find_win(drag.id)
+      if win != null and drag.kind == "move" {
+        if x <= 2 { snap_win(win.id, "left") }
+        else if x >= width - 3 { snap_win(win.id, "right") }
+        else if y <= 2 { toggle_maximize(win.id) }
+      }
+      drag = null
+      return
+    }
+    let win = focused_win()
+    if win != null and win.app == "paint" {
+      paint_pointer(win, x, y, "up")
+    }
+  }
+
+  // --- rysowanie: tylko gfx, kolory 0-15 ---
+  fn rect(x, y, w, h, color) {
+    if w > 0 and h > 0 { gfx.rect(floor(x), floor(y), floor(w), floor(h), color) }
+  }
+
+  fn text(x, y, s, color) {
+    gfx.text(floor(x), floor(y), s, color)
+  }
+
+  fn bevel(x, y, w, h, face, sunken) {
+    rect(x, y, w, h, face)
+    let light = sunken ? 8 : 15
+    let dark = sunken ? 15 : 8
+    gfx.line(x, y, x + w - 1, y, light)
+    gfx.line(x, y, x, y + h - 1, light)
+    gfx.line(x, y + h - 1, x + w - 1, y + h - 1, dark)
+    gfx.line(x + w - 1, y, x + w - 1, y + h - 1, dark)
+  }
+
+  fn draw_wallpaper() {
+    let work_h = height - TASKBAR_HEIGHT
+    // gradient BLUE -> CYAN pasami, jak gradientRect w shell.mjs
+    let bands = 16
+    let i = 0
+    while i < bands {
+      let color = 1
+      if i >= bands / 2 { color = 3 }
+      if i == floor(bands / 2) - 1 or i == floor(bands / 2) { color = 9 }
+      rect(0, floor(work_h * i / bands), width,
+        floor(work_h * (i + 1) / bands) - floor(work_h * i / bands), color)
+      i = i + 1
+    }
+    // chmury dryfuja z czasem; elipsy przyblizone prostokatami,
+    // bo kontrakt gfx nie ma elips
+    let drift = floor(now() / 120) % (width + 240)
+    let clouds = [
+      [(drift + 60) % (width + 240) - 120, 58, 34],
+      [(drift + 330) % (width + 240) - 120, 110, 26],
+      [(drift + 560) % (width + 240) - 120, 42, 22],
+    ]
+    for cloud in clouds {
+      rect(cloud[0] - cloud[2], cloud[1] - 8, cloud[2] * 2, 16, 15)
+      rect(cloud[0] - cloud[2] + 14, cloud[1] - 16, cloud[2] * 2 - 28, 10, 15)
+      rect(cloud[0] - cloud[2] + 6, cloud[1] + 6, cloud[2] * 2 - 12, 8, 7)
+    }
+    // slonce
+    rect(50, 34, 40, 40, 14)
+    rect(44, 44, 52, 20, 14)
+    gfx.line(40, 24, 100, 24, 12)
+    gfx.line(40, 84, 100, 84, 12)
+    // swiatynia na horyzoncie
+    let base_y = work_h - 54
+    rect(0, base_y + 40, width, 14, 2)
+    let temple_x = width - 210
+    let step = 0
+    while step < 7 {
+      rect(temple_x + step * 10, base_y - 66 - step * 6,
+        140 - step * 20, 6, 7)
+      step = step + 1
+    }
+    rect(temple_x - 6, base_y - 66, 152, 8, 15)
+    i = 0
+    while i < 6 {
+      rect(temple_x + 8 + i * 24, base_y - 58, 10, 58, 15)
+      i = i + 1
+    }
+    rect(temple_x - 10, base_y, 160, 8, 7)
+    rect(temple_x - 18, base_y + 8, 176, 8, 8)
+  }
+
+  fn draw_icons() {
+    let i = 0
+    while i < DESKTOP_ICONS.len {
+      let icon = DESKTOP_ICONS[i]
+      let r = icon_rect(i)
+      if selected_icon == icon.id {
+        rect(r.x, r.y, r.w, r.h, 1)
+        gfx.line(r.x, r.y, r.x + r.w - 1, r.y, 15)
+        gfx.line(r.x, r.y + r.h - 1, r.x + r.w - 1, r.y + r.h - 1, 15)
+        gfx.line(r.x, r.y, r.x, r.y + r.h - 1, 15)
+        gfx.line(r.x + r.w - 1, r.y, r.x + r.w - 1, r.y + r.h - 1, 15)
+      }
+      let box_x = r.x + floor((r.w - 36) / 2)
+      bevel(box_x, r.y + 4, 36, 32, icon.color, false)
+      let glyph_color = 15
+      if icon.color == 15 or icon.color == 14 { glyph_color = 0 }
+      text(r.x + floor((r.w - text_w(icon.glyph)) / 2), r.y + 16,
+        icon.glyph, glyph_color)
+      let label_x = r.x + floor((r.w - text_w(icon.label)) / 2)
+      text(label_x + 1, r.y + 43, icon.label, 0)
+      text(label_x, r.y + 42, icon.label, 15)
+      i = i + 1
+    }
+  }
+
+  fn draw_terminal(win, cx0, cy0, cw, ch) {
+    let state = win.state
+    rect(cx0, cy0, cw, ch, 0)
+    let line_h = 11
+    let visible = max(1, floor(ch / line_h) - 1)
+    let wrapped = []
+    for line in state.lines {
+      let shown = line
+      if shown == "" { shown = " " }
+      for piece in wrap_line(shown, cw - 8) { wrapped.push(piece) }
+    }
+    let end = max(0, wrapped.len - state.scroll)
+    let start = max(0, end - visible)
+    let i = start
+    while i < end {
+      text(cx0 + 4, cy0 + 4 + (i - start) * line_h, wrapped[i], 10)
+      i = i + 1
+    }
+    let prompt = cwd + "> " + state.input
+    let prompt_y = cy0 + ch - line_h - 4
+    text(cx0 + 4, prompt_y, ellipsize(prompt, cw - 8), 15)
+    if floor(now() / 500) % 2 == 0 {
+      rect(cx0 + 4 + text_w(prompt), prompt_y, 8, 9, 10)
+    }
+    if state.scroll > 0 {
+      text(cx0 + cw - 40, cy0 + 4, "[+" + state.scroll + "]", 14)
+    }
+  }
+
+  fn draw_notepad(win, cx0, cy0, cw, ch) {
+    let state = win.state
+    rect(cx0, cy0, cw, ch, 15)
+    let line_h = 11
+    let status_h = 14
+    let visible = max(1, floor((ch - status_h) / line_h))
+    let lines = state.text.split("\n")
+    let pos = note_line_col(state)
+    let first = max(0, min(pos.line, lines.len - visible))
+    let scroll = first
+    if pos.line >= first + visible { scroll = pos.line - visible + 1 }
+    let i = 0
+    while i < visible and scroll + i < lines.len {
+      text(cx0 + 4, cy0 + 4 + i * line_h,
+        ellipsize(lines[scroll + i], cw - 8), 0)
+      i = i + 1
+    }
+    let cursor_x = cx0 + 4 + pos.col * 8
+    let cursor_y = cy0 + 4 + (pos.line - scroll) * line_h
+    if floor(now() / 500) % 2 == 0 and cursor_x < cx0 + cw - 8 {
+      rect(cursor_x, cursor_y, 2, 9, 4)
+    }
+    let words = 0
+    for word in state.text.split(" ") {
+      for piece in word.split("\n") {
+        if piece != "" { words = words + 1 }
+      }
+    }
+    let status_y = cy0 + ch - status_h
+    rect(cx0, status_y, cw, status_h, 7)
+    gfx.line(cx0, status_y, cx0 + cw - 1, status_y, 8)
+    let label = state.status + "  Ln " + (pos.line + 1)
+      + " Col " + (pos.col + 1) + "  " + words + " words  Ctrl+S save"
+    if state.dirty { label = "* " + label }
+    text(cx0 + 4, status_y + 3, ellipsize(label, cw - 8), 0)
+  }
+
+  fn draw_paint(win, cx0, cy0, cw, ch) {
+    let state = win.state
+    rect(cx0, cy0, cw, ch, 15)
+    let swatch = floor(cw / 16)
+    let i = 0
+    while i < 16 {
+      rect(cx0 + i * swatch, cy0, swatch, 18, i)
+      if i == state.color {
+        gfx.line(cx0 + i * swatch, cy0, cx0 + (i + 1) * swatch - 1, cy0, 15)
+        gfx.line(cx0 + i * swatch, cy0 + 17,
+          cx0 + (i + 1) * swatch - 1, cy0 + 17, 0)
+      }
+      i = i + 1
+    }
+    text(cx0 + 4, cy0 + 19,
+      COLOR_NAMES[state.color] + " " + state.tool + " brush " + state.brush
+        + " [p]encil [e]raser [f]ill", 0)
+    let area_y = cy0 + 30
+    let area_h = ch - 30
+    // rysujemy przebiegi tego samego koloru w wierszu zamiast 6144
+    // osobnych komorek; obraz ten sam, mniej wywolan gfx
+    let cy = 0
+    while cy < 64 {
+      let y0 = area_y + floor(cy * area_h / 64)
+      let y1 = area_y + floor((cy + 1) * area_h / 64)
+      let cx = 0
+      while cx < 96 {
+        let color = state.pixels[cy * 96 + cx]
+        let run = 1
+        while cx + run < 96 and state.pixels[cy * 96 + cx + run] == color {
+          run = run + 1
+        }
+        if color != 15 {
+          let x0 = cx0 + floor(cx * cw / 96)
+          let x1 = cx0 + floor((cx + run) * cw / 96)
+          rect(x0, y0, max(1, x1 - x0), max(1, y1 - y0), color)
+        }
+        cx = cx + run
+      }
+      cy = cy + 1
+    }
+  }
+
+  fn draw_files(win, cx0, cy0, cw, ch) {
+    let state = win.state
+    rect(cx0, cy0, cw, ch, 15)
+    rect(cx0, cy0, cw, 24, 7)
+    text(cx0 + 6, cy0 + 4, ellipsize(state.path, cw - 60), 0)
+    text(cx0 + cw - 86, cy0 + 4, "[up: Bksp]", 8)
+    gfx.line(cx0, cy0 + 24, cx0 + cw - 1, cy0 + 24, 8)
+    let entries = list_dir(state.path)
+    if entries == null { entries = [] }
+    let i = 0
+    while i < entries.len {
+      let entry = entries[i]
+      let y = cy0 + 30 + i * 14
+      if y + 14 <= cy0 + ch {
+        let fg = 0
+        if i == state.selected {
+          rect(cx0 + 2, y - 2, cw - 4, 14, 1)
+          fg = 15
+        }
+        let icon = "      "
+        if entry.kind == "dir" { icon = "[DIR] " }
+        text(cx0 + 8, y, icon + entry.name, fg)
+        if entry.kind == "file" {
+          let size = entry.size + "b"
+          text(cx0 + cw - text_w(size) - 8, y, size, fg)
+        }
+      }
+      i = i + 1
+    }
+    if entries.len == 0 {
+      text(cx0 + 8, cy0 + 34, "(empty folder)", 8)
+    }
+    if state.message != "" {
+      text(cx0 + 6, cy0 + ch - 14,
+        ellipsize(state.message, cw - 12), 8)
+    }
+  }
+
+  fn draw_clock(win, cx0, cy0, cw, ch) {
+    let state = win.state
+    rect(cx0, cy0, cw, ch, 0)
+    let t = local_time(now())
+    let cx = cx0 + floor(cw / 2)
+    let cy = cy0 + floor(ch / 2) - 8
+    let radius = floor(min(cw, ch) / 2) - 24
+    if state.mode == "analog" and radius > 10 {
+      // okrag z odcinkow co minute, wskazowki z tabel SIN60/COS60;
+      // kat 0 = godzina 12, rosnie zgodnie z ruchem wskazowek
+      let i = 0
+      while i < 60 {
+        let j = (i + 1) % 60
+        gfx.line(cx + floor(SIN60[i] * radius / 1000),
+          cy - floor(COS60[i] * radius / 1000),
+          cx + floor(SIN60[j] * radius / 1000),
+          cy - floor(COS60[j] * radius / 1000), 15)
+        i = i + 1
+      }
+      let hour = 0
+      while hour < 12 {
+        let idx = hour * 5
+        let inner = radius - 8
+        if hour % 3 == 0 { inner = radius - 14 }
+        gfx.line(cx + floor(SIN60[idx] * inner / 1000),
+          cy - floor(COS60[idx] * inner / 1000),
+          cx + floor(SIN60[idx] * (radius - 4) / 1000),
+          cy - floor(COS60[idx] * (radius - 4) / 1000), 11)
+        hour = hour + 1
+      }
+      let sec_idx = t.second % 60
+      let min_idx = t.minute % 60
+      let hour_idx = ((t.hour % 12) * 5 + floor(t.minute / 12)) % 60
+      gfx.line(cx, cy,
+        cx + floor(SIN60[hour_idx] * radius / 2000),
+        cy - floor(COS60[hour_idx] * radius / 2000), 15)
+      gfx.line(cx + 1, cy,
+        cx + 1 + floor(SIN60[hour_idx] * radius / 2000),
+        cy - floor(COS60[hour_idx] * radius / 2000), 15)
+      gfx.line(cx, cy,
+        cx + floor(SIN60[min_idx] * radius * 3 / 4000),
+        cy - floor(COS60[min_idx] * radius * 3 / 4000), 10)
+      gfx.line(cx, cy + 1,
+        cx + floor(SIN60[min_idx] * radius * 3 / 4000),
+        cy + 1 - floor(COS60[min_idx] * radius * 3 / 4000), 10)
+      gfx.line(cx, cy,
+        cx + floor(SIN60[sec_idx] * radius * 17 / 20000),
+        cy - floor(COS60[sec_idx] * radius * 17 / 20000), 12)
+      rect(cx - 4, cy - 4, 8, 8, 14)
+    }
+    let time_text = pad2(t.hour) + ":" + pad2(t.minute) + ":" + pad2(t.second)
+    text(cx - floor(text_w(time_text) / 2), cy0 + ch - 34, time_text, 14)
+    let days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    let date_text = days[t.weekday] + " " + t.day + " "
+      + months[t.month - 1] + " " + t.year
+    text(cx - floor(text_w(date_text) / 2), cy0 + ch - 14, date_text, 7)
+  }
+
+  fn draw_about(win, cx0, cy0, cw, ch) {
+    let state = win.state
+    let bands = 8
+    let i = 0
+    while i < bands {
+      let color = 0
+      if i < 2 { color = 1 }
+      if i == 2 { color = 9 }
+      rect(cx0, cy0 + floor(ch * i / bands), cw,
+        floor(ch * (i + 1) / bands) - floor(ch * i / bands), color)
+      i = i + 1
+    }
+    let pages = [
+      ["TempleOS-paw", "", "A tiny temple in your browser.",
+        "640x480. 16 colours. One speaker.", "Files live in localStorage."],
+      ["How to play", "", "Double-click icons to open apps.",
+        "Drag title bars, resize corners.", "Alt+Tab switches windows.",
+        "Terminal understands HELP."],
+      ["Credits", "", "Antler & Paw Labs swarm, run 3.",
+        "Osaka drew the paw. The cloud", "clock is still loading..."],
+    ]
+    let lines = pages[state.page]
+    i = 0
+    while i < lines.len {
+      let color = 15
+      if i == 0 { color = 14 }
+      let y = cy0 + 28 + i * 16
+      if i > 0 { y = cy0 + 54 + (i - 1) * 16 }
+      text(cx0 + floor((cw - text_w(lines[i])) / 2), y, lines[i], color)
+      i = i + 1
+    }
+    let dots = ""
+    i = 0
+    while i < 3 {
+      if i > 0 { dots = dots + " " }
+      dots = dots + (i == state.page ? "*" : ".")
+      i = i + 1
+    }
+    text(cx0 + floor((cw - text_w(dots)) / 2), cy0 + ch - 20, dots, 11)
+  }
+
+  fn draw_window(win) {
+    rect(win.x + 5, win.y + 5, win.w, win.h, 0)
+    bevel(win.x, win.y, win.w, win.h, 7, false)
+    let title_color = 8
+    if win.focused { title_color = 1 }
+    rect(win.x + 3, win.y + 3, win.w - 6, TITLEBAR_HEIGHT - 4, title_color)
+    text(win.x + 8, win.y + 6, ellipsize(win.title, win.w - 76), 15)
+    let size = 16
+    let by = win.y + 2
+    bevel(win.x + win.w - size * 3 - 9, by, size, size, 7, false)
+    text(win.x + win.w - size * 3 - 5, by + 4, "_", 0)
+    bevel(win.x + win.w - size * 2 - 6, by, size, size, 7, false)
+    text(win.x + win.w - size * 2 - 2, by + 4,
+      win.maximized ? "=" : "#", 0)
+    bevel(win.x + win.w - size - 3, by, size, size, 7, false)
+    text(win.x + win.w - size + 1, by + 4, "x", 0)
+    let cx0 = win.x + 3
+    let cy0 = win.y + TITLEBAR_HEIGHT + 2
+    let cw = max(10, win.w - 6)
+    let ch = max(10, win.h - TITLEBAR_HEIGHT - 5)
+    if win.app == "terminal" { draw_terminal(win, cx0, cy0, cw, ch) }
+    if win.app == "notepad" { draw_notepad(win, cx0, cy0, cw, ch) }
+    if win.app == "paint" { draw_paint(win, cx0, cy0, cw, ch) }
+    if win.app == "files" { draw_files(win, cx0, cy0, cw, ch) }
+    if win.app == "clock" { draw_clock(win, cx0, cy0, cw, ch) }
+    if win.app == "about" { draw_about(win, cx0, cy0, cw, ch) }
+    gfx.line(cx0 - 1, cy0 - 1, cx0 + cw, cy0 - 1, 8)
+    gfx.line(cx0 - 1, cy0 + ch, cx0 + cw, cy0 + ch, 8)
+    gfx.line(cx0 - 1, cy0 - 1, cx0 - 1, cy0 + ch, 8)
+    gfx.line(cx0 + cw, cy0 - 1, cx0 + cw, cy0 + ch, 8)
+  }
+
+  fn draw_taskbar() {
+    let y = height - TASKBAR_HEIGHT
+    rect(0, y, width, TASKBAR_HEIGHT, 7)
+    gfx.line(0, y, width - 1, y, 15)
+    let button = start_button_rect()
+    bevel(button.x, button.y, button.w, button.h, 7, start_menu_open)
+    rect(button.x + 7, button.y + 5, 14, 14, 13)
+    text(button.x + 26, button.y + 8, "Temple", 0)
+    for entry in taskbar_buttons() {
+      bevel(entry.x, entry.y, entry.w, entry.h, 7, entry.active)
+      let label = entry.title
+      if entry.minimized { label = "(" + label + ")" }
+      text(entry.x + 6, entry.y + 8,
+        ellipsize(label, entry.w - 12), entry.active ? 1 : 0)
+    }
+    let t = local_time(now())
+    let clock = pad2(t.hour) + ":" + pad2(t.minute) + ":" + pad2(t.second)
+    let tray_x = width - text_w(clock) - 18
+    bevel(tray_x - 8, y + 4, text_w(clock) + 16, 24, 7, true)
+    text(tray_x, y + 8, clock, 0)
+  }
+
+  fn draw_start_menu() {
+    let menu = start_menu_rect()
+    rect(menu.x + 4, menu.y + 4, menu.w, menu.h, 0)
+    bevel(menu.x, menu.y, menu.w, menu.h, 7, false)
+    rect(menu.x + 3, menu.y + 3, menu.w - 6, 30, 1)
+    text(menu.x + 10, menu.y + 8, "TempleOS-paw", 15)
+    let t = local_time(now())
+    text(menu.x + 10, menu.y + 19,
+      t.year + "-" + pad2(t.month) + "-" + pad2(t.day), 11)
+    let i = 0
+    while i < DESKTOP_ICONS.len {
+      let icon = DESKTOP_ICONS[i]
+      let item_y = menu.y + 36 + i * 30
+      rect(menu.x + 10, item_y + 3, 22, 20, icon.color)
+      text(menu.x + 13, item_y + 8, icon.glyph, 15)
+      text(menu.x + 42, item_y + 9, icon.label, 0)
+      if i < DESKTOP_ICONS.len - 1 {
+        gfx.line(menu.x + 8, item_y + 29, menu.x + menu.w - 9,
+          item_y + 29, 8)
+      }
+      i = i + 1
+    }
+  }
+
+  fn draw_toasts() {
+    prune_toasts()
+    let i = 0
+    while i < toasts.len {
+      let entry = toasts[i]
+      let w = min(360, text_w(entry.message) + 24)
+      let x = width - w - 12
+      let y = 12 + i * 36
+      rect(x + 3, y + 3, w, 30, 0)
+      bevel(x, y, w, 30, entry.color, false)
+      text(x + 10, y + 11, ellipsize(entry.message, w - 20), 0)
+      i = i + 1
+    }
+  }
+
+  fn draw_cursor() {
+    if pointer_x < 0 { return }
+    let row = 0
+    while row < CURSOR_ROWS.len {
+      let line = CURSOR_ROWS[row]
+      let col = 0
+      while col < line.len {
+        if line[col] == "F" {
+          gfx.pixel(pointer_x + col, pointer_y + row, 15)
+        } else if line[col] == "0" {
+          gfx.pixel(pointer_x + col, pointer_y + row, 0)
+        }
+        col = col + 1
+      }
+      row = row + 1
+    }
+  }
+
+  fn draw() {
+    draw_wallpaper()
+    draw_icons()
+    for win in wins {
+      if not win.minimized { draw_window(win) }
+    }
+    if start_menu_open { draw_start_menu() }
+    draw_taskbar()
+    draw_toasts()
+    draw_cursor()
+  }
+
+  // --- klawiatura pulpitu jak onKeyDown/onText w shell.mjs ---
+  fn normalize_key(name) {
+    let key = lower(name)
+    if key == "arrowleft" { return "left" }
+    if key == "arrowright" { return "right" }
+    if key == "arrowup" { return "up" }
+    if key == "arrowdown" { return "down" }
+    if key == "esc" { return "escape" }
+    if key == " " { return "space" }
+    if key == "alt+tab" or key == "alt-tab" { return "alt+tab" }
+    return key
+  }
+
+  fn key(name) {
+    let key_name = normalize_key(name)
+    if key_name == "alt+tab" {
+      cycle_windows(1)
+      return true
+    }
+    if key_name == "shift+alt+tab" {
+      cycle_windows(-1)
+      return true
+    }
+    if key_name == "escape" {
+      if start_menu_open {
+        start_menu_open = false
+        return true
+      }
+      let win = focused_win()
+      if win != null {
+        minimize_win(win.id)
+        return true
+      }
+      return false
+    }
+    if key_name == "ctrl+q" {
+      let win = focused_win()
+      if win != null {
+        close_win(win.id)
+        return true
+      }
+      return false
+    }
+    if key_name == "f1" {
+      open_app("about")
+      return true
+    }
+    let win = focused_win()
+    if win != null {
+      if key_name.len == 1 {
+        return app_text(win, name)
+      }
+      return app_key(win, key_name)
+    }
+    if key_name == "enter" and selected_icon != null {
+      open_app(selected_icon)
+      return true
+    }
+    return false
+  }
+
+  fn type_text(s) {
+    let i = 0
+    while i < s.len {
+      let ch = s[i]
+      if ch == "\n" or ch == "\r" {
+        key("enter")
+      } else if ch == "\t" {
+        key("tab")
+      } else {
+        let win = focused_win()
+        if win != null { app_text(win, ch) }
+      }
+      i = i + 1
+    }
+    return true
+  }
+
+  fn tick(t_ms) {
+    if type(t_ms) == "number" {
+      now_ms = t_ms
+      have_tick = true
+    }
+    prune_toasts()
+    return true
+  }
+
+  fn windows() {
+    let out = []
+    for win in wins { out.push(win_info(win)) }
+    return out
+  }
+
+  return {
+    draw: draw,
+    pointer: pointer,
+    key: key,
+    type_text: type_text,
+    windows: windows,
+    open_app: open_app,
+    tick: tick,
+  }
+}
+
+// - osaka

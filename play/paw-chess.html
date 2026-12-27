@@ -85,6 +85,26 @@
       <b>../pawlang/games/chess.paw</b> oraz <b>../src/pawlang/index.mjs</b>.</p>
   </section>
 
+<script>
+  // siatka bezpieczeństwa (jak w pawlang.html): gdyby moduł gry w ogóle
+  // się nie wykonał (błąd składni/importu) albo fetch zawisł, pokaż
+  // czytelny błąd w statusie zamiast cichego wiszenia na „budzę…”.
+  (function () {
+    var el = document.getElementById("status");
+    if (!el) return;
+    var initial = el.textContent;
+    function show(msg) {
+      if (el.textContent === initial) {
+        el.textContent = "ojej… nie obudziło się (´･ω･) " + msg +
+          " — odśwież stronę ☁️";
+      }
+    }
+    addEventListener("error", function (e) {
+      show((e && e.message) || "błąd wczytywania skryptu");
+    });
+    setTimeout(function () { show("start trwa za długo"); }, 15000);
+  })();
+</script>
 <script type="module">
 // Host przeglądarkowy: interpreter PawLang (../src/pawlang/index.mjs,
 // kopia 1:1 z templeos-pawlang-rewrite) + moduł ../pawlang/games/chess.paw.

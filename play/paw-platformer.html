@@ -63,6 +63,26 @@
     1–6 — poziom. zbieraj sata andagi i dojdź do GOAL 🐾
   </p>
 </main>
+<script>
+  // siatka bezpieczeństwa (jak w pawlang.html): gdyby moduł gry w ogóle
+  // się nie wykonał (błąd składni/importu) albo fetch zawisł, pokaż
+  // czytelny błąd w statusie zamiast cichego wiszenia na „budzę…”.
+  (function () {
+    var el = document.getElementById("status");
+    if (!el) return;
+    var initial = el.textContent;
+    function show(msg) {
+      if (el.textContent === initial) {
+        el.textContent = "ojej… nie obudziło się (´･ω･) " + msg +
+          " — odśwież stronę ☁️";
+      }
+    }
+    addEventListener("error", function (e) {
+      show((e && e.message) || "błąd wczytywania skryptu");
+    });
+    setTimeout(function () { show("start trwa za długo"); }, 15000);
+  })();
+</script>
 <script type="module">
 // Host strony: canvas 640x480 (paleta 16 kolorów), klawiatura i przyciski
 // dotykowe. Cała logika gry żyje w ../pawlang/games/platformer.paw
@@ -196,7 +216,7 @@ try {
   };
   requestAnimationFrame(frame);
 } catch (err) {
-  errorBox.textContent = `ojej… platformer się nie obudził (´･ω･`)\n${err.message}\n` +
+  errorBox.textContent = `ojej… platformer się nie obudził (´･ω･\`)\n${err.message}\n` +
     "sprawdź, czy strona idzie przez http i czy istnieje " +
     "../pawlang/games/platformer.paw oraz ../src/pawlang/index.mjs";
   errorBox.classList.add("show");

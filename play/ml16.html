@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ml16 RL2 — TempleOS-paw</title>
+<style>
+  :root { color-scheme: dark; --bg:#14101f; --card:#221a38; --ink:#f4efff; --muted:#b9aede; --accent:#ff9ecb; --accent2:#8be9d8; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); padding:12px; }
+  h1 { font-size:1.25rem; margin:4px 0 2px; }
+  .sub { color:var(--muted); font-size:.85rem; margin-bottom:10px; }
+  .tabs { display:flex; gap:8px; margin-bottom:10px; }
+  button { font:inherit; border:0; border-radius:14px; padding:12px 14px; background:var(--card); color:var(--ink); cursor:pointer; min-height:48px; }
+  button:active { transform:scale(.97); }
+  button.primary { background:var(--accent); color:#33102a; font-weight:700; }
+  button.on { outline:2px solid var(--accent2); }
+  button:disabled { opacity:.45; }
+  .card { background:var(--card); border-radius:18px; padding:12px; margin-bottom:10px; }
+  canvas { width:100%; height:auto; display:block; border-radius:12px; background:#191230; touch-action:manipulation; }
+  .controls { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:10px; }
+  .controls button { width:100%; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-top:10px; }
+  .stats div { background:#191230; border-radius:12px; padding:8px 4px; }
+  .stats b { display:block; font-size:1.05rem; }
+  .stats span { color:var(--muted); font-size:.72rem; }
+  #log { font-size:.82rem; color:var(--muted); white-space:pre-wrap; min-height:2.4em; }
+  label { font-size:.85rem; color:var(--muted); }
+  input { font:inherit; width:90px; border-radius:10px; border:1px solid #4a3a75; background:#191230; color:var(--ink); padding:8px; }
+  @media (min-width:700px) { body { max-width:680px; margin:0 auto; } .controls { grid-template-columns:repeat(4,1fr); } }
+</style>
+</head>
+<body>
+<h1>☁ ml16 RL2 — reinforcement learning v2</h1>
+<div class="sub">prawdziwy silnik z <code>../src/ml16/</code> · Q-learning (GridWorld) + REINFORCE (CartPole) · zero deps</div>
+
+<div class="tabs">
+  <button id="tabGrid" class="on">🧭 GridWorld</button>
+  <button id="tabCart">🛒 CartPole</button>
+</div>
+
+<div class="card">
+  <canvas id="view" width="640" height="480"></canvas>
+  <div class="controls">
+    <button id="btnTrain" class="primary">▶ trenuj</button>
+    <button id="btnPlay">🎮 graj (greedy)</button>
+    <button id="btnStep">👣 krok</button>
+    <button id="btnReset">↺ reset</button>
+  </div>
+  <div class="stats">
+    <div><b id="statEpisodes">0</b><span>epizodów treningu</span></div>
+    <div><b id="statReturn">–</b><span>ostatni return</span></div>
+    <div><b id="statEval">–</b><span>eval greedy vs random</span></div>
+  </div>
+  <p><label>seed <input id="seedInput" type="number" value="1"></label>
+     <button id="btnEval">📊 oceń vs random</button></p>
+</div>
+
+<div class="card">
+  <div class="sub">krzywa nagród (return epizodu, wygładzona)</div>
+  <canvas id="chart" width="640" height="220"></canvas>
+  <div id="log">wybierz środowisko i kliknij „trenuj” (´-ω-`)</div>
+</div>
+
+<script type="module">
+import {
+  makeGridEnv, CartPole, QLearningAgent, ReinforceAgent,
+  runRandomPolicy, movingAverage, GRID_ACTIONS,
+} from "../src/ml16/index.mjs";
+
+const $ = (id) => document.getElementById(id);
+const view = $("view"), chart = $("chart");
+const vctx = view.getContext("2d"), cctx = chart.getContext("2d");
+let mode = "grid";
+let training = false, playing = false, playTimer = null;
+let returns = [], episodesTrained = 0, lastReturn = null;
+
+// --- GridWorld state ---
+let gridEnv, qAgent, gridState, gridReturn = 0;
+// --- CartPole state ---
+let cartEnv, rfAgent, cartObs, cartReturn = 0;
+
+function seed() { return Number($("seedInput").value) || 1; }
+function log(msg) { $("log").textContent = msg; }
+
+function setupGrid() {
+  gridEnv = makeGridEnv("maze8", { seed: seed() });
+  qAgent = new QLearningAgent({
+    stateCount: gridEnv.stateCount, actionCount: 4,
+    alpha: 0.2, gamma: 0.99, epsilonDecay: 6000, seed: seed(),
+  });
+  gridState = gridEnv.reset(seed());
+  gridReturn = 0;
+}
+function setupCart() {
+  cartEnv = new CartPole({ seed: seed() });
+  rfAgent = new ReinforceAgent({
+    obsDim: 4, actionCount: 2, hidden: [64], lr: 0.003, valueLr: 0.003,
+    gamma: 0.99, seed: seed(), entropyCoef: 0.01,
+  });
+  cartObs = cartEnv.reset(seed());
+  cartReturn = 0;
+}
+function resetAll() {
+  stopPlay(); training = false;
+  returns = []; episodesTrained = 0; lastReturn = null;
+  setupGrid(); setupCart();
+  draw(); drawChart(); updateStats();
+  log("reset. agent jeszcze nic nie umie — trenuj! (o_o)");
+}
+
+function updateStats(evalText) {
+  $("statEpisodes").textContent = episodesTrained;
+  $("statReturn").textContent = lastReturn === null ? "–" : lastReturn.toFixed(2);
+  if (evalText) $("statEval").textContent = evalText;
+  $("btnTrain").textContent = training ? "⏸ stop" : "▶ trenuj";
+}
+
+// --- drawing ---
+function drawGrid() {
+  const W = view.width, H = view.height;
+  const cw = W / gridEnv.width, ch = H / gridEnv.height;
+  vctx.clearRect(0, 0, W, H);
+  const qMax = Math.max(0.001, ...qAgent.table.q.flat().map(Math.abs));
+  for (let y = 0; y < gridEnv.height; y++) {
+    for (let x = 0; x < gridEnv.width; x++) {
+      const s = gridEnv.index(x, y);
+      const v = Math.max(...qAgent.table.values(s));
+      const heat = Math.max(0, Math.min(1, (v / qMax + 1) / 2));
+      vctx.fillStyle = gridEnv.walls.has(gridEnv.key(x, y)) ? "#3a2c5e"
+        : `rgb(${40 + heat * 60},${30 + heat * 90},${80 + heat * 60})`;
+      vctx.fillRect(x * cw + 1, y * ch + 1, cw - 2, ch - 2);
+      if (!gridEnv.walls.has(gridEnv.key(x, y)) && episodesTrained > 0) {
+        const a = GRID_ACTIONS[qAgent.greedyAction(s)];
+        vctx.strokeStyle = "#8be9d8"; vctx.lineWidth = 3; vctx.beginPath();
+        vctx.moveTo((x + 0.5) * cw, (y + 0.5) * ch);
+        vctx.lineTo((x + 0.5 + a.dx * 0.32) * cw, (y + 0.5 + a.dy * 0.32) * ch);
+        vctx.stroke();
+      }
+    }
+  }
+  vctx.font = `${Math.min(cw, ch) * 0.7}px serif`;
+  vctx.textAlign = "center"; vctx.textBaseline = "middle";
+  vctx.fillText("🍡", (gridEnv.goal.x + 0.5) * cw, (gridEnv.goal.y + 0.5) * ch);
+  const pos = gridEnv.coords(gridState);
+  vctx.fillText("☁️", (pos.x + 0.5) * cw, (pos.y + 0.5) * ch);
+}
+function drawCart() {
+  const W = view.width, H = view.height;
+  const [x, , theta] = cartObs;
+  vctx.clearRect(0, 0, W, H);
+  const groundY = H * 0.78, scale = W / 5.6;
+  const cx = W / 2 + x * scale;
+  vctx.strokeStyle = "#4a3a75"; vctx.lineWidth = 4; vctx.beginPath();
+  vctx.moveTo(0, groundY); vctx.lineTo(W, groundY); vctx.stroke();
+  vctx.fillStyle = "#ff9ecb";
+  vctx.beginPath(); vctx.roundRect(cx - 55, groundY - 34, 110, 30, 10); vctx.fill();
+  vctx.fillStyle = "#f4efff";
+  for (const dx of [-34, 34]) { vctx.beginPath(); vctx.arc(cx + dx, groundY - 2, 11, 0, 7); vctx.fill(); }
+  const poleLen = 190;
+  const px = cx + Math.sin(theta) * poleLen, py = groundY - 34 - Math.cos(theta) * poleLen;
+  vctx.strokeStyle = "#8be9d8"; vctx.lineWidth = 9; vctx.lineCap = "round"; vctx.beginPath();
+  vctx.moveTo(cx, groundY - 34); vctx.lineTo(px, py); vctx.stroke();
+  vctx.font = "34px serif"; vctx.textAlign = "center";
+  vctx.fillText("🍡", px, py - 8);
+  vctx.fillStyle = "#b9aede"; vctx.font = "20px system-ui";
+  vctx.fillText(`krok ${cartEnv.steps} · return ${cartReturn}`, W / 2, 34);
+}
+function draw() { if (mode === "grid") drawGrid(); else drawCart(); }
+function drawChart() {
+  const W = chart.width, H = chart.height;
+  cctx.clearRect(0, 0, W, H);
+  if (returns.length < 2) {
+    cctx.fillStyle = "#b9aede"; cctx.font = "20px system-ui";
+    cctx.fillText("brak danych — trenuj", 20, H / 2);
+    return;
+  }
+  const smooth = movingAverage(returns, Math.max(1, Math.floor(returns.length / 40)));
+  const min = Math.min(...smooth), max = Math.max(...smooth), range = (max - min) || 1;
+  cctx.strokeStyle = "#ff9ecb"; cctx.lineWidth = 3; cctx.beginPath();
+  smooth.forEach((v, i) => {
+    const px = 10 + (W - 20) * i / (smooth.length - 1);
+    const py = H - 16 - (H - 32) * (v - min) / range;
+    if (i === 0) cctx.moveTo(px, py); else cctx.lineTo(px, py);
+  });
+  cctx.stroke();
+  cctx.fillStyle = "#b9aede"; cctx.font = "17px system-ui";
+  cctx.fillText(`max ${max.toFixed(2)} · min ${min.toFixed(2)} · n=${returns.length}`, 12, 22);
+}
+
+// --- training in chunks so the page stays responsive ---
+function trainChunk() {
+  if (!training) return;
+  if (mode === "grid") {
+    const history = qAgent.train(gridEnv, 50, { seed: seed() + episodesTrained });
+    returns.push(...history.returns);
+    episodesTrained += 50;
+    lastReturn = history.returns.at(-1);
+    gridState = gridEnv.reset(seed() + episodesTrained);
+    gridReturn = 0;
+    if (episodesTrained >= 800) { training = false; log("grid: 800 epizodów. kliknij „graj” albo „oceń vs random” (´▽`)"); }
+  } else {
+    const history = rfAgent.train(cartEnv, 10, { seed: seed() + episodesTrained });
+    returns.push(...history.returns);
+    episodesTrained += 10;
+    lastReturn = history.returns.at(-1);
+    cartObs = cartEnv.reset(seed() + episodesTrained);
+    cartReturn = 0;
+    if (episodesTrained >= 400) { training = false; log("cartpole: 400 epizodów REINFORCE. graj! (´▽`)"); }
+  }
+  draw(); drawChart(); updateStats();
+  if (training) setTimeout(trainChunk, 0);
+}
+
+// --- greedy play / single step ---
+function stepOnce() {
+  if (mode === "grid") {
+    const r = gridEnv.step(qAgent.greedyAction(gridState));
+    gridState = r.state; gridReturn += r.reward;
+    if (r.done) {
+      log(`epizod grid skończony: return ${gridReturn.toFixed(2)} w ${r.info.steps} krokach`);
+      lastReturn = gridReturn;
+      gridState = gridEnv.reset(seed() + Math.floor(Math.random() * 1e6));
+      gridReturn = 0;
+      if (playing) stopPlay();
+    }
+  } else {
+    const r = cartEnv.step(rfAgent.greedyAction(cartObs));
+    cartObs = r.state; cartReturn += r.reward;
+    if (r.done) {
+      log(`epizod cartpole skończony: return ${cartReturn} kroków`);
+      lastReturn = cartReturn;
+      cartObs = cartEnv.reset(seed() + Math.floor(Math.random() * 1e6));
+      cartReturn = 0;
+      if (playing) stopPlay();
+    }
+  }
+  draw(); updateStats();
+}
+function stopPlay() {
+  playing = false;
+  if (playTimer) clearInterval(playTimer);
+  playTimer = null;
+  $("btnPlay").textContent = "🎮 graj (greedy)";
+}
+function togglePlay() {
+  if (playing) { stopPlay(); return; }
+  playing = true;
+  $("btnPlay").textContent = "⏸ pauza";
+  playTimer = setInterval(stepOnce, mode === "grid" ? 220 : 33);
+}
+function evaluate() {
+  let evalMean, randomMean;
+  if (mode === "grid") {
+    evalMean = qAgent.evaluate(gridEnv, 50, 99).meanReturn;
+    randomMean = runRandomPolicy(makeGridEnv("maze8", { seed: seed() }), 50, 99).meanReturn;
+    gridState = gridEnv.reset(seed());
+  } else {
+    evalMean = rfAgent.evaluate(new CartPole({ seed: seed() }), 50, 99).meanReturn;
+    randomMean = runRandomPolicy(new CartPole({ seed: seed() }), 50, 99).meanReturn;
+    cartObs = cartEnv.reset(seed()); cartReturn = 0;
+  }
+  updateStats(`${evalMean.toFixed(2)} vs ${randomMean.toFixed(2)}`);
+  log(`eval greedy ${evalMean.toFixed(2)} · random ${randomMean.toFixed(2)} · ${evalMean > randomMean ? "agent wygrywa z random! (≧▽≦)" : "jeszcze trenuj…"}`);
+  draw();
+}
+
+$("tabGrid").onclick = () => { mode = "grid"; $("tabGrid").classList.add("on"); $("tabCart").classList.remove("on"); stopPlay(); returns = []; episodesTrained = 0; draw(); drawChart(); updateStats(); };
+$("tabCart").onclick = () => { mode = "cart"; $("tabCart").classList.add("on"); $("tabGrid").classList.remove("on"); stopPlay(); returns = []; episodesTrained = 0; draw(); drawChart(); updateStats(); };
+$("btnTrain").onclick = () => { training = !training; updateStats(); if (training) { log("trenuję w kawałkach, strona żyje…"); trainChunk(); } };
+$("btnPlay").onclick = togglePlay;
+$("btnStep").onclick = () => { stopPlay(); stepOnce(); };
+$("btnReset").onclick = resetAll;
+$("btnEval").onclick = evaluate;
+view.addEventListener("pointerdown", () => { stopPlay(); stepOnce(); });
+
+resetAll();
+</script>
+</body>
+</html>

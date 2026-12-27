@@ -54,7 +54,8 @@ pet:["🐾 zwierzak","◀ nakarm sata, ▶ pogłaszcz, ▲ zabawa, ● drzemka. 
 school:["🏫 szkoła","◀ ▶ łap spadające pieczątki do plecaka, omijaj deszcz"],
 train:["🚃 pociąg","▲ ▼ tor (przyciski ◀ ▶ też), zbieraj pasażerów, omijaj chmury burzowe"],
 bakery:["🍩 piekarnia","◀ ▶ koszyk (tap/swipe też), łap sata andagi 🍩 i pieczątki 🌸, omijaj deszcz 🌧️. ▲/● szerszy koszyk"],
-cafe:["☕ kawiarnia","klikaj napoje i ciasta w kolejności zamówienia gościa. ◀ ▶ ▲ wybierz, ● podaj. uważaj na cierpliwość!"]};
+cafe:["☕ kawiarnia","klikaj napoje i ciasta w kolejności zamówienia gościa. ◀ ▶ ▲ wybierz, ● podaj. uważaj na cierpliwość!"],
+garden:["🌻 ogród","◀ ▶ grządka, ▲ nasiono, ● posadź / podlej / zbierz. tap na grządkę albo nasiono też działa. sata andagi rośnie powoli, ale +50 🍩"]};
 const tabs=document.getElementById("tabs");
 for(const k in GAMES){const b=document.createElement("button");b.textContent=GAMES[k][0];b.dataset.g=k;
 b.onclick=()=>start(k);tabs.appendChild(b)}
@@ -72,6 +73,8 @@ if(g==="school")S={px:220,items:[],spawn:0,lives:3};
 if(g==="train")S={lane:1,items:[],spawn:0,speed:3,lives:3};
 if(g==="bakery")S={px:240,items:[],spawn:0,lives:3,caught:0,boost:0};
 if(g==="cafe")S={order:[ri(0,5),ri(0,5),ri(0,5)],at:0,done:0,sel:0,patience:100,lives:3,guest:"🦌"};
+if(g==="garden")S={sel:0,seed:0,harvested:0,water:0,
+plots:Array.from({length:12},()=>({kind:-1,stage:0,grow:0}))};
 }
 function bg(){const gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,"#bfe7ff");gr.addColorStop(1,"#ffe3f0");
 x.fillStyle=gr;x.fillRect(0,0,W,H);x.font="34px serif";
@@ -85,6 +88,14 @@ if(S.at>=S.order.length){S.done++;score+=30;S.patience=100;S.guest=["🦌","☁�
 msg="zamówienie podane! ☕ x"+S.done+" (˶ᵔᵕᵔ˶)♡";
 const n=S.done>=3?4:3;S.order=Array.from({length:n},()=>ri(0,5));S.at=0}}
 else{score=Math.max(0,score-5);S.patience=Math.max(0,S.patience-9);msg="ojej, gość chciał "+CAFEN[S.order[S.at]]}}
+const SEEDS=[{e:"🌻",n:"słonecznik",pts:20,grow:300},{e:"🌸",n:"sakura",pts:25,grow:420},
+{e:"🌷",n:"tulipan",pts:15,grow:210},{e:"🍩",n:"sata andagi",pts:50,grow:600}];
+function gardenAct(i){const p=S.plots[i];
+if(p.stage===0){p.kind=S.seed;p.stage=1;msg="posadzone: "+SEEDS[p.kind].n+" "+SEEDS[p.kind].e+" teraz podlej ● 💧"}
+else if(p.stage===1){p.stage=2;p.grow=SEEDS[p.kind].grow;S.water=36;score+=2;msg="podlane! rośnie powoli... 💧☁️"}
+else if(p.stage===2){p.grow=Math.max(1,p.grow-45);S.water=24;msg="jeszcze kropelka 💧 rośnie szybciej"}
+else{const sd=SEEDS[p.kind];score+=sd.pts;S.harvested++;
+msg="zebrane: "+sd.n+" "+sd.e+" +"+sd.pts+" (˶ᵔᵕᵔ˶)♡ x"+S.harvested;p.kind=-1;p.stage=0;p.grow=0}}
 function press(k){
 if(game==="snake"){const d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[k];
 if(d&&!(d[0]===-S.dir[0]&&d[1]===-S.dir[1]))S.next=d;if(k==="act"&&S.dead)start(game)}
@@ -104,6 +115,10 @@ else if(game==="bakery"){if(k==="left")S.px=Math.max(36,S.px-36);if(k==="right")
 if(k==="up"||k==="act"){S.boost=110;msg="koszyk mofumofu szerszy! 🧺"}}
 else if(game==="cafe"){if(k==="left")S.sel=(S.sel+5)%6;if(k==="right")S.sel=(S.sel+1)%6;
 if(k==="up")S.sel=(S.sel+3)%6;if(k==="down")S.sel=(S.sel+3)%6;if(k==="act")cafePick(S.sel)}
+else if(game==="garden"){if(k==="left")S.sel=(S.sel+11)%12;if(k==="right")S.sel=(S.sel+1)%12;
+if(k==="down")S.sel=(S.sel+4)%12;
+if(k==="up"){S.seed=(S.seed+1)%SEEDS.length;msg="nasiono: "+SEEDS[S.seed].n+" "+SEEDS[S.seed].e}
+if(k==="act")gardenAct(S.sel)}
 }
 function tap(px,py){const r=cv.getBoundingClientRect(),cx=(px-r.left)*W/r.width,cy=(py-r.top)*H/r.height;
 if(game==="cooking"){const i=Math.floor(cx/120);if(i<0||i>3)return;
@@ -112,6 +127,11 @@ else{score=Math.max(0,score-5);msg="ojej, nie ten składnik"}}
 else if(game==="bakery"){S.px=Math.max(36,Math.min(W-36,cx));if(cy<120)press("act")}
 else if(game==="cafe"){const col=Math.floor((cx-18)/152),row=Math.floor((cy-168)/92);
 if(col>=0&&col<3&&row>=0&&row<2){S.sel=row*3+col;cafePick(S.sel)}}
+else if(game==="garden"){
+if(cy>=44&&cy<96){const i=Math.floor((cx-36)/108);
+if(i>=0&&i<SEEDS.length&&cx<36+SEEDS.length*108){S.seed=i;msg="nasiono: "+SEEDS[i].n+" "+SEEDS[i].e}}
+else{const col=Math.floor((cx-36)/108),row=Math.floor((cy-118)/72);
+if(col>=0&&col<4&&row>=0&&row<3){S.sel=row*4+col;gardenAct(S.sel)}}}
 else if(game==="rhythm"){S.lane=Math.min(3,Math.floor(cx/120));press("act")}
 else press("act")}
 function update(){t++;
@@ -156,6 +176,9 @@ else if(i.kind==="stamp"){score+=25;S.caught++;msg="pieczątka sakury +25 🌸"}
 else{score+=10;S.caught++;msg="sata andagi złapane! 🍩 x"+S.caught}return false}
 if(i.y>356){if(i.kind==="sata")msg="sata uciekło w chmury... ☁️";return false}return true});
 if(S.lives<=0){msg="piekarnia śpi, koszyk pełny snów ☁️ wynik "+score;S.lives=3;score=0;S.caught=0;S.items=[]}}
+if(game==="garden"){if(S.water>0)S.water--;
+for(const p of S.plots)if(p.stage===2&&--p.grow<=0){p.stage=3;
+msg="gotowe do zbioru: "+SEEDS[p.kind].n+" "+SEEDS[p.kind].e+" ● zbierz!"}}
 if(game==="cafe"){S.patience-=.055;
 if(S.patience<=0){S.lives--;msg="gość wyszedł bez kawy... 🌧️ życia "+S.lives;
 S.patience=100;S.at=0;S.order=Array.from({length:S.done>=3?4:3},()=>ri(0,5));
@@ -212,6 +235,31 @@ x.fillStyle=i===S.sel?"#ffe3f0":"#fff";x.beginPath();x.roundRect(bx,by,140,82,18
 x.strokeStyle=i===S.sel?"#e7548c":"#4a2c3a";x.lineWidth=i===S.sel?5:3;x.stroke();
 emoji(e,bx+70,by+44,46);txt(CAFEN[i],bx+70,by+74,15,"#4a2c3a","center")});
 txt("życia "+"💗".repeat(Math.max(0,S.lives))+"  podane ☕ x"+S.done,16,34,18)}
+if(game==="garden"){emoji("🌞",440,44,44);emoji("🦌",36,44,38);
+txt("zebrane 🌻 x"+S.harvested,70,40,18);
+SEEDS.forEach((sd,i)=>{const bx=36+i*108;
+x.fillStyle=i===S.seed?"#ffe3f0":"#ffffffcc";x.beginPath();x.roundRect(bx,48,96,46,14);x.fill();
+x.strokeStyle=i===S.seed?"#e7548c":"#4a2c3a";x.lineWidth=i===S.seed?5:3;x.stroke();
+emoji(sd.e,bx+24,82,32);txt("+"+sd.pts,bx+62,80,16,"#4a2c3a","center")});
+S.plots.forEach((p,i)=>{const bx=36+(i%4)*108,by=118+Math.floor(i/4)*72;
+x.fillStyle=p.stage>=2?"#7a5230":"#a9744f";x.beginPath();x.roundRect(bx,by,96,60,14);x.fill();
+x.strokeStyle="#5d3a22";x.lineWidth=3;x.stroke();
+x.strokeStyle="#00000022";x.lineWidth=3;
+for(let r=0;r<3;r++){x.beginPath();x.moveTo(bx+10,by+16+r*16);x.lineTo(bx+86,by+16+r*16);x.stroke()}
+if(p.stage===1)emoji("🌰",bx+48,by+40,26);
+if(p.stage===2){emoji("🌱",bx+48,by+42,34);
+x.fillStyle="#fff";x.fillRect(bx+14,by+50,68,7);x.fillStyle="#55aa55";
+x.fillRect(bx+14,by+50,68*(1-p.grow/SEEDS[p.kind].grow),7)}
+if(p.stage===3)emoji(SEEDS[p.kind].e,bx+48,by+44,44);
+if(i===S.sel){x.strokeStyle="#e7548c";x.lineWidth=5;x.setLineDash([8,6]);
+x.beginPath();x.roundRect(bx-4,by-4,104,68,16);x.stroke();x.setLineDash([])}});
+if(S.water>0){const bx=36+(S.sel%4)*108,by=118+Math.floor(S.sel/4)*72;
+emoji("🫗",bx+82,by-16,34);emoji("💧",bx+48,by+6+((36-S.water)%14),22)}
+const cur=S.plots[S.sel];
+txt(cur.stage===0?"● posadź "+SEEDS[S.seed].n+" "+SEEDS[S.seed].e:
+cur.stage===1?"● podlej 💧":cur.stage===2?"rośnie... ● kropelka 💧":
+"● zbierz "+SEEDS[cur.kind].n+" "+SEEDS[cur.kind].e+" +"+SEEDS[cur.kind].pts,
+240,352,18,"#7a2e5a","center")}
 hud.textContent=GAMES[game][0]+" · wynik "+score+(msg?" · "+msg:"");
 }
 function loop(){update();draw();requestAnimationFrame(loop)}

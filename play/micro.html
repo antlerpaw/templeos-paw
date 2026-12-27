@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>pawmicro-16 ☁️ emulator templeos-paw</title>
+<meta name="description" content="prawdziwy emulator pawmicro-16 w przeglądarce: cpu, video 160x144, audio i demo ze sprite'em sterowanym padem.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif;color:#4a2c3a;
+background:linear-gradient(#bfe7ff 0 38%,#ffe3f0 72%,#fff6df);min-height:100dvh;overflow-x:hidden}
+main{width:min(760px,100%);margin:auto;padding:14px 14px 40px;text-align:center}
+h1{margin:10px 0 4px;font-size:clamp(30px,8vw,52px);color:#7a2e5a;text-shadow:3px 3px 0 #fff}
+.tag{background:#ffffffcc;display:inline-block;padding:7px 16px;border:3px solid #4a2c3a;border-radius:999px;
+box-shadow:3px 3px 0 #4a2c3a;font-size:clamp(13px,3.4vw,17px)}
+.console{margin:18px auto 0;background:#fffdf7;border:3px solid #4a2c3a;border-radius:28px;
+box-shadow:6px 6px 0 #4a2c3a;padding:16px 14px 20px;max-width:620px}
+.screen-wrap{background:#0f122a;border:3px solid #4a2c3a;border-radius:18px;padding:10px;line-height:0}
+canvas#screen{width:min(100%,560px);aspect-ratio:160/144;height:auto;image-rendering:pixelated;
+image-rendering:crisp-edges;background:#0f122a;border-radius:6px}
+.hud{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.7;margin-top:10px;
+background:#fff6df;border:2px dashed #e7548c;border-radius:14px;padding:8px 10px;word-break:break-word}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:18px;
+user-select:none;-webkit-user-select:none}
+.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px}
+.dpad .spacer{visibility:hidden}
+button{font:inherit;font-weight:800;color:#4a2c3a;background:#fff;border:3px solid #4a2c3a;border-radius:16px;
+box-shadow:3px 3px 0 #4a2c3a;cursor:pointer;touch-action:none}
+button:active,button.held{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a;background:#ffd6e8}
+.dpad button{font-size:24px;padding:0}
+.ab{display:flex;gap:14px;align-items:center}
+.ab button{width:72px;height:72px;border-radius:50%;font-size:26px;color:#fff}
+.ab button[data-btn="b"]{background:#7fc8e8;margin-top:34px}
+.ab button[data-btn="a"]{background:#ff8fbf}
+.ab button:active,.ab button.held{background:#e7548c}
+.pills{display:flex;justify-content:center;gap:16px;margin-top:16px}
+.pills button{border-radius:999px;padding:8px 22px;font-size:14px;letter-spacing:1px;background:#ffe3f0}
+.toolbar{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}
+.toolbar button,.toolbar select{font:inherit;font-weight:700;padding:9px 16px;border:3px solid #4a2c3a;
+border-radius:999px;background:#fff;box-shadow:3px 3px 0 #4a2c3a;color:#4a2c3a}
+.toolbar button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
+.note{background:#ffffffd9;border:3px dashed #e7548c;border-radius:20px;padding:14px 16px;line-height:1.65;
+margin:18px auto 0;max-width:620px;text-align:left;font-size:15px}
+.note a{color:#b51e63;font-weight:700}
+#error{display:none;background:#ffe1e1;border:3px solid #b51e63;border-radius:16px;padding:12px 14px;
+margin:14px auto 0;max-width:620px;line-height:1.55;text-align:left;font-size:14px;word-break:break-word}
+kbd{background:#fff;border:2px solid #4a2c3a;border-radius:6px;padding:0 6px;font-family:inherit;font-size:13px}
+@media(max-width:480px){
+  .dpad{grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px)}
+  .ab button{width:62px;height:62px}
+  .console{padding:12px 8px 16px}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>pawmicro-16 ☁️</h1>
+<p class="tag">prawdziwy emulator w przeglądarce (´꒳`)♡ ruszaj sprite'em padem!</p>
+
+<section class="console" aria-label="konsola pawmicro-16">
+  <div class="screen-wrap">
+    <canvas id="screen" width="160" height="144" aria-label="ekran pawmicro-16, 160 na 144 piksele"></canvas>
+  </div>
+  <div class="hud" id="hud">budzę maszynę… ☁️</div>
+
+  <div class="controls">
+    <div class="dpad" aria-label="krzyżak">
+      <span class="spacer"></span>
+      <button type="button" data-btn="up" aria-label="góra">▲</button>
+      <span class="spacer"></span>
+      <button type="button" data-btn="left" aria-label="lewo">◀</button>
+      <span class="spacer"></span>
+      <button type="button" data-btn="right" aria-label="prawo">▶</button>
+      <span class="spacer"></span>
+      <button type="button" data-btn="down" aria-label="dół">▼</button>
+      <span class="spacer"></span>
+    </div>
+    <div class="ab">
+      <button type="button" data-btn="b" aria-label="przycisk B">B</button>
+      <button type="button" data-btn="a" aria-label="przycisk A">A</button>
+    </div>
+  </div>
+
+  <div class="pills">
+    <button type="button" data-btn="select">select</button>
+    <button type="button" data-btn="start">start</button>
+  </div>
+
+  <div class="toolbar">
+    <button type="button" id="pause">⏸ pauza</button>
+    <button type="button" id="reset">↺ reset</button>
+    <button type="button" id="sound">🔊 włącz dźwięk</button>
+    <label>program
+      <select id="program" aria-label="wybierz program">
+        <option value="demo" selected>demo (sprite)</option>
+        <option value="beeper">beeper (dźwięk)</option>
+        <option value="counter">counter</option>
+        <option value="fib">fib</option>
+        <option value="irq">irq</option>
+      </select>
+    </label>
+  </div>
+</section>
+
+<div id="error" role="alert"></div>
+
+<div class="note">
+  <b>jak grać?</b> krzyżak ◀▶▲▼ albo klawiatura: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> / <kbd>WASD</kbd>
+  ruszają sprite'em w demo. <kbd>Z</kbd>/<kbd>spacja</kbd> = A, <kbd>X</kbd> = B, <kbd>shift</kbd> = select,
+  <kbd>enter</kbd> = start. A i B grają nutki przez prawdziwy układ audio pawmicro-16 (najpierw włącz dźwięk 🔊),
+  a program „beeper” sam pika. działa też pad usb/bluetooth 🎮<br><br>
+  to nie jest atrapa: strona importuje prawdziwy silnik z <code>../src/micro/</code>
+  (cpu, video, audio, input, assembler i demo w asemblerze) i odpala go klatka po klatce, 60 fps.
+  ekran to canvas 160×144 skalowany w górę, piksele ostre jak sata andagi 🍩<br><br>
+  <a href="../index.html">← wróć do templeos-paw</a> · <a href="games.html">mini gierki 🎮</a>
+</div>
+</main>
+
+<script type="module">
+import { Machine } from "../src/micro/machine.mjs";
+import { SCREEN_W, SCREEN_H, MACHINE_NAME, IO } from "../src/micro/constants.mjs";
+import { DEMO_PROGRAMS } from "../src/micro/demo.mjs";
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("screen");
+const ctx = canvas.getContext("2d");
+const hud = $("hud");
+const errorBox = $("error");
+const image = ctx.createImageData(SCREEN_W, SCREEN_H);
+
+let machine;
+let paused = false;
+let program = "demo";
+const held = new Set(); // nazwy przycisków trzymanych palcem/myszą (do łączenia z padem)
+
+function showError(err) {
+  errorBox.style.display = "block";
+  errorBox.textContent =
+    "oj… maszyna się nie obudziła (´･ω･`) " + (err?.message ?? err) +
+    " — jeśli otworzyłaś tę stronę jako plik (file://), przeglądarka blokuje moduły ES. " +
+    "uruchom ją przez serwer http, np. z katalogu templeos-run24: python3 -m http.server, " +
+    "i wejdź na /play/micro.html";
+}
+
+function loadProgram(name) {
+  program = name;
+  held.clear();
+  document.querySelectorAll("button.held").forEach((b) => b.classList.remove("held"));
+  if (name === "demo") {
+    machine.loadDemo(); // prawdziwy kartridż demo: tytuł, sprite, licznik, scroll
+    // UWAGA (obejście w front-endzie, src nietknięte): demo ustawia LCD_CTRL=$93,
+    // co wybiera tiledata spod $0800 i tilemapę spod $1C00, a font leży od $0000
+    // i tytuł demo pisze pod $B800 (offset $1800) — ekran byłby cały pusty.
+    // $8B = display+sprite+bg+tilemapa $1800, tiledata $0000: tytuł i sprite widać.
+    // docelowa naprawa: setup_video w src/micro/demo.mjs powinno pisać $8B.
+    machine.runFrames(2); // pozwól demo wykonać setup_video…
+    machine.video.writeIo(IO.LCD_CTRL, 0x8b); // …i popraw rejestr przez API silnika
+  } else {
+    machine.loadAssembly(DEMO_PROGRAMS[name]); // asembler silnika składa program na żywo
+    if (name === "beeper") {
+      // beeper pisze tylko częstotliwość, nigdy głośność kanału 0 (zostaje 0 = cisza),
+      // więc front-end ustawia duty+głośność przez rejestr audio silnika
+      machine.audio.writeIo(IO.CH0_DUTY_VOL, 0x8c);
+    }
+  }
+  draw();
+  updateHud(true);
+}
+
+function draw() {
+  machine.renderFrame(); // video silnika rysuje tło, sprite'y i paletę do video.rgb
+  image.data.set(machine.video.rgb);
+  ctx.putImageData(image, 0, 0);
+}
+
+function updateHud(force = false) {
+  if (!force && machine.frame % 6 !== 0) return;
+  const s = machine.stats();
+  const spriteX = machine.memory.oam[1];
+  const spriteY = machine.memory.oam[0];
+  hud.textContent =
+    `${MACHINE_NAME} · program: ${program}` +
+    (s.cartridge ? ` · kartridż: ${s.cartridge}` : "") +
+    ` · klatka ${s.frame} · pc $${s.pc?.toString(16).padStart(4, "0") ?? machine.cpu.pc.toString(16).padStart(4, "0")}` +
+    ` · sprite x=${spriteX} y=${spriteY}` +
+    ` · pad: ${s.joypad.length ? s.joypad.join("+") : "—"}` +
+    (paused ? " · ⏸ pauza" : "");
+}
+
+// --- dźwięk: dopiero po geście użytkownika, próbki prosto z układu audio silnika ---
+let audioCtx = null;
+let audioNode = null;
+$("sound").addEventListener("click", async () => {
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      machine.audio.sampleRate = audioCtx.sampleRate;
+      audioNode = audioCtx.createScriptProcessor(2048, 0, 1);
+      audioNode.onaudioprocess = (e) => {
+        const out = e.outputBuffer.getChannelData(0);
+        for (let i = 0; i < out.length; i++) {
+          out[i] = paused ? 0 : machine.audio.sample();
+        }
+      };
+      audioNode.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === "suspended") await audioCtx.resume();
+    $("sound").textContent = "🔊 dźwięk włączony";
+  } catch (err) {
+    showError(err);
+  }
+});
+
+function beepFor(name) {
+  // A/B trafiają też do joypada maszyny; nutka to tylko miły odgłos przez jej audio
+  if (!audioCtx || audioCtx.state !== "running") return;
+  if (name === "a") machine.audio.playNote(0, 76, 10, 2); // E5
+  if (name === "b") machine.audio.playNote(1, 69, 10, 1); // A4
+}
+
+// --- przyciski na ekranie (dotyk + mysz, multitouch) ---
+for (const btn of document.querySelectorAll("[data-btn]")) {
+  const name = btn.dataset.btn;
+  const press = (e) => {
+    e.preventDefault();
+    btn.setPointerCapture?.(e.pointerId);
+    if (!held.has(name)) {
+      held.add(name);
+      btn.classList.add("held");
+      machine.press(name);
+      beepFor(name);
+    }
+  };
+  const release = (e) => {
+    e.preventDefault();
+    if (held.delete(name)) {
+      btn.classList.remove("held");
+      machine.release(name);
+    }
+  };
+  btn.addEventListener("pointerdown", press);
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointercancel", release);
+  btn.addEventListener("lostpointercapture", release);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
+// --- klawiatura: mapowanie silnika (input.mjs KEY_MAP) ---
+const KEY_TO_BTN = {
+  ArrowRight: "right", KeyD: "right", ArrowLeft: "left", KeyA: "left",
+  ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+  KeyZ: "a", KeyJ: "a", Space: "a", KeyX: "b", KeyK: "b",
+  ShiftLeft: "select", ShiftRight: "select", Enter: "start",
+};
+function markHeld(name, down) {
+  document.querySelector(`[data-btn="${name}"]`)?.classList.toggle("held", down);
+}
+window.addEventListener("keydown", (e) => {
+  if (!machine) return;
+  const name = KEY_TO_BTN[e.code];
+  if (name) {
+    e.preventDefault();
+    if (!e.repeat) beepFor(name);
+    markHeld(name, true);
+  }
+  machine.input.handleDomKey(e);
+});
+window.addEventListener("keyup", (e) => {
+  if (!machine) return;
+  const name = KEY_TO_BTN[e.code];
+  if (name) {
+    e.preventDefault();
+    markHeld(name, false);
+  }
+  machine.input.handleDomKey(e);
+});
+window.addEventListener("blur", () => {
+  if (!machine) return;
+  for (const name of [...held]) machine.release(name);
+  held.clear();
+  document.querySelectorAll("button.held").forEach((b) => b.classList.remove("held"));
+});
+
+// --- pasek narzędzi ---
+$("pause").addEventListener("click", () => {
+  paused = !paused;
+  $("pause").textContent = paused ? "▶ wznów" : "⏸ pauza";
+  updateHud(true);
+});
+$("reset").addEventListener("click", () => loadProgram(program));
+$("program").addEventListener("change", (e) => loadProgram(e.target.value));
+
+// --- główna pętla: stałe 60 klatek/s maszyny, niezależnie od odświeżania ekranu ---
+let last = performance.now();
+let acc = 0;
+const FRAME_MS = 1000 / 60;
+function loop(now) {
+  requestAnimationFrame(loop);
+  acc += Math.min(now - last, 250);
+  last = now;
+  if (paused) { acc = 0; return; }
+  let steps = 0;
+  while (acc >= FRAME_MS && steps < 4) {
+    const pad = navigator.getGamepads?.().find(Boolean);
+    if (pad) {
+      machine.input.pollGamepad(pad); // pad nadpisuje joypad…
+      for (const name of held) machine.press(name); // …więc dokładamy palce z powrotem
+    }
+    machine.runFrame();
+    acc -= FRAME_MS;
+    steps++;
+  }
+  if (steps > 0) {
+    draw();
+    updateHud();
+  }
+}
+
+try {
+  machine = new Machine();
+  loadProgram("demo");
+  requestAnimationFrame(loop);
+} catch (err) {
+  showError(err);
+  throw err;
+}
+</script>
+</body>
+</html>

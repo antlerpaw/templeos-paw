@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>ogród sata andagi 🌻☁️ templeos-paw</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:ui-rounded,system-ui,sans-serif;color:#4a2c3a;
+background:linear-gradient(#bfe7ff,#ffe3f0 55%,#e6ffd9);min-height:100dvh;padding:10px 10px 40px}
+h1{margin:4px 0 2px;font-size:clamp(26px,6vw,42px);color:#7a2e5a;text-align:center;text-shadow:2px 2px 0 #fff}
+.sub{text-align:center;margin:0 0 8px;line-height:1.5}
+a{color:#b51e63;font-weight:800}
+.wrap{width:min(97vw,760px);margin:auto}
+.hud{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
+.chip{background:#fff;border:3px solid #4a2c3a;border-radius:999px;padding:5px 12px;font-weight:800;
+box-shadow:2px 2px 0 #4a2c3a;font-size:15px}
+.chip.energy{min-width:170px;text-align:left}
+.bar{display:inline-block;vertical-align:middle;width:74px;height:12px;background:#f3d7e4;
+border:2px solid #4a2c3a;border-radius:999px;overflow:hidden;margin-left:4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ffd94d,#ff8fbf);transition:width .3s}
+canvas{width:100%;height:auto;display:block;background:#bfe3ff;border:4px solid #4a2c3a;
+border-radius:20px;box-shadow:6px 6px 0 #4a2c3a;touch-action:manipulation;cursor:pointer}
+#toast{min-height:30px;text-align:center;font-weight:800;font-size:17px;margin:10px 4px 2px;line-height:1.4}
+#toast.bad{color:#c22b4a}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+button{font:inherit;font-weight:800;color:#4a2c3a;background:#fff;border:3px solid #4a2c3a;
+border-radius:999px;padding:9px 13px;min-height:48px;box-shadow:3px 3px 0 #4a2c3a;cursor:pointer;touch-action:manipulation}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
+button.on{background:#ff8fbf;color:#fff}
+button.big{background:#ffe066;font-size:17px;padding:12px 16px}
+button.sleep{background:#8ea7ff;color:#fff}
+button.bot{background:#b8f0c8}
+button:disabled{opacity:.45;cursor:default}
+small.cost{opacity:.65;font-weight:700}
+h2{margin:18px 0 6px;font-size:20px;color:#7a2e5a}
+.seeds{display:flex;gap:8px;overflow-x:auto;padding:6px 2px 10px;scroll-snap-type:x mandatory}
+.seed{flex:0 0 118px;scroll-snap-align:start;background:#fff;border:3px solid #4a2c3a;border-radius:16px;
+padding:8px 6px;text-align:center;box-shadow:3px 3px 0 #4a2c3a;cursor:pointer;font-weight:700;font-size:13px;line-height:1.35}
+.seed .g{font-size:32px;display:block}
+.seed.on{background:#ffe3f0;outline:3px solid #ff8fbf}
+.seed.offseason{opacity:.62}
+.seed .own{color:#b51e63}
+.panel{background:rgba(255,255,255,.88);border:3px solid #4a2c3a;border-radius:18px;
+box-shadow:4px 4px 0 #4a2c3a;padding:12px 14px;margin:10px 0;line-height:1.55}
+.panel pre{white-space:pre-wrap;font:inherit;margin:0}
+.list{display:grid;gap:6px}
+.item{display:flex;align-items:center;gap:8px;justify-content:space-between;background:#fff;
+border:2px solid #e5b8cc;border-radius:12px;padding:6px 10px}
+.item button{min-height:40px;padding:5px 11px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+.tabs button{min-height:44px;padding:7px 12px}
+#log{max-height:220px;overflow:auto;font-size:14px}
+#cmdrow{display:flex;gap:8px}
+#cmd{flex:1;font:inherit;padding:11px 14px;border:3px solid #4a2c3a;border-radius:999px;min-width:0}
+label.check{font-weight:800;background:#fff;border:3px solid #4a2c3a;border-radius:999px;
+padding:9px 13px;box-shadow:3px 3px 0 #4a2c3a;cursor:pointer}
+.hint{line-height:1.6;text-align:center;max-width:640px;margin:14px auto}
+#booterr{display:none;background:#fff;border:3px solid #c22b4a;border-radius:16px;padding:14px;margin:12px auto;max-width:640px;line-height:1.6}
+.stamps{font-size:22px;letter-spacing:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🌻 ogród sata andagi ☁️🍩</h1>
+<p class="sub">pełna gra na prawdziwym silniku <b>src/garden</b> — grządki, pogoda, pory roku,
+sklep, sąsiedzi, questy, pieczątki i jelonek 🦌<br>
+<a href="games.html">← mini gierki</a> · <a href="../">strona główna</a></p>
+
+<div id="booterr">😢 silnik ogrodu się nie wczytał. ta strona importuje moduł
+<code>../src/garden/index.mjs</code>, więc trzeba ją otworzyć przez serwer http(s)
+(np. GitHub Pages albo <code>python3 -m http.server</code>), a nie jako plik <code>file://</code>.</div>
+
+<div class="hud" id="hud" aria-live="polite"></div>
+
+<canvas id="cv" width="704" height="648" aria-label="ogród — stuknij grządkę"></canvas>
+<div id="toast" aria-live="polite">stuknij grządkę… chmury już patrzą ☁️</div>
+
+<div class="row" id="tools" role="toolbar" aria-label="narzędzia"></div>
+
+<h2>🌱 nasiona <small style="font-weight:700">(stuknij, żeby wybrać; przy sadzeniu brakujące dokupią się same, jeśli zaznaczone)</small></h2>
+<div class="seeds" id="seeds"></div>
+<div class="row">
+<label class="check"><input type="checkbox" id="autobuy" checked> dokupuj nasiona 🪙</label>
+</div>
+
+<div class="row" id="actions"></div>
+
+<div class="panel"><h2 style="margin-top:0">🔎 grządka</h2><pre id="inspector">—</pre>
+<div class="row" id="plotbtns" style="justify-content:flex-start"></div></div>
+
+<nav class="tabs" id="tabs" aria-label="panele"></nav>
+<div class="panel" id="panel"></div>
+
+<div class="panel">
+<h2 style="margin-top:0">⌨️ komenda <small style="font-weight:700">(parser silnika, PL/EN — np. „zaoraj 1 2”, „posadz 0 0 carrot”, „pomoc”)</small></h2>
+<div id="cmdrow"><input id="cmd" placeholder="pomoc" autocomplete="off">
+<button id="cmdgo">▶</button></div>
+</div>
+
+<div class="panel"><h2 style="margin-top:0">📜 dziennik</h2><div id="log"></div></div>
+
+<div class="row">
+<button id="newgame">🌱 nowy ogród</button>
+<button id="copysave">💾 kopiuj zapis</button>
+<button id="loadsave">📂 wczytaj zapis ze schowka</button>
+</div>
+<p class="hint">jak grać: wybierz narzędzie (albo zostaw ✨ mądry tap) i stukaj grządki —
+zaoraj → posadź → podlewaj → śpij 🌙, aż urośnie → zbierz 🧺 → sprzedaj 🪙.
+gotuj sata andagi 🍩, rozmawiaj z sąsiadkami, karm jelonka 🦌 i zbieraj pieczątki.
+gra zapisuje się sama w tej przeglądarce. ( ˘ω˘ )</p>
+</div>
+
+<script type="module">
+import { Garden, PLANTS, RECIPES, NPCS, ACTION_COSTS, drawCommands,
+  renderPlotInspector, renderForecast, stampAlbum, inventoryList, displayName,
+  countItem, seedId, canCook, describeWeather, SEASON_PL, helpText, priceFor,
+  getPlant, socialSummary } from "../src/garden/index.mjs";
+
+const $ = (id) => document.getElementById(id);
+const SAVE_KEY = "templeos-paw-garden-save";
+let garden = null, tool = "smart", seed = "carrot", sel = { x: 0, y: 0 },
+    tab = "koszyk", particles = [], lastRender = null;
+
+const REASONS = {
+  tired: "za mało energii… śpij 🌙", "no-seeds": "brak nasion (włącz dokupywanie albo kup w sklepie)",
+  "too-expensive": "za drogo 🪙", "not-owned": "nie masz tego w koszyku",
+  "out-of-bounds": "poza ogrodem… tam są tylko chmury", occupied: "grządka zajęta",
+  untilled: "najpierw zaoraj ⛏️", blocked: "coś tu blokuje grządkę",
+  "not-ready": "jeszcze nie gotowe… rośnie powoli, jak chmura",
+  "too-young": "za młode na zbiór 🌱", "no-pest": "brak szkodników, czysto 🐝",
+  "missing-ingredients": "brakuje składników", "no-quest": "żaden quest nie jest gotowy",
+  "no-contract": "brak kontraktu", "not-enough": "za mało plonów na kontrakt",
+  "no-festival-today": "dziś nie ma festiwalu 🎪", "no-snack": "brak przysmaku dla jelonka",
+  "out-of-stock": "sklep nie ma już tego na stanie", "not-stocked": "sklep tego nie sprzedaje",
+  "unknown-npc": "nie ma takiej sąsiadki", "no-effect": "to nic tu nie da",
+  error: "coś poszło nie tak w silniku",
+};
+const reasonText = (r) => REASONS[r?.reason] || r?.reason || "nie udało się";
+
+function toast(text, bad = false) {
+  const t = $("toast"); t.textContent = text; t.className = bad ? "bad" : "";
+}
+function autosave() {
+  try { localStorage.setItem(SAVE_KEY, garden.save()); } catch (e) { /* prywatny tryb */ }
+}
+function burst(x, y, glyph) {
+  for (let i = 0; i < 7; i++)
+    particles.push({ x, y, glyph, vx: (Math.random() - .5) * 1.6,
+      vy: -1 - Math.random() * 1.6, life: 1 });
+}
+
+// ---- rysowanie: prawdziwe canvas commands silnika + nakładka wyboru ----
+const PAD = 16, HUDH = 56;
+function cellSize() { return Math.floor(672 / garden.state.grid.width); }
+function draw(now = 0) {
+  const cell = cellSize();
+  lastRender = garden.canvas({ cellSize: cell, padding: PAD });
+  const cv = $("cv"), ctx = cv.getContext("2d");
+  drawCommands(ctx, lastRender); // op resize ustawia rozmiar canvasa
+  const sx = PAD + sel.x * cell, sy = PAD + HUDH + sel.y * cell;
+  ctx.save();
+  ctx.strokeStyle = "#ff4d94"; ctx.lineWidth = 5;
+  ctx.setLineDash([12, 8]); ctx.lineDashOffset = -now / 60;
+  ctx.beginPath(); ctx.roundRect(sx + 3, sy + 3, cell - 6, cell - 6, 12); ctx.stroke();
+  ctx.restore();
+  // błysk na gotowych plonach + cząsteczki po akcji
+  ctx.save(); ctx.textAlign = "center";
+  for (const p of garden.state.grid.plots) {
+    if (p.plant && p.plant.progress >= 1) {
+      ctx.font = `${Math.round(cell * .34)}px sans-serif`;
+      ctx.fillText("✨", PAD + p.x * cell + cell - 14,
+        PAD + HUDH + p.y * cell + 24 + Math.sin(now / 300 + p.x) * 3);
+    }
+  }
+  particles = particles.filter((q) => q.life > 0);
+  for (const q of particles) {
+    ctx.globalAlpha = Math.max(0, q.life);
+    ctx.font = "26px sans-serif";
+    ctx.fillText(q.glyph, PAD + q.x * cell + cell / 2, PAD + HUDH + q.y * cell + cell / 2);
+    q.x += q.vx / cell * 8; q.y += q.vy / cell * 8; q.vy += .03; q.life -= .02;
+  }
+  ctx.restore();
+  requestAnimationFrame(draw);
+}
+
+// ---- HUD ----
+function renderHud() {
+  const s = garden.summary(), st = garden.state;
+  const album = stampAlbum(st.social);
+  $("hud").innerHTML = [
+    `📅 dzień ${s.day} · ${SEASON_PL[s.season] || s.season}`,
+    `${st.weather.glyph} ${describeWeather(st.weather)}`,
+    `🪙 ${s.coins}${s.debt ? ` (dług ${s.debt})` : ""}`,
+    `<span class="chip energy">⚡ ${Math.round(s.energy)}/${st.maxEnergy}` +
+      `<span class="bar"><i style="width:${Math.min(100, s.energy / st.maxEnergy * 100)}%"></i></span></span>`,
+    `⭐ poz. ${s.level} · xp ${s.xp}/${s.level * 120}`,
+    `🌱 rośnie ${s.planted}/${s.plots} · ✨ gotowe ${s.ready}`,
+    `🦌 jelonek ${s.deerTrust}/100`,
+    `<span class="stamps" title="pieczątki">${album.map((a) =>
+      a.owned ? a.glyph : "⬜").join("")}</span> ${s.stamps}`,
+    s.festival ? `${s.festival.glyph} dziś: ${s.festival.name}!` : "",
+    `🔮 ${renderForecast(st, 3).replaceAll("\n", " · ")}`,
+  ].filter(Boolean).map((h) => h.startsWith("<span") ? h : `<span class="chip">${h}</span>`).join("");
+}
+
+// ---- narzędzia i akcje ----
+const TOOLS = [
+  ["smart", "✨ mądry tap"], ["select", "👆 wybierz"], ["till", "⛏️ oraj"],
+  ["plant", "🌱 sadź"], ["water", "💧 podlej"], ["harvest", "🧺 zbierz"],
+  ["weed", "🌿 plew"], ["fertilize", "🌾 nawóz"], ["treat", "🧪 lecz"],
+];
+function renderTools() {
+  $("tools").innerHTML = "";
+  for (const [id, label] of TOOLS) {
+    const b = document.createElement("button");
+    const cost = ACTION_COSTS[id];
+    b.innerHTML = label + (cost ? ` <small class="cost">⚡${cost}</small>` : "");
+    b.className = tool === id ? "on" : "";
+    b.onclick = () => { tool = id; renderTools(); };
+    $("tools").appendChild(b);
+  }
+}
+const ACTIONS = [
+  ["🧺 zbierz wszystko", () => garden.harvestAll(),
+    (r) => `zebrano z ${r.harvested} grządek (×${r.qty}) 🧺`],
+  ["💧 podlej wszystko", () => garden.do({ type: "water-all" }),
+    (r) => `podlano ${r.watered} grządek 💧`],
+  ["🪙 sprzedaj plony", () => garden.sellAll(),
+    (r) => r.totalNet ? `sprzedano za ${r.totalNet}🪙` : "nie ma plonów do sprzedaży… najpierw zbierz 🧺"],
+  ["🍩 gotuj sata andagi", () => garden.cook("sata-andagi"),
+    (r) => `${r.glyph} ${r.recipe} ×${r.qty} (ocena ${r.grade}) — ${r.text || ""}`],
+  ["🦌 nakarm jelonka", () => garden.do({ type: "feed-deer" }), (r) => r.text],
+  ["📌 oddaj quest", () => garden.do({ type: "complete-quest" }),
+    (r) => `quest zrobiony! +${r.coins ?? r.rewardCoins ?? ""}🪙`],
+  ["📦 kontrakt", () => garden.do({ type: "fulfill-contract" }),
+    (r) => `kontrakt spełniony! +${r.coins ?? r.reward ?? ""}🪙`],
+  ["🎪 festiwal", () => garden.do({ type: "enter-contest" }),
+    (r) => `festiwal: miejsce ${r.place ?? "?"} · nagroda ${r.prize ?? 0}🪙`],
+  ["🤖 bot: dzień", () => botRun(1), null, "bot"],
+  ["🤖 bot: 7 dni + sny", () => botRun(7), null, "bot"],
+  ["🌙 śpij", () => sleep(), null, "sleep big"],
+];
+function renderActions() {
+  $("actions").innerHTML = "";
+  for (const [label, fn, describe, cls] of ACTIONS) {
+    const b = document.createElement("button");
+    b.textContent = label; if (cls) b.className = cls;
+    b.onclick = () => {
+      const r = fn();
+      if (describe) report(r, describe);
+      refresh();
+    };
+    $("actions").appendChild(b);
+  }
+}
+function report(r, describe) {
+  if (!r) return;
+  if (r.ok) toast(describe ? describe(r) : (r.text || "ok ☁️"));
+  else toast("nie udało się: " + reasonText(r) +
+    (r.upcoming?.length ? ` · najbliższy: ${r.upcoming[0].glyph} ${r.upcoming[0].name} za ${r.upcoming[0].inDays} dni` : ""), true);
+}
+function sleep() {
+  const r = garden.sleep();
+  const ev = r.events.map((e) => e.text).filter(Boolean);
+  toast(`🌙 dzień ${r.day} — ${r.weather.glyph} ${r.weather.name}` +
+    (ev.length ? " · " + ev.slice(0, 3).join(" · ") : ""));
+  burst(sel.x, sel.y, "🌙");
+}
+function botRun(days) {
+  if (days === 1) {
+    const { result, explanation } = garden.botDay();
+    toast(`🤖 mofu-bot: ${result.done} akcji, zebrane ×${result.harvested}, zarobione ${result.earned}🪙`);
+    logLine(explanation);
+  } else {
+    const log = garden.autoDays(days);
+    toast(`🤖 bot + ${days} dni → dzień ${garden.day}, 🪙 ${garden.coins}`);
+    logLine(log.map((l) => `dzień ${l.day}: ${l.weather}, wydarzeń ${l.events}, 🪙 ${l.coins}`).join("\n"));
+  }
+  burst(sel.x, sel.y, "🤖");
+}
+
+// ---- nasiona ----
+function renderSeeds() {
+  const st = garden.state, box = $("seeds"); box.innerHTML = "";
+  for (const p of PLANTS) {
+    const own = countItem(st.inventory, seedId(p.id));
+    const inSeason = p.seasons.includes(st.weather.season);
+    const d = document.createElement("div");
+    d.className = "seed" + (seed === p.id ? " on" : "") + (inSeason ? "" : " offseason");
+    d.innerHTML = `<span class="g">${p.glyph}</span>${p.name}<br>` +
+      `<span class="own">nasion: ${own}</span> · kup ${p.seedPrice}🪙<br>` +
+      `rośnie ${p.growDays} dni · sprzedaż ${p.sellPrice}🪙<br>` +
+      p.seasons.map((s) => SEASON_PL[s]).join("/") + (inSeason ? " ✓" : "");
+    d.title = `${p.name} (${p.id})`;
+    d.onclick = () => { seed = p.id; if (tool === "select") tool = "plant";
+      renderSeeds(); renderTools(); toast(`${p.glyph} wybrane nasiona: ${p.name} — stuknij zaoraną grządkę`); };
+    box.appendChild(d);
+  }
+}
+
+// ---- akcja na grządce ----
+function plotAction(x, y) {
+  sel = { x, y };
+  const plot = garden.state.grid.plots[y * garden.state.grid.width + x];
+  let act = tool;
+  if (act === "smart") {
+    if (plot.plant && plot.plant.progress >= 1) act = "harvest";
+    else if (plot.plant) act = plot.moisture < 0.55 ? "water" : "select";
+    else if (plot.tilled) act = "plant";
+    else act = "till";
+  }
+  if (act === "select") { refresh(); return; }
+  let r, glyph = "☁️", okText = "";
+  if (act === "till") { r = garden.till(x, y); glyph = "⛏️"; okText = `zaorano (${x},${y}) — teraz posadź 🌱`; }
+  else if (act === "plant") {
+    r = garden.plant(x, y, seed, $("autobuy").checked);
+    glyph = getPlant(seed).glyph; okText = r.text || "posadzono 🌱";
+    if (r.ok && r.mutation) okText += ` · mutacja: ${r.mutation} ✨`;
+  }
+  else if (act === "water") { r = garden.water(x, y); glyph = "💧";
+    okText = `podlano (${x},${y}) — wilgotność ${Math.round((r.moisture || 0) * 100)}%` + (r.overwatered ? " …trochę za dużo 🌊" : ""); }
+  else if (act === "harvest") { r = garden.harvest(x, y); glyph = "🧺";
+    okText = `zebrano ×${r.qty ?? "?"} do koszyka 🧺 sprzedaj przyciskiem 🪙`; }
+  else if (act === "weed") { r = garden.do({ type: "weed", x, y }); glyph = "🌿"; okText = "chwasty wyrwane 🌿"; }
+  else if (act === "fertilize") { r = garden.do({ type: "fertilize", x, y, itemId: "compost" });
+    glyph = "🌾"; okText = "nawożono kompostem 🌾"; }
+  else if (act === "treat") { r = garden.do({ type: "treat", x, y, itemId: "neem-spray" });
+    glyph = "🧪"; okText = "spryskano przeciw szkodnikom 🧪"; }
+  if (r?.ok) { toast(okText); burst(x, y, glyph); }
+  else if (r) toast("nie udało się: " + reasonText(r), true);
+  refresh();
+}
+$("cv").addEventListener("pointerdown", (e) => {
+  const rect = e.target.getBoundingClientRect(), cell = cellSize();
+  const px = (e.clientX - rect.left) / rect.width * lastRender.width;
+  const py = (e.clientY - rect.top) / rect.height * lastRender.height;
+  const x = Math.floor((px - PAD) / cell), y = Math.floor((py - PAD - HUDH) / cell);
+  const { width, height } = garden.state.grid;
+  if (x >= 0 && y >= 0 && x < width && y < height) plotAction(x, y);
+});
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  const { width, height } = garden.state.grid;
+  const moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (moves[e.key]) {
+    sel.x = Math.min(width - 1, Math.max(0, sel.x + moves[e.key][0]));
+    sel.y = Math.min(height - 1, Math.max(0, sel.y + moves[e.key][1]));
+    e.preventDefault(); refresh(false);
+  } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); plotAction(sel.x, sel.y); }
+});
+
+// ---- panele ----
+const TABS = ["koszyk", "sklep", "przepisy", "sąsiedzi", "questy", "pieczątki"];
+function renderTabs() {
+  $("tabs").innerHTML = "";
+  for (const t of TABS) {
+    const b = document.createElement("button");
+    b.textContent = { koszyk: "🧺 koszyk", sklep: "🏪 sklep", przepisy: "🍩 przepisy",
+      sąsiedzi: "💬 sąsiedzi", questy: "📌 questy", pieczątki: "🌸 pieczątki" }[t];
+    b.className = tab === t ? "on" : "";
+    b.onclick = () => { tab = t; renderTabs(); renderPanel(); };
+    $("tabs").appendChild(b);
+  }
+}
+function itemRow(html, btnLabel, fn) {
+  const d = document.createElement("div"); d.className = "item";
+  d.innerHTML = `<span>${html}</span>`;
+  if (btnLabel) { const b = document.createElement("button"); b.textContent = btnLabel;
+    b.onclick = () => { fn(); refresh(); }; d.appendChild(b); }
+  return d;
+}
+function renderPanel() {
+  const st = garden.state, box = $("panel"); box.innerHTML = "";
+  const list = document.createElement("div"); list.className = "list"; box.appendChild(list);
+  if (tab === "koszyk") {
+    const items = inventoryList(st.inventory);
+    if (!items.length) list.textContent = "koszyk pusty… chmury też czasem są puste ☁️";
+    for (const e of items) {
+      const sellable = e.id.startsWith("crop:") || e.id.startsWith("dish:");
+      const price = priceFor(st.market, e.id, st.weather.season);
+      list.appendChild(itemRow(`${e.name} ×${e.qty} <small>(~${price}🪙/szt)</small>`,
+        sellable ? "sprzedaj 1" : null,
+        () => report(garden.do({ type: "sell", itemId: e.id, qty: 1 }),
+          (r) => `sprzedano ${e.name} za ${r.net}🪙`)));
+    }
+  } else if (tab === "sklep") {
+    if (!st.shop.length) list.textContent = "sklep zamknięty (chmury zasłoniły szyld)";
+    for (const s of st.shop)
+      list.appendChild(itemRow(`${displayName(s.id)} ×${s.qty} — ${s.price}🪙`, "kup 1",
+        () => report(garden.do({ type: "buy", itemId: s.id, qty: 1 }),
+          () => `kupiono: ${displayName(s.id)} 🏪`)));
+  } else if (tab === "przepisy") {
+    for (const r of RECIPES) {
+      const check = canCook(st.inventory, r.id);
+      const needs = Object.entries(r.ingredients)
+        .map(([id, q]) => `${displayName(id)} ×${q}`).join(", ");
+      list.appendChild(itemRow(
+        `${r.glyph} <b>${r.name}</b> <small>${needs} → ×${r.servings}, ~${r.price}🪙` +
+        (check.ok ? "" : ` · brakuje: ${check.missing.map((m) => displayName(m.id)).join(", ")}`) + "</small>",
+        check.ok ? "gotuj" : null,
+        () => report(garden.cook(r.id),
+          (res) => `${res.glyph} ${res.recipe} ×${res.qty} (ocena ${res.grade})`)));
+    }
+  } else if (tab === "sąsiedzi") {
+    const friends = socialSummary(st.social).friends;
+    for (const n of NPCS) {
+      const f = friends.find((x) => x.id === n.id) || {};
+      list.appendChild(itemRow(
+        `${n.glyph} <b>${n.name}</b> <small>${n.role} · ${"♥".repeat(f.hearts || 0)}${"♡".repeat(10 - (f.hearts || 0))} ${f.label || ""}</small>`,
+        "rozmawiaj",
+        () => report(garden.talk(n.id), (r) => `${r.npc}: „${r.line}” (+${r.gained} ♥)`)));
+    }
+  } else if (tab === "questy") {
+    const open = st.quests.filter((q) => q.status === "open" || q.status === "ready");
+    if (!open.length) list.textContent = "brak questów — cisza i chmury";
+    for (const q of open)
+      list.appendChild(itemRow(`${q.status === "ready" ? "✅" : "📌"} ${q.title} ` +
+        `<small>[${q.progress}/${q.qty}] do dnia ${q.dueDay} · nagroda ${q.rewardCoins}🪙</small>`,
+        q.status === "ready" ? "oddaj" : null,
+        () => report(garden.do({ type: "complete-quest", questId: q.id }),
+          () => "quest oddany! 🎉")));
+    for (const c of st.contracts.filter((c) => c.status === "open"))
+      list.appendChild(itemRow(`📦 kontrakt: ${c.qty}× ${displayName(c.cropId)} dla „${c.buyer}” ` +
+        `<small>do dnia ${c.dueDay} · ${c.reward}🪙 · masz ${countItem(st.inventory, c.cropId)}</small>`,
+        "spełnij",
+        () => report(garden.do({ type: "fulfill-contract", contractId: c.id }),
+          () => "kontrakt spełniony! 📦")));
+    const up = garden.summary().upcoming;
+    if (up.length) list.appendChild(itemRow(
+      `🎪 festiwale: ${up.map((f) => `${f.glyph} ${f.name} (dzień ${f.onDay})`).join(" · ")}`, null));
+  } else if (tab === "pieczątki") {
+    const album = stampAlbum(st.social);
+    list.appendChild(itemRow(`<span class="stamps">${album.map((a) =>
+      a.owned ? a.glyph : "⬜").join(" ")}</span>`, null));
+    for (const a of album)
+      list.appendChild(itemRow(`${a.owned ? a.glyph : "⬜"} ${a.name}` +
+        (a.count > 1 ? ` ×${a.count}` : ""), null));
+    const ev = garden.evaluate();
+    list.appendChild(itemRow(`🌻 ocena ogrodu: <b>${ev.grade}</b> (${Math.round(ev.score * 100)}%) — ${ev.advice}`, null));
+  }
+}
+
+// ---- inspektor, dziennik, odświeżanie ----
+function renderInspector() {
+  $("inspector").textContent = renderPlotInspector(garden.state, sel.x, sel.y);
+  const box = $("plotbtns"); box.innerHTML = "";
+  for (const [id, label] of TOOLS.slice(2)) {
+    const b = document.createElement("button"); b.textContent = label;
+    b.onclick = () => { const keep = tool; tool = id; plotAction(sel.x, sel.y); tool = keep; renderTools(); };
+    box.appendChild(b);
+  }
+}
+function logLine(text) {
+  const d = document.createElement("div"); d.style.whiteSpace = "pre-wrap";
+  d.textContent = text; $("log").prepend(d);
+}
+function renderLog() {
+  $("log").innerHTML = garden.state.events.slice(-14).reverse()
+    .map((e) => `<div>[dzień ${e.day}] ${e.text || e.kind}</div>`).join("");
+}
+function refresh(save = true) {
+  renderHud(); renderSeeds(); renderInspector(); renderPanel(); renderLog();
+  if (save) autosave();
+}
+
+// ---- komenda tekstowa (parser silnika) ----
+function runCmd() {
+  const text = $("cmd").value.trim(); if (!text) return;
+  const r = garden.command(text);
+  toast(r.text?.split("\n")[0] || (r.ok ? "ok ☁️" : reasonText(r)), !r.ok);
+  if (r.text && r.text.includes("\n")) logLine(r.text);
+  $("cmd").value = ""; refresh();
+}
+$("cmdgo").onclick = runCmd;
+$("cmd").addEventListener("keydown", (e) => { if (e.key === "Enter") runCmd(); });
+
+// ---- zapis / nowy ogród ----
+$("newgame").onclick = () => {
+  if (!confirm("zacząć nowy ogród? obecny zapis zniknie jak chmura ☁️")) return;
+  garden = new Garden({ seed: Math.floor(Math.random() * 1e9) });
+  sel = { x: 0, y: 0 }; toast("nowy ogród 🌱 zaoraj pierwszą grządkę");
+  refresh();
+};
+$("copysave").onclick = async () => {
+  try { await navigator.clipboard.writeText(garden.save()); toast("zapis skopiowany 💾"); }
+  catch { toast("schowek niedostępny w tej przeglądarce", true); }
+};
+$("loadsave").onclick = async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    const res = Garden.load(text);
+    if (res.ok) { garden = res.garden; sel = { x: 0, y: 0 };
+      toast(`wczytano ogród z dnia ${garden.day} 📂`); refresh(); }
+    else toast("to nie jest zapis ogrodu: " + res.reason, true);
+  } catch { toast("nie udało się odczytać schowka", true); }
+};
+
+// ---- start: wczytaj autosave albo nowy ogród ----
+try {
+  const saved = localStorage.getItem(SAVE_KEY);
+  const res = saved ? Garden.load(saved) : null;
+  garden = res?.ok ? res.garden : new Garden({ seed: 20261227 });
+  if (res?.ok) toast(`witaj z powrotem ☁️ dzień ${garden.day}, 🪙 ${garden.coins}`);
+} catch { garden = new Garden({ seed: 20261227 }); }
+renderTools(); renderActions(); renderTabs(); refresh(false);
+requestAnimationFrame(draw);
+window.__gardenReady = true;
+</script>
+<script>
+setTimeout(() => { if (!window.__gardenReady)
+  document.getElementById("booterr").style.display = "block"; }, 4000);
+</script>
+</body>
+</html>

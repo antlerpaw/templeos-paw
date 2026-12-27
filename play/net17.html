@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>net17 webrtc2 ☁️ templeos-paw</title>
+<meta name="description" content="prawdziwy silnik net17 WebRTC v2 w przeglądarce: SDP, ICE/STUN/TURN, DTLS, SRTP, RTP/RTCP, jitter buffer, congestion control, simulcast i data channels SCTP między dwoma peerami.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif;color:#4a2c3a;
+background:linear-gradient(#bfe7ff 0 34%,#ffe3f0 70%,#fff6df);min-height:100dvh;overflow-x:hidden}
+main{width:min(820px,100%);margin:auto;padding:14px 14px 44px;text-align:center}
+h1{margin:10px 0 4px;font-size:clamp(30px,8vw,52px);color:#7a2e5a;text-shadow:3px 3px 0 #fff}
+.tag{background:#ffffffcc;display:inline-block;padding:7px 16px;border:3px solid #4a2c3a;border-radius:999px;
+box-shadow:3px 3px 0 #4a2c3a;font-size:clamp(13px,3.4vw,17px);line-height:1.5}
+.panel{margin:18px auto 0;background:#fffdf7;border:3px solid #4a2c3a;border-radius:28px;
+box-shadow:6px 6px 0 #4a2c3a;padding:16px 14px 20px;max-width:720px}
+.screen-wrap{background:#0f122a;border:3px solid #4a2c3a;border-radius:18px;padding:10px;line-height:0}
+canvas#screen{width:min(100%,640px);aspect-ratio:16/9;height:auto;background:#141a3d;border-radius:6px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.pill{background:#fff6df;border:2px dashed #e7548c;border-radius:999px;padding:5px 12px;
+font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.pill b{color:#b51e63}
+.toolbar{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:16px}
+button,select,input{font:inherit;font-weight:700;color:#4a2c3a}
+button{background:#fff;border:3px solid #4a2c3a;border-radius:999px;box-shadow:3px 3px 0 #4a2c3a;
+padding:10px 18px;cursor:pointer;touch-action:manipulation}
+button:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a;background:#ffd6e8}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:#ff8fbf;color:#fff}
+select,input[type=text]{background:#fff;border:3px solid #4a2c3a;border-radius:999px;padding:9px 14px}
+.chatrow{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.chatrow input{flex:1 1 220px;max-width:420px}
+.log,.stats{text-align:left;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.65;
+background:#fff6df;border:2px dashed #e7548c;border-radius:14px;padding:10px 12px;margin-top:14px;
+max-height:260px;overflow:auto;word-break:break-word;white-space:pre-wrap}
+.stats{display:none}
+.stats table{border-collapse:collapse;width:100%}
+.stats td,.stats th{border-bottom:1px dashed #e8a7c3;padding:3px 6px;text-align:left;vertical-align:top}
+.note{background:#ffffffd9;border:3px dashed #e7548c;border-radius:20px;padding:14px 16px;line-height:1.65;
+margin:18px auto 0;max-width:720px;text-align:left;font-size:15px}
+#error{display:none;background:#ffe1e1;border:3px solid #b51e63;border-radius:16px;padding:12px 14px;
+margin:14px auto 0;max-width:720px;line-height:1.55;text-align:left;font-size:14px;word-break:break-word}
+h2{margin:6px 0 0;color:#7a2e5a;font-size:20px}
+</style>
+</head>
+<body>
+<main>
+<h1>net17 webrtc2 ☁️</h1>
+<p class="tag">prawdziwy silnik z <b>src/net17</b> w przeglądarce (´꒳`)♡<br>
+sdp • ice/stun/turn • dtls • srtp • rtp/rtcp • jitter • congestion • simulcast • sctp</p>
+
+<div id="error" role="alert"></div>
+
+<section class="panel" aria-label="webrtc2 peerzy">
+  <div class="screen-wrap">
+    <canvas id="screen" width="640" height="360" aria-label="podgląd zdekodowanych klatek wideo obu peerów"></canvas>
+  </div>
+  <div class="pills" id="pills">
+    <span class="pill">alice <b id="aliceState">new</b></span>
+    <span class="pill">bob <b id="bobState">new</b></span>
+    <span class="pill">ice <b id="iceState">-</b></span>
+    <span class="pill">dtls <b id="dtlsState">-</b></span>
+    <span class="pill">sctp <b id="sctpState">-</b></span>
+    <span class="pill">bitrate <b id="bitrate">-</b></span>
+    <span class="pill">mos <b id="mos">-</b></span>
+    <span class="pill">klatki <b id="frames">0 / 0</b></span>
+  </div>
+
+  <div class="toolbar">
+    <button type="button" id="connectBtn" class="primary">połącz peerów ♡</button>
+    <button type="button" id="disconnectBtn" disabled>rozłącz</button>
+    <select id="profileSel" aria-label="profil sieci">
+      <option value="lan">sieć: lan</option>
+      <option value="wifi">sieć: wifi</option>
+      <option value="broadband">sieć: broadband</option>
+      <option value="poor">sieć: poor (strata 5%)</option>
+      <option value="satellite">sieć: satellite</option>
+    </select>
+    <button type="button" id="restartBtn" disabled>ice restart</button>
+    <button type="button" id="renegotiateBtn" disabled>+ track (renegocjacja)</button>
+    <button type="button" id="statsBtn" disabled>statystyki</button>
+  </div>
+
+  <div class="chatrow">
+    <input type="text" id="msgInput" value="sata andagi" maxlength="200" aria-label="wiadomość data channel">
+    <button type="button" id="sendBtn" disabled>wyślij data channel</button>
+  </div>
+
+  <div class="stats" id="statsBox" aria-live="polite"></div>
+  <div class="log" id="log" aria-live="polite">czekam… naciśnij „połącz peerów” ☁️</div>
+</section>
+
+<section class="note">
+<h2>co tu się dzieje? (・_・?)</h2>
+<p>dwóch peerów (<b>alice</b> i <b>bob</b>) z prawdziwego silnika <b>../src/net17/index.mjs</b>
+wymienia prawdziwe ramki w pamięci: offer/answer sdp, kandydaci ice i checki stun,
+handshake dtls z certyfikatami i fingerprintami z sdp, potem srtp/rtp z jitter bufferem,
+feedbacki rtcp (nack/pli/twcc/remb), congestion control dobierający warstwę simulcast
+i kanał danych sctp z dcep. canvas rysuje zdekodowane klatki: kolor = warstwa,
+błysk = keyframe, kółka = sata andagi… chyba.</p>
+<p>przeglądarka nie ma <b>Buffer</b> ani <b>node:crypto</b>, więc strona dokłada mały
+shim platformy (sha/hmac/aes-128-ctr+gcm/ecdh+ecdsa p-256 i polyfill buffera),
+a silnik importuje bez zmian. nic headless, wszystko widać ♡</p>
+</section>
+</main>
+
+<script>
+// Minimal Buffer polyfill (subset used by net17 engine), real byte semantics.
+(function () {
+  if (typeof globalThis.Buffer !== 'undefined' && globalThis.Buffer.isBuffer) return;
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  function bytesFromString(text, encoding) {
+    if (encoding === 'hex') {
+      const clean = text.replace(/[^0-9a-fA-F]/g, '');
+      const out = new Uint8Array(clean.length / 2);
+      for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.substr(i * 2, 2), 16);
+      return out;
+    }
+    if (encoding === 'base64' || encoding === 'base64url') {
+      let b64 = text.replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    if (encoding === 'latin1' || encoding === 'binary') {
+      const out = new Uint8Array(text.length);
+      for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 0xff;
+      return out;
+    }
+    return encoder.encode(text);
+  }
+  class Buffer extends Uint8Array {
+    static alloc(size, fill) {
+      const out = new Buffer(size);
+      if (fill !== undefined) out.fill(fill);
+      return out;
+    }
+    static allocUnsafe(size) { return new Buffer(size); }
+    static from(input, encodingOrOffset, length) {
+      if (typeof input === 'string') {
+        const bytes = bytesFromString(input, encodingOrOffset || 'utf8');
+        const out = new Buffer(bytes.length);
+        out.set(bytes);
+        return out;
+      }
+      if (input instanceof ArrayBuffer) {
+        const view = new Uint8Array(input, encodingOrOffset || 0, length);
+        const out = new Buffer(view.length);
+        out.set(view);
+        return out;
+      }
+      if (ArrayBuffer.isView(input)) {
+        const view = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+        const out = new Buffer(view.length);
+        out.set(view);
+        return out;
+      }
+      if (Array.isArray(input)) {
+        const out = new Buffer(input.length);
+        for (let i = 0; i < input.length; i++) out[i] = input[i] & 0xff;
+        return out;
+      }
+      throw new TypeError('Buffer.from: unsupported input');
+    }
+    static concat(list, totalLength) {
+      let length = totalLength;
+      if (length === undefined) {
+        length = 0;
+        for (const item of list) length += item.length;
+      }
+      const out = new Buffer(length);
+      let offset = 0;
+      for (const item of list) {
+        const view = item instanceof Uint8Array ? item : Buffer.from(item);
+        const take = Math.min(view.length, length - offset);
+        out.set(view.subarray(0, take), offset);
+        offset += take;
+        if (offset >= length) break;
+      }
+      return out;
+    }
+    static isBuffer(value) { return value instanceof Buffer; }
+    static byteLength(text, encoding) { return bytesFromString(String(text), encoding || 'utf8').length; }
+    static compare(a, b) {
+      const len = Math.min(a.length, b.length);
+      for (let i = 0; i < len; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+      return a.length === b.length ? 0 : a.length < b.length ? -1 : 1;
+    }
+    view() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
+    readUInt8(offset) { return this[offset]; }
+    readInt8(offset) { return this.view().getInt8(offset); }
+    readUInt16BE(offset) { return this.view().getUint16(offset, false); }
+    readUInt16LE(offset) { return this.view().getUint16(offset, true); }
+    readInt16BE(offset) { return this.view().getInt16(offset, false); }
+    readUInt32BE(offset) { return this.view().getUint32(offset, false); }
+    readUInt32LE(offset) { return this.view().getUint32(offset, true); }
+    readInt32BE(offset) { return this.view().getInt32(offset, false); }
+    readFloatBE(offset) { return this.view().getFloat32(offset, false); }
+    readBigUInt64BE(offset) { return this.view().getBigUint64(offset, false); }
+    writeUInt8(value, offset) { this[offset] = value & 0xff; return offset + 1; }
+    writeUInt16BE(value, offset) { this.view().setUint16(offset, value, false); return offset + 2; }
+    writeUInt16LE(value, offset) { this.view().setUint16(offset, value, true); return offset + 2; }
+    writeInt16BE(value, offset) { this.view().setInt16(offset, value, false); return offset + 2; }
+    writeUInt32BE(value, offset) { this.view().setUint32(offset, value >>> 0, false); return offset + 4; }
+    writeUInt32LE(value, offset) { this.view().setUint32(offset, value >>> 0, true); return offset + 4; }
+    writeInt32BE(value, offset) { this.view().setInt32(offset, value, false); return offset + 4; }
+    writeFloatBE(value, offset) { this.view().setFloat32(offset, value, false); return offset + 4; }
+    writeBigUInt64BE(value, offset) { this.view().setBigUint64(offset, BigInt(value), false); return offset + 8; }
+    copy(target, targetStart, sourceStart, sourceEnd) {
+      targetStart = targetStart || 0;
+      sourceStart = sourceStart || 0;
+      sourceEnd = sourceEnd === undefined ? this.length : sourceEnd;
+      const slice = this.subarray(sourceStart, sourceEnd);
+      const take = Math.min(slice.length, target.length - targetStart);
+      target.set(slice.subarray(0, take), targetStart);
+      return take;
+    }
+    equals(other) {
+      if (!other || this.length !== other.length) return false;
+      for (let i = 0; i < this.length; i++) if (this[i] !== other[i]) return false;
+      return true;
+    }
+    includes(value) {
+      if (typeof value === 'number') return super.includes(value);
+      const needle = typeof value === 'string' ? bytesFromString(value, 'utf8') : value;
+      outer: for (let i = 0; i + needle.length <= this.length; i++) {
+        for (let j = 0; j < needle.length; j++) if (this[i + j] !== needle[j]) continue outer;
+        return true;
+      }
+      return false;
+    }
+    toString(encoding, start, end) {
+      const slice = this.subarray(start || 0, end === undefined ? this.length : end);
+      encoding = encoding || 'utf8';
+      if (encoding === 'hex') {
+        let out = '';
+        for (const byte of slice) out += byte.toString(16).padStart(2, '0');
+        return out;
+      }
+      if (encoding === 'base64' || encoding === 'base64url') {
+        let bin = '';
+        for (let i = 0; i < slice.length; i += 8192) {
+          bin += String.fromCharCode.apply(null, slice.subarray(i, i + 8192));
+        }
+        const b64 = btoa(bin);
+        return encoding === 'base64' ? b64 : b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+      if (encoding === 'latin1' || encoding === 'binary') {
+        let out = '';
+        for (const byte of slice) out += String.fromCharCode(byte);
+        return out;
+      }
+      return decoder.decode(slice);
+    }
+  }
+  globalThis.Buffer = Buffer;
+})();
+
+</script>
+<script id="net17-crypto-shim" type="text/plain">
+// Browser shim for the node:crypto subset used by net17: SHA-1/256, MD5,
+// HMAC, AES-128-CTR/GCM, ECDH + ECDSA on P-256. Real implementations.
+const B = () => globalThis.Buffer;
+function toBytes(input) {
+  if (typeof input === 'string') return new TextEncoder().encode(input);
+  if (input instanceof Uint8Array) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+  return new Uint8Array(input);
+}
+function toBuffer(bytes) {
+  const out = B().alloc(bytes.length);
+  out.set(bytes);
+  return out;
+}
+function concatBytes(parts) {
+  let length = 0;
+  for (const part of parts) length += part.length;
+  const out = new Uint8Array(length);
+  let offset = 0;
+  for (const part of parts) { out.set(part, offset); offset += part.length; }
+  return out;
+}
+const rotr = (x, n) => ((x >>> n) | (x << (32 - n))) >>> 0;
+const rotl = (x, n) => ((x << n) | (x >>> (32 - n))) >>> 0;
+
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  let h = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const bitLength = bytes.length * 8;
+  const paddedLength = (((bytes.length + 9 + 63) >> 6) << 6);
+  const msg = new Uint8Array(paddedLength);
+  msg.set(bytes);
+  msg[bytes.length] = 0x80;
+  const view = new DataView(msg.buffer);
+  view.setUint32(paddedLength - 4, bitLength >>> 0, false);
+  view.setUint32(paddedLength - 8, Math.floor(bitLength / 4294967296), false);
+  const w = new Uint32Array(64);
+  for (let block = 0; block < paddedLength; block += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(block + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i-15],7) ^ rotr(w[i-15],18) ^ (w[i-15] >>> 3);
+      const s1 = rotr(w[i-2],17) ^ rotr(w[i-2],19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a,b,c,d,e,f,g,hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const s1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (hh + s1 + ch + K[i] + w[i]) >>> 0;
+      const s0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (s0 + maj) >>> 0;
+      hh=g; g=f; f=e; e=(d+t1)>>>0; d=c; c=b; b=a; a=(t1+t2)>>>0;
+    }
+    h = h.map((value, i) => (value + [a,b,c,d,e,f,g,hh][i]) >>> 0);
+  }
+  const out = new Uint8Array(32);
+  const outView = new DataView(out.buffer);
+  h.forEach((value, i) => outView.setUint32(i * 4, value, false));
+  return out;
+}
+
+function sha1(bytes) {
+  let h = [0x67452301,0xefcdab89,0x98badcfe,0x10325476,0xc3d2e1f0];
+  const bitLength = bytes.length * 8;
+  const paddedLength = (((bytes.length + 9 + 63) >> 6) << 6);
+  const msg = new Uint8Array(paddedLength);
+  msg.set(bytes);
+  msg[bytes.length] = 0x80;
+  const view = new DataView(msg.buffer);
+  view.setUint32(paddedLength - 4, bitLength >>> 0, false);
+  const w = new Uint32Array(80);
+  for (let block = 0; block < paddedLength; block += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(block + i * 4, false);
+    for (let i = 16; i < 80; i++) w[i] = rotl(w[i-3] ^ w[i-8] ^ w[i-14] ^ w[i-16], 1);
+    let [a,b,c,d,e] = h;
+    for (let i = 0; i < 80; i++) {
+      let f, k;
+      if (i < 20) { f = (b & c) | (~b & d); k = 0x5a827999; }
+      else if (i < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
+      else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc; }
+      else { f = b ^ c ^ d; k = 0xca62c1d6; }
+      const tmp = (rotl(a,5) + f + e + k + w[i]) >>> 0;
+      e=d; d=c; c=rotl(b,30); b=a; a=tmp;
+    }
+    h = h.map((value, i) => (value + [a,b,c,d,e][i]) >>> 0);
+  }
+  const out = new Uint8Array(20);
+  const outView = new DataView(out.buffer);
+  h.forEach((value, i) => outView.setUint32(i * 4, value, false));
+  return out;
+}
+
+function md5(bytes) {
+  const S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const K = [];
+  for (let i = 0; i < 64; i++) K.push(Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0);
+  let [a0,b0,c0,d0] = [0x67452301,0xefcdab89,0x98badcfe,0x10325476];
+  const bitLength = bytes.length * 8;
+  const paddedLength = (((bytes.length + 9 + 63) >> 6) << 6);
+  const msg = new Uint8Array(paddedLength);
+  msg.set(bytes);
+  msg[bytes.length] = 0x80;
+  const view = new DataView(msg.buffer);
+  view.setUint32(paddedLength - 8, bitLength >>> 0, true);
+  view.setUint32(paddedLength - 4, Math.floor(bitLength / 4294967296), true);
+  for (let block = 0; block < paddedLength; block += 64) {
+    const m = [];
+    for (let i = 0; i < 16; i++) m.push(view.getUint32(block + i * 4, true));
+    let [a,b,c,d] = [a0,b0,c0,d0];
+    for (let i = 0; i < 64; i++) {
+      let f, g;
+      if (i < 16) { f = (b & c) | (~b & d); g = i; }
+      else if (i < 32) { f = (d & b) | (~d & c); g = (5 * i + 1) % 16; }
+      else if (i < 48) { f = b ^ c ^ d; g = (3 * i + 5) % 16; }
+      else { f = c ^ (b | ~d); g = (7 * i) % 16; }
+      const tmp = d;
+      d = c;
+      c = b;
+      b = (b + rotl((a + f + K[i] + m[g]) >>> 0, S[i])) >>> 0;
+      a = tmp;
+    }
+    a0=(a0+a)>>>0; b0=(b0+b)>>>0; c0=(c0+c)>>>0; d0=(d0+d)>>>0;
+  }
+  const out = new Uint8Array(16);
+  const outView = new DataView(out.buffer);
+  [a0,b0,c0,d0].forEach((value, i) => outView.setUint32(i * 4, value, true));
+  return out;
+}
+
+const HASHES = { sha256, 'sha-256': sha256, sha1, 'sha-1': sha1, md5 };
+export function createHash(algorithm) {
+  const fn = HASHES[String(algorithm).toLowerCase()];
+  if (!fn) throw new Error('unsupported hash ' + algorithm);
+  const parts = [];
+  return {
+    update(data) { parts.push(toBytes(data)); return this; },
+    digest() { return toBuffer(fn(concatBytes(parts))); },
+  };
+}
+export function createHmac(algorithm, key) {
+  const fn = HASHES[String(algorithm).toLowerCase()];
+  if (!fn) throw new Error('unsupported hmac ' + algorithm);
+  let keyBytes = toBytes(key);
+  if (keyBytes.length > 64) keyBytes = fn(keyBytes);
+  const ipad = new Uint8Array(64);
+  const opad = new Uint8Array(64);
+  for (let i = 0; i < 64; i++) {
+    const byte = i < keyBytes.length ? keyBytes[i] : 0;
+    ipad[i] = byte ^ 0x36;
+    opad[i] = byte ^ 0x5c;
+  }
+  const parts = [];
+  return {
+    update(data) { parts.push(toBytes(data)); return this; },
+    digest() {
+      const inner = fn(concatBytes([ipad, ...parts]));
+      return toBuffer(fn(concatBytes([opad, inner])));
+    },
+  };
+}
+export function timingSafeEqual(a, b) {
+  const left = toBytes(a);
+  const right = toBytes(b);
+  if (left.length !== right.length) throw new RangeError('timingSafeEqual length mismatch');
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff |= left[i] ^ right[i];
+  return diff === 0;
+}
+
+// AES-128
+const SBOX = (() => {
+  const p = new Uint8Array(256);
+  const q = new Uint8Array(256);
+  let x = 1;
+  do {
+    x = x ^ ((x << 1) & 0xff) ^ ((x & 0x80) ? 0x1b : 0);
+    x &= 0xff;
+    const y = x;
+    let inv = 1;
+    let base = y;
+    let exp = 254;
+    let result = 1;
+    while (exp > 0) {
+      if (exp & 1) result = gfMul(result, base);
+      base = gfMul(base, base);
+      exp >>= 1;
+    }
+    inv = y === 0 ? 0 : result;
+    let s = inv;
+    s ^= ((inv << 1) | (inv >>> 7)) & 0xff;
+    s ^= ((inv << 2) | (inv >>> 6)) & 0xff;
+    s ^= ((inv << 3) | (inv >>> 5)) & 0xff;
+    s ^= ((inv << 4) | (inv >>> 4)) & 0xff;
+    s ^= 0x63;
+    p[y] = s & 0xff;
+  } while (x !== 1);
+  p[0] = 0x63;
+  return p;
+  function gfMul(a, b) {
+    let result = 0;
+    while (b) {
+      if (b & 1) result ^= a;
+      a = ((a << 1) ^ ((a & 0x80) ? 0x11b : 0)) & 0xff;
+      b >>= 1;
+    }
+    return result;
+  }
+})();
+function gfMul8(a, b) {
+  let result = 0;
+  while (b) {
+    if (b & 1) result ^= a;
+    a = ((a << 1) ^ ((a & 0x80) ? 0x11b : 0)) & 0xff;
+    b >>= 1;
+  }
+  return result;
+}
+function aesKeyExpansion(key) {
+  const w = new Uint8Array(176);
+  w.set(key.subarray(0, 16));
+  const rcon = [1,2,4,8,16,32,64,128,27,54];
+  for (let i = 4; i < 44; i++) {
+    let t0 = w[(i-1)*4], t1 = w[(i-1)*4+1], t2 = w[(i-1)*4+2], t3 = w[(i-1)*4+3];
+    if (i % 4 === 0) {
+      const tmp = t0;
+      t0 = SBOX[t1] ^ rcon[i/4 - 1];
+      t1 = SBOX[t2];
+      t2 = SBOX[t3];
+      t3 = SBOX[tmp];
+    }
+    w[i*4] = w[(i-4)*4] ^ t0;
+    w[i*4+1] = w[(i-4)*4+1] ^ t1;
+    w[i*4+2] = w[(i-4)*4+2] ^ t2;
+    w[i*4+3] = w[(i-4)*4+3] ^ t3;
+  }
+  return w;
+}
+function aesEncryptBlock(roundKeys, input) {
+  const state = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) state[i] = input[i] ^ roundKeys[i];
+  for (let round = 1; round <= 10; round++) {
+    for (let i = 0; i < 16; i++) state[i] = SBOX[state[i]];
+    const shifted = new Uint8Array(16);
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        shifted[col*4+row] = state[((col+row)%4)*4+row];
+      }
+    }
+    state.set(shifted);
+    if (round < 10) {
+      for (let col = 0; col < 4; col++) {
+        const a0 = state[col*4], a1 = state[col*4+1], a2 = state[col*4+2], a3 = state[col*4+3];
+        state[col*4]   = gfMul8(a0,2) ^ gfMul8(a1,3) ^ a2 ^ a3;
+        state[col*4+1] = a0 ^ gfMul8(a1,2) ^ gfMul8(a2,3) ^ a3;
+        state[col*4+2] = a0 ^ a1 ^ gfMul8(a2,2) ^ gfMul8(a3,3);
+        state[col*4+3] = gfMul8(a0,3) ^ a1 ^ a2 ^ gfMul8(a3,2);
+      }
+    }
+    for (let i = 0; i < 16; i++) state[i] ^= roundKeys[round*16+i];
+  }
+  return state;
+}
+function ctrCrypt(key, iv, data) {
+  const roundKeys = aesKeyExpansion(toBytes(key));
+  const counter = new Uint8Array(toBytes(iv));
+  const out = new Uint8Array(data.length);
+  for (let offset = 0; offset < data.length; offset += 16) {
+    const keystream = aesEncryptBlock(roundKeys, counter);
+    const take = Math.min(16, data.length - offset);
+    for (let i = 0; i < take; i++) out[offset+i] = data[offset+i] ^ keystream[i];
+    for (let i = 15; i >= 0; i--) {
+      counter[i] = (counter[i] + 1) & 0xff;
+      if (counter[i] !== 0) break;
+    }
+  }
+  return out;
+}
+function ghash(h, data) {
+  const toBig = (bytes) => {
+    let value = 0n;
+    for (const byte of bytes) value = (value << 8n) | BigInt(byte);
+    return value;
+  };
+  const mul = (x, y) => {
+    let z = 0n;
+    let v = y;
+    for (let i = 0; i < 128; i++) {
+      if ((x >> BigInt(127 - i)) & 1n) z ^= v;
+      if (v & 1n) v = (v >> 1n) ^ 0xe1000000000000000000000000000000n;
+      else v >>= 1n;
+    }
+    return z;
+  };
+  const hBig = toBig(h);
+  let y = 0n;
+  for (let offset = 0; offset < data.length; offset += 16) {
+    const block = new Uint8Array(16);
+    block.set(data.subarray(offset, offset + 16));
+    y = mul(y ^ toBig(block), hBig);
+  }
+  const out = new Uint8Array(16);
+  for (let i = 15; i >= 0; i--) { out[i] = Number(y & 0xffn); y >>= 8n; }
+  return out;
+}
+function gcmCrypt(key, nonce, data, decrypt, authTag) {
+  const keyBytes = toBytes(key);
+  const roundKeys = aesKeyExpansion(keyBytes);
+  const h = aesEncryptBlock(roundKeys, new Uint8Array(16));
+  const j0 = new Uint8Array(16);
+  j0.set(toBytes(nonce).subarray(0, 12));
+  j0[15] = 1;
+  const counter = new Uint8Array(j0);
+  const inc32 = () => {
+    const view = new DataView(counter.buffer);
+    view.setUint32(12, (view.getUint32(12, false) + 1) >>> 0, false);
+  };
+  const out = new Uint8Array(data.length);
+  for (let offset = 0; offset < data.length; offset += 16) {
+    inc32();
+    const keystream = aesEncryptBlock(roundKeys, counter);
+    const take = Math.min(16, data.length - offset);
+    for (let i = 0; i < take; i++) out[offset+i] = data[offset+i] ^ keystream[i];
+  }
+  const ciphertext = decrypt ? data : out;
+  const lengths = new Uint8Array(16);
+  const lengthView = new DataView(lengths.buffer);
+  lengthView.setUint32(12, ciphertext.length * 8, false);
+  const s = ghash(h, concatBytes([ciphertext, new Uint8Array((16 - (ciphertext.length % 16)) % 16), lengths]));
+  const ej0 = aesEncryptBlock(roundKeys, j0);
+  const tag = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) tag[i] = s[i] ^ ej0[i];
+  if (decrypt) {
+    const expected = toBytes(authTag);
+    let diff = expected.length === 16 ? 0 : 1;
+    for (let i = 0; i < 16; i++) diff |= tag[i] ^ (expected[i] || 0);
+    if (diff !== 0) throw new Error('unable to authenticate data');
+  }
+  return { out, tag };
+}
+export function createCipheriv(algorithm, key, iv) {
+  const parts = [];
+  let authTag = null;
+  return {
+    update(data) { parts.push(toBytes(data)); return toBuffer(new Uint8Array(0)); },
+    final() {
+      const data = concatBytes(parts);
+      if (algorithm === 'aes-128-ctr') return toBuffer(ctrCrypt(key, iv, data));
+      if (algorithm === 'aes-128-gcm') {
+        const result = gcmCrypt(key, iv, data, false);
+        authTag = result.tag;
+        return toBuffer(result.out);
+      }
+      throw new Error('unsupported cipher ' + algorithm);
+    },
+    getAuthTag() { return toBuffer(authTag); },
+  };
+}
+export function createDecipheriv(algorithm, key, iv) {
+  const parts = [];
+  let authTag = null;
+  return {
+    update(data) { parts.push(toBytes(data)); return toBuffer(new Uint8Array(0)); },
+    setAuthTag(tag) { authTag = tag; },
+    final() {
+      const data = concatBytes(parts);
+      if (algorithm === 'aes-128-ctr') return toBuffer(ctrCrypt(key, iv, data));
+      if (algorithm === 'aes-128-gcm') return toBuffer(gcmCrypt(key, iv, data, true, authTag).out);
+      throw new Error('unsupported cipher ' + algorithm);
+    },
+  };
+}
+
+// P-256
+const P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
+const A = P - 3n;
+const B_CURVE = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
+const GX = 0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n;
+const GY = 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n;
+const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+const mod = (value, modulus = P) => ((value % modulus) + modulus) % modulus;
+function modPow(base, exponent, modulus) {
+  let result = 1n;
+  let b = mod(base, modulus);
+  let e = exponent;
+  while (e > 0n) {
+    if (e & 1n) result = (result * b) % modulus;
+    b = (b * b) % modulus;
+    e >>= 1n;
+  }
+  return result;
+}
+const modInv = (value, modulus = P) => modPow(value, modulus - 2n, modulus);
+function pointAdd(p1, p2) {
+  if (!p1) return p2;
+  if (!p2) return p1;
+  if (p1.x === p2.x && mod(p1.y + p2.y) === 0n) return null;
+  let slope;
+  if (p1.x === p2.x && p1.y === p2.y) {
+    slope = mod((3n * p1.x * p1.x + A) * modInv(2n * p1.y));
+  } else {
+    slope = mod((p2.y - p1.y) * modInv(p2.x - p1.x));
+  }
+  const x = mod(slope * slope - p1.x - p2.x);
+  const y = mod(slope * (p1.x - x) - p1.y);
+  return { x, y };
+}
+function pointMul(scalar, point) {
+  let result = null;
+  let addend = point;
+  let k = scalar;
+  while (k > 0n) {
+    if (k & 1n) result = pointAdd(result, addend);
+    addend = pointAdd(addend, addend);
+    k >>= 1n;
+  }
+  return result;
+}
+function randomScalar() {
+  const bytes = new Uint8Array(32);
+  if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+  else for (let i = 0; i < 32; i++) bytes[i] = Math.floor(Math.random() * 256);
+  let value = 0n;
+  for (const byte of bytes) value = (value << 8n) | BigInt(byte);
+  return (value % (N - 1n)) + 1n;
+}
+function bigIntToBytes(value, length) {
+  const out = new Uint8Array(length);
+  let remaining = value;
+  for (let i = length - 1; i >= 0; i--) { out[i] = Number(remaining & 0xffn); remaining >>= 8n; }
+  return out;
+}
+function bytesToBigInt(bytes) {
+  let value = 0n;
+  for (const byte of bytes) value = (value << 8n) | BigInt(byte);
+  return value;
+}
+function encodePoint(point) {
+  return concatBytes([new Uint8Array([4]), bigIntToBytes(point.x, 32), bigIntToBytes(point.y, 32)]);
+}
+function decodePoint(bytes) {
+  const data = toBytes(bytes);
+  if (data.length !== 65 || data[0] !== 4) throw new Error('unsupported EC point format');
+  return { x: bytesToBigInt(data.subarray(1, 33)), y: bytesToBigInt(data.subarray(33, 65)) };
+}
+export function createECDH(curve) {
+  if (curve !== 'prime256v1') throw new Error('unsupported curve ' + curve);
+  let privateScalar = null;
+  let publicPoint = null;
+  return {
+    generateKeys() {
+      privateScalar = randomScalar();
+      publicPoint = pointMul(privateScalar, { x: GX, y: GY });
+      return toBuffer(encodePoint(publicPoint));
+    },
+    getPublicKey() { return toBuffer(encodePoint(publicPoint)); },
+    computeSecret(otherPublic) {
+      const shared = pointMul(privateScalar, decodePoint(otherPublic));
+      return toBuffer(bigIntToBytes(shared.x, 32));
+    },
+  };
+}
+const SPKI_PREFIX = new Uint8Array([0x30,0x59,0x30,0x13,0x06,0x07,0x2a,0x86,0x48,0xce,0x3d,0x02,0x01,0x06,0x08,0x2a,0x86,0x48,0xce,0x3d,0x03,0x01,0x07,0x03,0x42,0x00]);
+export function generateKeyPairSync(type, options) {
+  if (type !== 'ec' || (options && options.namedCurve !== 'prime256v1')) throw new Error('unsupported key pair');
+  const scalar = randomScalar();
+  const point = pointMul(scalar, { x: GX, y: GY });
+  return {
+    publicKey: {
+      __point: point,
+      export() { return toBuffer(concatBytes([SPKI_PREFIX, encodePoint(point)])); },
+    },
+    privateKey: { __scalar: scalar, __point: point },
+  };
+}
+export function createPublicKey(options) {
+  const der = toBytes(options.key);
+  const point = decodePoint(der.subarray(der.length - 65));
+  return {
+    __point: point,
+    export() { return toBuffer(concatBytes([SPKI_PREFIX, encodePoint(point)])); },
+  };
+}
+function derInteger(value) {
+  let bytes = bigIntToBytes(value, 32);
+  let start = 0;
+  while (start < bytes.length - 1 && bytes[start] === 0 && (bytes[start + 1] & 0x80) === 0) start++;
+  bytes = bytes.subarray(start);
+  if (bytes[0] & 0x80) bytes = concatBytes([new Uint8Array([0]), bytes]);
+  return concatBytes([new Uint8Array([2, bytes.length]), bytes]);
+}
+export function sign(algorithm, data, privateKey) {
+  if (algorithm !== 'sha256') throw new Error('unsupported sign algorithm');
+  const hash = bytesToBigInt(sha256(toBytes(data)));
+  const scalar = privateKey.__scalar;
+  while (true) {
+    const k = randomScalar();
+    const point = pointMul(k, { x: GX, y: GY });
+    const r = mod(point.x, N);
+    if (r === 0n) continue;
+    const s = mod(modInv(k, N) * (hash + r * scalar), N);
+    if (s === 0n) continue;
+    const body = concatBytes([derInteger(r), derInteger(s)]);
+    return toBuffer(concatBytes([new Uint8Array([0x30, body.length]), body]));
+  }
+}
+export function verify(algorithm, data, publicKey, signature) {
+  if (algorithm !== 'sha256') throw new Error('unsupported verify algorithm');
+  const sig = toBytes(signature);
+  let offset = 0;
+  if (sig[offset++] !== 0x30) return false;
+  offset++;
+  const readInteger = () => {
+    if (sig[offset++] !== 2) throw new Error('bad DER');
+    const length = sig[offset++];
+    const value = bytesToBigInt(sig.subarray(offset, offset + length));
+    offset += length;
+    return value;
+  };
+  let r, s;
+  try { r = readInteger(); s = readInteger(); } catch { return false; }
+  if (r <= 0n || r >= N || s <= 0n || s >= N) return false;
+  const hash = bytesToBigInt(sha256(toBytes(data)));
+  const w = modInv(s, N);
+  const u1 = mod(hash * w, N);
+  const u2 = mod(r * w, N);
+  const point = pointAdd(pointMul(u1, { x: GX, y: GY }), pointMul(u2, publicKey.__point));
+  if (!point) return false;
+  return mod(point.x, N) === r;
+}
+
+</script>
+<script>
+(function () {
+  var shimSource = document.getElementById('net17-crypto-shim').textContent;
+  var importMap = document.createElement('script');
+  importMap.type = 'importmap';
+  importMap.textContent = JSON.stringify({
+    imports: {
+      'node:crypto': 'data:text/javascript;charset=utf-8,' + encodeURIComponent(shimSource)
+    }
+  });
+  document.head.appendChild(importMap);
+})();
+</script>
+<script type="module">
+const logBox = document.getElementById('log');
+const errorBox = document.getElementById('error');
+const canvas = document.getElementById('screen');
+const ctx = canvas.getContext('2d');
+const els = {};
+for (const id of ['aliceState','bobState','iceState','dtlsState','sctpState','bitrate','mos','frames',
+  'connectBtn','disconnectBtn','restartBtn','renegotiateBtn','statsBtn','sendBtn','profileSel','msgInput','statsBox']) {
+  els[id] = document.getElementById(id);
+}
+function log(line) {
+  const time = new Date().toLocaleTimeString('pl-PL');
+  logBox.textContent += '\n[' + time + '] ' + line;
+  logBox.scrollTop = logBox.scrollHeight;
+}
+function showError(error) {
+  errorBox.style.display = 'block';
+  errorBox.textContent = 'oj… silnik nie wstał: ' + (error && error.message ? error.message : error) +
+    ' — otwórz stronę przez serwer http (np. python3 -m http.server w templeos-run24), nie z file://';
+  log('błąd: ' + (error && error.stack ? error.stack : error));
+}
+
+let engine = null;
+let pair = null;
+let channel = null;
+let rafId = null;
+let lastRealMs = null;
+let lastStatsMs = 0;
+let statsVisible = false;
+let extraTrackAdded = false;
+const frameCounts = { alice: 0, bob: 0 };
+const latestFrame = { alice: null, bob: null };
+
+function drawPanel(x, label, frame, count) {
+  const w = 308, h = 330, y = 14;
+  ctx.fillStyle = '#1d2650';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = '#ff8fbf';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 20px system-ui, sans-serif';
+  ctx.fillText(label, x + 14, y + 30);
+  if (!frame || !frame.meta) {
+    ctx.font = '16px system-ui, sans-serif';
+    ctx.fillStyle = '#aeb8e8';
+    ctx.fillText('czekam na klatki… ☁️', x + 14, y + 70);
+    return;
+  }
+  const meta = frame.meta;
+  const layerColors = ['#7fc8e8', '#ffd166', '#ff8fbf', '#b8f1cc'];
+  ctx.fillStyle = layerColors[meta.layerId % layerColors.length];
+  const seed = meta.frameId * 2654435761 >>> 0;
+  for (let i = 0; i < 14; i++) {
+    const px = x + 24 + ((seed >> (i % 16)) + i * 53) % (w - 60);
+    const py = y + 70 + ((seed >> ((i + 5) % 16)) + i * 37) % 170;
+    const r = 9 + ((seed >> (i % 12)) % 12);
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (frame.keyframe) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(x + 5, y + 5, w - 10, h - 10);
+  }
+  ctx.fillStyle = '#fff';
+  ctx.font = '15px ui-monospace, monospace';
+  ctx.fillText('klatka #' + meta.frameId + (frame.keyframe ? ' KEY' : ''), x + 14, y + h - 74);
+  ctx.fillText(meta.width + 'x' + meta.height + ' @' + meta.fps + 'fps rid=' + (frame.rid || '-'), x + 14, y + h - 50);
+  ctx.fillText('zdekodowane: ' + count, x + 14, y + h - 26);
+}
+function draw() {
+  ctx.fillStyle = '#141a3d';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawPanel(8, 'alice ← bob', latestFrame.alice, frameCounts.alice);
+  drawPanel(324, 'bob ← alice', latestFrame.bob, frameCounts.bob);
+}
+draw();
+
+function setButtons(connected) {
+  els.connectBtn.disabled = connected;
+  els.disconnectBtn.disabled = !connected;
+  els.restartBtn.disabled = !connected;
+  els.renegotiateBtn.disabled = !connected || extraTrackAdded;
+  els.statsBtn.disabled = !connected;
+  els.sendBtn.disabled = !connected;
+}
+
+async function refreshStats() {
+  if (!pair) return;
+  const alice = pair.alice, bob = pair.bob;
+  els.aliceState.textContent = alice.connectionState;
+  els.bobState.textContent = bob.connectionState;
+  els.iceState.textContent = alice.iceConnectionState + '/' + bob.iceConnectionState;
+  els.dtlsState.textContent = (alice.dtls ? alice.dtls.state : '-') + '/' + (bob.dtls ? bob.dtls.state : '-');
+  els.sctpState.textContent = alice.sctp.state + '/' + bob.sctp.state;
+  els.bitrate.textContent = Math.round(alice.congestion.currentBitrateBps / 1000) + ' kbps';
+  els.frames.textContent = frameCounts.alice + ' / ' + frameCounts.bob;
+  try {
+    const quality = bob.quality();
+    els.mos.textContent = quality.mos.toFixed(2) + ' (' + quality.category + ')';
+  } catch (e) { /* stats jeszcze nie gotowe */ }
+  if (statsVisible) {
+    const stats = await bob.getStats();
+    if (!pair) return;
+    const rows = stats.reports
+      .filter((r) => ['inbound-rtp','outbound-rtp','candidate-pair','transport','data-channel'].includes(r.type))
+      .map((r) => {
+        const details = Object.entries(r)
+          .filter(([k, v]) => !['id','type','timestamp'].includes(k) && v !== null && v !== undefined)
+          .slice(0, 7)
+          .map(([k, v]) => k + '=' + (typeof v === 'number' ? Math.round(v * 100) / 100 : v))
+          .join(' ');
+        return '<tr><td><b>' + r.type + '</b></td><td>' + details + '</td></tr>';
+      }).join('');
+    els.statsBox.innerHTML = '<table>' + rows + '</table>' +
+      '<p>link: ' + JSON.stringify(pair.link.snapshot()) + '</p>';
+  }
+}
+
+function loop(realMs) {
+  if (!pair) return;
+  if (lastRealMs === null) lastRealMs = realMs;
+  const elapsed = Math.min(250, realMs - lastRealMs);
+  lastRealMs = realMs;
+  if (elapsed > 0) pair.pump(elapsed, 5);
+  draw();
+  if (realMs - lastStatsMs > 500) {
+    lastStatsMs = realMs;
+    refreshStats();
+  }
+  rafId = requestAnimationFrame(loop);
+}
+
+async function connect() {
+  try {
+    if (!engine) {
+      log('importuję prawdziwy silnik ../src/net17/index.mjs …');
+      engine = await import('../src/net17/index.mjs');
+      log('silnik wstał ♡');
+    }
+    const profile = els.profileSel.value;
+    pair = engine.createPeerPair({ profile });
+    frameCounts.alice = 0;
+    frameCounts.bob = 0;
+    latestFrame.alice = null;
+    latestFrame.bob = null;
+    extraTrackAdded = false;
+    pair.addDefaultTracks();
+    channel = pair.alice.createDataChannel('chat', { ordered: true });
+    channel.on('open', () => log('data channel chat otwarty (alice)'));
+    channel.on('message', (event) => log('alice odebrała: ' + event.data));
+    pair.bob.on('datachannel', (remote) => {
+      log('bob dostał data channel: ' + remote.label);
+      remote.on('message', (event) => {
+        log('bob odebrał: ' + event.data);
+        setTimeout(() => {
+          if (remote.readyState === 'open') remote.send('mofu~ dostałam: ' + event.data);
+        }, 250);
+      });
+    });
+    pair.alice.on('frame', (event) => {
+      if (event.kind === 'video') { frameCounts.alice++; latestFrame.alice = event; }
+    });
+    pair.bob.on('frame', (event) => {
+      if (event.kind === 'video') { frameCounts.bob++; latestFrame.bob = event; }
+    });
+    pair.alice.on('icecandidate', (init) => {
+      if (init.candidate) log('alice kandydat: ' + init.candidate.split(' ').slice(0, 8).join(' ') + ' …');
+    });
+    log('negocjuję sdp offer/answer (profil sieci: ' + profile + ')…');
+    const { offer, answer } = pair.negotiate();
+    const offerSummary = engine.summarizeSdp(offer.sdp);
+    const answerSummary = engine.summarizeSdp(answer.sdp);
+    log('offer mids=' + offerSummary.bundleMids.join(',') + ' media=' +
+      offerSummary.media.map((m) => m.type + ':' + m.codecs.join('/')).join(' '));
+    log('answer media=' + answerSummary.media.map((m) => m.type + ':' + m.direction + ':' + m.setup).join(' '));
+    setButtons(true);
+    lastRealMs = null;
+    rafId = requestAnimationFrame(loop);
+    const checkConnected = setInterval(() => {
+      if (!pair) { clearInterval(checkConnected); return; }
+      if (pair.connected()) {
+        clearInterval(checkConnected);
+        const pairInfo = pair.alice.iceAgent && pair.alice.iceAgent.stats().selectedPair;
+        log('połączone! wybrana para ice: ' + JSON.stringify(pairInfo));
+        log('dtls: ' + pair.alice.dtlsRole + '/' + pair.bob.dtlsRole + ', sctp: ' + pair.alice.sctp.state);
+      }
+    }, 200);
+  } catch (error) {
+    showError(error);
+  }
+}
+
+function disconnect() {
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = null;
+  if (pair) {
+    pair.close();
+    log('rozłączone. pa pa~ ☁️');
+  }
+  pair = null;
+  channel = null;
+  setButtons(false);
+  draw();
+}
+
+els.connectBtn.addEventListener('click', connect);
+els.disconnectBtn.addEventListener('click', disconnect);
+els.profileSel.addEventListener('change', () => {
+  if (pair) {
+    pair.link.setProfile(els.profileSel.value);
+    log('profil sieci -> ' + els.profileSel.value + ' ' + JSON.stringify(pair.link.profile));
+  }
+});
+els.sendBtn.addEventListener('click', () => {
+  const text = els.msgInput.value.trim();
+  if (!text || !channel) return;
+  if (channel.readyState !== 'open') {
+    log('kanał jeszcze nie otwarty (' + channel.readyState + '), poczekaj chwilkę…');
+    return;
+  }
+  channel.send(text);
+  log('alice wysłała: ' + text);
+});
+els.msgInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') els.sendBtn.click();
+});
+els.restartBtn.addEventListener('click', () => {
+  if (!pair) return;
+  log('ice restart: nowy ufrag, renegocjacja…');
+  pair.negotiate({ iceRestart: true });
+});
+els.renegotiateBtn.addEventListener('click', () => {
+  if (!pair || extraTrackAdded) return;
+  const screen = new engine.MediaTrackSim({ id: 'alice-screen', kind: 'video', width: 1920, height: 1080, fps: 15 });
+  pair.alice.addTrack(screen);
+  extraTrackAdded = true;
+  els.renegotiateBtn.disabled = true;
+  log('dodany track ekranu, renegocjuję…');
+  pair.negotiate();
+});
+els.statsBtn.addEventListener('click', async () => {
+  statsVisible = !statsVisible;
+  els.statsBox.style.display = statsVisible ? 'block' : 'none';
+  if (statsVisible) await refreshStats();
+});
+window.addEventListener('error', (event) => showError(event.error || event.message));
+log('strona gotowa. silnik zaimportuje się po naciśnięciu „połącz peerów”.');
+</script>
+</body>
+</html>

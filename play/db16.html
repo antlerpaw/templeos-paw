@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>db16 cache ☁️ templeos-paw</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:ui-rounded,system-ui,sans-serif;color:#4a2c3a;
+background:linear-gradient(#bfe7ff,#ffe3f0 70%,#fff6df);min-height:100dvh;padding:12px}
+h1{margin:6px 0;font-size:clamp(26px,6vw,42px);color:#7a2e5a;text-shadow:2px 2px 0 #fff;text-align:center}
+.sub{text-align:center;margin:4px auto 10px;max-width:760px;line-height:1.5}
+a{color:#b51e63;font-weight:800}
+.wrap{width:min(98vw,900px);margin:auto;display:grid;gap:12px}
+.card{background:#fffdf7;border:3px solid #4a2c3a;border-radius:20px;box-shadow:5px 5px 0 #4a2c3a;padding:12px}
+.card h2{margin:0 0 8px;font-size:18px;color:#7a2e5a}
+button{font:inherit;font-weight:800;color:#4a2c3a;background:#fff;border:3px solid #4a2c3a;
+border-radius:999px;padding:10px 12px;min-height:48px;box-shadow:3px 3px 0 #4a2c3a;cursor:pointer;touch-action:manipulation}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
+.examples{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.examples button{font-size:14px;padding:8px 6px;min-height:52px}
+.examples button small{display:block;font-weight:600;font-size:11px;opacity:.75;margin-top:2px}
+#out{background:#2b1a24;color:#ffe9f4;border:3px solid #4a2c3a;border-radius:16px;
+padding:12px;height:min(46dvh,420px);min-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;
+font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#out .cmd{color:#8fe3ff;font-weight:700}
+#out .err{color:#ff9db1}
+#out .sys{color:#ffe066}
+form.cmdline{display:flex;gap:8px;margin-top:10px}
+form.cmdline input{flex:1;min-width:0;font:16px ui-monospace,Menlo,Consolas,monospace;padding:12px;
+border:3px solid #4a2c3a;border-radius:999px;background:#fff;color:#4a2c3a}
+form.cmdline button{background:#ff8fbf;color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row select{font:inherit;font-weight:800;padding:10px;border:3px solid #4a2c3a;border-radius:999px;background:#fff;min-height:48px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.stat{background:#ffe3f0;border:2px solid #4a2c3a;border-radius:14px;padding:8px;text-align:center}
+.stat b{display:block;font-size:20px;color:#7a2e5a;word-break:break-word}
+.stat span{font-size:12px;font-weight:700;opacity:.8}
+#keys{display:grid;gap:6px;max-height:300px;overflow:auto}
+.key{display:flex;gap:8px;align-items:center;width:100%;text-align:left;border-radius:14px;min-height:44px;padding:8px 12px}
+.key .k{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.badge{background:#bfe7ff;border:2px solid #4a2c3a;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.badge.ttl{background:#ffe066}
+.empty{opacity:.7;text-align:center;padding:10px}
+.hint{line-height:1.6;font-size:14px}
+code{background:#ffe3f0;border-radius:6px;padding:1px 5px}
+@media(min-width:760px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+</style>
+</head>
+<body>
+<h1>db16 cache ☁️🍩</h1>
+<p class="sub">prawdziwy silnik cache (Redis-like) z <code>src/db16/</code>, cały w twojej przeglądarce.
+<a href="../">← strona główna</a> · <a href="games.html">mini gierki</a></p>
+
+<div class="wrap">
+  <section class="card">
+    <h2>przykłady — stuknij i patrz (´･ω･`)</h2>
+    <div class="examples" id="examples"></div>
+  </section>
+
+  <section class="card">
+    <h2>konsola</h2>
+    <div id="out" aria-live="polite" aria-label="wynik komend"></div>
+    <form class="cmdline" id="form">
+      <input id="input" list="cmdlist" autocomplete="off" autocapitalize="characters" spellcheck="false"
+             placeholder='np. SET sata andagi  ·  GET sata  ·  HGETALL osaka' aria-label="komenda db16">
+      <datalist id="cmdlist"></datalist>
+      <button type="submit">▶ wykonaj</button>
+    </form>
+    <p class="hint">cudzysłowy działają: <code>SET opis "sata andagi są pyszne"</code> · strzałki ↑↓ = historia ·
+    <code>POMOC</code> = lista komend silnika · dane zapisują się same w tej przeglądarce (snapshot RDB → localStorage)</p>
+    <div class="row">
+      <label><b>baza:</b>
+        <select id="dbsel" aria-label="wybierz bazę 0-15"></select>
+      </label>
+      <button id="btn-info" type="button">INFO</button>
+      <button id="btn-aof" type="button">pokaż AOF</button>
+      <button id="btn-clear-out" type="button">wyczyść ekran</button>
+      <button id="btn-flush" type="button">🗑 FLUSHDB</button>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section class="card">
+      <h2>statystyki silnika</h2>
+      <div class="stats" id="stats"></div>
+    </section>
+    <section class="card">
+      <h2>klucze <span id="keys-title"></span></h2>
+      <div id="keys"></div>
+      <p class="hint">stuknij klucz, żeby podejrzeć jego zawartość właściwą komendą dla typu.</p>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+import { Db16, RespValue } from '../src/db16/index.mjs';
+
+const $ = (id) => document.getElementById(id);
+const out = $('out'), input = $('input');
+const LS_KEY = 'db16-snapshot-v1';
+
+const db = new Db16();
+let restored = 0;
+try {
+  const saved = localStorage.getItem(LS_KEY);
+  if (saved) restored = db.restoreSnapshot(saved) || 0;
+} catch (e) { /* uszkodzony snapshot = start od zera */ }
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function print(text, cls = '') {
+  const div = document.createElement('div');
+  if (cls) div.className = cls;
+  div.textContent = text;
+  out.appendChild(div);
+  out.scrollTop = out.scrollHeight;
+}
+
+/* ---------- formatowanie odpowiedzi jak w redis-cli ---------- */
+function fmt(v, indent = '') {
+  if (v instanceof RespValue) {
+    if (v.type === 'error' || v.type === 'blobError') return { text: `(error) ${v.value}`, err: true };
+    if (v.type === 'simple') return { text: String(v.value) };
+    if (v.type === 'integer' || v.type === 'bigNumber') return { text: `(integer) ${v.value}` };
+    if (v.type === 'double') return { text: `(double) ${v.value}` };
+    if (v.type === 'boolean') return { text: v.value ? '(true)' : '(false)' };
+    if (v.type === 'null' || v.value === null) return { text: '(nil)' };
+    if (v.type === 'array' || v.type === 'push') return fmtArray(v.value, indent);
+    if (v.type === 'map') return fmtMap(v.value, indent);
+    if (v.type === 'set') return fmtArray([...v.value], indent);
+    return { text: `"${v.value}"` };
+  }
+  if (v === null || v === undefined) return { text: '(nil)' };
+  if (typeof v === 'number' || typeof v === 'bigint') return { text: `(integer) ${v}` };
+  if (typeof v === 'boolean') return { text: v ? '(true)' : '(false)' };
+  if (v instanceof Map) return fmtMap(v, indent);
+  if (v instanceof Set) return fmtArray([...v], indent);
+  if (Array.isArray(v)) return fmtArray(v, indent);
+  if (typeof v === 'object') return fmtMap(new Map(Object.entries(v)), indent);
+  return { text: `"${v}"` };
+}
+function fmtArray(arr, indent) {
+  if (!arr || arr.length === 0) return { text: '(empty array)' };
+  const lines = arr.map((item, i) => {
+    const f = fmt(item, indent + '   ');
+    const [first, ...rest] = f.text.split('\n');
+    return `${indent}${i + 1}) ${first}` + (rest.length ? '\n' + rest.join('\n') : '');
+  });
+  return { text: lines.join('\n') };
+}
+function fmtMap(map, indent) {
+  if (!map || map.size === 0) return { text: '(empty hash)' };
+  const lines = [];
+  let i = 0;
+  for (const [k, val] of map) {
+    i += 1;
+    const key = k instanceof RespValue ? k.value : k;
+    lines.push(`${indent}${i}# "${key}" => ${fmt(val, indent + '   ').text}`);
+  }
+  return { text: lines.join('\n') };
+}
+
+/* ---------- parsowanie linii komendy (cudzysłowy, escape) ---------- */
+function parseLine(line) {
+  const args = [];
+  let cur = '', quote = null, started = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === '\\' && i + 1 < line.length) { cur += line[++i]; continue; }
+      if (c === quote) { quote = null; continue; }
+      cur += c; continue;
+    }
+    if (c === '"' || c === "'") { quote = c; started = true; continue; }
+    if (/\s/.test(c)) {
+      if (started || cur) { args.push(cur); cur = ''; started = false; }
+      continue;
+    }
+    cur += c; started = true;
+  }
+  if (started || cur) args.push(cur);
+  return args;
+}
+
+/* ---------- wykonywanie ---------- */
+const history = [];
+let histIdx = -1;
+
+function saveSnapshot() {
+  try { localStorage.setItem(LS_KEY, db.snapshotEncoded()); } catch (e) { /* pełny localStorage */ }
+}
+
+function run(line, { echo = true } = {}) {
+  const args = parseLine(line.trim());
+  if (!args.length) return;
+  if (echo) print(`db16:${db.defaultSession.db}> ${line.trim()}`, 'cmd');
+  const name = args[0].toUpperCase();
+  if (name === 'POMOC' || name === 'HELP') {
+    const names = db.engine.commandNames();
+    print(`silnik zna ${names.length} komend:\n${names.join('  ')}`, 'sys');
+    return;
+  }
+  if (name === 'CLEAR' || name === 'CLS') { out.innerHTML = ''; return; }
+  const result = db.executeSafe(name, args.slice(1));
+  const f = fmt(result);
+  print(f.text, f.err ? 'err' : '');
+  saveSnapshot();
+  refresh();
+}
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const line = input.value;
+  if (!line.trim()) return;
+  history.unshift(line); histIdx = -1;
+  input.value = '';
+  run(line);
+});
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (histIdx < history.length - 1) input.value = history[++histIdx];
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    histIdx = Math.max(-1, histIdx - 1);
+    input.value = histIdx === -1 ? '' : history[histIdx];
+  }
+});
+
+/* ---------- przyciski przykładów (mobile) ---------- */
+const EXAMPLES = [
+  ['🍩 SET + GET', 'string', ['SET sata andagi', 'GET sata']],
+  ['🔢 INCR', 'licznik', ['INCR licznik', 'INCRBY licznik 4', 'GET licznik']],
+  ['⏰ EXPIRE + TTL', 'wygasanie', ['SET chmurka "zaraz zniknie" EX 30', 'TTL chmurka']],
+  ['🗂 HSET', 'hash', ['HSET osaka imie Osaka jedzenie "sata andagi" miasto Osaka', 'HGETALL osaka']],
+  ['📋 LPUSH', 'lista', ['LPUSH chmury mala duza puszysta', 'LRANGE chmury 0 -1']],
+  ['🎈 SADD', 'zbiór', ['SADD smaki slodki slony umami', 'SMEMBERS smaki']],
+  ['🏆 ZADD', 'ranking', ['ZADD ranking 10 osaka 7 chiyo 9 tomo', 'ZRANGE ranking 0 -1 WITHSCORES']],
+  ['🌊 XADD', 'strumień', ['XADD dziennik * wpis "dzis widzialam chmure" humor dobry', 'XRANGE dziennik - +']],
+  ['📍 GEOADD', 'geo', ['GEOADD miejsca 135.5023 34.6937 osaka 139.6917 35.6895 tokio', 'GEODIST miejsca osaka tokio km']],
+  ['🔎 KEYS + TYPE', 'przegląd', ['KEYS *']],
+  ['📣 PUBLISH', 'pub/sub', ['PUBLISH kanal "hej z db16!"']],
+  ['🧾 MULTI/EXEC', 'transakcja', ['MULTI', 'SET a 1', 'INCR a', 'EXEC', 'GET a']],
+  ['ℹ️ INFO', 'o silniku', ['INFO']],
+  ['🎲 RANDOMKEY', 'losowy klucz', ['RANDOMKEY']],
+];
+const exBox = $('examples');
+for (const [label, sub, cmds] of EXAMPLES) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.innerHTML = `${esc(label)}<small>${esc(sub)}</small>`;
+  b.addEventListener('click', () => cmds.forEach((c) => run(c)));
+  exBox.appendChild(b);
+}
+
+/* ---------- panel statystyk i kluczy ---------- */
+const READ_FOR_TYPE = {
+  string: (k) => `GET ${k}`, hash: (k) => `HGETALL ${k}`, list: (k) => `LRANGE ${k} 0 -1`,
+  set: (k) => `SMEMBERS ${k}`, zset: (k) => `ZRANGE ${k} 0 -1 WITHSCORES`,
+  stream: (k) => `XRANGE ${k} - +`,
+};
+
+function refresh() {
+  const s = db.stats();
+  const dbi = db.defaultSession.db;
+  const types = Object.entries(db.store.typeCounts(dbi))
+    .map(([t, n]) => `${t}:${n}`).join(' ') || '—';
+  const cells = [
+    [db.store.dbSize(dbi), `kluczy w db${dbi}`],
+    [s.totalCommands, 'komend'],
+    [s.totalErrors, 'błędów'],
+    [`${s.keyspaceHits}/${s.keyspaceMisses}`, 'trafienia/pudła'],
+    [`${Math.round((s.hitRatio || 0) * 100)}%`, 'hit ratio'],
+    [s.usedMemoryHuman, 'pamięć'],
+    [s.expiredKeys, 'wygasłych'],
+    [s.evictedKeys, 'wyrzuconych'],
+    [`${s.uptimeSeconds}s`, 'uptime'],
+    [types, 'typy kluczy'],
+  ];
+  $('stats').innerHTML = cells
+    .map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+
+  $('keys-title').textContent = `(db${dbi})`;
+  const keys = db.store.keysMatching(dbi, '*').sort();
+  const box = $('keys');
+  box.innerHTML = '';
+  if (!keys.length) {
+    box.innerHTML = '<div class="empty">pusto… stuknij przykład powyżej ☁️</div>';
+    return;
+  }
+  for (const key of keys.slice(0, 100)) {
+    const entry = db.store.peek(dbi, key);
+    if (!entry) continue;
+    const ttl = db.store.ttlMs(dbi, key);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'key';
+    b.innerHTML = `<span class="k">${esc(key)}</span>` +
+      (ttl >= 0 ? `<span class="badge ttl">TTL ${Math.ceil(ttl / 1000)}s</span>` : '') +
+      `<span class="badge">${esc(entry.type)}</span>`;
+    b.addEventListener('click', () => {
+      const cmd = (READ_FOR_TYPE[entry.type] || ((k) => `TYPE ${k}`))(key);
+      input.value = cmd;
+      run(cmd);
+    });
+    box.appendChild(b);
+  }
+  if (keys.length > 100) print(`(panel pokazuje 100 z ${keys.length} kluczy)`, 'sys');
+}
+
+/* ---------- baza, przyciski narzędziowe ---------- */
+const dbsel = $('dbsel');
+for (let i = 0; i < 16; i++) {
+  const o = document.createElement('option');
+  o.value = i; o.textContent = `db${i}`;
+  dbsel.appendChild(o);
+}
+dbsel.addEventListener('change', () => run(`SELECT ${dbsel.value}`));
+
+$('btn-info').addEventListener('click', () => run('INFO'));
+$('btn-aof').addEventListener('click', () => {
+  print('--- AOF (dziennik zapisów silnika) ---', 'sys');
+  print(db.aofText() || '(pusty)');
+});
+$('btn-clear-out').addEventListener('click', () => { out.innerHTML = ''; });
+$('btn-flush').addEventListener('click', () => {
+  if (confirm(`Na pewno wyczyścić bazę db${db.defaultSession.db}?`)) run('FLUSHDB');
+});
+
+/* podpowiedzi komend z prawdziwego silnika */
+$('cmdlist').innerHTML = db.engine.commandNames()
+  .map((n) => `<option value="${esc(n)} "></option>`).join('');
+
+/* ---------- start ---------- */
+print('☁️ db16 — silnik cache w przeglądarce (src/db16, bez serwera)', 'sys');
+print(`silnik zna ${db.engine.commandNames().length} komend. wpisz POMOC albo stuknij przykład.`, 'sys');
+if (restored) print(`przywrócono ${restored} kluczy ze snapshotu w tej przeglądarce.`, 'sys');
+run('PING');
+refresh();
+
+/* aktywne wygasanie kluczy + odświeżanie TTL co sekundę */
+setInterval(() => {
+  const t = db.tick();
+  if (t.expired > 0) { print(`(wygasło kluczy: ${t.expired})`, 'sys'); saveSnapshot(); }
+  refresh();
+}, 1000);
+</script>
+</body>
+</html>

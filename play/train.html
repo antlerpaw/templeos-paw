@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>mofumofu railway ☁️ sata andagi train</title>
+<style>
+  :root{--bg:#fff7ec;--ink:#4a3f35;--pink:#ffd6e0;--peach:#f2a65a;--sky:#bfe3f2;--mint:#cdeac0;--card:#fffdf8;--line:#ecd9c3}
+  *{box-sizing:border-box} body{margin:0;font-family:ui-rounded,system-ui,"Hiragino Maru Gothic ProN",sans-serif;background:linear-gradient(#dff2fb,var(--bg) 45%);color:var(--ink)}
+  main{max-width:980px;margin:0 auto;padding:12px 12px 40px}
+  h1{font-size:clamp(22px,5vw,36px);margin:8px 0 2px;font-weight:800} .sub{opacity:.75;margin:0 0 12px}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:12px;margin:10px 0;box-shadow:0 4px 0 #f3e2cb}
+  canvas{width:100%;height:auto;display:block;border-radius:14px;touch-action:manipulation;background:var(--bg)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px} .chip{background:var(--pink);border-radius:999px;padding:5px 11px;font-size:14px}
+  .chip:nth-child(3n){background:var(--sky)} .chip:nth-child(3n+1){background:var(--mint)}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  button,select{font:inherit;font-size:16px;min-height:48px;padding:10px 16px;border-radius:999px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  button:active{transform:translateY(2px)} button.primary{background:var(--peach);color:#fff;border-color:#d98a3d;font-weight:700}
+  button[aria-pressed="true"]{background:var(--sky);border-color:#7fb3d5;font-weight:700}
+  ul{margin:6px 0;padding-left:20px} li{margin:3px 0} pre{white-space:pre-wrap;font-size:13px;background:#fff8ee;border-radius:12px;padding:10px;overflow:auto}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px} @media(max-width:700px){.grid{grid-template-columns:1fr}}
+  #log{min-height:1.4em} .hint{font-size:13px;opacity:.7} h2{margin:4px 0 8px;font-size:19px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🚃 mofumofu railway ☁️</h1>
+  <p class="sub">powolne pociągi, sata andagi na stacjach i jelonek gdzieś w trawie… (˶ᵔᵕᵔ˶)♡</p>
+
+  <section class="card"><div class="chips" id="hud" aria-live="polite"></div></section>
+
+  <section class="card">
+    <canvas id="map" width="800" height="520" aria-label="mapa sieci kolejowej — dotknij stacji, żeby ją wybrać"></canvas>
+    <p class="hint">dotknij / kliknij stację na mapie, żeby zobaczyć jej tablicę odjazdów ↓</p>
+    <div class="row" role="group" aria-label="sterowanie czasem">
+      <button id="play" class="primary" aria-pressed="true">⏸ pauza</button>
+      <button data-speed="1" aria-pressed="true">▶ ×1</button>
+      <button data-speed="4" aria-pressed="false">⏩ ×4</button>
+      <button data-speed="16" aria-pressed="false">🚀 ×16</button>
+      <button id="step">+1 min</button>
+      <button id="step30">+30 min</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>🍩 stacja i smakołyki</h2>
+    <div class="row">
+      <label>stacja <select id="station"></select></label>
+      <label>smak andagi <select id="flavor"></select></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="bake">🍩 upiecz 30 andagi</button>
+      <button id="feed">🦌 nakarm jelonka</button>
+      <button id="decor">🎀 postaw dekorację</button>
+      <button id="save">💾 zapisz</button>
+      <button id="load">📂 wczytaj</button>
+      <button id="reset">🌱 nowy dzień od zera</button>
+    </div>
+    <p id="log" aria-live="polite"></p>
+    <pre id="board"></pre>
+  </section>
+
+  <div class="grid">
+    <section class="card"><h2>🚃 pociągi</h2><ul id="trains"></ul></section>
+    <section class="card"><h2>🐾 questy i niebo</h2><ul id="quests"></ul><pre id="sky"></pre></section>
+  </div>
+  <p class="hint">klawiatura: spacja = pauza · . = +1 min · 1/2/3 = prędkość · b = piecz andagi · f = jelonek · d = dekoracja</p>
+</main>
+
+<script type="module">
+import { createSim, TrainSim, applyCanvasCommands, ANDAGI_FLAVORS, formatClock } from "../src/train/index.mjs";
+
+const $ = (id) => document.getElementById(id);
+const DECOR = ["paper-clouds", "andagi-banner", "paw-lanterns", "deer-sign", "flower-arch", "tiny-flags"];
+let sim = createSim({ seed: "sata-andagi-cloud" });
+let playing = true, speed = 1, decorIdx = 0;
+const ctx = $("map").getContext("2d");
+
+for (const st of sim.network.stations.values()) $("station").add(new Option(`${st.name} (${st.id})`, st.id));
+$("station").value = "mofumofu";
+for (const f of ANDAGI_FLAVORS) $("flavor").add(new Option(f.name, f.id));
+
+function say(msg) { $("log").textContent = msg; }
+function stationName(id) { return sim.network.stations.get(id)?.name ?? id ?? "—"; }
+
+function render() {
+  const r = sim.report();
+  applyCanvasCommands(ctx, sim.canvasFrame());
+  // zaznaczenie wybranej stacji (tylko nakładka UI, stan gry jest w silniku)
+  const b = sim.network.bounds(), pad = { minX: b.minX - 2, maxX: b.maxX + 2, minY: b.minY - 2, maxY: b.maxY + 2 };
+  const st = sim.network.stations.get($("station").value);
+  if (st) {
+    const x = ((st.x - pad.minX) / (pad.maxX - pad.minX)) * 799;
+    const y = (1 - (st.y - pad.minY) / (pad.maxY - pad.minY)) * 519;
+    ctx.save(); ctx.strokeStyle = "#e76f51"; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.arc(x, y, 24, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  }
+  $("hud").innerHTML = [
+    `📅 dzień ${r.day}`, `🕐 ${r.clock}`, `${r.weather}`, `💰 ${r.balance.toFixed(0)} (${r.economyStatus})`,
+    `🎟️ bilety ${r.ticketsSold}`, `🍩 andagi ${r.andagiStock} (sprzedane ${r.andagiSold})`,
+    `🧍 czeka ${r.waiting}`, `🚃 jedzie ${r.riding}`, `😊 zadowolenie ${Math.round(r.averageSatisfaction)}`,
+    `☁️ cute ${r.cuteness}/10`, `🐾 pieczątki ${r.stampsCollected}`, r.festival ? `🎪 ${r.festival}` : null,
+  ].filter(Boolean).map((t) => `<span class="chip">${t}</span>`).join("");
+  $("board").textContent = sim.departureBoard($("station").value);
+  $("trains").innerHTML = sim.trains.map((t) =>
+    `<li><b>${t.name}</b> — ${t.state}, ${stationName(t.stationId)} → ${stationName(t.nextStationId)}, ` +
+    `${Math.round(t.speedKmh)} km/h, pasażerów ${t.onboard}${t.delayMinutes > 0.5 ? `, opóźnienie ${Math.round(t.delayMinutes)} min` : ""}</li>`).join("");
+  $("quests").innerHTML = sim.quests.active().map((q) =>
+    `<li>${q.title}: ${Math.min(q.progress, q.target)}/${q.target} (nagroda ${q.reward})</li>`).join("")
+    + `<li>questy ukończone: ${r.questsCompleted} · spóźnione/wyprzedzone kursy: ${r.onTimeTrips} punktualnych</li>`;
+  $("sky").textContent = `${r.sky}\n${r.deer}\nświeżość andagi: ${Math.round(r.andagiFreshness * 100)}% · replay: ${r.replayEvents} zdarzeń`;
+}
+
+function advance(minutes) { sim.run(minutes); render(); }
+
+setInterval(() => { if (playing) advance(speed); }, 600);
+
+$("play").onclick = () => {
+  playing = !playing;
+  $("play").textContent = playing ? "⏸ pauza" : "▶ jedź dalej";
+  $("play").setAttribute("aria-pressed", String(playing));
+};
+document.querySelectorAll("[data-speed]").forEach((btn) => btn.onclick = () => {
+  speed = Number(btn.dataset.speed); playing = true;
+  document.querySelectorAll("[data-speed]").forEach((x) => x.setAttribute("aria-pressed", String(x === btn)));
+  $("play").textContent = "⏸ pauza"; render();
+});
+$("step").onclick = () => advance(1);
+$("step30").onclick = () => advance(30);
+$("station").onchange = render;
+
+$("bake").onclick = () => {
+  const flavor = $("flavor").value;
+  const batch = sim.bakery.bake(flavor, 30, sim.minute, sim.crew.bakerQuality());
+  sim.economy.bakeCosts(30, sim.minute);
+  say(`🍩 upieczono 30 × ${flavor} (partia ${batch.id}, jakość ${Math.round(batch.quality * 100)}%) — zapas: ${sim.bakery.stock()}`);
+  render();
+};
+$("feed").onclick = () => {
+  const res = sim.feedDeer(1);
+  say(res.fed ? `🦌 jelonek zjadł andagi… nastrój: ${res.mood} (´꒳)` : `🦌 ${res.reason}… może później`);
+  render();
+};
+$("decor").onclick = () => {
+  const kind = DECOR[decorIdx++ % DECOR.length];
+  const item = sim.placeDecoration(kind, $("station").value);
+  say(`🎀 ${item.kind} na stacji ${stationName(item.stationId)} — cute tej stacji: ${sim.cuteness(item.stationId)}/10`);
+  render();
+};
+$("save").onclick = () => { localStorage.setItem("templeos-train-save", JSON.stringify(sim.saveGame())); say(`💾 zapisano o ${formatClock(sim.minute)}`); };
+$("load").onclick = () => {
+  const raw = localStorage.getItem("templeos-train-save");
+  if (!raw) return say("📂 nie ma zapisu… chmurka pusta");
+  try { sim = TrainSim.loadGame(JSON.parse(raw)); say(`📂 wczytano: dzień ${sim.day}, ${formatClock(sim.minute)}`); }
+  catch (e) { say(`📂 zapis uszkodzony: ${e.message}`); }
+  render();
+};
+$("reset").onclick = () => { sim = createSim({ seed: `sata-${Date.now()}` }); say("🌱 nowa kolej, nowe chmurki"); render(); };
+
+$("map").addEventListener("pointerdown", (ev) => {
+  const rect = $("map").getBoundingClientRect();
+  const px = (ev.clientX - rect.left) / rect.width * 800, py = (ev.clientY - rect.top) / rect.height * 520;
+  const b = sim.network.bounds(), pad = { minX: b.minX - 2, maxX: b.maxX + 2, minY: b.minY - 2, maxY: b.maxY + 2 };
+  let best = null, bestD = Infinity;
+  for (const st of sim.network.stations.values()) {
+    const x = ((st.x - pad.minX) / (pad.maxX - pad.minX)) * 799;
+    const y = (1 - (st.y - pad.minY) / (pad.maxY - pad.minY)) * 519;
+    const d = (x - px) ** 2 + (y - py) ** 2;
+    if (d < bestD) { bestD = d; best = st; }
+  }
+  if (best) { $("station").value = best.id; say(`📍 ${best.name} — cute ${sim.cuteness(best.id)}/10, udogodnienia: ${best.amenities.join(", ") || "cisza i trawa"}`); render(); }
+});
+
+addEventListener("keydown", (ev) => {
+  if (ev.target.matches("select,input,textarea")) return;
+  if (ev.code === "Space") { ev.preventDefault(); $("play").click(); }
+  else if (ev.key === ".") advance(1);
+  else if (ev.key === "1") document.querySelector('[data-speed="1"]').click();
+  else if (ev.key === "2") document.querySelector('[data-speed="4"]').click();
+  else if (ev.key === "3") document.querySelector('[data-speed="16"]').click();
+  else if (ev.key === "b") $("bake").click();
+  else if (ev.key === "f") $("feed").click();
+  else if (ev.key === "d") $("decor").click();
+});
+
+render();
+</script>
+</body>
+</html>

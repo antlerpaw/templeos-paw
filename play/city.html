@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🍩 miasteczko sata andagi — TempleOS-paw</title>
+<style>
+  :root{--pink:#ffd9e8;--cream:#fff8ec;--ink:#43304d;--accent:#e85d9e;--card:#ffffffcc}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);
+    background:linear-gradient(180deg,#bfe9ff 0%,#ffe9f3 55%,#fff3d6 100%);min-height:100vh;padding:10px}
+  .wrap{max-width:1060px;margin:0 auto}
+  header{text-align:center;padding:6px 0 2px}
+  h1{margin:2px 0;font-size:clamp(22px,5vw,34px)}
+  .sub{opacity:.75;font-size:14px;margin:0 0 8px}
+  .hud{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
+  .chip{background:var(--card);border:2px solid #fff;border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;box-shadow:0 2px 8px #e85d9e22}
+  .layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:12px;align-items:start}
+  @media(max-width:780px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--card);border:2px solid #fff;border-radius:20px;padding:12px;box-shadow:0 6px 20px #7a4a2b18;margin-bottom:12px}
+  .card h2{margin:0 0 8px;font-size:17px}
+  canvas{width:100%;height:auto;display:block;border-radius:16px;touch-action:none;user-select:none;cursor:pointer;background:#8fbf6f}
+  .tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+  button{font:inherit;font-weight:700;border:2px solid #fff;background:#fff;border-radius:14px;padding:10px 12px;min-height:44px;cursor:pointer;color:var(--ink);box-shadow:0 2px 6px #7a4a2b14}
+  button:active{transform:scale(.97)}
+  button.on{background:var(--accent);color:#fff;border-color:#ffb3d1}
+  button:disabled{opacity:.45;cursor:default}
+  button.small{padding:6px 9px;min-height:36px;font-size:13px;border-radius:11px}
+  .buildings{display:flex;flex-wrap:wrap;gap:6px}
+  .buildings button{font-size:13px;padding:8px 10px;min-height:40px;text-align:left}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .msg{min-height:22px;font-weight:700;color:#b03a6e;margin:6px 2px}
+  .log{font-size:13px;line-height:1.5;max-height:160px;overflow:auto;background:var(--cream);border-radius:12px;padding:8px 10px}
+  .hint{font-size:13px;opacity:.85;line-height:1.45}
+  select{font:inherit;font-weight:700;border-radius:12px;border:2px solid #fff;padding:9px;min-height:44px;background:#fff;color:var(--ink)}
+  .demand{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:center;font-size:13px;font-weight:700}
+  .bar{height:12px;background:#fff;border-radius:999px;overflow:hidden;border:1px solid #f3c6da}
+  .bar>i{display:block;height:100%;transition:width .3s}
+  label.tax{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px}
+  input[type=range]{accent-color:var(--accent);min-height:32px}
+  a{color:#b03a6e;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🍩 miasteczko sata andagi 🏙️</h1>
+    <p class="sub">prawdziwy silnik <code>src/citybuilder</code> w przeglądarce · maluj drogi i strefy palcem, miasto samo rośnie co miesiąc (˶ᵔᵕᵔ˶)</p>
+  </header>
+  <div class="hud" id="hud"></div>
+  <div class="layout">
+    <section class="card">
+      <canvas id="cv" width="680" height="680" aria-label="plansza miasta"></canvas>
+      <div class="tools" id="tools"></div>
+      <p class="msg" id="msg">zacznij od: 🌬️ turbina + 💧 wieża ciśnień + 🛣️ drogi + 🏠 strefa mieszkalna… albo stuknij 🤖</p>
+      <h2>🏗️ budynki (stuknij, potem stuknij mapę)</h2>
+      <div class="buildings" id="buildings"></div>
+      <p class="hint" id="tileInfo">domy/sklepy/fabryki rosną same na strefach R/C/I przy drodze, z prądem i wodą. 🍩 piekarnia sata andagi = szczęście mieszkańców!</p>
+    </section>
+    <div>
+      <section class="card">
+        <h2>📅 czas płynie</h2>
+        <div class="row">
+          <button id="tick1">▶️ +1 miesiąc</button>
+          <button id="tick12">⏩ +1 rok</button>
+          <button id="autoBtn">🔁 auto: wyłączone</button>
+          <button id="botBtn">🤖 bot: zbuduj i graj miesiąc</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button class="small" id="sataRain">🍩 deszcz sata andagi!</button>
+          <button class="small" id="repairBtn">🔧 napraw wszystko</button>
+          <label class="hint">widok
+            <select id="overlay">
+              <option value="normal">normalny</option><option value="power">⚡ prąd</option>
+              <option value="water">💧 woda</option><option value="pollution">🏭 zanieczyszczenie</option>
+              <option value="landValue">💎 wartość ziemi</option><option value="happiness">😊 szczęście</option>
+              <option value="traffic">🚗 ruch</option><option value="services">🏫 usługi</option>
+            </select>
+          </label>
+        </div>
+      </section>
+      <section class="card">
+        <h2>📊 popyt R / C / I</h2>
+        <div class="demand" id="demand"></div>
+        <p class="hint" id="budgetInfo"></p>
+        <div class="row" id="taxRow"></div>
+        <div class="row" id="policyRow" style="margin-top:6px"></div>
+      </section>
+      <section class="card">
+        <h2>🦉 doradczyni chmurka</h2>
+        <div class="log" id="advisor"></div>
+      </section>
+      <section class="card">
+        <h2>📖 kronika miasteczka</h2>
+        <div class="log" id="log"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="small" id="saveBtn">💾 zapisz</button>
+          <button class="small" id="loadBtn">📂 wczytaj</button>
+          <button class="small" id="newBtn">🌱 nowe miasteczko</button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <p class="hint" style="text-align:center"><a href="./farm.html">☁️ farma chmurkowa →</a></p>
+</div>
+
+<script type="module">
+import {
+  City, CityBot, BUILDINGS, POLICIES, placeableBuildings, monthName,
+} from "../src/citybuilder/index.mjs";
+
+const SIZE = 20, TILE = 34;
+const BUILDING_EMOJI = { house:"🏠", apartment:"🏢", tower:"🌆", shop:"🛍️", office:"💼", mall:"🏬",
+  factory:"🏭", warehouse:"📦", techplant:"🤖", coalPlant:"⚡", windTurbine:"🌬️", solarFarm:"☀️",
+  sataGenerator:"🍩", waterTower:"💧", waterPump:"🚰", school:"🏫", university:"🎓", hospital:"🏥",
+  clinic:"🩺", fireStation:"🚒", policeStation:"🚓", park:"🌳", plaza:"⛲", library:"📚",
+  sataBakery:"🍩", stadium:"🏟️", landfill:"🗑️", recycling:"♻️" };
+const TOOLS = [
+  ["look","🔍 oglądaj"], ["road","🛣️ droga"], ["zoneR","🏠 strefa R"], ["zoneC","🛍️ strefa C"],
+  ["zoneI","🏭 strefa I"], ["build","🏗️ budynek"], ["bulldoze","🚜 buldożer"],
+];
+const PL_LABEL = { "Residential":"mieszkalna", "Commercial":"handlowa", "Industrial":"przemysłowa" };
+
+let city = new City({ name: "Sata Andagi Town", seed: "osaka-🍩", width: SIZE, height: SIZE, terrain: true });
+let bot = new CityBot(city);
+let tool = "road";
+let buildingType = "sataBakery";
+let selected = null;
+let autoTimer = null;
+const $ = (id) => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+
+function say(text) { $("msg").textContent = text; }
+function report(result, okText) {
+  if (result && result.ok === false) say("hmm… " + (result.reason || "nie wyszło") + " (˶•́︿•̀˶)");
+  else if (okText) say(okText);
+  refresh();
+  return result && result.ok !== false;
+}
+
+function draw() {
+  cv.width = city.width * TILE; cv.height = city.height * TILE;
+  // prawdziwy renderer silnika (renderCommands + applyRenderCommands przez city.renderCommands)
+  const commands = city.renderCommands({ tileSize: TILE, overlay: $("overlay").value });
+  for (const c of commands) {
+    if (c.op === "clear") { ctx.fillStyle = c.color; ctx.fillRect(0, 0, c.width, c.height); }
+    else if (c.op === "rect") { ctx.fillStyle = c.color; ctx.fillRect(c.x, c.y, c.w, c.h); }
+    else if (c.op === "strokeRect") { ctx.strokeStyle = c.color; ctx.lineWidth = c.lineWidth || 1; ctx.strokeRect(c.x, c.y, c.w, c.h); }
+    else if (c.op === "text" && c.y > 20) { // pomijamy nagłówek silnika, mamy własny HUD
+      ctx.fillStyle = c.color; ctx.font = c.font; ctx.textAlign = c.align || "left";
+      ctx.textBaseline = c.baseline || "alphabetic"; ctx.fillText(c.text, c.x, c.y);
+    }
+  }
+  // cute overlay: emoji budynków i terenu
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const t of city.grid.all()) {
+    const cx = t.x * TILE + TILE / 2, cy = t.y * TILE + TILE / 2;
+    if (t.buildingId === null && !t.road && !t.zone) {
+      ctx.font = "17px serif";
+      if (t.terrain === "forest") ctx.fillText("🌲", cx, cy);
+      else if (t.terrain === "water") ctx.fillText("〰️", cx, cy);
+      else if (t.terrain === "hill") ctx.fillText("⛰️", cx, cy);
+      else if (t.terrain === "beach") ctx.fillText("🏖️", cx, cy);
+    }
+    if (t.zone && t.buildingId === null && !t.road) {
+      ctx.globalAlpha = 0.3; ctx.fillStyle = "#fff"; ctx.fillRect(t.x * TILE, t.y * TILE, TILE, TILE); ctx.globalAlpha = 1;
+      ctx.font = "15px serif";
+      ctx.fillText(t.zone === "R" ? "🏠" : t.zone === "C" ? "🛍️" : "🏭", cx, cy);
+    }
+  }
+  for (const b of city.buildings.values()) {
+    const cx = (b.x + b.w / 2) * TILE, cy = (b.y + b.h / 2) * TILE;
+    ctx.font = `${Math.min(30, TILE * Math.max(b.w, b.h) * 0.8)}px serif`;
+    ctx.fillText(BUILDING_EMOJI[b.type] || "🏠", cx, cy);
+    if (b.abandoned) { ctx.font = "16px serif"; ctx.fillText("✕", cx + 11, cy - 11); }
+  }
+  ctx.strokeStyle = "#ffffff55"; ctx.lineWidth = 1;
+  for (let i = 0; i <= city.width; i++) {
+    ctx.beginPath(); ctx.moveTo(i * TILE, 0); ctx.lineTo(i * TILE, cv.height); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i * TILE); ctx.lineTo(cv.width, i * TILE); ctx.stroke();
+  }
+  if (selected) {
+    ctx.strokeStyle = "#e85d9e"; ctx.lineWidth = 3;
+    ctx.strokeRect(selected.x * TILE + 2, selected.y * TILE + 2, TILE - 4, TILE - 4);
+  }
+}
+
+function refresh() {
+  city.ensureDerived();
+  const s = city.stats();
+  $("hud").innerHTML = [
+    `🏙️ ${s.title}`,
+    `📅 ${monthName(s.month)} rok ${s.year} (mies. ${s.tick})`,
+    `👥 ${s.population}`,
+    `🪙 ${s.funds}${s.debt ? ` (dług ${s.debt})` : ""}`,
+    `😊 ${Math.round(s.happiness)}`,
+    `⚡ ${s.networks.power.supplied}/${s.networks.power.capacity}`,
+    `💧 ${s.networks.water.supplied}/${s.networks.water.capacity}`,
+    `💼 praca ${s.employment.filledJobs}/${s.employment.jobs}`,
+    `🏠 budynki ${s.buildings} · 🛣️ ${s.roads}`,
+  ].map((t) => `<span class="chip">${t}</span>`).join("");
+
+  $("tools").innerHTML = TOOLS.map(([id, label]) =>
+    `<button data-tool="${id}" class="${tool === id ? "on" : ""}">${label}</button>`).join("");
+  for (const b of $("tools").querySelectorAll("button"))
+    b.onclick = () => { tool = b.dataset.tool; refresh(); };
+
+  $("buildings").innerHTML = placeableBuildings(city.population).map((b) =>
+    `<button data-building="${b.type}" class="${tool === "build" && buildingType === b.type ? "on" : ""}"
+       ${b.unlocked ? "" : "disabled"} title="${b.name}${b.unlocked ? "" : ` — od ${b.unlockPop} mieszkańców`}">
+       ${BUILDING_EMOJI[b.type] || "🏗️"} ${b.name} · ${b.cost}🪙${b.unlocked ? "" : ` 🔒${b.unlockPop}`}</button>`).join("");
+  for (const b of $("buildings").querySelectorAll("button"))
+    b.onclick = () => { buildingType = b.dataset.building; tool = "build"; say(`stuknij mapę, żeby postawić: ${BUILDINGS[buildingType].name} 🏗️`); refresh(); };
+
+  const colors = { R: "#57b368", C: "#4a90d9", I: "#e0a32e" };
+  const names = { R: "🏠 R", C: "🛍️ C", I: "🏭 I" };
+  $("demand").innerHTML = ["R", "C", "I"].map((z) => {
+    const v = Math.round(s.demand[z]);
+    return `<span>${names[z]}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${colors[z]}"></i></span><span>${v}</span>`;
+  }).join("");
+  $("budgetInfo").textContent = s.lastBudget
+    ? `ostatni miesiąc: podatki +${s.lastBudget.tax.total}🪙, utrzymanie −${s.lastBudget.upkeep.total}🪙, bilans ${s.lastBudget.balance >= 0 ? "+" : ""}${s.lastBudget.balance}🪙 · bezrobocie ${Math.round(s.employment.unemployment * 100)}% · zanieczyszczenie ${s.pollution.average.toFixed(0)}`
+    : "budżet pojawi się po pierwszym miesiącu 📅";
+
+  $("taxRow").innerHTML = [["residential", "🏠 podatek R"], ["commercial", "🛍️ C"], ["industrial", "🏭 I"]]
+    .map(([key, label]) => `<label class="tax">${label}
+      <input type="range" min="0" max="20" step="1" value="${city.taxes[key]}" data-tax="${key}">
+      <span>${city.taxes[key]}%</span></label>`).join("");
+  for (const input of $("taxRow").querySelectorAll("[data-tax]"))
+    input.onchange = () => { city.setTaxes({ [input.dataset.tax]: Number(input.value) }); say("podatki ustawione 🪙"); refresh(); };
+
+  $("policyRow").innerHTML = Object.entries(POLICIES).map(([id, p]) =>
+    `<button class="small ${city.policies[id] ? "on" : ""}" data-policy="${id}" title="${p.monthlyCost}🪙/mies.">${city.policies[id] ? "✅" : "⬜"} ${p.name}</button>`).join("");
+  for (const b of $("policyRow").querySelectorAll("[data-policy]"))
+    b.onclick = () => report(city.setPolicy(b.dataset.policy, !city.policies[b.dataset.policy]), "polityka zmieniona 📜");
+
+  $("advisor").innerHTML = [...city.advisor(), ...s.warnings].map((t) => `• ${t}`).join("<br>");
+  $("log").innerHTML = city.eventLog.slice(-14).reverse()
+    .map((e) => `${monthName(e.month)} r.${e.year}: ${e.message}`).join("<br>") || "cisza…";
+  draw();
+}
+
+function tileInfo(x, y) {
+  const t = city.tile(x, y);
+  if (!t) return;
+  const b = city.buildingAt(x, y);
+  let text = `pole (${x},${y}): ${t.terrain}${t.road ? ", droga 🛣️" : ""}${t.zone ? `, strefa ${t.zone}` : ""}, wartość ziemi ${Math.round(t.landValue)}, zanieczyszczenie ${Math.round(t.pollution)}`;
+  if (b) {
+    const def = BUILDINGS[b.type];
+    text += ` · ${BUILDING_EMOJI[b.type] || ""} ${def.name} poz.${b.level}, mieszkańcy/praca ${b.occupancy}/${b.capacity}, stan ${Math.round(b.condition)}%, ${b.powered ? "⚡ ma prąd" : "⚡ brak prądu"}, ${b.watered ? "💧 ma wodę" : "💧 brak wody"}${b.abandoned ? ", OPUSZCZONY ✕" : ""}`;
+  }
+  $("tileInfo").textContent = text;
+}
+
+function actOnTile(x, y, dragging = false) {
+  selected = { x, y };
+  tileInfo(x, y);
+  let r = null, okText = "";
+  switch (tool) {
+    case "look": refresh(); return;
+    case "road": r = city.placeRoad(x, y); okText = dragging ? "" : "droga położona 🛣️"; break;
+    case "zoneR": case "zoneC": case "zoneI": {
+      const z = tool.slice(-1);
+      r = city.zoneTile(z, x, y); okText = dragging ? "" : `strefa ${z} wyznaczona — budynki wyrosną co miesiąc 🌱`;
+      break;
+    }
+    case "build": {
+      if (dragging) return;
+      r = city.placeBuilding(buildingType, x, y);
+      okText = r.ok ? `zbudowano: ${BUILDINGS[buildingType].name} ${BUILDING_EMOJI[buildingType] || ""}${r.roadAccess ? "" : " (bez drogi obok!)"}` : "";
+      break;
+    }
+    case "bulldoze": r = city.bulldoze(x, y); okText = r.ok ? `zburzono: ${r.removed} 🚜` : ""; break;
+  }
+  if (dragging && r && r.ok === false) { refresh(); return; } // malowanie: cicho omijaj zajęte pola
+  report(r, okText);
+  tileInfo(x, y);
+}
+
+let painting = false, lastTile = "";
+function pointerTile(ev) {
+  const rect = cv.getBoundingClientRect();
+  const x = Math.floor((ev.clientX - rect.left) * (cv.width / rect.width) / TILE);
+  const y = Math.floor((ev.clientY - rect.top) * (cv.height / rect.height) / TILE);
+  return city.tile(x, y) ? { x, y } : null;
+}
+cv.addEventListener("pointerdown", (ev) => {
+  ev.preventDefault(); cv.setPointerCapture(ev.pointerId); painting = true;
+  const p = pointerTile(ev); if (p) { lastTile = `${p.x},${p.y}`; actOnTile(p.x, p.y); }
+});
+cv.addEventListener("pointermove", (ev) => {
+  if (!painting) return;
+  const p = pointerTile(ev);
+  if (p && `${p.x},${p.y}` !== lastTile) { lastTile = `${p.x},${p.y}`; actOnTile(p.x, p.y, true); }
+});
+for (const name of ["pointerup", "pointercancel"]) cv.addEventListener(name, () => { painting = false; });
+
+function doTick(months) {
+  const r = city.tick(months);
+  say(`${monthName(r.month)} rok ${r.year}: 👥 ${r.population}, bilans ${r.balance >= 0 ? "+" : ""}${r.balance}🪙` +
+      (r.spawned ? `, nowych budynków ${r.spawned} 🏠` : "") +
+      (r.disaster ? `, zdarzenie: ${r.disaster}!` : "") + " 🍩");
+  refresh();
+}
+$("tick1").onclick = () => doTick(1);
+$("tick12").onclick = () => doTick(12);
+$("autoBtn").onclick = () => {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $("autoBtn").textContent = "🔁 auto: wyłączone"; $("autoBtn").classList.remove("on"); }
+  else { autoTimer = setInterval(() => doTick(1), 1000); $("autoBtn").textContent = "⏸️ auto: gra…"; $("autoBtn").classList.add("on"); }
+};
+$("botBtn").onclick = () => {
+  const r = bot.step();
+  say(`🤖 bot planował i grał miesiąc: 👥 ${r.population}, budynków ${city.buildings.size}, dróg ${city.roadTileCount()} 🍩`);
+  refresh();
+};
+$("sataRain").onclick = () => { city.triggerDisaster("sataRain"); say("🍩🍩 deszcz sata andagi nad miasteczkiem! szczęście rośnie…"); refresh(); };
+$("repairBtn").onclick = () => { const r = city.repairAll(); report({ ok: true }, `naprawiono budynków: ${r.repaired ?? 0} 🔧`); };
+$("overlay").onchange = () => draw();
+$("saveBtn").onclick = () => { localStorage.setItem("templeos-city-save", city.save()); say("miasteczko zapisane 💾"); };
+$("loadBtn").onclick = () => {
+  const raw = localStorage.getItem("templeos-city-save");
+  if (!raw) { say("brak zapisu… najpierw 💾"); return; }
+  try { city = City.load(raw); bot = new CityBot(city); selected = null; say("miasteczko wczytane 📂"); refresh(); }
+  catch (e) { say("zapis zepsuty: " + e.message); }
+};
+$("newBtn").onclick = () => {
+  city = new City({ name: "Sata Andagi Town", seed: "miasto-" + Math.floor(Math.random() * 1e9), width: SIZE, height: SIZE, terrain: true });
+  bot = new CityBot(city); selected = null; say("nowe miasteczko założone 🌱🍩"); refresh();
+};
+
+refresh();
+</script>
+</body>
+</html>

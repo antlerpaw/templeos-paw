@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chmurkowy Rytm — sata andagi i pieczątki ☁️</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{background:linear-gradient(180deg,#ffeef6,#fdf3e3 55%,#e3f2ff);color:#5b4a3f;
+       font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif;
+       display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 10px 28px}
+  h1{font-size:clamp(22px,5vw,34px);margin:4px 0 0;color:#e76f8a;text-align:center}
+  .sub{margin:0;text-align:center;opacity:.85;font-size:14px}
+  #wrap{width:min(96vw,540px);position:relative}
+  canvas{width:100%;aspect-ratio:3/4;display:block;border-radius:22px;border:4px solid #fff;
+         box-shadow:0 10px 30px rgba(231,111,138,.25);touch-action:none;background:#fdf3e3}
+  #pads{display:grid;gap:8px;width:min(96vw,540px)}
+  .pad{min-height:74px;border:3px solid #fff;border-radius:18px;font:inherit;font-size:20px;font-weight:700;
+       color:#5b4a3f;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;
+       box-shadow:0 4px 0 rgba(91,74,63,.18)}
+  .pad small{display:block;font-size:11px;font-weight:400;opacity:.7}
+  .pad.held{filter:brightness(1.12);transform:translateY(3px);box-shadow:0 1px 0 rgba(91,74,63,.18)}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:min(96vw,720px)}
+  button.ui,select.ui{font:inherit;border:2px solid #f2a65a;background:#fff8ec;color:#5b4a3f;
+       border-radius:999px;padding:9px 16px;cursor:pointer}
+  button.ui:active{transform:translateY(2px)}
+  button.ui.primary{background:#ff9eb5;border-color:#e76f8a;color:#fff;font-weight:700}
+  #stages{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;width:min(96vw,720px)}
+  .stage{text-align:left;font:inherit;background:rgba(255,255,255,.82);border:2px solid #ffd9a8;
+         border-radius:16px;padding:10px 12px;cursor:pointer;color:#5b4a3f}
+  .stage b{color:#e76f8a}.stage .meta{font-size:12px;opacity:.8}
+  .stage.locked{opacity:.62}
+  #msg{min-height:1.4em;text-align:center;font-size:15px}
+  #results{white-space:pre-line;text-align:center;background:rgba(255,255,255,.85);
+           border:2px dashed #f2a65a;border-radius:18px;padding:12px 18px;display:none;max-width:96vw}
+  .hint{font-size:13px;text-align:center;opacity:.85;max-width:720px;line-height:1.55}
+  a{color:#e76f8a}
+</style>
+</head>
+<body>
+<h1>☁️ Chmurkowy Rytm 🍩</h1>
+<p class="sub">sata andagi i pieczątki — prawdziwy silnik <code>src/rhythm2</code>, nutki spadają z chmurek…</p>
+
+<div id="wrap"><canvas id="c" width="720" height="960" aria-label="Chmurkowy Rytm: tory, nutki, pieczątki"></canvas></div>
+<div id="pads" aria-label="przyciski torów"></div>
+<div id="msg" role="status"></div>
+<div id="results"></div>
+
+<div class="row">
+  <button class="ui" id="pauseBtn" type="button">⏸ pauza (P)</button>
+  <button class="ui" id="muteBtn" type="button">🔊 muzyczka</button>
+  <button class="ui" id="menuBtn" type="button">☁️ menu etapów</button>
+  <label>motyw <select class="ui" id="themeSel">
+    <option value="cloudAfternoon">chmurne popołudnie</option>
+    <option value="sunsetStamp">pieczątka zachodu</option>
+    <option value="sataShop">sklepik sata</option>
+  </select></label>
+  <label>prędkość nutek <select class="ui" id="approachSel">
+    <option value="2.3">powoli…</option>
+    <option value="1.8" selected>zwyczajnie</option>
+    <option value="1.35">szybciutko</option>
+  </select></label>
+</div>
+
+<div id="stages" aria-label="etapy kampanii"></div>
+<p class="hint">
+  graj: dotykaj kolorowych przycisków (albo torów na płótnie) gdy nutka dotknie linii ·
+  <b>trzymaj</b> długie nutki · <b>przesuń palec</b> po torach za ślizgiem ·
+  nutkę ze strzałką <b>machnij</b> palcem w jej stronę (klawiatura: strzałki ↑↓←→)<br>
+  klawiatura: 4 tory <b>D F J K</b> · 6 torów <b>S D F J K L</b> · 8 torów <b>A S D F J K L ;</b> · P pauza<br>
+  <a href="./index.html">← templeos-paw</a> · <a href="./fishing.html">łowienie rybek 🎣</a>
+</p>
+
+<script type="module">
+// Prawdziwa gra na silniku src/rhythm2 (run16): RhythmGame ocenia każde
+// dotknięcie, buildRenderCommands/menuCommands/resultsCommands rysują scenę,
+// PlayerProgress trzyma pieczątki, generateSynthSong robi muzyczkę.
+// Ta strona tylko: zegar przeglądarki, canvas, dotyk/klawiatura, WebAudio.
+import { RhythmGame, GamePhase } from "../src/rhythm2/engine.mjs";
+import { CAMPAIGN_STAGES, campaignMap, chartForStage, PlayerProgress } from "../src/rhythm2/campaign.mjs";
+import { buildRenderCommands, menuCommands, resultsCommands, ParticleSystem, laneLayout } from "../src/rhythm2/render.mjs";
+import { generateSynthSong } from "../src/rhythm2/audio.mjs";
+import { RELAXED_WINDOWS } from "../src/rhythm2/timing.mjs";
+
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const padsEl = document.getElementById("pads"), stagesEl = document.getElementById("stages");
+const msgEl = document.getElementById("msg"), resultsEl = document.getElementById("results");
+const W = 720, H = 960, LEAD = 2.0;               // sekundy odliczania przed pierwszą nutką
+const LANE_KEYS = { 4: ["d","f","j","k"], 6: ["s","d","f","j","k","l"], 8: ["a","s","d","f","j","k","l",";"] };
+const PAD_COLORS = ["#ffb3c6","#ffd6a5","#fdffb6","#caffbf","#9bf6ff","#a0c4ff","#bdb2ff","#ffc6ff"];
+const SAVE_KEY = "templeos-paw-rhythm2-progress";
+
+let progress = loadProgress();
+let screen = "menu";                               // menu | playing | results
+let stage = null, game = null, particles = new ParticleSystem();
+let startPerf = 0, pausedAtPerf = null, pausedTotalMs = 0, lastFramePerf = 0;
+let layout = laneLayout(4, W, H), lastResults = null, recorded = false;
+let muted = false, audioCtx = null, songSource = null;
+const heldByPointer = new Map();                   // pointerId -> {lane,x,y,flickPending}
+const heldByKey = new Set();
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) return PlayerProgress.fromJSON(raw);
+  } catch (e) { /* prywatny tryb itp. — gramy bez zapisu */ }
+  return new PlayerProgress({ playerName: "Osaka" });
+}
+function saveProgress() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress.toJSON())); } catch (e) {}
+}
+function theme() { return document.getElementById("themeSel").value; }
+function approach() { return Number(document.getElementById("approachSel").value); }
+function songTime() {                              // czas piosenki silnika (s), <0 = odliczanie
+  if (!game) return 0;
+  const now = pausedAtPerf ?? performance.now();
+  return (now - startPerf - pausedTotalMs) / 1000 - LEAD;
+}
+
+// ---------- rysowanie komend silnika ----------
+function drawCommands(commands) {
+  for (const c of commands) {
+    ctx.save();
+    if (c.alpha !== undefined) ctx.globalAlpha = c.alpha;
+    if (c.type === "rect") {
+      ctx.fillStyle = c.fill || "#fff"; ctx.fillRect(c.x, c.y, c.width, c.height);
+    } else if (c.type === "circle") {
+      ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(0.1, c.radius), 0, Math.PI * 2);
+      if (c.fill) { ctx.fillStyle = c.fill; ctx.fill(); }
+      if (c.stroke) { ctx.strokeStyle = c.stroke; ctx.lineWidth = c.lineWidth || 2; ctx.stroke(); }
+    } else if (c.type === "ring") {
+      ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(0.1, c.radius), 0, Math.PI * 2);
+      ctx.strokeStyle = c.stroke || "#fff"; ctx.lineWidth = 4; ctx.stroke();
+    } else if (c.type === "line") {
+      ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2);
+      ctx.strokeStyle = c.stroke || "#fff"; ctx.lineWidth = c.lineWidth || 2; ctx.stroke();
+    } else if (c.type === "path" && c.points?.length) {
+      ctx.beginPath(); ctx.moveTo(c.points[0].x, c.points[0].y);
+      for (const p of c.points.slice(1)) ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = c.stroke || "#fff"; ctx.lineWidth = c.lineWidth || 6;
+      ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke();
+    } else if (c.type === "star") {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 ? c.radius * 0.45 : c.radius, a = -Math.PI / 2 + i * Math.PI / 5;
+        const x = c.x + Math.cos(a) * r, y = c.y + Math.sin(a) * r;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.closePath(); ctx.fillStyle = c.fill || "#ffcf56"; ctx.fill();
+    } else if (c.type === "text") {
+      ctx.fillStyle = c.fill || "#5b4a3f";
+      ctx.font = `700 ${c.fontSize || 24}px ui-rounded, system-ui, sans-serif`;
+      ctx.textAlign = c.align || "left"; ctx.textBaseline = "middle";
+      ctx.fillText(c.text, c.x, c.y);
+    }
+    ctx.restore();
+  }
+}
+function drawCentered(lines, y0 = H * 0.42) {
+  ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  lines.forEach(([text, size, color], i) => {
+    ctx.font = `700 ${size}px ui-rounded, system-ui, sans-serif`;
+    ctx.fillStyle = color || "#5b4a3f";
+    ctx.fillText(text, W / 2, y0 + i * (size + 18));
+  });
+  ctx.restore();
+}
+
+// ---------- menu etapów (menuCommands + przyciski DOM) ----------
+function renderStageButtons() {
+  const entries = campaignMap(progress);
+  stagesEl.innerHTML = "";
+  for (const e of entries) {
+    const st = CAMPAIGN_STAGES[e.index];
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "stage" + (e.unlocked ? "" : " locked");
+    b.innerHTML = `<b>${e.unlocked ? "☁️" : "🔒"} ${st.title}</b> ${"★".repeat(e.stars)}${"☆".repeat(3 - e.stars)}<br>` +
+      `<span class="meta">${st.lanes} tory · ${st.bpm} BPM · pieczątka: ${st.stamp}` +
+      `${e.bestScore ? ` · rekord ${e.bestScore}` : ""}${e.unlocked ? "" : " · trening bez pieczątki"}</span>`;
+    b.addEventListener("click", () => startStage(st));
+    stagesEl.appendChild(b);
+  }
+}
+function showMenu() {
+  screen = "menu"; game = null; stage = null; stopSong();
+  resultsEl.style.display = "none"; padsEl.innerHTML = "";
+  msgEl.textContent = "wybierz etap… albo najpierw popatrz na chmurki (´･ω･`)";
+  renderStageButtons();
+}
+
+// ---------- start etapu ----------
+function buildPads(lanes) {
+  padsEl.innerHTML = "";
+  padsEl.style.gridTemplateColumns = `repeat(${lanes}, 1fr)`;
+  for (let lane = 0; lane < lanes; lane++) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "pad"; b.dataset.lane = lane;
+    b.style.background = PAD_COLORS[lane % PAD_COLORS.length];
+    b.innerHTML = `🍩<small>${(LANE_KEYS[lanes][lane] || "").toUpperCase()}</small>`;
+    b.setAttribute("aria-label", `tor ${lane + 1}`);
+    b.addEventListener("pointerdown", (ev) => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); padDown(lane, ev); });
+    b.addEventListener("pointermove", (ev) => padMove(lane, ev));
+    b.addEventListener("pointerup", (ev) => padUp(lane, ev));
+    b.addEventListener("pointercancel", (ev) => padUp(lane, ev));
+    padsEl.appendChild(b);
+  }
+}
+function markPads() {
+  for (const b of padsEl.children) {
+    b.classList.toggle("held", !!game?.heldLanes.has(Number(b.dataset.lane)));
+  }
+}
+function startStage(st) {
+  stage = st; recorded = false; lastResults = null;
+  resultsEl.style.display = "none";
+  const chart = chartForStage(st.id);              // prawdziwy chart kampanii silnika
+  game = new RhythmGame(chart, { windows: RELAXED_WINDOWS });
+  particles = new ParticleSystem();
+  layout = laneLayout(chart.lanes, W, H);
+  game.on("judge", (e) => {
+    if (e.judge !== "miss") {
+      particles.burst(layout.laneCenters[e.lane], layout.judgeY,
+        { count: e.judge === "perfect" ? 26 : 14, shape: e.judge === "perfect" ? "star" : "circle" });
+    }
+  });
+  game.on("fever", () => { msgEl.textContent = "✨ FEVER! sata andagi świecą ✨"; });
+  buildPads(chart.lanes);
+  screen = "playing"; pausedAtPerf = null; pausedTotalMs = 0;
+  startPerf = performance.now(); lastFramePerf = startPerf;
+  game.start(0);
+  startSong(st);
+  msgEl.textContent = `${st.title} — przygotuj paluszki…`;
+}
+
+// ---------- muzyczka z silnika (generateSynthSong -> WebAudio) ----------
+function startSong(st) {
+  stopSong();
+  if (muted) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const song = generateSynthSong({ bpm: st.bpm, bars: st.bars, seed: st.seed, sampleRate: audioCtx.sampleRate });
+    const buffer = audioCtx.createBuffer(1, song.signal.length, song.sampleRate);
+    buffer.copyToChannel(song.signal, 0);
+    songSource = audioCtx.createBufferSource();
+    songSource.buffer = buffer;
+    const gain = audioCtx.createGain(); gain.gain.value = 0.8;
+    songSource.connect(gain); gain.connect(audioCtx.destination);
+    songSource.start(audioCtx.currentTime + LEAD);   // nutka na beat 0 = czas 0 silnika
+  } catch (e) { /* cisza też jest ładna */ }
+}
+function stopSong() {
+  try { songSource?.stop(); } catch (e) {}
+  songSource = null;
+}
+
+// ---------- wejście: dotyk / mysz / klawiatura -> API silnika ----------
+// Czy w tym torze czeka nutka danego typu w oknie trafienia?
+function candidate(lane, types, t) {
+  return game.notes.find((n) => n.state === "pending" && n.lane === lane &&
+    types.includes(n.type) && Math.abs(t - n.time) <= game.windows.good) || null;
+}
+function laneDown(lane) {
+  if (screen !== "playing" || !game || game.phase !== GamePhase.PLAYING) return false;
+  const t = songTime();
+  if (t < -0.25) return false;
+  // ślizg w toku: przejście na inny tor prowadzi nutkę (slideMove silnika)
+  const sliding = game.notes.find((n) => n.state === "holding" && n.type === "slide");
+  if (sliding && lane !== sliding.lane) game.slideMove(lane, Math.max(t, 0));
+  // sama nutka-strzałka w oknie: czekamy na machnięcie (swipe/strzałka),
+  // zwykłe puszczenie = machnięcie w górę — silnik oceni kierunek.
+  if (!candidate(lane, ["tap", "hold", "slide"], t) && candidate(lane, ["flick"], t)) return true;
+  game.inputDown(lane, Math.max(t, 0));
+  markPads();
+  return false;
+}
+function laneUp(lane, flickPending) {
+  if (!game || screen !== "playing") return;
+  const t = Math.max(songTime(), 0);
+  if (flickPending) game.flick(lane, "up", t);
+  else game.inputUp(lane, t);
+  markPads();
+}
+function laneFlick(lane, direction) {
+  if (!game || screen !== "playing" || game.phase !== GamePhase.PLAYING) return;
+  game.flick(lane, direction, Math.max(songTime(), 0));
+  markPads();
+}
+function padDown(lane, ev) {
+  const flickPending = laneDown(lane);
+  heldByPointer.set(ev.pointerId, { lane, x: ev.clientX, y: ev.clientY, flickPending, swiped: false });
+}
+function padMove(lane, ev) {
+  const held = heldByPointer.get(ev.pointerId);
+  if (!held || held.swiped) return;
+  const dx = ev.clientX - held.x, dy = ev.clientY - held.y;
+  if (Math.hypot(dx, dy) < 28) return;
+  held.swiped = true;
+  const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+  if (held.flickPending) { laneFlick(held.lane, dir); held.flickPending = false; }
+  else if (game) {                                 // swipe po torach = prowadzenie ślizgu
+    const rect = padsEl.getBoundingClientRect();
+    const target = Math.min(game.chart.lanes - 1, Math.max(0,
+      Math.floor((ev.clientX - rect.left) / rect.width * game.chart.lanes)));
+    game.slideMove(target, Math.max(songTime(), 0));
+  }
+}
+function padUp(lane, ev) {
+  const held = heldByPointer.get(ev.pointerId);
+  heldByPointer.delete(ev.pointerId);
+  laneUp(held?.lane ?? lane, !!held?.flickPending && !held?.swiped);
+}
+// dotyk bezpośrednio na płótnie też gra (tor z pozycji x)
+cv.addEventListener("pointerdown", (ev) => {
+  if (!game) return;
+  const r = cv.getBoundingClientRect();
+  const x = (ev.clientX - r.left) / r.width * W;
+  const lane = Math.min(game.chart.lanes - 1, Math.max(0,
+    Math.floor((x - layout.left) / layout.laneWidth)));
+  cv.setPointerCapture(ev.pointerId);
+  padDown(lane, ev);
+});
+cv.addEventListener("pointermove", (ev) => padMove(0, ev));
+cv.addEventListener("pointerup", (ev) => padUp(0, ev));
+cv.addEventListener("pointercancel", (ev) => padUp(0, ev));
+
+const ARROWS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+window.addEventListener("keydown", (ev) => {
+  if (ev.repeat) return;
+  const key = ev.key.toLowerCase();
+  if (key === "p" || ev.key === "Escape") { togglePause(); return; }
+  if (!game || screen !== "playing") return;
+  if (ARROWS[ev.key]) {                            // strzałka macha najbliższą nutką-strzałką
+    ev.preventDefault();
+    const t = songTime();
+    const flickNote = game.notes
+      .filter((n) => n.state === "pending" && n.type === "flick")
+      .sort((a, b) => Math.abs(a.time - t) - Math.abs(b.time - t))[0];
+    if (flickNote) {
+      laneFlick(flickNote.lane, ARROWS[ev.key]);
+      for (const k of [...heldByKey]) if (k.endsWith(":flick")) heldByKey.delete(k);
+    }
+    return;
+  }
+  const lane = (LANE_KEYS[game.chart.lanes] || []).indexOf(key);
+  if (lane >= 0 && !heldByKey.has(key)) {
+    heldByKey.add(key);
+    if (laneDown(lane)) heldByKey.add(key + ":flick");
+  }
+});
+window.addEventListener("keyup", (ev) => {
+  const key = ev.key.toLowerCase();
+  if (!game) return;
+  const lane = (LANE_KEYS[game.chart.lanes] || []).indexOf(key);
+  if (lane >= 0 && heldByKey.has(key)) {
+    laneUp(lane, heldByKey.has(key + ":flick"));
+    heldByKey.delete(key); heldByKey.delete(key + ":flick");
+  }
+});
+
+// ---------- pauza ----------
+function togglePause() {
+  if (!game || screen !== "playing") return;
+  if (game.phase === GamePhase.PLAYING) {
+    game.pause(songTime());
+    pausedAtPerf = performance.now();
+    audioCtx?.suspend();
+    msgEl.textContent = "pauza… chmurki czekają ☁️";
+  } else if (game.phase === GamePhase.PAUSED) {
+    pausedTotalMs += performance.now() - pausedAtPerf;
+    pausedAtPerf = null;
+    game.resume(songTime());
+    audioCtx?.resume();
+    msgEl.textContent = "dalej, powoli…";
+  }
+}
+document.getElementById("pauseBtn").addEventListener("click", togglePause);
+document.getElementById("menuBtn").addEventListener("click", showMenu);
+document.getElementById("muteBtn").addEventListener("click", (ev) => {
+  muted = !muted;
+  ev.target.textContent = muted ? "🔇 cisza" : "🔊 muzyczka";
+  if (muted) stopSong();
+  else if (screen === "playing" && stage) msgEl.textContent = "muzyczka wróci od następnego etapu ♪";
+});
+
+// ---------- koniec etapu: results() + PlayerProgress.recordResult ----------
+function finishStage() {
+  screen = "results";
+  lastResults = game.results();
+  stopSong();
+  let extra = "";
+  if (!recorded) {
+    recorded = true;
+    if (progress.isUnlocked(stage.id)) {
+      const entry = progress.recordResult(stage.id, lastResults);
+      saveProgress();
+      extra = `\n+${entry.coinsEarned} monet 🪙` +
+        (entry.stampEarned ? `\npieczątka: ${entry.stampEarned} 🍩` : "") +
+        (entry.newlyUnlocked.length ? `\nnowy etap odblokowany: ${entry.newlyUnlocked.join(", ")} ☁️` : "") +
+        (entry.newAchievements.length ? `\nosiągnięcia: ${entry.newAchievements.join(", ")}` : "");
+    } else {
+      extra = "\n(trening — etap jeszcze zamknięty, bez pieczątki)";
+    }
+  }
+  const r = lastResults;
+  resultsEl.textContent =
+    `${stage.title}\nocena ${r.grade} · ${r.score} pkt · celność ${(r.accuracy * 100).toFixed(1)}%\n` +
+    `max combo ${r.maxCombo} · perfect ${r.counts.perfect} / great ${r.counts.great} / good ${r.counts.good} / miss ${r.counts.miss}` +
+    (r.fullCombo ? "\nFULL COMBO! 🎀" : "") + extra;
+  resultsEl.style.display = "block";
+  const row = document.createElement("div"); row.className = "row";
+  const again = document.createElement("button");
+  again.className = "ui primary"; again.textContent = "↻ jeszcze raz";
+  again.addEventListener("click", () => startStage(stage));
+  const menu = document.createElement("button");
+  menu.className = "ui"; menu.textContent = "☁️ menu etapów";
+  menu.addEventListener("click", showMenu);
+  row.append(again, menu); resultsEl.appendChild(row);
+  msgEl.textContent = r.cleared ? "udało się… pieczątka przybita (◍•ᴗ•◍)" : "prawie… chmurki nie uciekną, spróbuj jeszcze raz";
+  renderStageButtons();
+}
+
+// ---------- główna pętla ----------
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - lastFramePerf) / 1000 || 0);
+  lastFramePerf = now;
+  if (screen === "menu") {
+    drawCommands(menuCommands(progress.summary(), campaignMap(progress), { theme: theme(), width: W, height: H }));
+    drawCentered([["wybierz etap poniżej ↓", 26, "#e76f8a"]], H - 70);
+    return;
+  }
+  if (!game) return;
+  const t = songTime();
+  if (screen === "playing" && game.phase === GamePhase.PLAYING && t >= 0) game.update(t);
+  particles.update(dt);
+  const view = buildRenderCommands(game, Math.max(t, 0),
+    { theme: theme(), width: W, height: H, approachSeconds: approach(), particles });
+  layout = view.layout;
+  if (screen === "results" && lastResults) {
+    drawCommands(resultsCommands(lastResults, { theme: theme(), width: W, height: H }));
+    return;
+  }
+  drawCommands(view.commands);
+  if (t < 0) drawCentered([[String(Math.ceil(-t)), 110, "#e76f8a"], ["przygotuj się… ♪", 30]], H * 0.36);
+  else if (game.phase === GamePhase.PAUSED) drawCentered([["⏸ pauza", 54, "#e76f8a"]]);
+  if (screen === "playing" && game.phase === GamePhase.FINISHED) finishStage();
+}
+showMenu();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffb7d5">
 <title>templeos-paw ☁️ gierki!</title>
-<meta name="description" content="templeos-paw: snake wasm, terminal paw>, desktop i cute mini gierki. sata andagi, chmury i pieczątki (´꒳`)♡">
+<meta name="description" content="templeos-paw: prawdziwe silniki gier w przeglądarce — platformer, rytm, szachy z AI i więcej — plus snake wasm, terminal paw> i desktop. sata andagi, chmury i pieczątki (´꒳`)♡">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif;color:#4a2c3a;
@@ -37,6 +37,10 @@ padding:16px 8px;box-shadow:4px 4px 0 #4a2c3a;font-weight:800;font-size:18px}
 .mini small{display:block;font-weight:500;margin-top:4px}
 .note{background:#ffffffd9;border:3px dashed #e7548c;border-radius:20px;padding:16px;line-height:1.6}
 .note a{color:#b51e63;font-weight:700}
+.badge{display:inline-block;margin-top:10px;background:#d9f7ec;color:#14634c;font-weight:800;font-size:13px;
+padding:5px 11px;border:2px solid #14634c;border-radius:999px}
+.src{display:block;margin-top:6px;font-size:13px;opacity:.75}
+.lead{line-height:1.65;background:#ffffffd9;border:3px dashed #2fbf9b;border-radius:20px;padding:14px 16px;margin:0 0 14px}
 footer{text-align:center;padding-bottom:36px;line-height:1.7}
 @media(max-width:560px){.grid{grid-template-columns:1fr}.mini{grid-template-columns:repeat(2,1fr)}}
 </style>
@@ -53,14 +57,66 @@ footer{text-align:center;padding-bottom:36px;line-height:1.7}
 <a class="card" href="play/?state=snake"><span class="ico">🐍🍩</span><b>snake wasm</b>
 <span>prawdziwy snake z webassembly. zbieraj jabłka i sata andagi, swipe albo strzałki.</span><br><span class="play">▶ graj</span></a>
 <a class="card" href="play/games.html"><span class="ico">🎮☁️</span><b>mini gierki</b>
-<span>platformer, rytm, łowienie, gotowanie, zwierzak, szkoła, pociąg, piekarnia i kawiarnia. wszystko grywalne na telefonie.</span><br><span class="play">▶ graj</span></a>
+<span>szybkie, malutkie wersje gierek w jednym miejscu. grywalne na telefonie — a prawdziwe, pełne silniki są w sekcji poniżej.</span><br><span class="play">▶ graj</span></a>
 <a class="card" href="play/"><span class="ico">⌨️🐾</span><b>terminal paw&gt;</b>
 <span>świątynia 640×480, 16 kolorów. wpisz help, snake, oracle albo sata.</span><br><span class="play">▶ otwórz</span></a>
 <a class="card" href="play/desktop.html"><span class="ico">🖥️🌸</span><b>desktop</b>
 <span>pulpit z oknami i aplikacjami templeos-paw.</span><br><span class="play">▶ otwórz</span></a>
 </section>
 
-<h2>🌸 wybierz gierkę</h2>
+<h2>🌸 prawdziwe silniki w przeglądarce</h2>
+<p class="lead">to <b>nie są mini atrapy</b> (´꒳`)♡ każda karta poniżej otwiera stronę, która importuje
+<b>prawdziwy silnik gry z <code>src/</code></b> i gra na nim wprost w przeglądarce — palcem albo myszą,
+bez instalacji i bez zależności. ten sam kod, który ma testy w repo, tylko teraz widać go i da się w niego grać ☁️</p>
+<section class="grid" aria-label="prawdziwe silniki gier w przeglądarce">
+<a class="card" href="play/platformer.html"><span class="ico">☁️🦘</span><b>platformer</b>
+<span>skacz po chmurkach i zbieraj sata andagi na prawdziwym silniku platformówki.</span>
+<span class="src">silnik: <code>src/platformer</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/rhythm.html"><span class="ico">🎵🍩</span><b>rytm</b>
+<span>mofumofu nutki lecą w rytm — stukaj w takt na silniku gry rytmicznej.</span>
+<span class="src">silnik: <code>src/rhythm2</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/fishing.html"><span class="ico">🎣🐟</span><b>łowienie</b>
+<span>zarzuć wędkę i złap rybkę na silniku łowienia.</span>
+<span class="src">silnik: <code>src/fishing</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/cooking.html"><span class="ico">🍳🍩</span><b>gotowanie</b>
+<span>przyjmuj zamówienia i smaż sata andagi na silniku gotowania.</span>
+<span class="src">silnik: <code>src/cooking</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/pet.html"><span class="ico">🐾🌸</span><b>zwierzak</b>
+<span>karm, głaszcz i baw się ze zwierzakiem na silniku pet.</span>
+<span class="src">silnik: <code>src/pet</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/school.html"><span class="ico">🏫⭐</span><b>szkoła</b>
+<span>zbieraj pieczątki i przechodź szkolny dzień na silniku school.</span>
+<span class="src">silnik: <code>src/school</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/train.html"><span class="ico">🚃☁️</span><b>pociąg</b>
+<span>powolny chmurkowy ekspres jedzie na silniku symulacji pociągu.</span>
+<span class="src">silnik: <code>src/train</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/cafe.html"><span class="ico">☕🍰</span><b>kawiarnia</b>
+<span>serwuj zamówienia gości na silniku kawiarni.</span>
+<span class="src">silnik: <code>src/cafe</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/bakery.html"><span class="ico">🧁🍩</span><b>piekarnia</b>
+<span>piecz i sprzedawaj sata andagi na silniku piekarni.</span>
+<span class="src">silnik: <code>src/bakery</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/racing.html"><span class="ico">🏎️💨</span><b>wyścigi</b>
+<span>jedź szybko (ale powoli w sercu) na silniku wyścigowym.</span>
+<span class="src">silnik: <code>src/racing</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/farm.html"><span class="ico">🌻🚜</span><b>farma</b>
+<span>siej, podlewaj i zbieraj plony na silniku symulacji farmy.</span>
+<span class="src">silnik: <code>src/farmsim</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/city.html"><span class="ico">🏙️🌸</span><b>miasto</b>
+<span>buduj chmurkowe miasto na silniku city buildera.</span>
+<span class="src">silnik: <code>src/citybuilder</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/towerdefense.html"><span class="ico">🗼🛡️</span><b>tower defense</b>
+<span>stawiaj wieże i broń świątyni na silniku tower defense.</span>
+<span class="src">silnik: <code>src/towerdefense</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/roguelike.html"><span class="ico">⚔️🌀</span><b>roguelike</b>
+<span>schodź w głąb lochów na silniku roguelike'a.</span>
+<span class="src">silnik: <code>src/roguelike</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+<a class="card" href="play/chess.html"><span class="ico">♟️☁️</span><b>szachy</b>
+<span>pełne szachy: legalne ruchy, roszada, bicie w przelocie, promocja i AI przeciwnik z księgą otwarć.</span>
+<span class="src">silnik: <code>src/chess</code></span><span class="badge">prawdziwy silnik ▶ graj</span></a>
+</section>
+
+<h2>🎮 mini wersje (szybkie)</h2>
 <nav class="mini" aria-label="mini gierki">
 <a href="play/games.html#snake"><span class="ico">🐍</span>snake<small>sata andagi +50</small></a>
 <a href="play/games.html#platformer"><span class="ico">☁️</span>platformer<small>skacz po chmurach</small></a>
@@ -75,8 +131,8 @@ footer{text-align:center;padding-bottom:36px;line-height:1.7}
 </nav>
 
 <h2>🐝 wielkie moduły z runów</h2>
-<p class="note">pod spodem świątynia ma ogromne silniki gier z kolejnych runów swarmu. większość działa headless
-i ma testy, więc na tej stronie mają grywalne mini wersje powyżej, a pełny kod jest tutaj:
+<p class="note">pod spodem świątynia ma ogromne silniki gier z kolejnych runów swarmu, z testami w repo.
+teraz te same silniki grają wprost w przeglądarce (sekcja „prawdziwe silniki” powyżej), a ich pełny kod jest tutaj:
 <a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/platformer">platformer</a> ·
 <a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/rhythm2">rhythm2</a> ·
 <a href="https://github.com/antlerpaw/templeos-paw/tree/main/src/fishing">fishing</a> ·

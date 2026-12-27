@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Sata Andagi Platformer — TempleOS-paw</title>
+<style>
+  :root{
+    --ink:#5b4a68; --pink:#ff8fb3; --pink-soft:#ffe9f3; --cream:#fff8ec;
+    --sata:#f4b860; --sata-dark:#e8893a; --mint:#b8f1cc; --sky:#aee7ff;
+    --card:rgba(255,255,255,.82); --shadow:0 10px 30px rgba(139,90,140,.22);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:ui-rounded,"Hiragino Maru Gothic ProN","Comic Sans MS",system-ui,sans-serif;
+    color:var(--ink); min-height:100dvh;
+    background:
+      radial-gradient(220px 90px at 12% 8%, #fff 60%, transparent 61%),
+      radial-gradient(300px 110px at 88% 14%, #fff 60%, transparent 61%),
+      radial-gradient(260px 100px at 70% 92%, #ffe9f3 60%, transparent 61%),
+      linear-gradient(180deg,#aee7ff 0%,#d8f3ff 45%,#fff3d6 100%);
+    padding:10px clamp(8px,2.5vw,28px) 18px;
+  }
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;max-width:1080px;margin:2px auto 8px}
+  h1{font-size:clamp(19px,3.4vw,30px);margin:0;letter-spacing:.02em}
+  h1 .donut{display:inline-block;animation:bob 2.6s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-4px) rotate(6deg)}}
+  .sub{opacity:.75;font-size:13px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+  select,button{
+    font:inherit;font-size:14px;color:var(--ink);background:var(--card);
+    border:2px solid #fff;border-radius:999px;padding:7px 14px;cursor:pointer;
+    box-shadow:0 3px 10px rgba(139,90,140,.18);
+  }
+  button:hover,select:hover{background:#fff}
+  button:active{transform:translateY(1px)}
+  button.primary{background:linear-gradient(180deg,#ffb7d5,var(--pink));color:#fff;border-color:#fff;font-weight:700}
+  .stage{position:relative;max-width:1080px;margin:0 auto;border-radius:22px;overflow:hidden;
+    box-shadow:var(--shadow);border:4px solid rgba(255,255,255,.85);background:#aee7ff}
+  canvas{display:block;width:100%;aspect-ratio:16/9;touch-action:none}
+  .hud{
+    position:absolute;top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px;
+    pointer-events:none;font-size:clamp(11px,2vw,15px);font-weight:700;
+  }
+  .pill{background:rgba(255,255,255,.86);border-radius:999px;padding:4px 11px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .pill .lbl{font-weight:400;opacity:.65;font-size:.82em;margin-right:4px}
+  #bossbar{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;width:min(420px,70%);
+    background:rgba(255,255,255,.85);border-radius:999px;padding:5px 12px;display:none;
+    font-size:12px;font-weight:700;text-align:center}
+  #bossfill{height:9px;border-radius:999px;background:linear-gradient(90deg,#8d93b8,#ff8fb3);width:100%;transition:width .2s}
+  #toast{position:absolute;left:50%;top:16%;transform:translate(-50%,0);background:rgba(255,248,236,.94);
+    border:2px solid var(--sata);border-radius:999px;padding:6px 16px;font-weight:700;font-size:clamp(12px,2.4vw,17px);
+    opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:94%}
+  #banner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(91,74,104,.34);backdrop-filter:blur(2px);z-index:5}
+  #banner .card{background:var(--cream);border:3px solid #fff;border-radius:24px;box-shadow:var(--shadow);
+    padding:22px 30px;text-align:center;max-width:min(440px,90%)}
+  #banner h2{margin:0 0 6px;font-size:clamp(22px,4vw,32px)}
+  #banner p{margin:4px 0 14px;opacity:.85}
+  #banner .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .touch{position:absolute;inset:auto 0 0 0;display:flex;justify-content:space-between;
+    padding:0 10px calc(10px + env(safe-area-inset-bottom));pointer-events:none;z-index:4}
+  .cluster{display:flex;gap:10px;align-items:flex-end}
+  .tbtn{pointer-events:auto;width:clamp(52px,11vw,72px);height:clamp(52px,11vw,72px);border-radius:50%;
+    border:2px solid rgba(255,255,255,.9);background:rgba(255,255,255,.55);color:var(--ink);
+    font-size:clamp(18px,3.4vw,26px);font-weight:800;display:flex;align-items:center;justify-content:center;
+    user-select:none;-webkit-user-select:none;touch-action:none;box-shadow:0 4px 14px rgba(91,74,104,.25)}
+  .tbtn.on{background:rgba(255,183,213,.9);transform:scale(.94)}
+  .tbtn.big{width:clamp(64px,14vw,88px);height:clamp(64px,14vw,88px);background:rgba(255,183,213,.65)}
+  .tbtn small{font-size:10px;display:block;font-weight:700}
+  @media (hover:hover) and (pointer:fine){ .touch{opacity:.35} .touch:hover{opacity:1} }
+  footer{max-width:1080px;margin:10px auto 0;font-size:13px;opacity:.8;text-align:center;line-height:1.7}
+  kbd{background:#fff;border:1px solid #e5d5ea;border-bottom-width:3px;border-radius:6px;padding:0 6px;font-family:inherit}
+  .err{max-width:1080px;margin:8px auto;background:#ffe3e3;border:2px solid #ff9e9e;border-radius:14px;padding:10px 14px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="donut">🍩</span> Sata Andagi Platformer</h1>
+  <span class="sub">TempleOS-paw · silnik <code>src/platformer</code> na żywo w przeglądarce ☁️</span>
+  <div class="toolbar">
+    <select id="level" aria-label="poziom"></select>
+    <button id="pause" type="button">⏸ pauza</button>
+    <button id="restart" type="button">↻ od nowa</button>
+  </div>
+</header>
+
+<div class="err" id="err"></div>
+
+<div class="stage" id="stage">
+  <canvas id="game" width="960" height="540"></canvas>
+  <div class="hud">
+    <span class="pill" id="hud-level">—</span>
+    <span class="pill"><span class="lbl">punkty</span><span id="hud-score">0</span></span>
+    <span class="pill">🍩 <span id="hud-coins">0/0</span></span>
+    <span class="pill" id="hud-hearts">♥♥♥</span>
+    <span class="pill">☁️×<span id="hud-lives">3</span></span>
+    <span class="pill" id="hud-keys" style="display:none">🔑 <span id="hud-keys-n">0</span></span>
+    <span class="pill"><span class="lbl">czas</span><span id="hud-time">0:00</span></span>
+    <span class="pill" id="hud-combo" style="display:none">combo ×<span id="hud-combo-n">1</span></span>
+  </div>
+  <div id="toast"></div>
+  <div id="bossbar"><span id="bosslabel">boss</span><div id="bossfill"></div></div>
+  <div id="banner"><div class="card">
+    <h2 id="banner-title">yay!</h2>
+    <p id="banner-text"></p>
+    <div class="row">
+      <button id="banner-next" class="primary" type="button">następny poziom →</button>
+      <button id="banner-retry" type="button">jeszcze raz ↻</button>
+    </div>
+  </div></div>
+  <div class="touch" aria-hidden="false">
+    <div class="cluster">
+      <div class="tbtn" data-k="left" role="button" aria-label="w lewo">◀</div>
+      <div class="tbtn" data-k="right" role="button" aria-label="w prawo">▶</div>
+      <div class="tbtn" data-k="down" role="button" aria-label="w dół">▼</div>
+    </div>
+    <div class="cluster">
+      <div class="tbtn" data-k="up" role="button" aria-label="drabina w górę">▲</div>
+      <div class="tbtn" data-k="dash" role="button" aria-label="dash"><span>💨<small>dash</small></span></div>
+      <div class="tbtn big" data-k="jump" role="button" aria-label="skok"><span>⤒<small>skok</small></span></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <kbd>←</kbd><kbd>→</kbd> bieg · <kbd>spacja</kbd>/<kbd>Z</kbd> skok (×2 = podwójny, przy ścianie = wall-jump) ·
+  <kbd>X</kbd>/<kbd>shift</kbd> dash · <kbd>↑</kbd><kbd>↓</kbd> drabina / zejście z półki (<kbd>↓</kbd>+skok) ·
+  <kbd>P</kbd> pauza · <kbd>R</kbd> restart · na telefonie: przyciski na ekranie (landscape działa najlepiej) (´꒳`)
+</footer>
+
+<script type="module">
+import { createGame, listLevelSummaries, nextLevelId, GameState } from "../src/platformer/index.mjs";
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("game"), ctx = canvas.getContext("2d");
+const VIEW_W = 480, VIEW_H = 270;           // rozmiar widoku kamery silnika
+let game = null, levelId = null, raf = 0, lastTs = 0, toastUntil = 0;
+
+const summaries = listLevelSummaries();
+$("level").innerHTML = summaries
+  .map((s) => `<option value="${s.id}">${s.index + 1}. ${s.name}${s.requireBoss ? " 👑" : ""}</option>`)
+  .join("");
+
+function start(id) {
+  levelId = id;
+  $("level").value = id;
+  game = createGame(id, { camera: { viewWidth: VIEW_W, viewHeight: VIEW_H } });
+  game.drainEvents();
+  hideBanner();
+  toast(`☁️ ${game.level.name} — do sata andagi!`);
+  updateHud(true);
+}
+function toast(msg, ms = 2200) {
+  const el = $("toast"); el.textContent = msg; el.style.opacity = "1";
+  toastUntil = performance.now() + ms;
+}
+function showBanner(title, text, showNext) {
+  $("banner-title").textContent = title;
+  $("banner-text").textContent = text;
+  $("banner-next").style.display = showNext ? "" : "none";
+  $("banner").style.display = "flex";
+}
+function hideBanner() { $("banner").style.display = "none"; }
+
+// ---------- wejście: klawiatura + dotyk ----------
+const held = { left:false, right:false, up:false, down:false, jump:false, dash:false };
+let pendingJump = false, pendingDash = false;
+const KEYMAP = {
+  ArrowLeft:"left", KeyA:"left", ArrowRight:"right", KeyD:"right",
+  ArrowUp:"up", KeyW:"up", ArrowDown:"down", KeyS:"down",
+  Space:"jump", KeyZ:"jump", KeyK:"jump",
+  ShiftLeft:"dash", ShiftRight:"dash", KeyX:"dash", KeyJ:"dash",
+};
+window.addEventListener("keydown", (e) => {
+  if (KEYMAP[e.code] || e.code === "Space") e.preventDefault();
+  const k = KEYMAP[e.code];
+  if (k && !e.repeat) {
+    held[k] = true;
+    if (k === "jump") pendingJump = true;
+    if (k === "dash") pendingDash = true;
+  }
+  if (e.repeat) return;
+  if (e.code === "KeyP" || e.code === "Escape") togglePause();
+  if (e.code === "KeyR") start(levelId);
+  if ((e.code === "Enter" || e.code === "KeyN") && game && game.state === GameState.Won) goNext();
+});
+window.addEventListener("keyup", (e) => { const k = KEYMAP[e.code]; if (k) held[k] = false; });
+window.addEventListener("blur", () => { for (const k in held) held[k] = false; });
+
+for (const btn of document.querySelectorAll(".tbtn")) {
+  const k = btn.dataset.k, pointers = new Set();
+  const sync = () => {
+    const on = pointers.size > 0;
+    if (on && !held[k]) { if (k === "jump") pendingJump = true; if (k === "dash") pendingDash = true; }
+    held[k] = on; btn.classList.toggle("on", on);
+  };
+  btn.addEventListener("pointerdown", (e) => { e.preventDefault(); pointers.add(e.pointerId); sync(); });
+  const release = (e) => { pointers.delete(e.pointerId); sync(); };
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointercancel", release);
+  btn.addEventListener("pointerleave", release);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+function inputForStep() {
+  const input = { ...held, jumpPressed: pendingJump, dashPressed: pendingDash };
+  pendingJump = false; pendingDash = false;
+  return input;
+}
+
+// ---------- sterowanie grą ----------
+function togglePause() {
+  if (!game) return;
+  if (game.state === GameState.Playing) { game.pause(); showBanner("pauza ☁️", "odpoczywamy chwilkę… (P = wznów)", false); }
+  else if (game.state === GameState.Paused) { game.resume(); hideBanner(); }
+}
+function goNext() {
+  const next = nextLevelId(levelId);
+  if (next) start(next); else start(summaries[0].id);
+}
+$("pause").addEventListener("click", togglePause);
+$("restart").addEventListener("click", () => start(levelId));
+$("level").addEventListener("change", (e) => start(e.target.value));
+$("banner-retry").addEventListener("click", () => start(levelId));
+$("banner-next").addEventListener("click", goNext);
+
+function bestScore(id) { try { return Number(localStorage.getItem("sata-plat-best:" + id)) || 0; } catch { return 0; } }
+function saveBest(id, score) { try { if (score > bestScore(id)) localStorage.setItem("sata-plat-best:" + id, String(score)); } catch {} }
+
+function handleEvents() {
+  for (const ev of game.drainEvents()) {
+    if (ev.type === "checkpoint") toast("☁️ checkpoint! tu się obudzisz");
+    else if (ev.type === "doorOpened") toast("🔑 mochi-drzwi otwarte!");
+    else if (ev.type === "extraLife") toast("💚 dodatkowe życie!");
+    else if (ev.type === "respawn") toast(`💫 aua… zostało żyć: ${ev.lives + 1}`);
+    else if (ev.type === "goalLocked") toast("🔒 najpierw pokonaj bossa!");
+    else if (ev.type === "achievement") toast(`🏆 ${ev.label || ev.id || "osiągnięcie!"}`);
+    else if (ev.type === "levelWon") {
+      saveBest(levelId, ev.score);
+      const next = nextLevelId(levelId);
+      showBanner("yay, meta! 🍩",
+        `ocena ${ev.grade} · ${ev.score} pkt (bonus +${ev.winBonus}) · czas ${ev.formattedTime}` +
+        (bestScore(levelId) ? ` · rekord ${bestScore(levelId)}` : "") +
+        (next ? "" : " · to był ostatni poziom, jesteś mistrzynią sata andagi!"),
+        Boolean(next));
+    } else if (ev.type === "gameOver") {
+      showBanner("koniec drzemki 💤", `zdobyto ${ev.score} pkt. sata andagi poczekają… spróbuj jeszcze raz!`, false);
+    }
+  }
+}
+
+// ---------- HUD (DOM, z game.hud()) ----------
+const hudCache = {};
+function setText(id, value) { if (hudCache[id] !== value) { hudCache[id] = value; $(id).textContent = value; } }
+function updateHud(force = false) {
+  if (!game) return;
+  const h = game.hud();
+  setText("hud-level", h.levelName);
+  setText("hud-score", String(h.score));
+  setText("hud-coins", `${h.coins}/${h.totalCoins}`);
+  setText("hud-hearts", "♥".repeat(Math.max(0, h.health)) + "♡".repeat(Math.max(0, h.maxHealth - h.health)));
+  setText("hud-lives", String(Math.max(0, h.lives + 1)));
+  setText("hud-time", h.formattedRemaining && h.remaining !== null ? h.formattedRemaining : h.formattedTime);
+  $("hud-keys").style.display = h.keys > 0 ? "" : "none";
+  setText("hud-keys-n", String(h.keys));
+  $("hud-combo").style.display = h.combo > 1 ? "" : "none";
+  setText("hud-combo-n", String(h.multiplier));
+  const boss = h.boss;
+  $("bossbar").style.display = boss && boss.alive ? "block" : "none";
+  if (boss) {
+    setText("bosslabel", `👑 ${boss.label} ${boss.hp}/${boss.maxHp}`);
+    $("bossfill").style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+  }
+  if (force) hudCache.__f = 1;
+}
+
+// ---------- rysowanie komend silnika (game.renderList()) ----------
+function rr(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function circle(x, y, r, fill) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); }
+function cloudPuff(x, y, w, h, color, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = color;
+  for (const [dx, dy, rx, ry] of [[0.28,0.62,0.30,0.42],[0.52,0.42,0.34,0.55],[0.76,0.62,0.28,0.40]]) {
+    ctx.beginPath(); ctx.ellipse(x + dx * w, y + dy * h, rx * w, ry * h, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function sataDonut(x, y, r, body = "#f4b860", hole = null) {
+  circle(x, y, r, body);
+  ctx.save(); ctx.globalAlpha = 0.35; circle(x - r * 0.3, y - r * 0.35, r * 0.45, "#fff0c9"); ctx.restore();
+  if (hole) circle(x, y, r * 0.38, hole);
+  else { ctx.beginPath(); ctx.arc(x, y, r * 0.38, 0, Math.PI * 2); ctx.strokeStyle = "#c97b2e"; ctx.lineWidth = Math.max(1, r * 0.16); ctx.stroke(); }
+  ctx.fillStyle = "#e8893a";
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4 + r; circle(x + Math.cos(a) * r * 0.68, y + Math.sin(a) * r * 0.68, Math.max(0.8, r * 0.1), "#e8893a");
+  }
+}
+function starShape(x, y, r, fill) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 ? r * 0.48 : r, a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+}
+function heartShape(x, y, r, fill) {
+  ctx.beginPath();
+  ctx.moveTo(x, y + r * 0.85);
+  ctx.bezierCurveTo(x - r * 1.3, y, x - r * 0.7, y - r * 1.1, x, y - r * 0.35);
+  ctx.bezierCurveTo(x + r * 0.7, y - r * 1.1, x + r * 1.3, y, x, y + r * 0.85);
+  ctx.fillStyle = fill; ctx.fill();
+}
+function face(x, y, r, dir = 1, sleepy = false) {
+  ctx.fillStyle = "#5b4a68";
+  const ex = r * 0.34, ey = -r * 0.05;
+  if (sleepy) {
+    ctx.strokeStyle = "#5b4a68"; ctx.lineWidth = Math.max(1, r * 0.12); ctx.lineCap = "round";
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(x + s * ex + dir * r * 0.1, y + ey, r * 0.16, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+  } else {
+    circle(x - ex + dir * r * 0.12, y + ey, Math.max(0.9, r * 0.13), "#5b4a68");
+    circle(x + ex + dir * r * 0.12, y + ey, Math.max(0.9, r * 0.13), "#5b4a68");
+  }
+  ctx.save(); ctx.globalAlpha = 0.65;
+  circle(x - r * 0.58, y + r * 0.3, r * 0.2, "#ffb7d5");
+  circle(x + r * 0.58, y + r * 0.3, r * 0.2, "#ffb7d5");
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(x + dir * r * 0.1, y + r * 0.22, r * 0.18, 0.1 * Math.PI, 0.9 * Math.PI);
+  ctx.strokeStyle = "#5b4a68"; ctx.lineWidth = Math.max(1, r * 0.1); ctx.stroke();
+}
+
+function drawTile(c, t) {
+  const { x, y, w, h } = c;
+  switch (c.name) {
+    case "oneWay":
+      cloudPuff(x - 2, y - 3, w + 4, 12, "#ffffff", 0.95);
+      ctx.fillStyle = c.topColor; rr(x, y, w, 4, 2); ctx.fill(); break;
+    case "spikes":
+      ctx.fillStyle = c.color;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath(); const bx = x + i * 4;
+        ctx.moveTo(bx, y + h); ctx.lineTo(bx + 2, y + 3); ctx.lineTo(bx + 4, y + h); ctx.closePath(); ctx.fill();
+      } break;
+    case "water":
+      ctx.save(); ctx.globalAlpha = 0.75; ctx.fillStyle = "#8fe3ff"; ctx.fillRect(x, y + 3, w, h - 3);
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4; ctx.beginPath();
+      ctx.moveTo(x, y + 4 + Math.sin(t * 3 + c.tx) * 1.2);
+      ctx.quadraticCurveTo(x + w / 2, y + 1 + Math.sin(t * 3 + c.tx + 1) * 1.2, x + w, y + 4);
+      ctx.stroke(); ctx.restore(); break;
+    case "ladder":
+      ctx.strokeStyle = "#ff8fb3"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + 3, y); ctx.lineTo(x + 3, y + h); ctx.moveTo(x + w - 3, y); ctx.lineTo(x + w - 3, y + h); ctx.stroke();
+      ctx.beginPath(); for (let ry = y + 3; ry < y + h; ry += 5) { ctx.moveTo(x + 3, ry); ctx.lineTo(x + w - 3, ry); } ctx.stroke(); break;
+    case "slopeUp": case "slopeDown": {
+      ctx.beginPath();
+      if (c.name === "slopeUp") { ctx.moveTo(x, y + h); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); }
+      else { ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); }
+      ctx.closePath(); ctx.fillStyle = c.color; ctx.fill();
+      ctx.strokeStyle = c.topColor; ctx.lineWidth = 3; ctx.beginPath();
+      if (c.name === "slopeUp") { ctx.moveTo(x, y + h); ctx.lineTo(x + w, y); } else { ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); }
+      ctx.stroke(); break; }
+    case "door":
+      ctx.fillStyle = "#c98a5a"; rr(x + 1, y - 2, w - 2, h + 2, 7); ctx.fill();
+      ctx.fillStyle = "#e8b07a"; rr(x + 3, y, w - 6, h, 5); ctx.fill();
+      circle(x + w - 5, y + h / 2, 1.8, "#ffd166");
+      ctx.font = "7px sans-serif"; ctx.textAlign = "center"; ctx.fillText("🔒", x + w / 2, y + 8); break;
+    case "hiddenBlock":
+      ctx.fillStyle = "#c3a6ff"; rr(x + 0.5, y + 0.5, w - 1, h - 1, 3); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("?", x + w / 2, y + h - 4); break;
+    case "crate":
+      ctx.fillStyle = "#e8b07a"; rr(x + 0.5, y + 0.5, w - 1, h - 1, 2); ctx.fill();
+      ctx.strokeStyle = "#c98a5a"; ctx.lineWidth = 1.6; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+      ctx.beginPath(); ctx.moveTo(x + 2, y + 2); ctx.lineTo(x + w - 2, y + h - 2);
+      ctx.moveTo(x + w - 2, y + 2); ctx.lineTo(x + 2, y + h - 2); ctx.stroke(); break;
+    case "bouncyCloud":
+      cloudPuff(x - 3, y + 2, w + 6, h, "#ffe9f3", 1);
+      ctx.fillStyle = "#ff8fb3"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("♪", x + w / 2, y + h - 2); break;
+    default: { // solid / cloudSolid / ice / conveyor*
+      const body = c.name === "ice" ? "#c9f2ff" : c.name === "cloudSolid" ? "#ffffff" : c.color;
+      ctx.fillStyle = body; rr(x - 0.5, y, w + 1, h + 1, c.name === "cloudSolid" ? 7 : 3); ctx.fill();
+      if (c.edges && c.edges.top) { ctx.fillStyle = c.name === "ice" ? "#ffffff" : c.topColor; rr(x - 0.5, y, w + 1, 5, 2.5); ctx.fill(); }
+      if (c.name === "ice") { ctx.save(); ctx.globalAlpha = .8; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(x + 3, y + h - 3); ctx.lineTo(x + 9, y + 5); ctx.stroke(); ctx.restore(); }
+      if (c.name.startsWith("conveyor")) {
+        ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center";
+        const off = ((t * 26) % 8) * (c.name === "conveyorRight" ? 1 : -1);
+        ctx.fillText(c.name === "conveyorRight" ? "››" : "‹‹", x + w / 2 + off * 0.4, y + h - 3);
+      }
+      if ((c.tx * 7 + c.ty * 13) % 11 === 0 && c.edges && c.edges.top) face(x + w / 2, y + h / 2 + 2, 5, 1, true);
+    }
+  }
+}
+
+function drawCollectible(c, t) {
+  const r = Math.max(4, c.radius * 0.72), bob = Math.sin(t * 3 + c.x * 0.05) * 1.2;
+  const x = c.x, y = c.y + bob;
+  switch (c.kind) {
+    case "sataCoin": sataDonut(x, y, r); break;
+    case "bigSata": sataDonut(x, y, r + 2, "#e8893a"); face(x, y, r * 0.8); break;
+    case "star": starShape(x, y, r + 1, c.color); face(x, y, r * 0.62, 1, true); break;
+    case "gem":
+      ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.8, y - r * 0.2);
+      ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.8, y - r * 0.2); ctx.closePath();
+      ctx.fillStyle = c.color; ctx.fill();
+      ctx.save(); ctx.globalAlpha = .7; circle(x - r * 0.25, y - r * 0.35, r * 0.2, "#fff"); ctx.restore(); break;
+    case "heart": case "extraLife": heartShape(x, y, r, c.color); face(x, y - 1, r * 0.55); break;
+    case "key":
+      ctx.strokeStyle = "#e8a33a"; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(x - 3, y - 2, 3.6, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y + 1); ctx.lineTo(x + 6, y + 6);
+      ctx.moveTo(x + 3.5, y + 3.5); ctx.lineTo(x + 6, y + 1.5); ctx.stroke(); break;
+    case "checkpoint":
+      ctx.strokeStyle = "#b8a9d9"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, y + 10); ctx.lineTo(x, y - 12); ctx.stroke();
+      ctx.fillStyle = c.activated ? "#ff8fb3" : "#d5dcee";
+      ctx.beginPath(); ctx.moveTo(x, y - 12);
+      ctx.quadraticCurveTo(x + 9, y - 10 + Math.sin(t * 5) * 1.5, x + 13, y - 7);
+      ctx.quadraticCurveTo(x + 7, y - 5, x, y - 4); ctx.closePath(); ctx.fill();
+      cloudPuff(x - 9, y + 6, 18, 9, "#ffffff", 0.95); break;
+    default: // dashOrb / doubleJumpOrb
+      circle(x, y, r, c.color);
+      ctx.save(); ctx.globalAlpha = .55; circle(x - r * .3, y - r * .35, r * .4, "#fff"); ctx.restore();
+      ctx.fillStyle = "#5b4a68"; ctx.font = `bold ${Math.round(r)}px sans-serif`; ctx.textAlign = "center";
+      ctx.fillText(c.kind === "dashOrb" ? "»" : "⇪", x, y + r * 0.36);
+  }
+}
+
+function drawEnemy(c, t) {
+  const cx = c.x + c.w / 2, cy = c.y + c.h / 2, r = Math.max(c.w, c.h) / 2;
+  ctx.save();
+  if (c.kind === "flyer") {
+    const flap = Math.sin(t * 14 + c.x * 0.1) * 4;
+    ctx.fillStyle = "#e6f6ff";
+    for (const s of [-1, 1]) { ctx.beginPath();
+      ctx.ellipse(cx + s * (r + 2), cy - 2 - flap * 0.4, 7, 3.4, s * -0.5, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.fillStyle = c.color;
+  ctx.beginPath(); ctx.ellipse(cx, cy, c.w / 2, c.h / 2, 0, 0, Math.PI * 2); ctx.fill();
+  if (c.kind === "spiky") {
+    ctx.fillStyle = "#7fc98f";
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2 + t * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r * 0.8, cy + Math.sin(a) * r * 0.8);
+      ctx.lineTo(cx + Math.cos(a) * r * 1.25, cy + Math.sin(a) * r * 1.25);
+      ctx.lineTo(cx + Math.cos(a + 0.5) * r * 0.8, cy + Math.sin(a + 0.5) * r * 0.8);
+      ctx.closePath(); ctx.fill(); }
+  }
+  if (c.kind === "boss") {
+    cloudPuff(c.x - 4, c.y - 6, c.w + 8, c.h * 0.8, c.color, 0.9);
+    ctx.font = "13px sans-serif"; ctx.textAlign = "center"; ctx.fillText("👑", cx, c.y - 4);
+  }
+  if (c.kind === "chaser") sataDonut(cx, cy - r - 3, 4.5);
+  face(cx, cy, r * 0.82, c.direction || 1, c.state === "sleep" || c.state === "idle");
+  ctx.restore();
+  if (c.maxHp > 1 && c.hp < c.maxHp) {
+    ctx.fillStyle = "rgba(255,255,255,.8)"; rr(c.x, c.y - 7, c.w, 4, 2); ctx.fill();
+    ctx.fillStyle = "#ff8fb3"; rr(c.x, c.y - 7, c.w * Math.max(0, c.hp / c.maxHp), 4, 2); ctx.fill();
+  }
+}
+
+function drawPlayer(c, t) {
+  const cx = c.x + c.w / 2, bottom = c.y + c.h;
+  ctx.save();
+  if (c.blink) ctx.globalAlpha = 0.35;
+  ctx.translate(cx, bottom);
+  ctx.scale((c.squash || 1) * (c.facing || 1), c.stretch || 1);
+  const run = c.animState === "run" ? Math.sin(t * 16) : 0;
+  const air = c.animState === "jump" || c.animState === "fall" || c.animState === "doubleJump";
+  // nóżki
+  ctx.strokeStyle = "#5b4a68"; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-2, -4); ctx.lineTo(-2 + (air ? -3 : run * 4), 0);
+  ctx.moveTo(2, -4); ctx.lineTo(2 + (air ? 3.5 : -run * 4), air ? -1.5 : 0);
+  ctx.stroke();
+  // sukienka / mundurek
+  ctx.fillStyle = "#8fb8e8";
+  ctx.beginPath(); ctx.moveTo(-5.5, -3.5); ctx.lineTo(-3.4, -11); ctx.lineTo(3.4, -11); ctx.lineTo(5.5, -3.5);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#fff"; rr(-3.4, -12.5, 6.8, 3.4, 1.6); ctx.fill();
+  ctx.fillStyle = "#ff8fb3"; // kokarda
+  ctx.beginPath(); ctx.moveTo(0, -10.6); ctx.lineTo(-3, -12); ctx.lineTo(-3, -9.2); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -10.6); ctx.lineTo(3, -12); ctx.lineTo(3, -9.2); ctx.closePath(); ctx.fill();
+  // głowa + włosy Osaki
+  circle(0, -16.5, 5.6, "#ffe3d0");
+  ctx.fillStyle = "#6b4a3a";
+  ctx.beginPath(); ctx.arc(0, -17.4, 6.1, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+  rr(-6.4, -18, 3, 9.5, 1.5); ctx.fill();
+  rr(3.4, -18, 3, 9.5, 1.5); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -18.6, 5.4, Math.PI, Math.PI * 2); ctx.fill();
+  face(0.6, -15.8, 4.6, 1, c.animState === "idle");
+  ctx.restore();
+}
+
+function draw(t) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = VIEW_W * 2, H = VIEW_H * 2;
+  if (canvas.width !== W * dpr) { canvas.width = W * dpr; canvas.height = H * dpr; }
+  ctx.setTransform(dpr * 2, 0, 0, dpr * 2, 0, 0);
+  for (const c of game.renderList()) {
+    switch (c.type) {
+      case "sky": {
+        const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+        g.addColorStop(0, c.top); g.addColorStop(1, c.bottom);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+        circle(VIEW_W - 52, 42, 17, "rgba(255,209,102,.9)");
+        ctx.save(); ctx.globalAlpha = .35; circle(VIEW_W - 52, 42, 26, "#ffd166"); ctx.restore();
+        face(VIEW_W - 52, 42, 13, -1, true);
+        break; }
+      case "star": ctx.save(); ctx.globalAlpha = c.alpha; starShape(c.x, c.y, Math.max(1.6, c.w), c.color || "#fff"); ctx.restore(); break;
+      case "cloud": cloudPuff(c.x, c.y, c.w, c.h, c.color, c.alpha); break;
+      case "hill":
+        ctx.save(); ctx.globalAlpha = c.alpha; ctx.fillStyle = c.color;
+        ctx.beginPath(); ctx.ellipse(c.x + c.w / 2, c.y + c.h, c.w / 2, c.h, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.restore(); break;
+      case "sataSilhouette":
+        ctx.save(); ctx.globalAlpha = 0.5; ctx.translate(c.x + c.w / 2, c.y + c.h / 2); ctx.rotate(c.rotation || 0);
+        sataDonut(0, 0, c.w / 2, "#f4b860"); ctx.restore(); break;
+      case "tile": drawTile(c, t); break;
+      case "movingPlatform":
+        cloudPuff(c.x - 3, c.y - 4, c.w + 6, c.h + 9, "#ffffff", 0.97);
+        ctx.fillStyle = "#ffb7d5"; rr(c.x, c.y, c.w, 4, 2); ctx.fill(); break;
+      case "spring":
+        ctx.strokeStyle = "#5fbf77"; ctx.lineWidth = 2; ctx.beginPath();
+        for (let i = 0; i <= 4; i++) ctx.lineTo(c.x + (i % 2 ? 6 : -6), c.y + 8 - i * 2.4);
+        ctx.stroke();
+        ctx.fillStyle = c.color; rr(c.x - 8, c.y - 4, 16, 5, 2.5); ctx.fill(); break;
+      case "goal": {
+        ctx.strokeStyle = "#b8a9d9"; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(c.x, c.y + 12); ctx.lineTo(c.x, c.y - 26); ctx.stroke();
+        sataDonut(c.x, c.y - 32, 10, c.locked ? "#cbb8c9" : "#f4b860");
+        if (!c.locked) face(c.x, c.y - 32, 7);
+        ctx.fillStyle = c.locked ? "#a89bb8" : "#ff8fb3";
+        ctx.beginPath(); ctx.moveTo(c.x, c.y - 24);
+        ctx.quadraticCurveTo(c.x + 12, c.y - 22 + Math.sin(t * 6) * 2, c.x + 17, c.y - 18);
+        ctx.quadraticCurveTo(c.x + 9, c.y - 15, c.x, c.y - 14); ctx.closePath(); ctx.fill();
+        if (c.locked) { ctx.font = "11px sans-serif"; ctx.textAlign = "center"; ctx.fillText("🔒", c.x, c.y - 8); }
+        break; }
+      case "collectible": drawCollectible(c, t); break;
+      case "enemy": drawEnemy(c, t); break;
+      case "player": drawPlayer(c, t); break;
+      case "particle":
+        ctx.save(); ctx.globalAlpha = c.alpha; ctx.translate(c.x, c.y); ctx.rotate(c.rotation || 0);
+        if (c.shape === "star") starShape(0, 0, c.size, c.color);
+        else if (c.shape === "heart") heartShape(0, 0, c.size * 0.8, c.color);
+        else if (c.shape === "confetti") { ctx.fillStyle = c.color; ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2); }
+        else circle(0, 0, Math.max(0.8, c.size * 0.6), c.color);
+        ctx.restore(); break;
+      case "hud": break; // HUD rysuje DOM z game.hud()
+      default: break;
+    }
+  }
+}
+
+// ---------- pętla ----------
+function frame(ts) {
+  raf = requestAnimationFrame(frame);
+  if (!game) return;
+  const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 1 / 60;
+  lastTs = ts;
+  if (game.state === GameState.Playing) {
+    game.advance(dt, () => inputForStep());
+    handleEvents();
+  }
+  draw(ts / 1000);
+  updateHud();
+  if (toastUntil && performance.now() > toastUntil) { $("toast").style.opacity = "0"; toastUntil = 0; }
+}
+
+try {
+  const params = new URLSearchParams(location.search);
+  const wanted = params.get("level");
+  start(summaries.some((s) => s.id === wanted) ? wanted : summaries[0].id);
+  raf = requestAnimationFrame(frame);
+} catch (err) {
+  const el = $("err");
+  el.style.display = "block";
+  el.textContent = "ojej… silnik się nie wczytał: " + err.message +
+    " (strona musi być serwowana po http(s), a src/platformer musi leżeć obok play/)";
+  console.error(err);
+}
+</script>
+</body>
+</html>

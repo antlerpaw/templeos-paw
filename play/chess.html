@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7d5">
+<title>szachy ☁️ templeos-paw</title>
+<meta name="description" content="prawdziwy silnik szachowy templeos-paw w przeglądarce: legalne ruchy, roszada, bicie w przelocie, promocja i AI przeciwnik z księgą otwarć.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif;color:#4a2c3a;
+background:linear-gradient(#bfe7ff 0 34%,#ffe3f0 70%,#fff6df);min-height:100dvh;overflow-x:hidden}
+.cloud{position:fixed;font-size:58px;opacity:.7;pointer-events:none;animation:drift 30s linear infinite;z-index:0}
+.cloud.a{top:14px;left:-80px}.cloud.b{top:120px;left:-140px;animation-duration:44s;font-size:40px}
+@keyframes drift{to{transform:translateX(115vw)}}
+header,main,footer{position:relative;z-index:1;width:min(1060px,100%);margin:auto;padding:14px}
+header{text-align:center;padding-top:26px}
+h1{margin:0;font-size:clamp(32px,8vw,56px);color:#7a2e5a;text-shadow:3px 3px 0 #fff}
+.tag{font-size:clamp(14px,3.4vw,18px);background:#ffffffcc;display:inline-block;padding:7px 15px;
+border:3px solid #4a2c3a;border-radius:999px;box-shadow:3px 3px 0 #4a2c3a;line-height:1.45}
+a.back{color:#b51e63;font-weight:800;text-decoration:none}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.panel{background:#fffdf7;border:3px solid #4a2c3a;border-radius:22px;box-shadow:5px 5px 0 #4a2c3a;padding:14px}
+#status{font-size:clamp(19px,4.6vw,25px);font-weight:900;color:#7a2e5a;line-height:1.3;min-height:1.3em}
+#sub{line-height:1.55;margin-top:4px;min-height:1.55em}
+.boardwrap{position:relative;width:min(92vw,620px);margin:4px auto}
+#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
+aspect-ratio:1;border:4px solid #4a2c3a;border-radius:18px;overflow:hidden;box-shadow:6px 6px 0 #4a2c3a;
+touch-action:manipulation;user-select:none;-webkit-user-select:none;background:#fff1dc}
+.sq{position:relative;border:0;padding:0;margin:0;cursor:pointer;font:inherit;
+display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
+.sq.light{background:#fff3df}.sq.dark{background:#f0a6c4}
+.sq .piece{font-size:clamp(30px,9.5vw,58px);line-height:1;pointer-events:none;transform:translateY(-2px)}
+.sq .piece.w{color:#fffdf7;text-shadow:0 0 2px #4a2c3a,2px 2px 0 #4a2c3a,-1px -1px 0 #4a2c3a,1px -1px 0 #4a2c3a,-1px 1px 0 #4a2c3a}
+.sq .piece.b{color:#472638;text-shadow:1px 1px 0 #ffffff88}
+.sq .coord{position:absolute;font-size:11px;font-weight:800;opacity:.65;pointer-events:none}
+.sq .coord.rank{top:2px;left:4px}.sq .coord.file{bottom:2px;right:4px}
+.sq.last{box-shadow:inset 0 0 0 999px #ffe98a66}
+.sq.sel{box-shadow:inset 0 0 0 4px #2fbf9b,inset 0 0 0 999px #8ff5d455}
+.sq.hintfrom{box-shadow:inset 0 0 0 4px #4a9fe7}
+.sq.hintto{box-shadow:inset 0 0 0 4px #4a9fe7,inset 0 0 0 999px #9fd4ff66}
+.sq.check{box-shadow:inset 0 0 0 999px #ff5f8f88;animation:pulse .8s ease-in-out infinite alternate}
+@keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.18)}}
+.sq.legal::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;
+background:#2fbf9bcc;border:3px solid #ffffffcc;pointer-events:none}
+.sq.capture::after{content:"";position:absolute;inset:5%;border-radius:50%;
+border:5px solid #e7548ccc;pointer-events:none}
+.sq:focus-visible{outline:4px solid #4a9fe7;outline-offset:-4px;z-index:2}
+.controls{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
+button.act,select{font:inherit;font-weight:800;color:#4a2c3a;background:#ffd9ea;border:3px solid #4a2c3a;
+border-radius:999px;padding:9px 15px;box-shadow:3px 3px 0 #4a2c3a;cursor:pointer;min-height:46px}
+button.act:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
+button.act:disabled{opacity:.45;cursor:default;transform:none}
+select{background:#fff}
+label.pick{display:flex;flex-direction:column;gap:4px;font-weight:800;font-size:14px}
+.evalbar{height:20px;border:3px solid #4a2c3a;border-radius:999px;overflow:hidden;background:#472638;margin:8px 0 4px}
+#evalfill{height:100%;width:50%;background:linear-gradient(90deg,#fffdf7,#ffd9ea);transition:width .45s ease}
+.small{font-size:13px;line-height:1.55;word-break:break-word}
+.captured{font-size:24px;line-height:1.25;min-height:30px;letter-spacing:1px}
+.captured .w{color:#fffdf7;text-shadow:0 0 2px #4a2c3a,1px 1px 0 #4a2c3a,-1px -1px 0 #4a2c3a}
+.captured .b{color:#472638}
+#moves{max-height:240px;overflow:auto;line-height:1.7;font-variant-numeric:tabular-nums;padding-right:4px}
+#moves b{color:#b51e63}
+#moves .cur{background:#ffe3f0;border-radius:6px;padding:0 4px}
+h2{margin:6px 0 8px;font-size:20px;color:#7a2e5a}
+#promo{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+background:#4a2c3a66;border-radius:18px;z-index:5}
+#promo.open{display:flex}
+#promo .box{background:#fffdf7;border:3px solid #4a2c3a;border-radius:20px;box-shadow:5px 5px 0 #4a2c3a;
+padding:14px;text-align:center}
+#promo .row{display:flex;gap:8px;margin-top:8px}
+#promo button{font-size:44px;line-height:1;width:64px;height:64px;border:3px solid #4a2c3a;border-radius:16px;
+background:#ffe3f0;cursor:pointer;box-shadow:3px 3px 0 #4a2c3a;color:#472638}
+#promo button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
+footer{text-align:center;padding-bottom:34px;line-height:1.7}
+@media(max-width:820px){.layout{grid-template-columns:1fr}.boardwrap{width:min(94vw,560px)}}
+</style>
+</head>
+<body>
+<div class="cloud a" aria-hidden="true">☁️</div><div class="cloud b" aria-hidden="true">☁️</div>
+<header>
+<h1>szachy ♟️☁️</h1>
+<p class="tag">prawdziwy silnik z <b>src/chess</b> gra tutaj, w przeglądarce (´꒳`)♡<br>
+legalne ruchy, roszada, bicie w przelocie, promocja, księga otwarć i AI przeciwnik</p>
+<p><a class="back" href="../index.html">← wróć do gierek</a></p>
+</header>
+<main>
+<div class="layout">
+<section class="panel" aria-label="plansza szachowa">
+<div id="status">ładowanie silnika…</div>
+<div id="sub">chmurka ustawia figury... powoli, powoli ☁️</div>
+<div class="captured" id="capTop" aria-label="zbite figury u góry"></div>
+<div class="boardwrap">
+<div id="board" role="grid" aria-label="plansza 8 na 8"></div>
+<div id="promo" role="dialog" aria-label="wybierz promocję pionka">
+<div class="box"><b>promocja! pionek dorasta (˶ᵔᵕᵔ˶)</b><div class="row" id="promoRow"></div></div>
+</div>
+</div>
+<div class="captured" id="capBottom" aria-label="zbite figury u dołu"></div>
+<div class="evalbar" aria-hidden="true"><div id="evalfill"></div></div>
+<div class="small" id="evaltext">ocena silnika: —</div>
+</section>
+
+<aside class="panel" aria-label="ustawienia i przebieg gry">
+<h2>🌸 gra</h2>
+<div class="controls">
+<label class="pick">gram jako
+<select id="side">
+<option value="w" selected>białe ♔</option>
+<option value="b">czarne ♚</option>
+<option value="2p">we dwoje (bez AI)</option>
+</select></label>
+<label class="pick">siła AI
+<select id="level">
+<option value="2">miękka ☁️</option>
+<option value="3" selected>zwykła 🌸</option>
+<option value="4">ostra 🐝</option>
+<option value="5">świątynna ⛩️</option>
+</select></label>
+</div>
+<div class="controls">
+<button class="act" id="newGame" type="button">↻ nowa gra</button>
+<button class="act" id="undo" type="button">↩ cofnij</button>
+<button class="act" id="flip" type="button">⇅ obróć planszę</button>
+<button class="act" id="hint" type="button">💡 podpowiedź</button>
+</div>
+<div class="small" id="engineInfo">silnik: Chess + Engine z src/chess (alpha-beta, księga otwarć). zero zależności, wszystko lokalnie.</div>
+<h2 style="margin-top:16px">📜 ruchy</h2>
+<div id="moves">—</div>
+<div class="controls">
+<button class="act" id="copyPgn" type="button">kopiuj PGN</button>
+<button class="act" id="copyFen" type="button">kopiuj FEN</button>
+</div>
+<div class="small" id="fen"></div>
+<p class="small">jak grać: dotknij swoją figurę palcem albo myszą — pokażą się wszystkie
+<b>legalne</b> ruchy z silnika (kropka = ruch, kółko = bicie). potem dotknij pole docelowe.
+roszada to ruch króla o dwa pola, a przy promocji wyskoczy wybór figury 🍩</p>
+</aside>
+</div>
+</main>
+<footer>antler &amp; paw labs 🐾 sata andagi dla zwycięzcy (i dla przegranego też) 🍩</footer>
+
+<script type="module">
+// Prawdziwy silnik templeos-paw (run6), importowany wprost ze źródła.
+// Chess  = partia: legalMoves({verbose, from}), move(uci/san), status(), pgn(), fen()
+// Engine = przeciwnik AI: bestMove(chess, {depth, movetime}) z księgą otwarć.
+import {
+  Chess, Engine, PIECE_GLYPHS, PIECE_NAMES, PIECE_VALUE,
+  WHITE, BLACK, KING, QUEEN, parseSquare, squareName,
+} from "../src/chess/index.mjs";
+
+const $ = (id) => document.getElementById(id);
+const boardEl = $("board"), statusEl = $("status"), subEl = $("sub");
+const chess = new Chess();
+const engine = new Engine({ hashMb: 8, useBook: true });
+
+let humanColor = "w";       // "w" | "b" | null (we dwoje)
+let flipped = false;
+let selected = null;        // pole 0..63 albo null
+let legalFrom = [];         // verbose legalne ruchy z wybranego pola
+let lastMove = null;        // {from, to}
+let hintMove = null;        // {from, to, san}
+let thinking = false;
+let generation = 0;         // unieważnia spóźnione odpowiedzi AI
+let pendingPromo = null;    // lista verbose ruchów promocji do jednego pola
+
+const levelOptions = () => {
+  const depth = Number($("level").value);
+  return { depth, movetime: depth >= 5 ? 3000 : depth === 4 ? 1800 : 900 };
+};
+const isHumanTurn = () => humanColor === null || chess.turn() === humanColor;
+const colorName = (c) => (c === "w" ? "białe" : "czarne");
+
+function glyph(piece) {
+  // Wypełnione glify dla obu kolorów, kolor robi CSS — czytelniej na pastelu.
+  return PIECE_GLYPHS.black[Math.abs(piece)];
+}
+
+function capturedAndMaterial() {
+  const initial = [0, 8, 2, 2, 2, 1, 1]; // pion..król
+  const counts = { w: [0,0,0,0,0,0,0], b: [0,0,0,0,0,0,0] };
+  let material = 0;
+  for (const piece of chess.board().squares) {
+    if (!piece) continue;
+    counts[piece > 0 ? "w" : "b"][Math.abs(piece)]++;
+    if (Math.abs(piece) !== KING) material += (piece > 0 ? 1 : -1) * PIECE_VALUE[Math.abs(piece)];
+  }
+  // Zbite = brakuje względem ustawienia początkowego (promocje przycinamy do 0).
+  const missing = (c) => {
+    let out = "";
+    for (let t = QUEEN; t >= 1; t--) {
+      const n = Math.max(0, initial[t] - counts[c][t]);
+      out += PIECE_GLYPHS.black[t].repeat(n);
+    }
+    return out;
+  };
+  return { capturedWhite: missing("w"), capturedBlack: missing("b"), material };
+}
+
+function render() {
+  const pos = chess.board();
+  const status = chess.status();
+  const legalTargets = new Map(legalFrom.map((m) => [m.to, m]));
+  const checkSq = status.inCheck ? pos.kingSq[pos.turn] : -1;
+  boardEl.textContent = "";
+  const ranks = flipped ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
+  const files = flipped ? [7,6,5,4,3,2,1,0] : [0,1,2,3,4,5,6,7];
+  for (const rank of ranks) {
+    for (const file of files) {
+      const sq = rank * 8 + file;
+      const piece = pos.squares[sq];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sq " + ((file + rank) % 2 === 0 ? "dark" : "light");
+      if (lastMove && (sq === lastMove.from || sq === lastMove.to)) btn.classList.add("last");
+      if (sq === selected) btn.classList.add("sel");
+      if (sq === checkSq) btn.classList.add("check");
+      if (hintMove && sq === hintMove.from) btn.classList.add("hintfrom");
+      if (hintMove && sq === hintMove.to) btn.classList.add("hintto");
+      const target = legalTargets.get(sq);
+      if (target) btn.classList.add(target.capture ? "capture" : "legal");
+      btn.dataset.sq = String(sq);
+      btn.setAttribute("role", "gridcell");
+      btn.setAttribute("aria-label",
+        squareName(sq) + (piece
+          ? ", " + (piece > 0 ? "biały " : "czarny ") + PIECE_NAMES[Math.abs(piece)]
+          : ", puste") + (target ? ", legalny ruch" : ""));
+      if (file === files[0]) {
+        const c = document.createElement("span");
+        c.className = "coord rank"; c.textContent = String(rank + 1); btn.append(c);
+      }
+      if (rank === ranks[7]) {
+        const c = document.createElement("span");
+        c.className = "coord file"; c.textContent = "abcdefgh"[file]; btn.append(c);
+      }
+      if (piece) {
+        const s = document.createElement("span");
+        s.className = "piece " + (piece > 0 ? "w" : "b");
+        s.textContent = glyph(piece);
+        btn.append(s);
+      }
+      btn.addEventListener("click", () => onSquare(sq));
+      boardEl.append(btn);
+    }
+  }
+
+  // Zbite figury: u góry te zbite przez gracza z dołu planszy i odwrotnie.
+  const { capturedWhite, capturedBlack, material } = capturedAndMaterial();
+  const topIsWhite = flipped; // bez obrotu białe są na dole, czarne u góry
+  const tray = (glyphs, cls, diff) =>
+    (glyphs ? `<span class="${cls}">${glyphs}</span>` : "") +
+    (diff ? ` <small>+${diff}</small>` : "");
+  const pawns = Math.round(Math.abs(material) / 100);
+  $("capTop").innerHTML = topIsWhite
+    ? tray(capturedBlack, "b", material > 0 ? pawns : 0)
+    : tray(capturedWhite, "w", material < 0 ? pawns : 0);
+  $("capBottom").innerHTML = topIsWhite
+    ? tray(capturedWhite, "w", material < 0 ? pawns : 0)
+    : tray(capturedBlack, "b", material > 0 ? pawns : 0);
+
+  // Pasek oceny z silnika (centypiony z perspektywy białych).
+  let cp = chess.evaluate();
+  if (status.checkmate) cp = status.winner === WHITE ? 100000 : -100000;
+  const pct = Math.max(2, Math.min(98, 50 + 50 * (2 / (1 + Math.exp(-cp / 400)) - 1)));
+  $("evalfill").style.width = pct.toFixed(1) + "%";
+  $("evaltext").textContent = status.checkmate
+    ? "ocena silnika: mat!"
+    : "ocena silnika: " + (cp >= 0 ? "+" : "") + (cp / 100).toFixed(2) +
+      " dla białych · legalnych ruchów: " + status.legalMoveCount;
+
+  // Lista ruchów SAN parami.
+  const sans = chess.sans();
+  $("moves").innerHTML = sans.length
+    ? sans.map((san, i) => i % 2 === 0
+        ? `<b>${i / 2 + 1}.</b> ${i === sans.length - 1 ? `<span class="cur">${san}</span>` : san}`
+        : (i === sans.length - 1 ? `<span class="cur">${san}</span>` : san)).join(" ")
+    : "— jeszcze żaden ruch. białe zaczynają ☁️";
+  $("fen").textContent = "FEN: " + chess.fen();
+  $("undo").disabled = thinking || chess.history.length === 0;
+  $("hint").disabled = thinking || status.over || !isHumanTurn();
+  updateStatus(status);
+}
+
+function updateStatus(status = chess.status()) {
+  const turn = chess.turn();
+  if (status.checkmate) {
+    const winner = status.winner === WHITE ? "białe" : "czarne";
+    statusEl.textContent = `mat! wygrywają ${winner} 🏆 (${status.result})`;
+    subEl.textContent = humanColor === null
+      ? "piękna partia. sata andagi dla obojga 🍩"
+      : (winner === colorName(humanColor)
+          ? "wygrałaś z silnikiem! chmura dumna (˶ᵔᵕᵔ˶)🍩"
+          : "silnik wygrał tym razem... drzemka i rewanż? ☁️");
+    return;
+  }
+  if (status.stalemate) {
+    statusEl.textContent = "pat! remis 🤝 (1/2-1/2)";
+    subEl.textContent = "król nie ma dokąd pójść, ale nikt nie przegrał.";
+    return;
+  }
+  if (status.draw) {
+    const why = status.fiftyMove ? "reguła 50 ruchów"
+      : status.threefoldRepetition ? "trzykrotne powtórzenie pozycji"
+      : "za mało materiału do mata";
+    statusEl.textContent = `remis 🤝 (1/2-1/2) — ${why}`;
+    subEl.textContent = "powoli, powoli... i tak doszliśmy do remisu ☁️";
+    return;
+  }
+  if (thinking) {
+    statusEl.textContent = "AI myśli… 🤔☁️";
+    subEl.textContent = "silnik przeszukuje drzewo ruchów (alpha-beta). chwileczkę...";
+    return;
+  }
+  const check = status.inCheck ? " — szach! ⚠️" : "";
+  if (humanColor === null) {
+    statusEl.textContent = `ruch: ${colorName(turn)}${check}`;
+    subEl.textContent = "gra we dwoje na jednej planszy. dotknij figurę 🌸";
+  } else if (isHumanTurn()) {
+    statusEl.textContent = `twój ruch (${colorName(turn)})${check}`;
+    subEl.textContent = selected === null
+      ? "dotknij swoją figurę, a silnik pokaże legalne ruchy (´꒳`)♡"
+      : "kropka = ruch, różowe kółko = bicie. albo dotknij inną figurę.";
+  } else {
+    statusEl.textContent = `ruch AI (${colorName(turn)})${check}`;
+    subEl.textContent = "zaraz ruszy...";
+  }
+}
+
+function clearSelection() { selected = null; legalFrom = []; }
+
+function select(sq) {
+  selected = sq;
+  // Legalne ruchy wprost z silnika — roszada, en passant i promocje też.
+  legalFrom = chess.legalMoves({ verbose: true, from: squareName(sq) });
+  render();
+}
+
+function onSquare(sq) {
+  if (thinking || pendingPromo || chess.isGameOver() || !isHumanTurn()) return;
+  const piece = chess.board().squares[sq];
+  const ownPiece = piece && (piece > 0) === (chess.turn() === "w");
+  if (selected !== null) {
+    const targets = legalFrom.filter((m) => m.to === sq);
+    if (targets.length === 1) { playMove(targets[0].uci); return; }
+    if (targets.length > 1) { openPromo(targets); return; } // promocje q/r/b/n
+  }
+  if (ownPiece) {
+    if (sq === selected) { clearSelection(); render(); }
+    else select(sq);
+  } else if (selected !== null) {
+    clearSelection(); render();
+  }
+}
+
+function openPromo(moves) {
+  pendingPromo = moves;
+  const row = $("promoRow");
+  row.textContent = "";
+  const order = [QUEEN, 4, 3, 2]; // hetman, wieża, goniec, skoczek
+  for (const type of order) {
+    const move = moves.find((m) => m.promotion === type);
+    if (!move) continue;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = PIECE_GLYPHS.black[type];
+    b.setAttribute("aria-label", "promocja na: " + PIECE_NAMES[type] + " (" + move.san + ")");
+    b.addEventListener("click", () => {
+      pendingPromo = null;
+      $("promo").classList.remove("open");
+      playMove(move.uci);
+    });
+    row.append(b);
+  }
+  $("promo").classList.add("open");
+}
+
+function playMove(uci) {
+  const described = chess.move(uci); // silnik odrzuci nielegalny ruch wyjątkiem
+  lastMove = { from: described.from, to: described.to };
+  hintMove = null;
+  clearSelection();
+  render();
+  maybeAiMove();
+}
+
+function maybeAiMove() {
+  if (humanColor === null || chess.isGameOver() || isHumanTurn()) return;
+  thinking = true;
+  const gen = generation;
+  render();
+  // Krótka pauza, żeby plansza zdążyła się narysować przed przeszukiwaniem.
+  setTimeout(() => {
+    if (gen !== generation) return;
+    try {
+      const result = engine.bestMove(chess, levelOptions());
+      if (gen !== generation) return;
+      thinking = false;
+      if (result.bestMoveUci) {
+        const described = chess.move(result.bestMoveUci);
+        lastMove = { from: described.from, to: described.to };
+        $("engineInfo").textContent = result.fromBook
+          ? `AI zagrało ${result.san} z księgi otwarć${result.opening ? " (" + result.opening + ")" : ""} 📖`
+          : `AI zagrało ${result.san} · głębokość ${result.depth} · węzłów ${result.nodes}` +
+            (result.scoreType === "mate"
+              ? ` · mat w ${Math.abs(result.mateIn)}`
+              : ` · ocena ${(result.score / 100).toFixed(2)}`) +
+            (result.opening ? ` · otwarcie: ${result.opening}` : "");
+      }
+    } catch (err) {
+      thinking = false;
+      $("engineInfo").textContent = "silnik się potknął: " + err.message;
+    }
+    clearSelection();
+    render();
+  }, 80);
+}
+
+function newGame() {
+  generation++;
+  thinking = false;
+  pendingPromo = null;
+  $("promo").classList.remove("open");
+  const side = $("side").value;
+  humanColor = side === "2p" ? null : side;
+  flipped = humanColor === "b";
+  chess.reset();
+  engine.newGame();
+  lastMove = null; hintMove = null; clearSelection();
+  $("engineInfo").textContent =
+    "silnik: Chess + Engine z src/chess (alpha-beta, księga otwarć). zero zależności, wszystko lokalnie.";
+  render();
+  maybeAiMove();
+}
+
+$("newGame").addEventListener("click", newGame);
+$("side").addEventListener("change", newGame);
+$("flip").addEventListener("click", () => { flipped = !flipped; render(); });
+$("undo").addEventListener("click", () => {
+  if (thinking || chess.history.length === 0) return;
+  generation++;
+  chess.undo();
+  // Przeciw AI cofamy też odpowiedź silnika, żeby znów był twój ruch.
+  if (humanColor !== null && chess.history.length > 0 && !isHumanTurn()) chess.undo();
+  const hist = chess.moves({ verbose: true });
+  const last = hist[hist.length - 1];
+  lastMove = last
+    ? { from: parseSquare(last.uci.slice(0, 2)), to: parseSquare(last.uci.slice(2, 4)) }
+    : null;
+  hintMove = null; clearSelection();
+  render();
+  maybeAiMove();
+});
+$("hint").addEventListener("click", () => {
+  if (thinking || chess.isGameOver() || !isHumanTurn()) return;
+  thinking = true; render();
+  const gen = generation;
+  setTimeout(() => {
+    if (gen !== generation) return;
+    try {
+      const result = engine.bestMove(chess, levelOptions());
+      thinking = false;
+      if (result.bestMoveUci) {
+        hintMove = {
+          from: parseSquare(result.bestMoveUci.slice(0, 2)),
+          to: parseSquare(result.bestMoveUci.slice(2, 4)),
+          san: result.san,
+        };
+        $("engineInfo").textContent =
+          `podpowiedź silnika: ${result.san}` +
+          (result.fromBook ? " (z księgi otwarć 📖)" : ` · głębokość ${result.depth}`);
+      }
+    } catch (err) {
+      thinking = false;
+      $("engineInfo").textContent = "silnik się potknął: " + err.message;
+    }
+    render();
+  }, 60);
+});
+
+async function copyText(text, label) {
+  try {
+    await navigator.clipboard.writeText(text);
+    subEl.textContent = label + " skopiowane 📋";
+  } catch {
+    subEl.textContent = label + ": " + text;
+  }
+}
+$("copyPgn").addEventListener("click", () => copyText(chess.pgn(), "PGN"));
+$("copyFen").addEventListener("click", () => copyText(chess.fen(), "FEN"));
+
+render();
+</script>
+</body>
+</html>

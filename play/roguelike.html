@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sata Andagi Roguelike ☁️ TempleOS-paw</title>
+<style>
+  :root{
+    --bg:#f3efff; --card:#fffdf8; --ink:#4a3b5c; --muted:#8d7ba8;
+    --pink:#ffb7c9; --pink2:#ff8fab; --mint:#b8e6c9; --sky:#bde0fe;
+    --butter:#ffe5a8; --lav:#dccdf5; --line:#e6d9f2; --bad:#e56b6f; --good:#5aa469;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,-apple-system,"Segoe UI",sans-serif}
+  body{background:
+    radial-gradient(circle at 6% 4%, #ffe3ee 0 90px, transparent 91px),
+    radial-gradient(circle at 95% 8%, #e2f2ff 0 110px, transparent 111px),
+    radial-gradient(circle at 90% 94%, #fff0c9 0 90px, transparent 91px),
+    var(--bg)}
+  header{padding:10px 14px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between;max-width:1280px;margin:0 auto}
+  h1{font-size:clamp(19px,3.4vw,28px);margin:0;font-weight:800}
+  h1 .sub{font-size:.55em;color:var(--muted);font-weight:600}
+  .hud{display:flex;flex-wrap:wrap;gap:6px}
+  .pill{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:4px 11px;font-weight:700;font-size:14px;white-space:nowrap}
+  main{max-width:1280px;margin:0 auto;padding:8px 12px 22px;display:grid;gap:10px;
+    grid-template-columns:minmax(0,1fr) 310px;align-items:start}
+  @media (max-width:920px){ main{grid-template-columns:minmax(0,1fr)} }
+  .stage{position:relative;background:#2e2440;border:2px solid var(--line);border-radius:20px;padding:8px;
+    box-shadow:0 6px 0 #ddd0f0}
+  canvas#board{display:block;width:100%;height:auto;border-radius:14px;touch-action:manipulation;cursor:pointer;background:#2e2440}
+  .banner{position:absolute;inset:8px;border-radius:14px;display:none;align-items:center;justify-content:center;
+    flex-direction:column;gap:8px;background:rgba(46,36,64,.88);color:#fff6ec;text-align:center;padding:16px;z-index:3}
+  .banner.show{display:flex}
+  .banner .big{font-size:clamp(24px,5vw,40px);font-weight:900}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:10px 12px;box-shadow:0 4px 0 #e9ddf7}
+  .card h2{margin:0 0 8px;font-size:15px}
+  .side{display:grid;gap:10px}
+  button{font:inherit;font-weight:700;color:var(--ink);background:#fff;border:2px solid var(--line);
+    border-radius:13px;padding:8px 10px;cursor:pointer;min-height:44px}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--pink);border-color:var(--pink2);color:#6d2438}
+  button.mint{background:var(--mint);border-color:#8fd0a8}
+  button.sky{background:var(--sky);border-color:#93c4ee}
+  button.armed{background:var(--butter);border-color:#e8b64c;outline:3px dashed #e8b64c}
+  button.glow{outline:3px solid var(--pink2);background:#fff0f4}
+  .row{display:flex;gap:6px;flex-wrap:wrap}
+  .row>button{flex:1}
+  select,input{font:inherit;font-weight:600;color:var(--ink);background:#fff;border:2px solid var(--line);
+    border-radius:11px;padding:8px;min-height:44px;min-width:0}
+  .muted{color:var(--muted);font-size:13px}
+  .small{font-size:12.5px}
+  .bars{display:grid;gap:5px;margin:6px 0}
+  .bar{height:16px;background:#f1e8fa;border:1.5px solid var(--line);border-radius:999px;overflow:hidden;position:relative}
+  .bar>i{display:block;height:100%;border-radius:999px;transition:width .18s}
+  .bar.hp>i{background:linear-gradient(90deg,#ff8fab,#ffb7c9)}
+  .bar.mp>i{background:linear-gradient(90deg,#7db8e8,#bde0fe)}
+  .bar.xp{height:10px}.bar.xp>i{background:linear-gradient(90deg,#e8b64c,#ffe5a8)}
+  .bar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:800;color:#4a3b5c;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+  .controls{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+  @media (max-width:560px){ .controls{grid-template-columns:1fr;justify-items:center} }
+  .dpad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px);gap:5px}
+  .dpad button{font-size:20px;padding:0;border-radius:15px;background:#fff8ff}
+  .dpad button.center{background:var(--lav)}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+  .spells{display:grid;gap:6px}
+  .spells button{text-align:left;font-size:13.5px;line-height:1.25}
+  .spells .mp{float:right;color:#4a7db5}
+  #inventory{display:grid;gap:5px;max-height:260px;overflow:auto}
+  .item{display:flex;gap:7px;align-items:center;background:#fff8ee;border:1.5px solid var(--line);
+    border-radius:11px;padding:5px 7px;font-size:13px}
+  .item .nm{flex:1;line-height:1.2}
+  .item button{min-height:36px;padding:4px 9px;font-size:12.5px}
+  .rarity-common{color:var(--muted)} .rarity-uncommon{color:#5aa469;font-weight:700}
+  .rarity-rare{color:#4a7db5;font-weight:700} .rarity-epic{color:#9b5de5;font-weight:800}
+  .rarity-legendary{color:#e07b2a;font-weight:800}
+  #log{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:13px;max-height:170px;overflow:auto}
+  #log li{background:#fff8ff;border:1.5px solid var(--line);border-radius:9px;padding:3px 8px}
+  .chips{display:flex;gap:4px;flex-wrap:wrap}
+  .chip{background:var(--lav);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+  .toast{min-height:20px;font-weight:700;font-size:14px;margin:6px 0 0}
+  .toast.bad{color:var(--bad)} .toast.good{color:var(--good)}
+  .kbd-hint{font-size:12px;color:var(--muted)}
+  kbd{background:#fff;border:1.5px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:0 5px;font-family:inherit;font-weight:700}
+  canvas#minimap{display:block;width:100%;height:auto;border-radius:10px;background:#2e2440}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍡 Sata Andagi Roguelike <span class="sub">templeos-paw · silnik src/roguelike (run8)</span></h1>
+  <div class="hud" aria-label="stan gry">
+    <span class="pill">🕳️ głębokość <b id="hud-depth">1</b></span>
+    <span class="pill">⭐ lv <b id="hud-level">1</b></span>
+    <span class="pill">🪙 <b id="hud-gold">0</b></span>
+    <span class="pill">💀 <b id="hud-kills">0</b></span>
+    <span class="pill">🕐 tura <b id="hud-turn">0</b></span>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="stage">
+      <canvas id="board" width="900" height="560" aria-label="loch"></canvas>
+      <div class="banner" id="banner">
+        <div class="big">💔 Osaka zasnęła w lochu…</div>
+        <div id="banner-body"></div>
+        <button class="primary" id="banner-again">nowy sen (´꒳`)</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:10px">
+      <div class="controls">
+        <div class="dpad" id="dpad" aria-label="ruch"></div>
+        <div>
+          <div class="actions">
+            <button id="btn-pickup">🧺 podnieś (g)</button>
+            <button id="btn-descend">🪜 zejdź niżej (&gt;)</button>
+            <button id="btn-shoot">🏹 strzał (f)</button>
+            <button id="btn-wait">☁️ czekaj (.)</button>
+          </div>
+          <p class="toast" id="toast" role="status"></p>
+          <p class="kbd-hint">klik/dotyk: sąsiednie pole = krok albo atak, dalsze = krok ścieżką A*,
+            własne pole = podnieś · strzałki / <kbd>WASD</kbd> / <kbd>hjkl</kbd>+<kbd>yubn</kbd> ruch ·
+            <kbd>1</kbd>–<kbd>6</kbd> czary · najedź na potwora, żeby go podejrzeć.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h2 id="char-title">☁️ Osaka</h2>
+      <div class="bars">
+        <div class="bar hp"><i id="bar-hp"></i><span id="bar-hp-t"></span></div>
+        <div class="bar mp"><i id="bar-mp"></i><span id="bar-mp-t"></span></div>
+        <div class="bar xp"><i id="bar-xp"></i><span id="bar-xp-t"></span></div>
+      </div>
+      <div class="chips" id="effects"></div>
+      <p class="muted small" id="char-info"></p>
+      <p class="muted small" id="look-info">rozglądaj się… (´꒳`)</p>
+    </div>
+
+    <div class="card">
+      <h2>✨ czary</h2>
+      <div class="spells" id="spells"></div>
+      <p class="muted small">czar z zasięgiem: uzbrój, potem kliknij potwora na planszy.</p>
+    </div>
+
+    <div class="card">
+      <h2>🎒 plecak</h2>
+      <div id="inventory"></div>
+      <p class="muted small" id="inv-info"></p>
+    </div>
+
+    <div class="card">
+      <h2>🗺️ minimapa (odkryte)</h2>
+      <canvas id="minimap" width="312" height="204"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>🌱 nowa gra / zapis</h2>
+      <div class="row">
+        <select id="class-select" aria-label="klasa" style="flex:2"></select>
+        <select id="kind-select" aria-label="rodzaj lochu" style="flex:2">
+          <option value="">loch: losowy</option>
+          <option value="bsp">loch: BSP</option>
+          <option value="rooms">loch: pokoje</option>
+          <option value="cellular">loch: jaskinia</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <input id="seed-input" aria-label="seed" value="sata-andagi" style="flex:2">
+        <button class="mint" id="btn-new" style="flex:1">🌱 nowa</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button id="btn-save">💾 zapisz</button>
+        <button id="btn-load">📂 wczytaj</button>
+      </div>
+      <p class="muted small" id="save-info"></p>
+    </div>
+
+    <div class="card">
+      <h2>☁️ dziennik</h2>
+      <ul id="log"></ul>
+    </div>
+  </aside>
+</main>
+
+<script type="module">
+import {
+  createGame, TILE, SPELL_DEFS, CLASS_DEFS, astar, xpForLevel,
+  serializeGame, deserializeGame, saveSummary, equipmentBonuses, describeItem,
+} from "../src/roguelike/index.mjs";
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("board"), ctx = canvas.getContext("2d");
+const SAVE_KEY = "templeos-paw-roguelike-save-v1";
+
+const REASONS = {
+  "blocked":"ściana… chyba (´･ω･`)",
+  "wall":"ściana… chyba (´･ω･`)",
+  "occupied":"ktoś tu stoi",
+  "corner":"za ciasny zakręt",
+  "out-of-bounds":"tam już nic nie ma",
+  "no-stairs":"tu nie ma schodów w dół — szukaj 🪜",
+  "nothing-here":"nic tu nie leży",
+  "not-enough-mp":"za mało many ☁️",
+  "no-target":"wybierz cel",
+  "out-of-range":"za daleko",
+  "no-line-of-sight":"nie widać celu zza ściany",
+  "unknown-spell":"nieznany czar",
+  "unknown-action":"nieznana akcja",
+  "game-over":"gra skończona 💔",
+  "not-found":"nie ma takiego przedmiotu",
+};
+const ITEM_ICON = (item) =>
+  item.defId === "gold" ? "🪙" :
+  item.defId === "ration" ? "🍡" :
+  item.defId.startsWith("potion") ? "🧪" :
+  item.defId.startsWith("scroll") ? "📜" :
+  item.type === "weapon" || item.type === "wand" ? "🗡️" :
+  item.type === "armor" ? "🛡️" :
+  item.type === "jewelry" ? "💍" :
+  item.type === "ammo" ? "🏹" :
+  item.defId === "gem" ? "💎" :
+  item.defId === "key" ? "🗝️" :
+  item.defId === "torch" ? "🔦" : "✨";
+const MONSTER_COLORS = {
+  rat:"#c9b8a3", bat:"#b8a9d9", goblin:"#a8d8a8", goblinArcher:"#8fd0a8", orc:"#7fb069",
+  skeleton:"#f2ead8", zombie:"#a3b18a", spider:"#c77dff", slime:"#95d5b2", cultist:"#e5989b",
+  knight:"#c9c9d4", troll:"#e0a458", wraith:"#dbe7ff", dragonWhelp:"#ff9e7d", mimic:"#d4a373",
+  shaman:"#b7e4c7",
+};
+
+let game, armedSpell = null, shootArmed = false;
+let viewW = 0, viewH = 0, cols = 21, rows = 13, tilePx = 36;
+
+for (const [id, def] of Object.entries(CLASS_DEFS)) {
+  const o = document.createElement("option");
+  o.value = id; o.textContent = def.name;
+  if (id === "cloudDreamer") o.selected = true;
+  $("class-select").appendChild(o);
+}
+
+function newGame() {
+  const kind = $("kind-select").value || null;
+  game = createGame({
+    seed: $("seed-input").value.trim() || "sata-andagi",
+    classId: $("class-select").value,
+    dungeonKind: kind,
+    width: 52, height: 34,
+    playerName: "Osaka",
+  });
+  armedSpell = null; shootArmed = false;
+  $("banner").classList.remove("show");
+  toast(`☁️ ${CLASS_DEFS[game.player.classId].name} schodzi do lochu (${game.dungeonKindUsed}). znajdź schody 🪜`, "good");
+  resize(); refreshAll(true);
+}
+$("btn-new").onclick = newGame;
+$("banner-again").onclick = newGame;
+$("btn-save").onclick = () => {
+  try {
+    const text = serializeGame(game);
+    localStorage.setItem(SAVE_KEY, text);
+    const s = saveSummary(text);
+    $("save-info").textContent = `zapisano: seed ${s.seed}, głębokość ${s.depth}, tura ${s.turn} (checksum silnika ✓)`;
+    toast("💾 zapisano sen", "good");
+  } catch (e) { toast("nie udało się zapisać: " + e.message, "bad"); }
+};
+$("btn-load").onclick = () => {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) { toast("brak zapisu (´･ω･`)", "bad"); return; }
+    game = deserializeGame(raw);
+    armedSpell = null; shootArmed = false;
+    $("seed-input").value = game.seed;
+    if (CLASS_DEFS[game.player.classId]) $("class-select").value = game.player.classId;
+    $("banner").classList.remove("show");
+    $("save-info").textContent = `wczytano: głębokość ${game.depth}, tura ${game.turn}`;
+    toast("📂 sen wczytany", "good");
+    resize(); refreshAll(true);
+  } catch (e) { toast("nie udało się wczytać: " + e.message, "bad"); }
+};
+
+function toast(msg, kind = "") {
+  const t = $("toast"); t.textContent = msg; t.className = "toast " + kind;
+}
+
+/* ---------- actions (all through engine Game.playerAction) ---------- */
+function doAction(action, okMsg) {
+  const beforeDepth = game.depth;
+  const r = game.playerAction(action);
+  if (!r.ok) {
+    toast(REASONS[r.reason] || r.reason || "nie da się", "bad");
+  } else {
+    if (action.type === "cast" || action.type === "rangedAttack") { armedSpell = null; shootArmed = false; }
+    if (game.depth !== beforeDepth) toast(`🪜 głębokość ${game.depth}… coraz ciemniej i ciekawiej`, "good");
+    else if (okMsg) toast(okMsg, "good");
+    else if (action.type === "pickup") toast("🧺 podniesione", "good");
+    else toast("");
+  }
+  refreshAll();
+  return r;
+}
+const move = (dx, dy) => doAction({ type: "move", dx, dy });
+
+const DIRS = [
+  [-1,-1,"↖"],[0,-1,"↑"],[1,-1,"↗"],
+  [-1,0,"←"],[0,0,"☁️"],[1,0,"→"],
+  [-1,1,"↙"],[0,1,"↓"],[1,1,"↘"],
+];
+for (const [dx, dy, label] of DIRS) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.setAttribute("aria-label", dx === 0 && dy === 0 ? "czekaj" : `ruch ${dx},${dy}`);
+  if (dx === 0 && dy === 0) b.className = "center";
+  b.onclick = () => (dx === 0 && dy === 0) ? doAction({ type: "wait" }, "☁️ …") : move(dx, dy);
+  $("dpad").appendChild(b);
+}
+$("btn-pickup").onclick = () => doAction({ type: "pickup" });
+$("btn-descend").onclick = () => doAction({ type: "descend" });
+$("btn-wait").onclick = () => doAction({ type: "wait" }, "☁️ …");
+$("btn-shoot").onclick = () => {
+  shootArmed = !shootArmed; armedSpell = null;
+  toast(shootArmed ? "🏹 kliknij widocznego potwora" : "");
+  refreshAll(true);
+};
+
+function castSpellUi(spellId) {
+  const def = SPELL_DEFS[spellId];
+  if (game.player.mp < def.mp) { toast(REASONS["not-enough-mp"], "bad"); return; }
+  if (def.range > 0) {
+    armedSpell = armedSpell === spellId ? null : spellId;
+    shootArmed = false;
+    toast(armedSpell ? `✨ ${def.name}: kliknij potwora${def.radius ? " albo pole" : ""}` : "");
+    refreshAll(true);
+  } else {
+    doAction({ type: "cast", spell: spellId });
+  }
+}
+
+/* ---------- board tap / hover ---------- */
+function camera() {
+  return {
+    x0: game.player.x - Math.floor(cols / 2),
+    y0: game.player.y - Math.floor(rows / 2),
+  };
+}
+function tileFromEvent(ev) {
+  const rect = canvas.getBoundingClientRect();
+  const px = (ev.clientX - rect.left) / rect.width * viewW;
+  const py = (ev.clientY - rect.top) / rect.height * viewH;
+  const { x0, y0 } = camera();
+  return { x: x0 + Math.floor(px / tilePx), y: y0 + Math.floor(py / tilePx) };
+}
+function monsterAt(x, y) {
+  return game.livingMonsters().find((m) => m.x === x && m.y === y) || null;
+}
+
+canvas.addEventListener("pointerdown", (ev) => {
+  ev.preventDefault();
+  const { x, y } = tileFromEvent(ev);
+  const p = game.player;
+  if (armedSpell) {
+    const def = SPELL_DEFS[armedSpell];
+    const target = monsterAt(x, y);
+    if (target && game.visibility.isVisible(x, y)) {
+      doAction({ type: "cast", spell: armedSpell, targetId: target.id });
+    } else if (def.radius) {
+      doAction({ type: "cast", spell: armedSpell, center: { x, y } });
+    } else toast("✨ kliknij widocznego potwora", "bad");
+    return;
+  }
+  if (shootArmed) {
+    const target = monsterAt(x, y);
+    if (target && game.visibility.isVisible(x, y)) {
+      doAction({ type: "rangedAttack", targetId: target.id });
+    } else toast("🏹 kliknij widocznego potwora", "bad");
+    return;
+  }
+  const dx = x - p.x, dy = y - p.y;
+  if (dx === 0 && dy === 0) { doAction({ type: "pickup" }); return; }
+  if (Math.max(Math.abs(dx), Math.abs(dy)) === 1) { move(dx, dy); return; }
+  if (!game.visibility.isExplored(x, y)) { toast("tam jeszcze ciemno… ☁️", "bad"); return; }
+  if (!game.grid.isWalkable(x, y) && game.grid.get(x, y) !== TILE.DOOR_CLOSED) {
+    toast(REASONS.blocked, "bad"); return;
+  }
+  // throughDoors: trasa może iść przez zamknięte drzwi; krok w nie otwiera je silnikiem
+  const path = astar(game.grid, { x: p.x, y: p.y }, { x, y }, { throughDoors: true });
+  if (!path || path.path.length < 2) { toast("nie ma tam drogi (może drzwi?)", "bad"); return; }
+  const step = path.path[1];
+  move(step.x - p.x, step.y - p.y);
+});
+canvas.addEventListener("pointermove", (ev) => {
+  if (ev.pointerType === "touch") return;
+  const { x, y } = tileFromEvent(ev);
+  const info = $("look-info");
+  if (!game.visibility.isVisible(x, y)) {
+    info.textContent = game.visibility.isExplored(x, y) ? "tu już byłaś… chyba ☁️" : "ciemno. bardzo ciemno.";
+    return;
+  }
+  const m = monsterAt(x, y);
+  if (m) { info.textContent = `${m.glyph} ${m.name} — hp ${Math.max(0, m.hp)}/${m.maxHp}${m.effects.length ? " · " + m.effects.map((e) => e.name).join(", ") : ""}`; return; }
+  const items = game.groundItems.filter((i) => i.x === x && i.y === y);
+  if (items.length) { info.textContent = "leży tu: " + items.map((i) => describeItem(i)).join(", "); return; }
+  info.textContent = "pole: " + game.grid.info(x, y).name;
+});
+
+/* ---------- keyboard ---------- */
+const KEY_DIRS = {
+  ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1],
+  a:[-1,0], d:[1,0], w:[0,-1], s:[0,1],
+  h:[-1,0], l:[1,0], k:[0,-1], j:[0,1],
+  y:[-1,-1], u:[1,-1], b:[-1,1], n:[1,1],
+};
+window.addEventListener("keydown", (ev) => {
+  if (ev.target.matches("input,select,textarea")) return;
+  const k = ev.key;
+  if (KEY_DIRS[k]) { ev.preventDefault(); move(...KEY_DIRS[k]); }
+  else if (k === "." || k === " ") { ev.preventDefault(); doAction({ type: "wait" }, "☁️ …"); }
+  else if (k === "g" || k === "G") doAction({ type: "pickup" });
+  else if (k === ">" || k === "Enter") doAction({ type: "descend" });
+  else if (k === "f" || k === "F") $("btn-shoot").click();
+  else if (k === "Escape") { armedSpell = null; shootArmed = false; refreshAll(true); }
+  else if (k >= "1" && k <= "6") {
+    const spell = game.knownSpells()[Number(k) - 1];
+    if (spell) castSpellUi(spell);
+  }
+});
+
+/* ---------- HUD / panels ---------- */
+let invSig = "", spellSig = "", logSig = "";
+function refreshAll(force = false) {
+  const p = game.player;
+  $("hud-depth").textContent = game.depth;
+  $("hud-level").textContent = p.level;
+  $("hud-gold").textContent = p.gold;
+  $("hud-kills").textContent = game.kills;
+  $("hud-turn").textContent = game.turn;
+  $("char-title").textContent = `☁️ ${p.name} — ${CLASS_DEFS[p.classId]?.name ?? p.classId}`;
+  const hpPct = Math.max(0, Math.min(100, p.hp / p.maxHp * 100));
+  const mpPct = p.maxMp ? Math.max(0, Math.min(100, p.mp / p.maxMp * 100)) : 0;
+  const curXp = xpForLevel(p.level), nextXp = xpForLevel(p.level + 1);
+  const xpPct = Math.max(0, Math.min(100, (p.xp - curXp) / Math.max(1, nextXp - curXp) * 100));
+  $("bar-hp").style.width = hpPct + "%"; $("bar-hp-t").textContent = `💗 ${Math.max(0, p.hp)}/${p.maxHp}`;
+  $("bar-mp").style.width = mpPct + "%"; $("bar-mp-t").textContent = `🔮 ${p.mp}/${p.maxMp}`;
+  $("bar-xp").style.width = xpPct + "%"; $("bar-xp-t").textContent = `xp ${p.xp}/${nextXp}`;
+  $("effects").innerHTML = p.effects.length
+    ? p.effects.map((e) => `<span class="chip">${e.name} ${e.remaining}</span>`).join("")
+    : `<span class="chip">bez efektów ☁️</span>`;
+  const armor = (p.baseArmor ?? 0) + equipmentBonuses(p).armor;
+  const weapon = p.equipment.weapon;
+  $("char-info").textContent =
+    `broń: ${weapon ? describeItem(weapon) : "gołe ręce"} · pancerz ${armor} · ` +
+    `potwory żywe: ${game.livingMonsters().length} · loch: ${game.dungeonKindUsed} · seed: ${game.seed}`;
+  const onStairs = game.grid.get(p.x, p.y) === TILE.STAIRS_DOWN;
+  const onLoot = game.groundItems.some((i) => i.x === p.x && i.y === p.y);
+  $("btn-descend").classList.toggle("glow", onStairs);
+  $("btn-pickup").classList.toggle("glow", onLoot);
+  $("btn-shoot").classList.toggle("armed", shootArmed);
+
+  const spells = game.knownSpells();
+  const sSig = spells.join(",") + "|" + p.mp + "|" + armedSpell;
+  if (force || sSig !== spellSig) {
+    spellSig = sSig;
+    $("spells").innerHTML = "";
+    spells.forEach((id, i) => {
+      const def = SPELL_DEFS[id];
+      const b = document.createElement("button");
+      b.className = armedSpell === id ? "armed" : "";
+      b.disabled = p.mp < def.mp;
+      b.innerHTML = `${i + 1}. ✨ ${def.name} <span class="mp">🔮${def.mp}${def.range ? ` · zasięg ${def.range}` : ""}</span>`;
+      b.onclick = () => castSpellUi(id);
+      $("spells").appendChild(b);
+    });
+  }
+
+  const equippedSlotById = new Map();
+  for (const [slot, item] of Object.entries(p.equipment)) if (item) equippedSlotById.set(item.id, slot);
+  const iSig = game.inventory.items.map((i) => i.id + ":" + (i.qty ?? 1) + ":" + (equippedSlotById.get(i.id) || "")).join("|");
+  if (force || iSig !== invSig) {
+    invSig = iSig;
+    const box = $("inventory"); box.innerHTML = "";
+    if (!game.inventory.items.length) box.innerHTML = `<p class="muted small">pusto… tylko okruszki sata andagi 🍡</p>`;
+    for (const item of game.inventory.items) {
+      const slot = equippedSlotById.get(item.id);
+      const row = document.createElement("div"); row.className = "item";
+      const usable = item.type === "consumable" || item.type === "scroll";
+      row.innerHTML = `<span>${ITEM_ICON(item)}</span><span class="nm">` +
+        `<span class="rarity-${item.rarity || "common"}">${describeItem(item)}</span>` +
+        `${slot ? ` <span class="muted">(${slot})</span>` : ""}</span>`;
+      const b = document.createElement("button");
+      if (slot) { b.textContent = "zdejmij"; b.onclick = () => doAction({ type: "unequip", slot }); }
+      else if (item.slot) { b.textContent = "załóż"; b.onclick = () => doAction({ type: "equip", itemId: item.id }); }
+      else if (usable) { b.textContent = "użyj"; b.onclick = () => doAction({ type: "useItem", itemId: item.id }); }
+      else { b.textContent = "—"; b.disabled = true; }
+      row.appendChild(b); box.appendChild(row);
+    }
+    $("inv-info").textContent =
+      `${game.inventory.size}/${game.inventory.capacity} miejsc · waga ${game.inventory.totalWeight().toFixed(1)}/${game.inventory.maxWeight}`;
+  }
+
+  const lSig = game.log.length + ":" + game.turn + ":" + game.depth;
+  if (force || lSig !== logSig) {
+    logSig = lSig;
+    $("log").innerHTML = game.log.slice(-14).reverse()
+      .map((e) => `<li><span class="muted">t${e.turn}</span> ${e.message}</li>`).join("");
+  }
+
+  if (game.gameOver) {
+    const s = game.stats();
+    $("banner-body").textContent =
+      `głębokość ${s.depth} · poziom ${s.level} · zabójstwa ${s.kills} · złoto ${s.gold} · tur ${s.turn}`;
+    $("banner").classList.add("show");
+  }
+  draw(); drawMinimap();
+}
+
+/* ---------- drawing ---------- */
+function resize() {
+  const w = Math.max(280, canvas.parentElement.clientWidth - 16);
+  cols = w >= 760 ? 25 : w >= 520 ? 21 : w >= 400 ? 17 : 15;
+  rows = Math.max(11, Math.round(cols * 0.62) | 1);
+  tilePx = w / cols;
+  viewW = w; viewH = rows * tilePx;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(viewW * dpr); canvas.height = Math.round(viewH * dpr);
+  canvas.style.height = viewH + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+window.addEventListener("resize", resize);
+
+function rr(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+const TILE_ART = {
+  [TILE.WALL]:        { bg:"#5b4a7a", fg:"#7763a0", glyph:"" },
+  [TILE.SECRET_DOOR]: { bg:"#5b4a7a", fg:"#7763a0", glyph:"" },
+  [TILE.FLOOR]:       { bg:"#fdf3e3", fg:"#e3cfae", glyph:"·" },
+  [TILE.DOOR_CLOSED]: { bg:"#e8c39a", fg:"#8a5a33", glyph:"🚪" },
+  [TILE.DOOR_OPEN]:   { bg:"#fdf3e3", fg:"#c9a876", glyph:"'" },
+  [TILE.STAIRS_DOWN]: { bg:"#ffe5a8", fg:"#8a5a33", glyph:"🪜" },
+  [TILE.STAIRS_UP]:   { bg:"#e3d4ff", fg:"#6b4fa0", glyph:"⬆️" },
+  [TILE.WATER]:       { bg:"#bde0fe", fg:"#4a7db5", glyph:"~" },
+  [TILE.LAVA]:        { bg:"#ffb59a", fg:"#c0392b", glyph:"🔥" },
+  [TILE.RUBBLE]:      { bg:"#efe3d0", fg:"#b09a7a", glyph:"∴" },
+  [TILE.TRAP]:        { bg:"#fdf3e3", fg:"#e56b6f", glyph:"⚠️" },
+  [TILE.GRASS]:       { bg:"#d9f2c4", fg:"#5aa469", glyph:"🌿" },
+  [TILE.ICE]:         { bg:"#dff4ff", fg:"#7db8e8", glyph:"❄️" },
+  [TILE.BRIDGE]:      { bg:"#e8c39a", fg:"#8a5a33", glyph:"=" },
+};
+
+function draw() {
+  if (!game) return;
+  const { x0, y0 } = camera(), t = tilePx;
+  ctx.fillStyle = "#2e2440"; ctx.fillRect(0, 0, viewW, viewH);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+
+  for (let vy = 0; vy < rows; vy++) for (let vx = 0; vx < cols; vx++) {
+    const x = x0 + vx, y = y0 + vy, px = vx * t, py = vy * t;
+    const visible = game.grid.inBounds(x, y) && game.visibility.isVisible(x, y);
+    const explored = game.grid.inBounds(x, y) && game.visibility.isExplored(x, y);
+    if (!visible && !explored) {
+      ctx.fillStyle = (vx + vy) % 2 ? "#332a4a" : "#2e2440";
+      ctx.fillRect(px, py, t + 0.5, t + 0.5);
+      if ((x * 31 + y * 17) % 23 === 0) {
+        ctx.fillStyle = "rgba(255,240,200,.5)"; ctx.font = `${t * 0.3}px sans-serif`;
+        ctx.fillText("✦", px + t / 2, py + t / 2);
+      }
+      continue;
+    }
+    const tile = visible ? game.grid.get(x, y)
+      : (game.visibility.lastSeenTiles.get(x + "," + y) ?? TILE.FLOOR);
+    const art = TILE_ART[tile] || TILE_ART[TILE.FLOOR];
+    ctx.fillStyle = art.bg;
+    if (tile === TILE.WALL || tile === TILE.SECRET_DOOR) {
+      rr(ctx, px + 1, py + 1, t - 2, t - 2, 5); ctx.fill();
+      ctx.fillStyle = art.fg;
+      ctx.fillRect(px + 3, py + t * 0.48, t - 6, 1.6);
+    } else {
+      ctx.fillRect(px, py, t + 0.5, t + 0.5);
+      if (art.glyph) {
+        ctx.fillStyle = art.fg;
+        ctx.font = `${t * (art.glyph.length > 1 ? 0.52 : 0.62)}px sans-serif`;
+        ctx.fillText(art.glyph, px + t / 2, py + t / 2 + 1);
+      }
+    }
+    if (!visible) { ctx.fillStyle = "rgba(46,36,64,.55)"; ctx.fillRect(px, py, t + 0.5, t + 0.5); }
+  }
+
+  // ground items (visible only, like engine render)
+  for (const item of game.groundItems) {
+    if (!game.visibility.isVisible(item.x, item.y)) continue;
+    const px = (item.x - x0) * t, py = (item.y - y0) * t;
+    if (px < -t || py < -t || px > viewW || py > viewH) continue;
+    ctx.font = `${t * 0.55}px sans-serif`;
+    ctx.fillText(ITEM_ICON(item), px + t / 2, py + t / 2 + 1);
+  }
+
+  // monsters (visible only)
+  for (const m of game.livingMonsters()) {
+    if (!game.visibility.isVisible(m.x, m.y)) continue;
+    const px = (m.x - x0 + 0.5) * t, py = (m.y - y0 + 0.5) * t, r = t * 0.38;
+    ctx.fillStyle = MONSTER_COLORS[m.defId] || "#e5989b";
+    ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(74,59,92,.45)"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = "#4a3b5c"; ctx.font = `bold ${r * 1.15}px sans-serif`;
+    ctx.fillText(m.glyph, px, py + 1);
+    const bw = t * 0.8;
+    ctx.fillStyle = "rgba(74,59,92,.3)"; rr(ctx, px - bw / 2, py - r - 7, bw, 4.5, 2); ctx.fill();
+    ctx.fillStyle = m.hp / m.maxHp > 0.35 ? "#5aa469" : "#e56b6f";
+    rr(ctx, px - bw / 2, py - r - 7, bw * Math.max(0, m.hp / m.maxHp), 4.5, 2); ctx.fill();
+  }
+
+  // Osaka (player) — chibi blob with @ badge
+  const p = game.player;
+  const px = (p.x - x0 + 0.5) * t, py = (p.y - y0 + 0.5) * t, r = t * 0.4;
+  ctx.fillStyle = "rgba(255,183,201,.35)";
+  ctx.beginPath(); ctx.arc(px, py, t * 0.62, 0, 7); ctx.fill();
+  ctx.fillStyle = "#6b4a2f"; // hair
+  ctx.beginPath(); ctx.arc(px, py - r * 0.18, r, Math.PI, 0); ctx.fill();
+  ctx.fillRect(px - r, py - r * 0.18, r * 0.34, r * 1.25);
+  ctx.fillRect(px + r * 0.66, py - r * 0.18, r * 0.34, r * 1.25);
+  ctx.fillStyle = "#ffe3cf"; // face
+  ctx.beginPath(); ctx.arc(px, py, r * 0.78, 0, 7); ctx.fill();
+  ctx.fillStyle = "#4a3b5c";
+  ctx.beginPath(); ctx.arc(px - r * 0.3, py - r * 0.05, r * 0.09, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(px + r * 0.3, py - r * 0.05, r * 0.09, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#c96f7d"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(px, py + r * 0.22, r * 0.2, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  ctx.fillStyle = "#ff8fab";
+  ctx.beginPath(); ctx.arc(px + r * 0.85, py - r * 0.85, r * 0.42, 0, 7); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.font = `bold ${r * 0.62}px sans-serif`;
+  ctx.fillText("@", px + r * 0.85, py - r * 0.85 + 1);
+}
+
+function drawMinimap() {
+  const c = $("minimap"), g = c.getContext("2d");
+  const sx = c.width / game.grid.width, sy = c.height / game.grid.height;
+  g.fillStyle = "#2e2440"; g.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < game.grid.height; y++) for (let x = 0; x < game.grid.width; x++) {
+    if (!game.visibility.isExplored(x, y)) continue;
+    const tile = game.visibility.lastSeenTiles.get(x + "," + y) ?? TILE.FLOOR;
+    g.fillStyle = tile === TILE.WALL || tile === TILE.SECRET_DOOR ? "#5b4a7a"
+      : tile === TILE.STAIRS_DOWN ? "#e8b64c"
+      : game.visibility.isVisible(x, y) ? "#ffe5ec" : "#a68fc7";
+    g.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy));
+  }
+  g.fillStyle = "#ff8fab";
+  g.beginPath(); g.arc((game.player.x + 0.5) * sx, (game.player.y + 0.5) * sy, 4, 0, 7); g.fill();
+  g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.stroke();
+}
+
+newGame();
+</script>
+</body>
+</html>

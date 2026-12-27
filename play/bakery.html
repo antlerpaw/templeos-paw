@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>piekarnia chmurka ☁️ sata andagi bakery</title>
+<style>
+  :root{--bg:#fff7ec;--ink:#4a3f35;--pink:#ffd6e0;--peach:#f2a65a;--sky:#bfe3f2;--mint:#cdeac0;--card:#fffdf8;--line:#ecd9c3}
+  *{box-sizing:border-box} body{margin:0;font-family:ui-rounded,system-ui,"Hiragino Maru Gothic ProN",sans-serif;background:linear-gradient(#ffeef4,var(--bg) 45%);color:var(--ink)}
+  main{max-width:980px;margin:0 auto;padding:12px 12px 40px}
+  h1{font-size:clamp(22px,5vw,36px);margin:8px 0 2px} .sub{opacity:.75;margin:0 0 12px}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:12px;margin:10px 0;box-shadow:0 4px 0 #f3e2cb}
+  canvas{width:100%;max-width:640px;height:auto;display:block;margin:0 auto;border-radius:14px;touch-action:manipulation}
+  .chips{display:flex;flex-wrap:wrap;gap:6px} .chip{background:var(--pink);border-radius:999px;padding:5px 11px;font-size:14px}
+  .chip:nth-child(3n){background:var(--sky)} .chip:nth-child(3n+1){background:var(--mint)}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  button,select,input{font:inherit;font-size:16px;min-height:48px;padding:10px 14px;border-radius:999px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  button:active{transform:translateY(2px)} button.primary{background:var(--peach);color:#fff;border-color:#d98a3d;font-weight:700}
+  button[aria-pressed="true"]{background:var(--sky);border-color:#7fb3d5;font-weight:700}
+  button:disabled{opacity:.45;cursor:default}
+  .recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .recipes button{border-radius:16px;text-align:left;line-height:1.35}
+  .recipes button[aria-pressed="true"]{background:var(--pink);border-color:#e79ab2}
+  ul{margin:6px 0;padding-left:20px} li{margin:4px 0} h2{margin:4px 0 8px;font-size:19px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px} @media(max-width:700px){.grid{grid-template-columns:1fr}}
+  .bar{height:10px;background:#f3e2cb;border-radius:99px;overflow:hidden;min-width:90px;flex:1}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--peach),#e76f51)}
+  .bar.patience>i{background:linear-gradient(90deg,#a9dfbf,#7fb3d5)}
+  #log{min-height:1.4em;font-weight:600} .hint{font-size:13px;opacity:.7} input[type=range]{padding:0;flex:1;min-width:140px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🍩 piekarnia chmurka ☁️</h1>
+  <p class="sub">sata andagi okrągłe jak chmurka… piecz powoli, obsługuj miło (˶ᵔᵕᵔ˶)♡</p>
+
+  <section class="card"><div class="chips" id="hud" aria-live="polite"></div></section>
+
+  <section class="card">
+    <canvas id="scene" width="480" height="360" aria-label="wnętrze piekarni — dotknij witryny, pieca albo gościa"></canvas>
+    <p class="hint">dotknij: witryna = obsłuż najlepszego gościa · piec = wyjmij gotowe · gość = obsłuż go</p>
+    <div class="row">
+      <button id="play" class="primary" aria-pressed="true">⏸ pauza</button>
+      <button data-speed="1" aria-pressed="true">▶ ×1</button>
+      <button data-speed="4" aria-pressed="false">⏩ ×4</button>
+      <button id="step">+1 min</button>
+      <button id="bot">🤖 bot: jeden krok</button>
+      <button id="endday">🌙 koniec dnia</button>
+    </div>
+    <p id="log" aria-live="polite"></p>
+  </section>
+
+  <section class="card">
+    <h2>🔥 piec</h2>
+    <div class="recipes" id="recipes"></div>
+    <div class="row" style="margin-top:10px">
+      <label>ile <select id="qty"><option>1</option><option selected>3</option><option>5</option><option>8</option></select></label>
+      <label for="temp">temperatura <b id="tempVal"></b></label>
+      <input id="temp" type="range" min="110" max="240" step="5" value="170">
+      <button id="bake" class="primary">🍩 do pieca!</button>
+      <button id="finish">🧺 wyjmij gotowe</button>
+    </div>
+    <div class="row">
+      <span>cena wybranego przepisu:</span>
+      <button id="priceDown">−10%</button><b id="priceVal"></b><button id="priceUp">+10%</button>
+      <span class="hint" id="recipeInfo"></span>
+    </div>
+    <ul id="oven"></ul>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>🧍 kolejka gości</h2>
+      <div class="row"><button id="serveBest" class="primary">💁 obsłuż najlepszego</button><button id="serveAll">🎉 obsłuż wszystkich</button></div>
+      <ul id="customers"></ul>
+      <h2>🪟 witryna</h2><ul id="counter"></ul>
+    </section>
+    <section class="card">
+      <h2>🐾 questy i pieczątki</h2><ul id="quests"></ul><p id="stamps"></p>
+      <h2>💬 pogadaj</h2>
+      <div class="row"><select id="npc"></select><button id="talk">powiedz cześć</button></div>
+      <p id="talkOut"></p>
+    </section>
+  </div>
+
+  <div class="grid">
+    <section class="card"><h2>🛒 składniki (kup ×5)</h2><div class="row" id="shop"></div></section>
+    <section class="card">
+      <h2>✨ ulepszenia</h2><ul id="upgrades"></ul>
+      <h2>💾 zapis</h2>
+      <div class="row"><button id="save">zapisz</button><button id="load">wczytaj</button><button id="reset">🌱 nowa piekarnia</button></div>
+    </section>
+  </div>
+
+  <section class="card"><h2>📜 co się dzieje</h2><ul id="events"></ul></section>
+  <p class="hint">klawiatura: spacja = pauza · b = piecz · f = wyjmij gotowe · s = obsłuż · ←/→ = temperatura</p>
+</main>
+
+<script type="module">
+import {
+  createBakery, Bakery, RECIPES, INGREDIENTS, UPGRADES, NPCS,
+  canvasCommands, applyCanvasCommands, hitBoxes, hitTest, formatClock, CANVAS_W, CANVAS_H,
+} from "../src/bakery/index.mjs";
+
+const $ = (id) => document.getElementById(id);
+const REASONS = {
+  "brak-skladnikow": "brakuje składników… kup w sklepie niżej 🛒",
+  "piec-pelny": "piec pełny! wyjmij coś najpierw 🔥",
+  "za-niski-poziom": "ten przepis odblokuje się na wyższym poziomie 🌱",
+  "nieznany-przepis": "nie znam tego przepisu…",
+  "witryna-pelna": "witryna pełna! sprzedaj coś najpierw 🪟",
+  "brak-wypieku": "nie ma na witrynie tego, czego chce gość… upiecz to!",
+  "brak-goscia": "gość już poszedł…",
+  "nikt-nie-czeka-na-to-co-mamy": "nikt nie czeka na to, co mamy na witrynie",
+  "brak-monet": "brakuje monet… sprzedaj więcej sata 🪙",
+};
+let bakery = createBakery({ seed: 20261227 });
+let playing = true, speed = 1, selected = "sata-andagi", frame = 0;
+const ctx = $("scene").getContext("2d");
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function say(msg) { $("log").textContent = msg; }
+function fail(res) { say(`☁️ ${REASONS[res?.reason] ?? res?.reason ?? "nie udało się…"}`); }
+
+for (const npc of NPCS) $("npc").add(new Option(`${npc.emoji} ${npc.name} — ${npc.role}`, npc.id));
+
+function render() {
+  const s = bakery.snapshot();
+  applyCanvasCommands(ctx, canvasCommands(bakery.state, { t: frame }));
+  $("hud").innerHTML = [
+    `📅 dzień ${s.day}`, `🕐 ${formatClock(s.minute)}`, `${s.weather.emoji} ${s.weather.name}`,
+    s.festival ? `${s.festival.emoji} ${s.festival.name}` : null,
+    `🪙 ${Math.round(s.coins)}`, `⭐ poziom ${s.level} (${s.levelProgress.intoLevel}/${s.levelProgress.neededForNext} XP)`,
+    `💗 reputacja ${Math.round(s.reputation)}`, s.combo > 1 ? `🔥 combo ×${s.combo}` : null,
+    `🍩 sprzedane ${s.stats.served}`, `🏆 majątek ${Math.round(s.netWorth)}`,
+  ].filter(Boolean).map((t) => `<span class="chip">${esc(t)}</span>`).join("");
+
+  $("recipes").innerHTML = RECIPES.map((r) => {
+    const locked = r.level > s.level;
+    const missing = Object.entries(r.ingredients).filter(([id, q]) => (s.stock[id] ?? 0) < q * Number($("qty").value));
+    return `<button data-recipe="${r.id}" aria-pressed="${r.id === selected}" ${locked ? "disabled" : ""}>
+      ${r.emoji} <b>${esc(r.name)}</b><br><small>${locked ? `🔒 poziom ${r.level}` : `${r.temp}°C · ${r.minutes} min · 🪙${r.price}`}${missing.length && !locked ? " · brak: " + missing.map(([id]) => id).join(", ") : ""}</small></button>`;
+  }).join("");
+  document.querySelectorAll("[data-recipe]").forEach((btn) => btn.onclick = () => {
+    selected = btn.dataset.recipe;
+    const r = RECIPES.find((x) => x.id === selected);
+    $("temp").value = r.temp; render();
+  });
+  const recipe = RECIPES.find((r) => r.id === selected);
+  $("tempVal").textContent = `${$("temp").value}°C (ideał ${recipe.temp}°C)`;
+  $("recipeInfo").textContent = "składniki ×1: " + Object.entries(recipe.ingredients).map(([id, q]) => `${id} ${q} (masz ${s.stock[id] ?? 0})`).join(" · ");
+  $("priceVal").textContent = `×${(bakery.state.priceFactors[selected] ?? 1).toFixed(1)}`;
+
+  $("oven").innerHTML = s.oven.batches.length ? s.oven.batches.map((b) =>
+    `<li><div class="row"><span>${b.emoji} ${esc(b.name)} ×${b.qty} — ${b.elapsed}/${b.idealMinutes} min, ${esc(b.label)}, prognoza ${b.projectedGrade}</span>
+     <span class="bar"><i style="width:${Math.min(100, b.doneness * 100)}%"></i></span>
+     <button data-finish="${b.id}">wyjmij ${b.ready ? "✨" : ""}${b.danger ? "💨" : ""}</button></div></li>`).join("")
+    : `<li>piec pusty (${s.oven.used}/${s.oven.slots} miejsc, ${Math.round(s.oven.temp)}°C)… pachnie ciszą</li>`;
+  document.querySelectorAll("[data-finish]").forEach((btn) => btn.onclick = () => finishBatch(Number(btn.dataset.finish)));
+
+  $("customers").innerHTML = s.customers.length ? s.customers.map((c) => {
+    const ratio = Math.max(0, c.patienceLeft / Math.max(1, c.patience));
+    return `<li><div class="row"><span>${c.emoji} <b>${esc(c.name)}</b> chce ${c.order.emoji} ${esc(c.order.recipeName)} ×${c.order.qty - c.order.served} (min ${c.order.minGrade})</span>
+      <span class="bar patience"><i style="width:${ratio * 100}%"></i></span>
+      <button data-serve="${c.id}">obsłuż</button></div></li>`;
+  }).join("") : "<li>nikogo nie ma… chmurki zaglądają przez okno ☁️</li>";
+  document.querySelectorAll("[data-serve]").forEach((btn) => btn.onclick = () => serve(btn.dataset.serve));
+
+  const grouped = {};
+  for (const item of s.counter) (grouped[`${item.emoji} ${item.name} [${item.grade}]`] ??= []).push(item);
+  $("counter").innerHTML = Object.keys(grouped).length
+    ? Object.entries(grouped).map(([k, v]) => `<li>${esc(k)} ×${v.length} — 🪙${v[0].price}, świeżość ${Math.round(v[0].freshness * 100)}%</li>`).join("")
+    : "<li>witryna pusta… upiecz sata andagi 🍩</li>";
+
+  $("quests").innerHTML = s.quests.map((q) =>
+    `<li>${q.emoji} ${esc(q.name)}: ${Math.min(q.progress, q.target)}/${q.target} ${q.claimed ? "✅ odebrane" : q.done ? `<button data-claim="${q.id}">odbierz 🪙${q.rewardCoins}</button>` : ""}</li>`).join("");
+  document.querySelectorAll("[data-claim]").forEach((btn) => btn.onclick = () => {
+    const res = bakery.claimQuest(btn.dataset.claim);
+    res.ok ? say(`🐾 quest odebrany: +${res.rewardCoins} 🪙`) : fail(res); render();
+  });
+  $("stamps").textContent = `pieczątki: ${s.stamps.total} (wartość ${s.stamps.value}) — ` +
+    Object.entries(s.stamps.counts).filter(([, n]) => n > 0).map(([k, n]) => `${k}×${n}`).join(" · ");
+
+  $("shop").innerHTML = INGREDIENTS.map((ing) =>
+    `<button data-buy="${ing.id}" title="kup 5">${ing.emoji} ${esc(ing.name)}: ${s.stock[ing.id] ?? 0} <small>(🪙${ing.cost}/szt)</small></button>`).join("");
+  document.querySelectorAll("[data-buy]").forEach((btn) => btn.onclick = () => {
+    const res = bakery.buy(btn.dataset.buy, 5);
+    res.ok ? say(`🛒 kupiono ${btn.dataset.buy} ×${res.qty} za ${res.total} 🪙`) : fail(res); render();
+  });
+
+  $("upgrades").innerHTML = UPGRADES.map((u) => {
+    const lvl = s.quests && bakery.state.upgrades[u.id] ? bakery.state.upgrades[u.id] : 0;
+    return `<li>${u.emoji} <b>${esc(u.name)}</b> poz. ${lvl}/${u.maxLevel} — ${esc(u.desc)}
+      ${lvl < u.maxLevel ? `<button data-upgrade="${u.id}">kup 🪙${u.cost}</button>` : "✅ max"}</li>`;
+  }).join("");
+  document.querySelectorAll("[data-upgrade]").forEach((btn) => btn.onclick = () => {
+    const res = bakery.buyUpgrade(btn.dataset.upgrade);
+    res.ok ? say(`✨ ${res.upgrade.name} poziom ${res.level}!`) : fail(res); render();
+  });
+
+  $("events").innerHTML = bakery.state.events.slice(-8).reverse()
+    .map((e) => `<li><small>dzień ${e.day}</small> ${esc(e.text)}</li>`).join("");
+}
+
+function finishBatch(id) {
+  const res = bakery.finish(id);
+  res.ok ? say(`🧺 wyjęto! ocena ${res.quality.grade} (${res.quality.score}) — ${res.quality.label}`) : fail(res);
+  render();
+}
+function serve(id) {
+  const res = bakery.serve(id);
+  if (res.ok) say(`${res.customer.emoji} ${res.customer.name}: ${res.satisfaction.label} +${res.total} 🪙${res.complete ? " (zamówienie kompletne!)" : ""}`);
+  else fail(res);
+  render();
+}
+
+setInterval(() => { frame += 1; if (playing) { bakery.tick(speed); } render(); }, 700);
+
+$("play").onclick = () => {
+  playing = !playing;
+  $("play").textContent = playing ? "⏸ pauza" : "▶ otwórz piekarnię";
+  $("play").setAttribute("aria-pressed", String(playing));
+};
+document.querySelectorAll("[data-speed]").forEach((btn) => btn.onclick = () => {
+  speed = Number(btn.dataset.speed); playing = true;
+  document.querySelectorAll("[data-speed]").forEach((x) => x.setAttribute("aria-pressed", String(x === btn)));
+  $("play").textContent = "⏸ pauza"; render();
+});
+$("step").onclick = () => { bakery.tick(1); render(); };
+$("temp").oninput = render;
+$("qty").onchange = render;
+$("bake").onclick = () => {
+  const res = bakery.bake(selected, Number($("qty").value), { temp: Number($("temp").value) });
+  res.ok ? say(`🔥 ${res.recipe.emoji} ${res.recipe.name} ×${res.batch.qty} w piecu (${$("temp").value}°C)… czekamy powoli`) : fail(res);
+  render();
+};
+$("finish").onclick = () => {
+  const done = bakery.finishReady();
+  say(done.length ? `🧺 wyjęto ${done.length} partii: ${done.map((d) => d.quality?.grade ?? "?").join(", ")}` : "🧺 nic jeszcze nie jest idealne… poczekaj chwilkę");
+  render();
+};
+$("serveBest").onclick = () => { const r = bakery.serveBest(); r.ok ? say(`💁 ${r.customer.name}: ${r.satisfaction.label} +${r.total} 🪙`) : fail(r); render(); };
+$("serveAll").onclick = () => { const rs = bakery.serveAll(); say(rs.length ? `🎉 obsłużono ${rs.length} razy, +${rs.reduce((a, r) => a + r.total, 0)} 🪙` : "🎉 nie ma kogo obsłużyć tym, co mamy"); render(); };
+$("bot").onclick = () => {
+  const advice = bakery.botPlan().advice?.[0];
+  const res = bakery.botStep();
+  const a=res?.action??{}; say(`🤖 bot mofu: ${a.type??"?"}${a.recipeId?` ${a.recipeId}`:""}${a.note?` (${a.note})`:""}${advice ? ` · rada: ${advice}` : ""}`); render();
+};
+$("endday").onclick = () => {
+  const res = bakery.endDay();
+  say(`🌙 dzień ${res.summary.day} skończony: ocena ${res.summary.rating}, zarobione ${res.summary.earned} 🪙, czynsz ${res.summary.rent} 🪙. nowy dzień pachnie ${res.weather.name}`);
+  render();
+};
+$("priceDown").onclick = () => { bakery.setPrice(selected, (bakery.state.priceFactors[selected] ?? 1) - 0.1); render(); };
+$("priceUp").onclick = () => { bakery.setPrice(selected, (bakery.state.priceFactors[selected] ?? 1) + 0.1); render(); };
+$("talk").onclick = () => {
+  const res = bakery.talk($("npc").value);
+  $("talkOut").textContent = res.ok ? `${res.npc?.emoji ?? ""} ${res.line}${res.hint ? ` · 💡 ${res.hint}` : ""}` : "…cisza";
+  render();
+};
+$("save").onclick = () => { localStorage.setItem("templeos-bakery-save", bakery.serialize()); say("💾 zapisano piekarnię w chmurce przeglądarki"); };
+$("load").onclick = () => {
+  const raw = localStorage.getItem("templeos-bakery-save");
+  if (!raw) return say("📂 nie ma zapisu…");
+  try { bakery = Bakery.deserialize(raw); say(`📂 wczytano: dzień ${bakery.state.day}, ${formatClock(bakery.state.minute)}`); }
+  catch (e) { say(`📂 zapis uszkodzony: ${e.message}`); }
+  render();
+};
+$("reset").onclick = () => { bakery = createBakery({ seed: Date.now() % 100000 }); say("🌱 nowa piekarnia, świeża mąka"); render(); };
+
+$("scene").addEventListener("pointerdown", (ev) => {
+  const rect = $("scene").getBoundingClientRect();
+  const x = (ev.clientX - rect.left) / rect.width * CANVAS_W;
+  const y = (ev.clientY - rect.top) / rect.height * CANVAS_H;
+  const hit = hitTest(hitBoxes(bakery.state), x, y);
+  if (hit === "counter") $("serveBest").click();
+  else if (hit === "oven") $("finish").click();
+  else if (hit?.startsWith("customer:")) serve(hit.slice("customer:".length));
+});
+
+addEventListener("keydown", (ev) => {
+  if (ev.target.matches("select,input,textarea")) return;
+  if (ev.code === "Space") { ev.preventDefault(); $("play").click(); }
+  else if (ev.key === "b") $("bake").click();
+  else if (ev.key === "f") $("finish").click();
+  else if (ev.key === "s") $("serveBest").click();
+  else if (ev.key === "ArrowRight") { $("temp").value = Number($("temp").value) + 5; render(); }
+  else if (ev.key === "ArrowLeft") { $("temp").value = Number($("temp").value) - 5; render(); }
+});
+
+render();
+say("☁️ piekarnia otwarta… upiecz sata andagi i poczekaj na gości 🍩");
+</script>
+</body>
+</html>

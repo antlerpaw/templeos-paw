@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Łowienie nad Stawem Chmurnym 🎣 sata andagi</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{background:linear-gradient(180deg,#ffeef6,#e3f2ff 45%,#d8f3dc);color:#40513f;
+       font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif;
+       display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 10px 30px}
+  h1{font-size:clamp(22px,5vw,34px);margin:4px 0 0;color:#2a9d8f;text-align:center}
+  .sub{margin:0;text-align:center;opacity:.85;font-size:14px}
+  canvas{width:min(96vw,860px);aspect-ratio:16/9;display:block;border-radius:22px;border:4px solid #fff;
+         box-shadow:0 10px 30px rgba(42,157,143,.28);touch-action:none;background:#bfe3f2}
+  #hud{width:min(96vw,860px);background:rgba(255,255,255,.85);border:2px solid #b8e0d2;border-radius:16px;
+       padding:9px 14px;white-space:pre-line;font-size:14px;line-height:1.5}
+  #msg{min-height:1.5em;text-align:center;font-size:17px;font-weight:700;color:#e76f8a;max-width:96vw}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:min(96vw,860px)}
+  button.ui,select.ui{font:inherit;border:2px solid #95d5b2;background:#f4fff8;color:#40513f;
+       border-radius:999px;padding:10px 16px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+  button.ui:disabled{opacity:.45;cursor:default}
+  button.ui:active:not(:disabled){transform:translateY(2px)}
+  button.big{font-size:20px;font-weight:800;padding:16px 30px;background:#ff9eb5;border-color:#e76f8a;color:#fff}
+  button.big.bite{background:#ef476f;animation:pulse .45s infinite alternate}
+  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+  .tabs button[aria-selected="true"]{background:#95d5b2;color:#fff;font-weight:700}
+  #panel{width:min(96vw,860px);background:rgba(255,255,255,.88);border:2px dashed #f2a65a;border-radius:18px;
+         padding:12px 16px;font-size:14px;line-height:1.55}
+  #panel:empty{display:none}
+  #panel h2{margin:2px 0 8px;font-size:18px;color:#e76f8a}
+  #panel pre{white-space:pre-wrap;font:inherit;margin:6px 0}
+  .item{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;
+        border-bottom:1px solid #e8f3ec;padding:7px 0}
+  .item .grow{flex:1 1 220px}
+  .item button{font:inherit;font-size:13px;border:2px solid #95d5b2;background:#fff;border-radius:999px;
+        padding:5px 12px;cursor:pointer;color:#40513f}
+  .item button:disabled{opacity:.45;cursor:default}
+  #log{width:min(96vw,860px);font-size:13px;opacity:.9;white-space:pre-line;
+       background:rgba(255,255,255,.6);border-radius:14px;padding:8px 14px}
+  .hint{font-size:13px;text-align:center;opacity:.85;max-width:860px;line-height:1.55}
+  a{color:#e76f8a}
+</style>
+</head>
+<body>
+<h1>🎣 Łowienie nad Stawem Chmurnym ☁️</h1>
+<p class="sub">przynęta: sata andagi 🍩 · prawdziwy silnik <code>src/fishing</code> · powoli, miękko, jak Osaka…</p>
+
+<canvas id="c" width="960" height="540" aria-label="Staw Chmurny: Osaka z wędką, spławik, rybki"></canvas>
+<div id="hud"></div>
+<div id="msg" role="status"></div>
+
+<div class="row" id="controls"></div>
+<div class="row">
+  <label>przynęta <select class="ui" id="baitSel"></select></label>
+  <label>miejsce <select class="ui" id="spotSel"></select></label>
+  <button class="ui" id="sleepBtn" type="button">🌙 śpij 8 h</button>
+  <button class="ui" id="resetBtn" type="button">↻ nowa gra</button>
+</div>
+<div class="row tabs" id="tabs" role="tablist"></div>
+<div id="panel"></div>
+<div id="log" aria-label="dziennik nad wodą"></div>
+
+<p class="hint">
+  jak łowić: <b>przytrzymaj</b> „rzuć wędkę” — moc rośnie, a znacznik celności płynie;
+  puść, gdy znacznik jest przy 🍩 (idealny rzut silnika to timing 0.72, moc ok. 0.65).
+  potem patrz na spławik… gdy zniknie: <b>ZACINAJ!</b> szybko.
+  w walce: zwijaj, gdy napięcie niskie; oddaj żyłkę, gdy czerwone; prowadź wędkę przeciwnie do ryby.<br>
+  klawiatura: <b>spacja</b> rzut/zacinanie/zwijanie · <b>← →</b> prowadzenie · <b>↑</b> podnieś · <b>↓</b> oddaj żyłkę · <b>H</b> trzymaj<br>
+  <a href="./index.html">← templeos-paw</a> · <a href="./rhythm.html">Chmurkowy Rytm 🍩</a>
+</p>
+
+<script type="module">
+// Prawdziwa gra na silniku src/fishing (run17): createGame/castLine/waitTick/
+// hookFish/fightMove/travel/sleep z session.mjs, renderCanvasCommands z
+// render.mjs, sklep/koszyk/album/questy/NPC z modułów silnika, zapis przez
+// serializeGame/deserializeGame. Ta strona tylko: zegar przeglądarki (tick
+// silnika co ~0,5 s), canvas, dotyk/klawiatura i panele DOM.
+import {
+  createGame, castLine, waitTick, hookFish, fightMove, travel, chooseSpot,
+  reelIn, sleep, releaseFromBag, applyAction, stateSummary,
+} from "../src/fishing/session.mjs";
+import {
+  renderCanvasCommands, renderHud, renderBag, renderEncyclopedia, renderStamps,
+  renderQuests, renderNpcs, renderFight,
+} from "../src/fishing/render.mjs";
+import { LAKES, BAITS, LAKES_BY_ID, BAITS_BY_ID, rarityOf } from "../src/fishing/catalog.mjs";
+import { describeCast, spotAdvice } from "../src/fishing/casting.mjs";
+import { fightAdvice, tensionZone } from "../src/fishing/fight.mjs";
+import { tackleStats, baitCount, totalBait, equipBait, equipRod, equipLine, describeTackle, repairCost } from "../src/fishing/tackle.mjs";
+import { shopStock, buyItem, sellFish, sellAll } from "../src/fishing/economy.mjs";
+import { describeFish } from "../src/fishing/fish.mjs";
+import { collectionProgress } from "../src/fishing/collection.mjs";
+import { npcsHere } from "../src/fishing/npc.mjs";
+import { questLog, acceptQuest } from "../src/fishing/quests.mjs";
+import { contextualHint } from "../src/fishing/journal.mjs";
+import { serializeGame, deserializeGame } from "../src/fishing/replay.mjs";
+
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const hudEl = document.getElementById("hud"), msgEl = document.getElementById("msg");
+const controlsEl = document.getElementById("controls"), panelEl = document.getElementById("panel");
+const logEl = document.getElementById("log"), tabsEl = document.getElementById("tabs");
+const baitSel = document.getElementById("baitSel"), spotSel = document.getElementById("spotSel");
+const W = 960, H = 540, SAVE_KEY = "templeos-paw-fishing-save";
+const TICK_MS = 520;                    // jeden tick silnika w czasie przeglądarki
+
+let state = loadGame();
+let tab = "gra";
+let castCharge = null;                  // {startedAt} podczas trzymania przycisku rzutu
+let lastTickAt = performance.now();
+let biteFlashUntil = 0;
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) return deserializeGame(raw);       // silnik sprawdza checksumę zapisu
+  } catch (e) { /* uszkodzony zapis — zaczynamy od chmurki */ }
+  return createGame({ seed: "osaka-cloud-pond", playerName: "Osaka" });
+}
+function saveGame() {
+  try { localStorage.setItem(SAVE_KEY, serializeGame(state)); } catch (e) {}
+}
+function say(text) { msgEl.textContent = text; }
+
+// ---------- akcje silnika + odświeżenie UI ----------
+function after(result, message) {
+  saveGame(); refresh();
+  if (message) say(message);
+  return result;
+}
+function doCast(power, timing) {
+  const baitId = baitSel.value || state.baitId;
+  const result = castLine(state, { power, timing, baitId, spotId: spotSel.value || state.spotId });
+  if (!result.ok) {
+    const why = { "no-bait": "brak przynęty… kup sata andagi w sklepie 🍩",
+      "bag-full": "koszyk pełny! sprzedaj rybki w zakładce Koszyk",
+      busy: "najpierw dokończ to łowienie…" }[result.reason] || result.reason;
+    return after(result, why);
+  }
+  return after(result, `rzut! ${describeCast(result.cast)} — teraz patrz na spławik…`);
+}
+function doHook() {
+  const reaction = state.phase === "bite" ? Math.max(0, state.tick - (state.biteStartedTick ?? state.tick)) : 0;
+  const result = hookFish(state, reaction);
+  if (!result.ok) return after(result, "jeszcze nie… spławik tylko drga (´･ω･`)");
+  return after(result, result.hooked
+    ? `zaciête! ${result.hook.label} — walka z rybką!`
+    : `haczyk nie trzyma (${result.hook.label})… rybka odpłynęła`);
+}
+function doFight(move) {
+  const result = fightMove(state, move);
+  if (!result.ok) return after(result, "nie ma walki… woda jest spokojna");
+  if (result.event === "caught") {
+    const stamps = result.newStamps?.length ? ` · nowa pieczątka: ${result.newStamps.map(s => s.name).join(", ")}` : "";
+    return after(result, `🎣 złapana: ${describeFish(result.fish)}${stamps}`);
+  }
+  if (result.event !== "fighting") {
+    return after(result, result.event === "snapped"
+      ? "żyłka pęka! rybka odpływa z historią…" : "rybka ucieka w chmury pod wodą…");
+  }
+  return after(result, result.line || "walka trwa…");
+}
+
+// tick silnika: czekanie na branie i okno zacięcia płyną w czasie rzeczywistym
+function engineTick() {
+  if (state.phase !== "waiting" && state.phase !== "bite") return;
+  const result = waitTick(state);
+  if (result.event === "bite") {
+    biteFlashUntil = performance.now() + 900;
+    say(`❗ BRANIE! ${result.fishHint.size}, ${result.fishHint.mood} rybka — ZACINAJ!`);
+    try { navigator.vibrate?.(120); } catch (e) {}
+  } else if (result.event === "nibble") say("spławik drga… tylko próbuje");
+  else if (result.event === "no-fish") say("nic nie bierze; woda tylko mruga. rzuć jeszcze raz");
+  else if (result.event === "missed-bite") say("za późno… rybka odpłynęła z sata andagi w myślach");
+  saveGame(); refresh();
+}
+
+// ---------- rysowanie: komendy silnika + pastelowe dodatki ----------
+function drawCloud(x, y, scale, fill) {
+  ctx.fillStyle = fill;
+  for (const [dx, dy, r] of [[0, 0, 26], [-24, 6, 18], [24, 6, 19], [0, 10, 20]]) {
+    ctx.beginPath(); ctx.arc(x + dx * scale, y + dy * scale, r * scale, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function drawSata(x, y, r, rot = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = "#e8a15c"; ctx.fill(); ctx.strokeStyle = "#bc6c25"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "rgba(160,90,40,.55)";
+  for (const [dx, dy] of [[-.4, -.2], [.3, -.45], [.45, .3], [-.15, .45], [.05, .05]]) {
+    ctx.beginPath(); ctx.arc(dx * r, dy * r, r * 0.16, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawAngler(x, y) {              // Osaka nad wodą: sukienka, kokarda, wędka w komendzie line
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = "#ffb3c6";             // sukienka
+  ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(20, 26); ctx.lineTo(-20, 26); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#ffe3d3";             // buzia
+  ctx.beginPath(); ctx.arc(0, -48, 16, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#6b4a2f";             // włosy
+  ctx.beginPath(); ctx.arc(0, -54, 17, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillRect(-17, -54, 7, 30); ctx.fillRect(10, -54, 7, 30);
+  ctx.fillStyle = "#ef476f";             // kokarda
+  ctx.beginPath(); ctx.ellipse(-9, -68, 9, 6, -0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(9, -68, 9, 6, 0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#40513f";             // oczy (puste spojrzenie…)
+  ctx.beginPath(); ctx.arc(-5, -47, 1.8, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(6, -47, 1.8, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#8a5a33"; ctx.lineWidth = 4; ctx.lineCap = "round";   // wędka
+  ctx.beginPath(); ctx.moveTo(8, -18); ctx.lineTo(48, -38); ctx.stroke();
+  ctx.restore();
+  drawSata(x - 34, y + 22, 13, 0.4);     // koszyczek sata andagi obok
+}
+function drawCommands(commands, now) {
+  for (const c of commands) {
+    ctx.save();
+    if (c.op === "rect") { ctx.fillStyle = c.fill; ctx.fillRect(c.x, c.y, c.w, c.h); }
+    else if (c.op === "circle") {
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.fillStyle = c.fill; ctx.fill();
+    } else if (c.op === "cloud") drawCloud(c.x, c.y, c.scale, c.fill);
+    else if (c.op === "wave") {
+      ctx.strokeStyle = c.stroke; ctx.lineWidth = 3; ctx.lineCap = "round";
+      ctx.beginPath();
+      const bob = Math.sin(now / 600 + c.x) * 3;
+      ctx.arc(c.x, c.y + bob, c.w / 2, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    } else if (c.op === "angler") drawAngler(c.x, c.y + 54);
+    else if (c.op === "line") {
+      ctx.strokeStyle = c.stroke; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(c.x1, c.y1);
+      ctx.quadraticCurveTo((c.x1 + c.x2) / 2, Math.max(c.y1, c.y2) + 26, c.x2, c.y2); ctx.stroke();
+    } else if (c.op === "fish-shadow") {
+      const s = c.size, wiggle = Math.sin(now / 220) * 4;
+      ctx.translate(c.x + wiggle, c.y); ctx.fillStyle = "rgba(38,84,110,.55)";
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 0.62, s * 0.26, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-s * 0.55, 0); ctx.lineTo(-s * 0.95, -s * 0.3);
+      ctx.lineTo(-s * 0.95, s * 0.3); ctx.closePath(); ctx.fill();
+      if (c.rarity >= 4) drawSata(0, -s * 0.5, 9, now / 900);
+    } else if (c.op === "tension-bar" || c.op === "stamina-bar") {
+      ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fillRect(c.x, c.y, c.w, c.h);
+      const ratio = Math.max(0, Math.min(1, c.ratio));
+      ctx.fillStyle = c.op === "tension-bar"
+        ? (ratio > 0.85 ? "#ef476f" : ratio > 0.62 ? "#ffb703" : "#2a9d8f") : "#74c0fc";
+      ctx.fillRect(c.x, c.y, c.w * ratio, c.h);
+      ctx.fillStyle = "#40513f"; ctx.font = "700 13px ui-rounded, system-ui, sans-serif";
+      ctx.textAlign = "left"; ctx.fillText(c.label, c.x + c.w + 10, c.y + c.h - 1);
+    } else if (c.op === "text") {
+      ctx.fillStyle = c.fill; ctx.font = "700 16px ui-rounded, system-ui, sans-serif";
+      ctx.textAlign = "left"; ctx.fillText(c.text, c.x, c.y);
+    }
+    ctx.restore();
+  }
+}
+function drawOverlay(now) {
+  const summary = stateSummary(state);
+  ctx.save();
+  ctx.font = "700 17px ui-rounded, system-ui, sans-serif"; ctx.textAlign = "right";
+  ctx.fillStyle = "rgba(255,255,255,.8)";
+  const label = `${summary.location} · ${summary.spot}`;
+  ctx.fillRect(W - ctx.measureText(label).width - 34, 12, ctx.measureText(label).width + 22, 30);
+  ctx.fillStyle = "#40513f"; ctx.fillText(label, W - 22, 33);
+  if (state.phase === "bite" || now < biteFlashUntil) {
+    ctx.textAlign = "center"; ctx.font = "900 64px ui-rounded, system-ui, sans-serif";
+    ctx.fillStyle = "#ef476f"; ctx.fillText("❗ BRANIE!", W / 2, 120);
+  } else if (state.phase === "waiting") {
+    ctx.textAlign = "center"; ctx.font = "700 22px ui-rounded, system-ui, sans-serif";
+    ctx.fillStyle = "rgba(64,81,63,.75)";
+    ctx.fillText("czekamy… spławik jak mała chmurka ☁️", W / 2, 64);
+  } else if (state.phase === "fight" && state.fight) {
+    const stats = tackleStats(state);
+    const zone = tensionZone(state.fight.tension, stats.lineStrength);
+    const dir = state.fight.direction === -1 ? "← rybka ciągnie w lewo" :
+      state.fight.direction === 1 ? "rybka ciągnie w prawo →" : "rybka prosto…";
+    ctx.textAlign = "center"; ctx.font = "700 22px ui-rounded, system-ui, sans-serif";
+    ctx.fillStyle = zone === "danger" || zone === "snap" ? "#ef476f" : "#40513f";
+    ctx.fillText(`${dir} · dystans ${state.fight.distance} m · napięcie: ${zone}`, W / 2, 64);
+  }
+  if (castCharge) {                       // paski rzutu: moc + celność (timing silnika)
+    const { power, timing } = castValues(now);
+    const x = W / 2 - 220, y = H - 86, w = 440;
+    ctx.textAlign = "left"; ctx.font = "700 15px ui-rounded, system-ui, sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fillRect(x - 12, y - 30, w + 24, 78);
+    ctx.fillStyle = "#40513f"; ctx.fillText("moc", x, y - 12);
+    ctx.fillStyle = "#e8f3ec"; ctx.fillRect(x, y - 6, w, 14);
+    ctx.fillStyle = "#2a9d8f"; ctx.fillRect(x, y - 6, w * power, 14);
+    ctx.fillStyle = "#40513f"; ctx.fillText("celność — puść przy 🍩", x, y + 24);
+    ctx.fillStyle = "#e8f3ec"; ctx.fillRect(x, y + 30, w, 14);
+    ctx.fillStyle = "#ff9eb5"; ctx.fillRect(x + w * 0.635, y + 30, w * 0.17, 14);  // strefa great/perfect
+    drawSata(x + w * 0.72, y + 37, 11);                                           // timing 0.72 silnika
+    ctx.fillStyle = "#ef476f"; ctx.fillRect(x + w * timing - 3, y + 26, 6, 22);
+  }
+  ctx.restore();
+}
+function castValues(now) {
+  const held = (now - castCharge.startedAt) / 1000;
+  const pingpong = (v) => { const m = v % 2; return m < 1 ? m : 2 - m; };
+  return { power: pingpong(held / 1.15), timing: pingpong(held / 1.7) };
+}
+
+// ---------- kontrolki zależne od fazy silnika ----------
+function button(label, cls, onClick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "ui " + (cls || ""); b.innerHTML = label;
+  b.addEventListener("click", onClick);
+  return b;
+}
+function renderControls() {
+  controlsEl.innerHTML = "";
+  if (state.phase === "idle") {
+    const castBtn = button("🎣 przytrzymaj: rzuć wędkę", "big", () => {});
+    castBtn.addEventListener("pointerdown", (ev) => { ev.preventDefault(); startCharge(); });
+    castBtn.addEventListener("pointerup", () => releaseCharge());
+    castBtn.addEventListener("pointercancel", () => { castCharge = null; });
+    controlsEl.append(castBtn);
+  } else if (state.phase === "waiting") {
+    controlsEl.append(
+      button("☁️ czekamy na rybkę…", "big", () => say("cierpliwie… chmurki też czekają")),
+      button("↩ zwiń wędkę", "", () => after(reelIn(state), "zwijasz wędkę i patrzysz na chmury")),
+    );
+  } else if (state.phase === "bite") {
+    controlsEl.append(button("❗ ZACINAJ!", "big bite", doHook));
+  } else if (state.phase === "fight") {
+    const advice = fightAdvice(state.fight, tackleStats(state));
+    const moves = [["reel", "🎣 zwijaj"], ["hold", "✋ trzymaj"], ["give", "🫧 oddaj żyłkę"],
+                   ["left", "← w lewo"], ["right", "w prawo →"], ["lift", "⬆ podnieś"]];
+    for (const [move, label] of moves) {
+      controlsEl.append(button(label + (move === advice ? " 💡" : ""), move === "reel" ? "big" : "",
+        () => doFight(move)));
+    }
+  }
+}
+function startCharge() {
+  if (state.phase !== "idle" || castCharge) return;
+  castCharge = { startedAt: performance.now() };
+  say("moc rośnie… puść przy 🍩");
+}
+function releaseCharge() {
+  if (!castCharge) return;
+  const { power, timing } = castValues(performance.now());
+  castCharge = null;
+  doCast(Math.round(power * 100) / 100, Math.round(timing * 100) / 100);
+}
+
+// ---------- selektory przynęty i miejsca ----------
+function renderSelectors() {
+  const lake = LAKES_BY_ID.get(state.locationId);
+  baitSel.innerHTML = "";
+  for (const bait of BAITS) {
+    const count = baitCount(state, bait.id);
+    if (!count && bait.id !== state.baitId) continue;
+    const o = document.createElement("option");
+    o.value = bait.id; o.textContent = `${bait.name} ×${count}`;
+    o.selected = bait.id === state.baitId;
+    baitSel.appendChild(o);
+  }
+  if (!baitSel.options.length) {
+    const o = document.createElement("option");
+    o.value = ""; o.textContent = "brak przynęty — sklep ↓"; baitSel.appendChild(o);
+  }
+  spotSel.innerHTML = "";
+  for (const spot of lake.spots) {
+    const o = document.createElement("option");
+    o.value = spot.id; o.textContent = `${spot.name} (${spot.depth} m)`;
+    o.selected = spot.id === state.spotId;
+    spotSel.appendChild(o);
+  }
+  baitSel.disabled = spotSel.disabled = state.phase !== "idle";
+}
+baitSel.addEventListener("change", () => {
+  const r = equipBait(state, baitSel.value);
+  after(r, r.ok ? `przynęta: ${r.bait.name}` : "nie ma takiej przynęty…");
+});
+spotSel.addEventListener("change", () => {
+  const r = chooseSpot(state, spotSel.value);
+  after(r, r.ok ? `przechodzisz: ${r.spot.name}` : "teraz nie można się ruszyć…");
+});
+document.getElementById("sleepBtn").addEventListener("click", () => {
+  const r = sleep(state, 8);
+  after(r, r.ok ? `sen pod chmurami… dzień ${r.day} ☀️` : "najpierw dokończ łowienie…");
+});
+document.getElementById("resetBtn").addEventListener("click", () => {
+  if (!confirm("Zacząć nową grę? Koszyk i pieczątki znikną jak chmurka.")) return;
+  state = createGame({ seed: "osaka-" + Date.now(), playerName: "Osaka" });
+  after(null, "nowa gra nad Stawem Chmurnym ☁️");
+});
+
+// ---------- panele: koszyk / sklep / jeziora / album / questy ----------
+const TABS = [["gra", "🎣 gra"], ["koszyk", "🧺 koszyk"], ["sklep", "🛒 sklep"],
+              ["jeziora", "🗺️ jeziora"], ["album", "📖 album"], ["questy", "🎀 questy i ludzie"]];
+function renderTabs() {
+  tabsEl.innerHTML = "";
+  for (const [id, label] of TABS) {
+    const b = button(label, "", () => { tab = id; refresh(); });
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(tab === id));
+    tabsEl.appendChild(b);
+  }
+}
+function itemRow(html, buttons) {
+  const div = document.createElement("div"); div.className = "item";
+  const span = document.createElement("span"); span.className = "grow"; span.innerHTML = html;
+  div.appendChild(span);
+  for (const b of buttons) div.appendChild(b);
+  return div;
+}
+function smallButton(label, disabled, onClick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = label; b.disabled = !!disabled;
+  b.addEventListener("click", onClick);
+  return b;
+}
+function renderPanel() {
+  panelEl.innerHTML = "";
+  const busy = state.phase !== "idle";
+  if (tab === "gra") {
+    const advice = spotAdvice(state)[0];
+    panelEl.innerHTML = `<h2>nad wodą</h2><pre>${renderHud(state)}\n${describeTackle(state)}</pre>` +
+      `<p>💡 ${contextualHint(state)}</p>` +
+      (advice ? `<p>najlepsze miejsce tutaj: <b>${advice.spot.name}</b> ` +
+        `(oczekiwane ~${Math.round(advice.expectedCoins)} monet za rzut)</p>` : "") +
+      (state.phase === "fight" ? `<pre>${renderFight(state)}</pre>` : "");
+  } else if (tab === "koszyk") {
+    panelEl.innerHTML = `<h2>🧺 koszyk ${state.bag.length}/${state.bagCapacity}</h2>`;
+    if (!state.bag.length) panelEl.innerHTML += "<p>koszyk pusty, tylko zapach sata andagi 🍩</p>";
+    for (const fish of state.bag) {
+      panelEl.appendChild(itemRow(
+        `${rarityOf(fish.rarity).label === "legendarna" ? "⭐" : "🐟"} ${describeFish(fish)}`,
+        [smallButton("sprzedaj", busy, () => {
+           const r = sellFish(state, fish.uid);
+           after(r, r.ok ? `sprzedana za ${r.price} monet 🪙` : "nie udało się…");
+         }),
+         smallButton("wypuść", busy, () => {
+           const r = releaseFromBag(state, fish.uid);
+           after(r, r.ok ? `${fish.name} wraca do chmur pod wodą ☁️` : "nie ma jej w koszyku");
+         })]));
+    }
+    if (state.bag.length) {
+      panelEl.appendChild(itemRow("<b>wszystkie rybki naraz</b>",
+        [smallButton("sprzedaj wszystkie", busy, () => {
+          const r = sellAll(state);
+          after(r, `sprzedane: ${r.count} rybek za ${r.total} monet 🪙`);
+        })]));
+    }
+  } else if (tab === "sklep") {
+    panelEl.innerHTML = `<h2>🛒 sklep nad wodą · masz ${state.coins} monet 🪙</h2>`;
+    const cost = repairCost(state);
+    if (cost > 0) {
+      panelEl.appendChild(itemRow(`naprawa wędki (${cost} monet)`,
+        [smallButton("napraw", busy || state.coins < cost, () => {
+          const r = applyAction(state, { type: "repair" });
+          after(r, r.ok ? r.message : "za mało monet…");
+        })]));
+    }
+    for (const item of shopStock(state)) {
+      const equipped = (item.kind === "rod" && state.rodId === item.id) ||
+        (item.kind === "line" && state.lineId === item.id) ||
+        (item.kind === "bait" && state.baitId === item.id);
+      const buttons = [];
+      if (item.kind === "bait") {
+        buttons.push(smallButton(`kup ×5 (${item.price * 5})`, state.coins < item.price * 5, () => {
+          const r = buyItem(state, "bait", item.id, 5);
+          after(r, r.ok ? `kupione: ${item.name} ×5` : "za mało monet…");
+        }));
+        if (item.owned > 0) buttons.push(smallButton(equipped ? "założona ✓" : "załóż", busy || equipped, () => {
+          after(equipBait(state, item.id), `przynęta: ${item.name}`);
+        }));
+      } else if (item.owned) {
+        buttons.push(smallButton(equipped ? "założona ✓" : "załóż", busy || equipped, () => {
+          const r = item.kind === "rod" ? equipRod(state, item.id) : equipLine(state, item.id);
+          after(r, r.ok ? `założone: ${item.name}` : "nie udało się…");
+        }));
+      } else {
+        buttons.push(smallButton(`kup (${item.price})`, state.coins < item.price, () => {
+          const r = buyItem(state, item.kind, item.id);
+          after(r, r.ok ? `kupione: ${item.name} 🎀` : "za mało monet… połów jeszcze trochę");
+        }));
+      }
+      panelEl.appendChild(itemRow(
+        `${item.kind === "bait" ? "🍩" : item.kind === "rod" ? "🎣" : "🧵"} <b>${item.name}</b>` +
+        ` — ${item.price} monet${item.detail ? ` · ${item.detail}` : ""} · masz ${item.owned}` +
+        `${item.index < 0.9 ? " · okazja!" : ""}`, buttons));
+    }
+  } else if (tab === "jeziora") {
+    panelEl.innerHTML = `<h2>🗺️ jeziora (podróż kosztuje monety i czas)</h2>`;
+    for (const lake of LAKES) {
+      const here = lake.id === state.locationId;
+      panelEl.appendChild(itemRow(
+        `${here ? "📍" : "☁️"} <b>${lake.name}</b> — ${lake.blurb}` +
+        `<br><small>miejsca: ${lake.spots.map(s => s.name).join(", ")}${here ? "" : ` · podróż ${lake.fee} monet`}</small>`,
+        [smallButton(here ? "jesteś tutaj" : "idź tam", busy || here || state.coins < lake.fee, () => {
+          const r = travel(state, lake.id);
+          after(r, r.ok ? `przychodzisz: ${lake.name} (${r.spot.name})` : "nie udało się tam dojść…");
+        })]));
+    }
+  } else if (tab === "album") {
+    const progress = collectionProgress(state);
+    panelEl.innerHTML = `<h2>📖 album rybek: ${progress.found}/${progress.total} gatunków (${progress.percent}%)</h2>` +
+      `<pre>${renderStamps(state)}</pre><pre>${renderEncyclopedia(state)}</pre>`;
+  } else if (tab === "questy") {
+    panelEl.innerHTML = `<h2>🎀 questy</h2>`;
+    for (const q of questLog(state)) {
+      panelEl.appendChild(itemRow(
+        `<b>${q.title}</b> (${q.status}) ${q.progress}/${q.amount} · nagroda ${q.reward} 🪙<br><small>${q.text}</small>`,
+        q.status === "available"
+          ? [smallButton("przyjmij", false, () => {
+              const r = acceptQuest(state, q.id);
+              after(r, r.ok ? `quest przyjęty: ${q.title} 🎀` : "nie można…");
+            })]
+          : []));
+    }
+    panelEl.innerHTML += `<h2>🧑‍🤝‍🧑 ludzie</h2><pre>${renderNpcs(state)}</pre>`;
+    for (const npc of npcsHere(state)) {
+      panelEl.appendChild(itemRow(`💬 <b>${npc.name}</b> jest tutaj (${npc.role})`,
+        [smallButton("porozmawiaj", busy, () => {
+          const r = applyAction(state, { type: "talk", npcId: npc.id });
+          after(r, r.ok ? `${npc.name}: „${r.line}”` : "nie ma czasu…");
+        })]));
+    }
+  }
+}
+
+// ---------- odświeżanie i klawiatura ----------
+function refresh() {
+  hudEl.textContent = renderHud(state) +
+    `\n${stateSummary(state).location} · ${stateSummary(state).spot} · faza: ${state.phase}` +
+    ` · przynęty razem: ${totalBait(state)}`;
+  logEl.textContent = state.log.slice(-6).map((e) => `· ${e.message}`).join("\n");
+  renderControls(); renderSelectors(); renderTabs(); renderPanel();
+}
+window.addEventListener("keydown", (ev) => {
+  if (ev.repeat || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "")) return;
+  if (ev.code === "Space") {
+    ev.preventDefault();
+    if (state.phase === "idle") startCharge();
+    else if (state.phase === "bite") doHook();
+    else if (state.phase === "fight") doFight("reel");
+  } else if (state.phase === "fight") {
+    const moves = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "lift", ArrowDown: "give", KeyH: "hold" };
+    if (moves[ev.code]) { ev.preventDefault(); doFight(moves[ev.code]); }
+  }
+});
+window.addEventListener("keyup", (ev) => {
+  if (ev.code === "Space") { ev.preventDefault(); releaseCharge(); }
+});
+cv.addEventListener("pointerdown", (ev) => {
+  ev.preventDefault();
+  if (state.phase === "idle") startCharge();
+  else if (state.phase === "bite") doHook();
+});
+cv.addEventListener("pointerup", () => releaseCharge());
+cv.addEventListener("pointercancel", () => { castCharge = null; });
+
+// ---------- główna pętla ----------
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - lastTickAt >= TICK_MS) { lastTickAt = now; engineTick(); }
+  drawCommands(renderCanvasCommands(state, W, H), now);
+  drawOverlay(now);
+}
+say(state.phase === "idle"
+  ? "przytrzymaj „rzuć wędkę” i puść przy 🍩… albo najpierw popatrz na chmurki"
+  : "wracasz nad wodę… łowienie trwa ☁️");
+refresh();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

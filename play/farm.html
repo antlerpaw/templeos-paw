@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>☁️ farma chmurkowa — TempleOS-paw</title>
+<style>
+  :root{--pink:#ffd9e8;--cream:#fff8ec;--mint:#d8f3dc;--sky:#cdeffd;--brown:#7a4a2b;--ink:#4a3550;--accent:#e85d9e;--card:#ffffffcc}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);
+    background:linear-gradient(180deg,#bfe9ff 0%,#ffe9f3 55%,#fff3d6 100%);min-height:100vh;padding:10px}
+  .wrap{max-width:1020px;margin:0 auto}
+  header{text-align:center;padding:6px 0 2px}
+  h1{margin:2px 0;font-size:clamp(22px,5vw,34px);letter-spacing:.5px}
+  .sub{opacity:.75;font-size:14px;margin:0 0 8px}
+  .hud{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
+  .chip{background:var(--card);border:2px solid #fff;border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;box-shadow:0 2px 8px #e85d9e22}
+  .layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,1fr);gap:12px;align-items:start}
+  @media(max-width:760px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--card);border:2px solid #fff;border-radius:20px;padding:12px;box-shadow:0 6px 20px #7a4a2b18;margin-bottom:12px}
+  .card h2{margin:0 0 8px;font-size:17px}
+  canvas{width:100%;height:auto;display:block;border-radius:16px;touch-action:none;user-select:none;cursor:pointer;background:#aee2ff}
+  .tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+  button{font:inherit;font-weight:700;border:2px solid #fff;background:#fff;border-radius:14px;padding:10px 12px;min-height:44px;cursor:pointer;color:var(--ink);box-shadow:0 2px 6px #7a4a2b14}
+  button:active{transform:scale(.97)}
+  button.on{background:var(--accent);color:#fff;border-color:#ffb3d1}
+  button:disabled{opacity:.45;cursor:default}
+  button.small{padding:6px 9px;min-height:36px;font-size:13px;border-radius:11px}
+  .crops{display:flex;flex-wrap:wrap;gap:6px}
+  .crops button{font-size:13px;padding:8px 10px;min-height:40px}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .msg{min-height:22px;font-weight:700;color:#b03a6e;margin:6px 2px}
+  .log{font-size:13px;line-height:1.5;max-height:150px;overflow:auto;background:var(--cream);border-radius:12px;padding:8px 10px}
+  .inv{display:flex;flex-direction:column;gap:4px;font-size:14px}
+  .inv .it{display:flex;justify-content:space-between;align-items:center;gap:6px;background:var(--cream);border-radius:11px;padding:5px 8px}
+  .hint{font-size:13px;opacity:.8;line-height:1.45}
+  select{font:inherit;font-weight:700;border-radius:12px;border:2px solid #fff;padding:9px;min-height:44px;background:#fff;color:var(--ink);max-width:100%}
+  .bar{height:12px;background:#fff;border-radius:999px;overflow:hidden;border:1px solid #f3c6da}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,#ffb3d1,#e85d9e);transition:width .3s}
+  a{color:#b03a6e;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>☁️ farma chmurkowa 🍩</h1>
+    <p class="sub">prawdziwy silnik <code>src/farmsim</code> w przeglądarce · stukaj pole palcem albo myszą, przeciągaj, żeby robić kilka naraz (˶ᵔᵕᵔ˶)</p>
+  </header>
+  <div class="hud" id="hud"></div>
+  <div class="layout">
+    <section class="card">
+      <canvas id="cv" width="528" height="504" aria-label="plansza farmy"></canvas>
+      <div class="tools" id="tools"></div>
+      <p class="msg" id="msg">wybierz narzędzie i stuknij pole… ☁️</p>
+      <h2>🌱 nasiona na ten sezon</h2>
+      <div class="crops" id="crops"></div>
+      <p class="hint" id="tileInfo">podpowiedź: narzędzie „mądre łapki” samo kopie → sieje → podlewa → zbiera gotowe. staw = wędkowanie 🎣, drzewo/skała = sprzątanie (drewno!).</p>
+    </section>
+    <div>
+      <section class="card">
+        <h2>🍩 dzień na farmie</h2>
+        <div class="row">
+          <button id="sleep">🌙 śpij (następny dzień)</button>
+          <button id="hour">☁️ +1 godzina</button>
+          <button id="sellAll">💰 sprzedaj plony</button>
+          <button id="craft">🍩 usmaż sata andagi</button>
+          <button id="fish">🎣 wędkuj</button>
+          <button id="mine">⛏️ kopalnia</button>
+          <button id="botDay">🤖 bot: cały dzień</button>
+        </div>
+        <p class="hint">energia</p>
+        <div class="bar"><i id="energyBar" style="width:100%"></i></div>
+      </section>
+      <section class="card">
+        <h2>🧺 koszyk</h2>
+        <div class="inv" id="inv"></div>
+      </section>
+      <section class="card">
+        <h2>🐣 zwierzątka</h2>
+        <div class="row" id="animalBtns"></div>
+        <div class="row" style="margin-top:6px">
+          <button class="small" id="feedAll">🌾 nakarm wszystkie</button>
+          <button class="small" id="collectAll">🥚 zbierz produkty</button>
+        </div>
+        <div class="inv" id="animals" style="margin-top:8px"></div>
+      </section>
+      <section class="card">
+        <h2>🏠 budowanie</h2>
+        <div class="row">
+          <select id="buildingSel" aria-label="budynek"></select>
+          <button id="buildBtn">🔨 zbuduj</button>
+        </div>
+        <p class="hint" id="buildingsInfo"></p>
+      </section>
+      <section class="card">
+        <h2>📖 kronika chmur</h2>
+        <div class="log" id="log"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="small" id="saveBtn">💾 zapisz</button>
+          <button class="small" id="loadBtn">📂 wczytaj</button>
+          <button class="small" id="newBtn">🌱 nowa farma</button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <p class="hint" style="text-align:center"><a href="./city.html">🏙️ miasteczko sata andagi →</a></p>
+</div>
+
+<script type="module">
+import {
+  createFarm, Farm, CROPS, CROP_BY_ID, ANIMAL_SPECIES, SPECIES_BY_ID,
+  BUILDINGS, BUILDING_BY_ID, WEATHER_BY_ID,
+  canvasCommands, applyCanvasCommands, cropStage, isCropReady, botPlayDay,
+} from "../src/farmsim/index.mjs";
+
+const TILE = 44, SKY = 64; // canvasCommands() rysuje niebo 64px nad siatką
+const CROP_EMOJI = { marchew:"🥕", rzodkiewka:"🌸", salata:"🥬", groszek:"🫛", truskawka:"🍓",
+  ziemniak:"🥔", cebula:"🧅", pszenica:"🌾", ryz:"🍚", fasola:"🫘", herbata:"🍵", chmurkwiat:"☁️",
+  pomidor:"🍅", dynia:"🎃", kukurydza:"🌽", kapusta:"🥬", jagoda:"🫐", slonecznik:"🌻" };
+const ANIMAL_EMOJI = { chicken:"🐔", cow:"🐮", sheep:"🐑", pig:"🐷", deer:"🦌" };
+const TOOLS = [
+  ["smart","🐾 mądre łapki"], ["till","⛏️ kop"], ["plant","🌱 siej"], ["water","💧 podlej"],
+  ["harvest","🧺 zbierz"], ["fertilize","✨ nawóz"], ["pests","🐛 oprysk"], ["clear","🧹 wyczyść"], ["look","🔍 oglądaj"],
+];
+
+let farm = createFarm({ seed: "osaka-🍩", money: 900 });
+let tool = "smart";
+let cropId = "marchew";
+let selected = null;
+const $ = (id) => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+
+function say(text) { $("msg").textContent = text; }
+function report(result, okText) {
+  if (result && result.ok === false) say("hmm… " + (result.reason || "nie wyszło") + " (˶•́︿•̀˶)");
+  else if (okText) say(okText);
+  refresh();
+  return result && result.ok !== false;
+}
+
+function draw() {
+  cv.width = farm.width * TILE;
+  cv.height = farm.height * TILE + SKY;
+  applyCanvasCommands(ctx, canvasCommands(farm, { tileSize: TILE }));
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const tile of farm.tiles) {
+    const cx = tile.x * TILE + TILE / 2, cy = SKY + tile.y * TILE + TILE / 2;
+    if (tile.type === "water") { ctx.font = "20px serif"; ctx.fillText("〰️", cx, cy); }
+    if (tile.type === "tree") { ctx.font = "26px serif"; ctx.fillText("🌳", cx, cy); }
+    if (tile.type === "rock") { ctx.font = "24px serif"; ctx.fillText("🪨", cx, cy); }
+    if (tile.tilled && tile.moisture > 0 && !tile.crop) { ctx.font = "13px serif"; ctx.fillText("💧", cx + 12, cy - 12); }
+    if (tile.crop) {
+      const def = CROP_BY_ID[tile.crop.cropId];
+      const stage = cropStage(tile.crop, def);
+      const ready = isCropReady(tile.crop, def);
+      ctx.font = ready ? "27px serif" : stage >= 2 ? "22px serif" : "17px serif";
+      ctx.fillText(ready ? (CROP_EMOJI[def.id] || "🌿") : stage >= 2 ? "🌿" : stage === 1 ? "🌱" : "·", cx, cy);
+      if (ready) { ctx.font = "14px serif"; ctx.fillText("✨", cx + 14, cy - 14); }
+      if (tile.crop.pests > 0) { ctx.font = "15px serif"; ctx.fillText("🐛", cx - 14, cy - 14); }
+      if (tile.moisture < 1 && !ready) { ctx.font = "12px serif"; ctx.fillText("🏜️", cx + 14, cy + 13); }
+    }
+  }
+  for (const animal of farm.animals) {
+    ctx.font = "25px serif";
+    ctx.fillText(ANIMAL_EMOJI[animal.speciesId] || "🐾",
+      animal.x * TILE + TILE / 2, SKY + animal.y * TILE + TILE / 2);
+    if (animal.productReady) { ctx.font = "14px serif"; ctx.fillText("💛", animal.x * TILE + TILE - 8, SKY + animal.y * TILE + 9); }
+  }
+  if (selected) {
+    ctx.strokeStyle = "#e85d9e"; ctx.lineWidth = 3;
+    ctx.strokeRect(selected.x * TILE + 2, SKY + selected.y * TILE + 2, TILE - 4, TILE - 4);
+  }
+}
+
+function refresh() {
+  const s = farm.summary();
+  const fest = s.festival ? ` · 🎉 ${s.festival}` : "";
+  $("hud").innerHTML = [
+    `📅 rok ${s.year}, ${s.seasonName}, dzień ${s.day}/28`,
+    `🕐 ${s.phase} ${s.hour}:00`,
+    `🌤️ ${s.weatherName} ${s.temperature}°C`,
+    `🪙 ${s.money}`,
+    `⚡ ${s.energy}/${s.maxEnergy}`,
+    `🌿 rośnie ${s.cropsGrowing} · ✨ gotowe ${s.readyCrops}`,
+    `🏡 wartość ${s.farmValue}${fest}`,
+  ].map((t) => `<span class="chip">${t}</span>`).join("");
+  $("energyBar").style.width = Math.max(0, Math.min(100, (s.energy / s.maxEnergy) * 100)) + "%";
+
+  $("tools").innerHTML = TOOLS.map(([id, label]) =>
+    `<button data-tool="${id}" class="${tool === id ? "on" : ""}">${label}</button>`).join("");
+  for (const b of $("tools").querySelectorAll("button"))
+    b.onclick = () => { tool = b.dataset.tool; refresh(); };
+
+  const seasonCrops = CROPS.filter((c) => c.seasons.includes(farm.season) || farm.buildings.greenhouse);
+  if (!seasonCrops.some((c) => c.id === cropId)) cropId = seasonCrops[0]?.id || cropId;
+  $("crops").innerHTML = seasonCrops.map((c) => {
+    const seeds = farm.countItem(`seed:${c.id}`);
+    return `<button data-crop="${c.id}" class="${cropId === c.id ? "on" : ""}" title="${c.description}">
+      ${CROP_EMOJI[c.id] || "🌱"} ${c.name} · ${c.growDays}d · nasion ${seeds} (${c.seedPrice}🪙)</button>`;
+  }).join("");
+  for (const b of $("crops").querySelectorAll("button"))
+    b.onclick = () => { cropId = b.dataset.crop; if (tool !== "plant") tool = "smart"; refresh(); };
+
+  const inv = farm.inventoryList();
+  $("inv").innerHTML = inv.length ? inv.map(({ itemId, quantity, info }) =>
+    `<div class="it"><span>${info.name} ×${quantity}</span>
+     <span>${farm.sellPrice(itemId)}🪙 <button class="small" data-sell="${itemId}">sprzedaj 1</button></span></div>`).join("")
+    : `<p class="hint">koszyk pusty, tylko okruchy sata andagi 🍩</p>`;
+  for (const b of $("inv").querySelectorAll("[data-sell]"))
+    b.onclick = () => report(farm.sellItem(b.dataset.sell, 1), "sprzedane! monety brzęczą 🪙");
+
+  $("animalBtns").innerHTML = ANIMAL_SPECIES.filter((a) => !a.guest).map((a) =>
+    `<button class="small" data-animal="${a.id}">${ANIMAL_EMOJI[a.id] || "🐾"} ${a.name} ${a.buyPrice}🪙</button>`).join("");
+  for (const b of $("animalBtns").querySelectorAll("button"))
+    b.onclick = () => {
+      const r = farm.addAnimal(b.dataset.animal);
+      report(r, r.ok ? `${ANIMAL_EMOJI[b.dataset.animal]} ${r.animal.name} zamieszkał(a) na farmie!` : "");
+    };
+  $("animals").innerHTML = farm.animals.length ? farm.animals.map((a) =>
+    `<div class="it"><span>${ANIMAL_EMOJI[a.speciesId] || "🐾"} ${a.name} · szczęście ${Math.round(a.happiness)}${a.productReady ? " · 💛 produkt!" : ""}${a.fedToday ? " · najedzony" : ""}</span>
+     <span><button class="small" data-pet="${a.id}">głaskaj</button>
+     <button class="small" data-collect="${a.id}">zbierz</button></span></div>`).join("")
+    : `<p class="hint">łąka cicha… kup kurkę, znosi jajka do sata andagi 🥚 (miejsce: ${farm.animals.length}/${farm.animalCapacity()})</p>`;
+  for (const b of $("animals").querySelectorAll("[data-pet]"))
+    b.onclick = () => report(farm.petAnimal(Number(b.dataset.pet)), "mrr… głaskanie działa (˶ᵔᵕᵔ˶)");
+  for (const b of $("animals").querySelectorAll("[data-collect]"))
+    b.onclick = () => report(farm.collectProduct(Number(b.dataset.collect)), "produkt w koszyku 💛");
+
+  const sel = $("buildingSel");
+  const keep = sel.value;
+  sel.innerHTML = BUILDINGS.map((b) => {
+    const lvl = farm.buildings[b.id] || 0;
+    return `<option value="${b.id}">${b.name} (poz. ${lvl}/${b.maxLevel}) — ${b.cost}🪙 + ${b.woodCost}🪵</option>`;
+  }).join("");
+  if (keep) sel.value = keep;
+  const built = Object.entries(farm.buildings);
+  $("buildingsInfo").textContent = built.length
+    ? "stoi już: " + built.map(([id, lvl]) => `${BUILDING_BY_ID[id].name} poz.${lvl}`).join(", ")
+    : "nic jeszcze nie stoi. studnia pomaga podlewać, kuchnia smaży więcej sata andagi 🍩";
+
+  $("log").innerHTML = farm.log.slice(-14).reverse()
+    .map((e) => `dzień ${e.day}: ${e.message}`).join("<br>") || "cisza i chmury…";
+  draw();
+}
+
+function tileInfo(x, y) {
+  const t = farm.tileAt(x, y);
+  if (!t) return;
+  let text = `pole (${x},${y}): ${t.type}${t.tilled ? ", przekopane" : ""}, wilgoć ${t.moisture}, nawóz ${t.fertilizer}`;
+  if (t.crop) {
+    const def = CROP_BY_ID[t.crop.cropId];
+    text += ` · ${CROP_EMOJI[def.id] || "🌱"} ${def.name}, wiek ${t.crop.age}/${def.growDays} dni, zdrowie ${Math.round(t.crop.health)}${t.crop.pests ? `, szkodniki ${t.crop.pests} 🐛` : ""}${isCropReady(t.crop, def) ? " · GOTOWE ✨" : ""}`;
+  }
+  $("tileInfo").textContent = text;
+}
+
+function actOnTile(x, y) {
+  selected = { x, y };
+  const t = farm.tileAt(x, y);
+  if (!t) return;
+  tileInfo(x, y);
+  let r = null, okText = "";
+  const doHarvest = () => { r = farm.harvest(x, y); okText = r.ok ? `zebrano ${CROP_BY_ID[r.cropId].name} ×${r.quantity} (${r.quality}) 🧺` : ""; };
+  const doPlant = () => { r = farm.plant(x, y, cropId); okText = r.ok ? `posiano: ${CROP_BY_ID[cropId].name} 🌱` : ""; };
+  switch (tool) {
+    case "look": refresh(); return;
+    case "till": r = farm.till(x, y); okText = "ziemia przekopana ⛏️"; break;
+    case "plant": doPlant(); break;
+    case "water": r = farm.water(x, y); okText = "podlane 💧"; break;
+    case "harvest": doHarvest(); break;
+    case "fertilize": r = farm.fertilize(x, y); okText = "nawóz rozsypany ✨"; break;
+    case "pests": r = farm.treatPests(x, y); okText = "szkodniki odeszły 🐛"; break;
+    case "clear": r = farm.clearTile(x, y); okText = r.ok && r.wood ? `posprzątane, +${r.wood} drewna 🪵` : "posprzątane 🧹"; break;
+    default: // smart
+      if (t.crop && isCropReady(t.crop, CROP_BY_ID[t.crop.cropId])) doHarvest();
+      else if (t.crop && t.crop.pests > 0) { r = farm.treatPests(x, y); okText = "oprysk ziołowy 🌿"; }
+      else if (t.crop) { r = farm.water(x, y); okText = "podlane 💧 rośnij, rośnij…"; }
+      else if (t.type === "water") { r = farm.fish("pond"); okText = r.ok && r.caught ? `złowiono: ${r.caught.name} 🎣` : "tylko chmury w wodzie ☁️"; }
+      else if (t.type === "tree" || t.type === "rock") { r = farm.clearTile(x, y); okText = r.ok && r.wood ? `+${r.wood} drewna 🪵` : "posprzątane 🧹"; }
+      else if (!t.tilled) { r = farm.till(x, y); okText = "przekopane! stuknij jeszcze raz, żeby posiać ⛏️"; }
+      else doPlant();
+  }
+  report(r, okText);
+  tileInfo(x, y);
+}
+
+let painting = false, lastTile = "";
+function pointerTile(ev) {
+  const rect = cv.getBoundingClientRect();
+  const px = (ev.clientX - rect.left) * (cv.width / rect.width);
+  const py = (ev.clientY - rect.top) * (cv.height / rect.height);
+  const x = Math.floor(px / TILE), y = Math.floor((py - SKY) / TILE);
+  return farm.tileAt(x, y) ? { x, y } : null;
+}
+cv.addEventListener("pointerdown", (ev) => {
+  ev.preventDefault(); cv.setPointerCapture(ev.pointerId); painting = true;
+  const p = pointerTile(ev); if (p) { lastTile = `${p.x},${p.y}`; actOnTile(p.x, p.y); }
+});
+cv.addEventListener("pointermove", (ev) => {
+  if (!painting || tool === "look") return;
+  const p = pointerTile(ev);
+  if (p && `${p.x},${p.y}` !== lastTile) { lastTile = `${p.x},${p.y}`; actOnTile(p.x, p.y); }
+});
+for (const name of ["pointerup", "pointercancel"]) cv.addEventListener(name, () => { painting = false; });
+
+$("sleep").onclick = () => {
+  const r = farm.sleep();
+  say(`dzień ${r.day}, ${farm.seasonDef.name}, pogoda: ${WEATHER_BY_ID[r.weather].name}` +
+      (r.events.length ? " · " + r.events.join(" · ") : " · spokojna noc 🌙"));
+  refresh();
+};
+$("hour").onclick = () => report(farm.advanceHour(1), `jest ${farm.phase}, ${farm.hour}:00 ☁️`);
+$("sellAll").onclick = () => { const r = farm.sellAll(); report(r, r.total ? `sprzedano plony za ${r.total}🪙` : "nie ma plonów do sprzedaży… jeszcze 🌱"); };
+$("craft").onclick = () => report(farm.craft("sata_andagi"), "🍩 sata andagi usmażone! pachnie werandą…");
+$("fish").onclick = () => { const r = farm.fish("pond"); report(r, r.ok && r.caught ? `złowiono: ${r.caught.name} 🎣` : "tylko chmury odbite w wodzie ☁️"); };
+$("mine").onclick = () => { const r = farm.mine(); report(r, r.ok && r.found ? `wykopano: ${r.found.name} ⛏️` : "echo i cisza…"); };
+$("botDay").onclick = () => {
+  const r = botPlayDay(farm);
+  say(`🤖 bot: posiał ${r.planted}, podlał ${r.watered}, zebrał ${r.harvested}, dzień ${r.dayAfter} (˶ᵔᵕᵔ˶)`);
+  refresh();
+};
+$("feedAll").onclick = () => { const r = farm.feedAllAnimals(); report(r, `nakarmiono zwierzątek: ${r.fed} 🌾`); };
+$("collectAll").onclick = () => { const r = farm.collectAllProducts(); report(r, `zebrano produktów: ${r.collected} 💛`); };
+$("buildBtn").onclick = () => {
+  const id = $("buildingSel").value;
+  const r = farm.build(id);
+  report(r, r.ok ? `zbudowano: ${BUILDING_BY_ID[id].name} poz.${r.level} 🏠` : "");
+};
+$("saveBtn").onclick = () => { localStorage.setItem("templeos-farm-save", farm.save()); say("zapisano w albumie pieczątek 💾"); };
+$("loadBtn").onclick = () => {
+  const raw = localStorage.getItem("templeos-farm-save");
+  if (!raw) { say("brak zapisu… najpierw 💾"); return; }
+  try { farm = Farm.load(raw); selected = null; say("farma wczytana 📂"); refresh(); }
+  catch (e) { say("zapis zepsuty: " + e.message); }
+};
+$("newBtn").onclick = () => {
+  farm = createFarm({ seed: "chmurka-" + Math.floor(Math.random() * 1e9), money: 900 });
+  selected = null; say("nowa farma budzi się pod chmurami 🌱"); refresh();
+};
+
+refresh();
+</script>
+</body>
+</html>

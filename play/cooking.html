@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>kuchnia chmurkowa ☁️ sata andagi — TempleOS-paw</title>
+<style>
+  :root{
+    --bg:#fff6f0; --card:#fffdfb; --ink:#6b4257; --muted:#a97e93;
+    --pink:#ffb3c6; --pink2:#ff8fab; --mint:#b7e4c7; --sky:#bde0fe;
+    --cream:#ffe5b4; --line:#f3d7e0; --bad:#e56b6f; --good:#57a773;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0; font-family:ui-rounded,"Hiragino Maru Gothic ProN","Segoe UI",system-ui,sans-serif;
+    background:linear-gradient(180deg,#ffeef5 0%,var(--bg) 220px); color:var(--ink)}
+  header{padding:14px 16px 6px; max-width:1180px; margin:0 auto}
+  h1{margin:0; font-size:clamp(22px,4.5vw,34px); letter-spacing:.02em}
+  .sub{color:var(--muted); margin:2px 0 10px; font-size:14px}
+  main{max-width:1180px; margin:0 auto; padding:0 12px 40px}
+  .hud{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0}
+  .chip{background:var(--card); border:2px solid var(--line); border-radius:999px;
+    padding:6px 12px; font-size:14px; font-weight:600; box-shadow:0 2px 0 var(--line)}
+  .chip b{color:var(--pink2)}
+  canvas.scene{width:100%; height:auto; display:block; border-radius:20px;
+    border:3px solid #fff; box-shadow:0 8px 24px rgba(214,120,160,.25); background:#b8c9d9}
+  .bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0}
+  button{font:inherit; font-weight:700; color:var(--ink); background:#fff;
+    border:2px solid var(--pink); border-radius:14px; padding:10px 14px; min-height:44px;
+    cursor:pointer; box-shadow:0 3px 0 var(--pink); touch-action:manipulation}
+  button:active{transform:translateY(2px); box-shadow:0 1px 0 var(--pink)}
+  button.primary{background:var(--pink2); border-color:var(--pink2); color:#fff; box-shadow:0 3px 0 #d96a8b}
+  button.mint{border-color:var(--mint); box-shadow:0 3px 0 var(--mint)}
+  button.sky{border-color:var(--sky); box-shadow:0 3px 0 var(--sky)}
+  button.small{padding:6px 10px; min-height:38px; border-radius:11px; font-size:13px}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  button.on{background:var(--cream); border-color:#f2c879; box-shadow:0 3px 0 #f2c879}
+  input,select{font:inherit; padding:10px; border:2px solid var(--line); border-radius:12px;
+    background:#fff; color:var(--ink); min-height:44px}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; margin-top:6px}
+  section.panel{background:var(--card); border:2px solid var(--line); border-radius:20px;
+    padding:14px; box-shadow:0 4px 0 rgba(243,215,224,.7)}
+  section.panel h2{margin:0 0 4px; font-size:18px}
+  section.panel .hint{color:var(--muted); font-size:12.5px; margin:0 0 10px}
+  .row{display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1.5px dashed var(--line)}
+  .row:first-of-type{border-top:none}
+  .grow{flex:1; min-width:0}
+  .name{font-weight:700}
+  .meta{color:var(--muted); font-size:12.5px}
+  .meter{height:10px; background:#fbe9ef; border-radius:99px; overflow:hidden; margin-top:4px}
+  .meter>i{display:block; height:100%; background:linear-gradient(90deg,var(--pink),var(--pink2)); border-radius:99px}
+  .meter.good>i{background:linear-gradient(90deg,#95d5b2,var(--good))}
+  .meter.warn>i{background:linear-gradient(90deg,#ffd166,#f4a261)}
+  .meter.bad>i{background:linear-gradient(90deg,#ff8fa3,var(--bad))}
+  .tag{display:inline-block; background:#fff0f4; border:1.5px solid var(--line); color:var(--muted);
+    border-radius:99px; padding:1px 8px; font-size:11.5px; font-weight:700; margin-left:4px}
+  .tag.gold{background:#fff6dd; border-color:#f2c879; color:#a87b1e}
+  .empty{color:var(--muted); padding:14px 4px; text-align:center; font-size:14px}
+  #log{max-height:260px; overflow:auto; font-size:13.5px; line-height:1.55}
+  #log div{padding:2px 0; border-top:1px dotted var(--line)}
+  #toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(80px);
+    background:var(--ink); color:#fff; padding:12px 18px; border-radius:999px; font-weight:700;
+    transition:transform .25s; z-index:9; max-width:92vw; text-align:center; box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  .kbd{font-size:12px; color:var(--muted)}
+  .scroll{max-height:420px; overflow:auto; padding-right:2px}
+  @media (max-width:560px){ .grid{grid-template-columns:1fr} button{padding:10px 12px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>☁️ kuchnia chmurkowa</h1>
+  <p class="sub">sata andagi smażą się powoli... goście czekają, jelonek zagląda przez okno (´・ω・`) — prawdziwy silnik <code>src/cooking</code>, zero atrap</p>
+  <div class="hud" id="hud"></div>
+</header>
+<main>
+  <canvas class="scene" id="scene" width="960" height="540" aria-label="scena kuchni rysowana przez silnik"></canvas>
+
+  <div class="bar" role="toolbar" aria-label="sterowanie czasem i zapisem">
+    <button id="btn-pause" class="primary">⏸ pauza</button>
+    <button id="btn-speed" class="sky">prędkość ×1</button>
+    <button id="btn-bot" class="mint" title="bot z silnika (botStep) pomaga w kuchni">🤖 pomocnik: wył.</button>
+    <button id="btn-save">💾 zapisz</button>
+    <button id="btn-load">📂 wczytaj</button>
+    <input id="seed" size="8" inputmode="numeric" aria-label="ziarno nowej gry" placeholder="seed">
+    <button id="btn-new">🌱 nowa gra</button>
+    <span class="kbd">klawiatura: <b>spacja</b> pauza · <b>f</b> zdejmij gotowe · <b>enter</b> podaj danie · <b>g</b> przywitaj · <b>b</b> pomocnik · <b>+/-</b> prędkość</span>
+  </div>
+
+  <div class="grid" id="panels">
+    <section class="panel"><h2>🦌 goście</h2>
+      <p class="hint">przywitaj (cierpliwość rośnie), ugotuj zamówienie albo podaj gotowe danie z półki. dotknij gościa, by go wybrać.</p>
+      <div id="customers"></div></section>
+
+    <section class="panel"><h2>🍳 stanowiska i gotowanie</h2>
+      <p class="hint">pilnuj temperatury i zdejmij danie w idealnym oknie — za wcześnie surowe, za późno przypalone marzenie. obracanie/mieszanie pomaga.</p>
+      <div id="stations"></div><div id="jobs"></div></section>
+
+    <section class="panel"><h2>🍩 gotowe dania</h2>
+      <p class="hint">świeżość ucieka powoli... podaj pasującemu gościowi (albo wybranemu).</p>
+      <div id="dishes"></div></section>
+
+    <section class="panel"><h2>📖 menu</h2>
+      <p class="hint">gotuj na zapas i ustawiaj ceny (×0.5–×2.5 ceny bazowej). nowe przepisy odblokowuje poziom.</p>
+      <div id="menu" class="scroll"></div></section>
+
+    <section class="panel"><h2>🧺 spiżarnia i sklep</h2>
+      <p class="hint">ceny dryfują z rynkiem; większe zakupy mają rabat. składniki psują się po dniach.</p>
+      <div id="shop" class="scroll"></div></section>
+
+    <section class="panel"><h2>✨ ulepszenia i zadania</h2>
+      <p class="hint">pieczątki za dobre dania, monety za zadania. album rośnie sam (◕‿◕)</p>
+      <div id="upgrades"></div><div id="quests"></div></section>
+
+    <section class="panel"><h2>📜 dziennik chmurki</h2>
+      <p class="hint">zdarzenia prosto z silnika.</p>
+      <div id="log"></div></section>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+
+<script type="module">
+import * as C from '../src/cooking/index.mjs';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SAVE_KEY = 'templeos-paw-cooking-save';
+
+let state = C.createGame(42);
+let paused = false, speed = 1, botOn = false, selectedCustomer = null, pointerDown = false;
+let toastTimer = 0;
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function act(action, okMsg) {
+  try {
+    const r = C.applyAction(state, action);
+    if (okMsg) toast(okMsg);
+    render();
+    return r;
+  } catch (e) { toast('☁️ ' + e.message); return null; }
+}
+
+// ---------- render ----------
+function meter(ratio, cls = '') {
+  const pct = Math.max(0, Math.min(1, ratio)) * 100;
+  return `<div class="meter ${cls}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+}
+function renderHud() {
+  const s = C.gameSummary(state);
+  $('hud').innerHTML = [
+    `📅 dzień <b>${s.day}</b> · ${esc(s.clock)} · ${esc(s.weather)}`,
+    `🪙 <b>${s.coins}</b> monet${s.debt ? ` (dług ${s.debt})` : ''}`,
+    `⭐ poziom <b>${s.level}</b> · xp ${s.xp}`,
+    `💗 reputacja <b>${Math.round(s.reputation)}</b> ${esc(s.reputationTitle)}`,
+    `🍩 podano <b>${s.served}</b> · idealnych ${s.perfect}`,
+    `✿ pieczątki <b>${s.stamps}</b>`,
+    `🏆 wynik <b>${C.score(state)}</b>`,
+    s.festival ? `🎪 ${esc(s.festival)}` : '',
+    s.gameOver ? '🌧️ gra skończona — zacznij nową' : '',
+  ].filter(Boolean).map((x) => `<span class="chip">${x}</span>`).join('');
+}
+function renderCustomers() {
+  const el = $('customers');
+  if (!state.customers.length) { el.innerHTML = '<div class="empty">nikogo... chmurki płyną, goście zaraz przyjdą ☁️</div>'; return; }
+  el.innerHTML = state.customers.map((c) => {
+    const p = C.patienceRatio(c);
+    const readyDish = state.dishes.find((d) => d.recipeId === c.orderRecipeId);
+    return `<div class="row" data-select-customer="${c.id}" style="${selectedCustomer === c.id ? 'background:#fff0f4;border-radius:12px' : ''}">
+      <div style="font-size:26px">${esc(c.face)}</div>
+      <div class="grow"><span class="name">${esc(c.name)}</span><span class="tag">${esc(C.moodLabel(c))}</span>
+        <div class="meta">zamawia: <b>${esc(c.orderName)}</b>${c.greeted ? ' · przywitany ♡' : ''}</div>
+        ${meter(p, p > .5 ? 'good' : p > .25 ? 'warn' : 'bad')}</div>
+      <button class="small mint" data-act="greet" data-id="${c.id}">👋 witaj</button>
+      <button class="small primary" data-act="cook-for" data-id="${c.id}">🍳 gotuj</button>
+      ${readyDish ? `<button class="small" data-act="serve" data-customer="${c.id}" data-dish="${readyDish.id}">🍩 podaj</button>` : ''}
+    </div>`;
+  }).join('');
+}
+function renderStationsAndJobs() {
+  $('stations').innerHTML = state.stations.map((st) => {
+    const used = state.cooking.filter((j) => j.stationId === st.id).length;
+    return `<div class="row"><div class="grow"><span class="name">${esc(st.name)}</span>
+      <span class="tag">${used}/${st.slots} miejsc</span>${st.wear > .3 ? '<span class="tag gold">zużyte</span>' : ''}
+      <div class="meta">temperatura ${Math.round(st.temp)}° → cel ${Math.round(st.targetTemp)}°</div></div>
+      <button class="small sky" data-act="temp" data-id="${st.id}" data-delta="-10">−10°</button>
+      <button class="small sky" data-act="temp" data-id="${st.id}" data-delta="10">+10°</button>
+      ${st.wear > .05 ? `<button class="small" data-act="repair" data-id="${st.id}">🔧 napraw</button>` : ''}
+    </div>`;
+  }).join('');
+  const el = $('jobs');
+  if (!state.cooking.length) { el.innerHTML = '<div class="empty">nic się nie gotuje... sata andagi czekają na mąkę</div>'; return; }
+  el.innerHTML = state.cooking.map((job) => {
+    const p = C.jobProgress(job);
+    const cls = p.inPerfectWindow ? 'good' : p.overcooked ? 'bad' : p.doneness > .75 ? 'warn' : '';
+    const label = p.inPerfectWindow ? '✨ idealne okno — zdejmij!' : p.overcooked ? '🔥 przypala się!' : p.undercooked ? 'jeszcze surowe...' : 'prawie...';
+    return `<div class="row"><div class="grow"><span class="name">${esc(p.name)}</span>
+      <span class="tag">${esc(p.stationId)}</span>
+      <div class="meta">${label} · ${Math.round(p.dishTemp)}°/${p.idealTemp}° · obrócono ${job.flips}×, mieszano ${job.stirred}×</div>
+      ${meter(Math.min(1.25, p.doneness) / 1.25, cls)}</div>
+      <button class="small" data-act="flip" data-id="${job.id}">🔄 obróć</button>
+      <button class="small" data-act="stir" data-id="${job.id}">🥄 mieszaj</button>
+      <button class="small primary" data-act="finish" data-id="${job.id}">🍩 zdejmij</button>
+    </div>`;
+  }).join('');
+}
+function renderDishes() {
+  const el = $('dishes');
+  if (!state.dishes.length) { el.innerHTML = '<div class="empty">półka pusta (´・ω・`)</div>'; return; }
+  el.innerHTML = state.dishes.map((d) => {
+    const match = state.customers.find((c) => c.id === d.customerId)
+      || state.customers.find((c) => c.orderRecipeId === d.recipeId);
+    const target = (selectedCustomer && state.customers.some((c) => c.id === selectedCustomer))
+      ? selectedCustomer : match?.id;
+    return `<div class="row"><div class="grow"><span class="name">${esc(d.name)}</span>
+      <span class="tag ${d.grade === 'S' || d.grade === 'A' ? 'gold' : ''}">ocena ${d.grade} · ${esc(d.gradeLabel)}</span>
+      <div class="meta">jakość ${Math.round(d.quality * 100)}% · świeżość ${Math.round(d.freshness * 100)}%${match ? ` · czeka: ${esc(match.name)}` : ''}</div>
+      ${meter(d.freshness, d.freshness > .5 ? 'good' : d.freshness > .25 ? 'warn' : 'bad')}</div>
+      <button class="small primary" data-act="serve-dish" data-dish="${d.id}" ${target ? '' : 'disabled'}>🍩 podaj</button>
+      <button class="small" data-act="discard" data-id="${d.id}">🗑️</button>
+    </div>`;
+  }).join('');
+}
+function renderMenu() {
+  const unlocked = C.recipesForLevel(state.level);
+  const locked = C.RECIPES.length - unlocked.length;
+  $('menu').innerHTML = unlocked.map((r) => {
+    const missing = C.missingIngredients(state, r.id);
+    const miss = Object.entries(missing).map(([id, q]) => `${C.ingredient(id).name} ×${q}`).join(', ');
+    const factor = state.priceAdjustments[r.id] ?? 1;
+    return `<div class="row"><div class="grow"><span class="name">${esc(r.name)}</span>
+      <span class="tag">${esc(r.station)}</span><span class="tag">${r.cookTime} ticków</span>
+      <div class="meta">cena ${C.menuPrice(state, r.id)} monet (×${factor.toFixed(2)}) · koszt składników ${C.recipeIngredientCost(r.id)}${miss ? ` · <span style="color:var(--bad)">brakuje: ${esc(miss)}</span>` : ''}</div></div>
+      <button class="small sky" data-act="price" data-id="${r.id}" data-delta="0.9">cena −</button>
+      <button class="small sky" data-act="price" data-id="${r.id}" data-delta="1.1">cena +</button>
+      <button class="small primary" data-act="cook" data-id="${r.id}" ${miss ? 'disabled' : ''}>🍳 gotuj</button>
+    </div>`;
+  }).join('') + (locked ? `<div class="empty">🔒 jeszcze ${locked} przepisów czeka na wyższy poziom...</div>` : '');
+}
+function renderShop() {
+  const needed = new Set();
+  for (const r of C.recipesForLevel(state.level)) for (const id of Object.keys(r.ingredients)) needed.add(id);
+  const rows = [...needed].map((id) => ({ id, stock: state.inventory[id] ?? 0 }))
+    .sort((a, b) => a.stock - b.stock).slice(0, 24);
+  $('shop').innerHTML = rows.map(({ id, stock }) => {
+    const ing = C.ingredient(id);
+    const q5 = C.quotePurchase(state, id, 5), q10 = C.quotePurchase(state, id, 10);
+    return `<div class="row"><div class="grow"><span class="name">${esc(ing.name)}</span>
+      <span class="tag" style="${stock === 0 ? 'color:var(--bad);border-color:var(--bad)' : ''}">magazyn ${stock}</span>
+      <div class="meta">${C.ingredientPrice(state, id)} monet/szt · trwałość ${ing.shelfLifeDays} dni</div></div>
+      <button class="small mint" data-act="buy" data-id="${id}" data-qty="5" ${q5.affordable ? '' : 'disabled'}>+5 · ${q5.total}🪙</button>
+      <button class="small mint" data-act="buy" data-id="${id}" data-qty="10" ${q10.affordable ? '' : 'disabled'}>+10 · ${q10.total}🪙</button>
+    </div>`;
+  }).join('');
+}
+function renderUpgradesQuests() {
+  $('upgrades').innerHTML = C.upgradeReport(state).map((u) => `
+    <div class="row"><div class="grow"><span class="name">${esc(u.name)}</span>
+      <span class="tag">poziom ${u.level}/${u.maxLevel}</span>
+      <div class="meta">${esc(u.description)}</div></div>
+      ${u.nextCost == null ? '<span class="tag gold">max ✨</span>'
+        : `<button class="small" data-act="upgrade" data-id="${u.id}" ${u.affordable ? '' : 'disabled'}>kup · ${u.nextCost}🪙</button>`}
+    </div>`).join('');
+  const quests = C.questReport(state).filter((q) => !q.claimed)
+    .sort((a, b) => (b.done - a.done) || (b.progress / b.goal - a.progress / a.goal)).slice(0, 8);
+  $('quests').innerHTML = '<h2 style="margin-top:14px">🎯 zadania</h2>' + (quests.length ? quests.map((q) => `
+    <div class="row"><div class="grow"><span class="name">${esc(q.name)}</span>
+      <span class="tag">${q.progress}/${q.goal}</span>
+      <div class="meta">nagroda ${q.rewardCoins}🪙 + ${q.rewardStamps} pieczątek</div>
+      ${meter(q.goal ? q.progress / q.goal : 0, q.done ? 'good' : '')}</div>
+      ${q.done ? `<button class="small primary" data-act="claim" data-id="${q.id}">odbierz ✨</button>` : ''}
+    </div>`).join('') : '<div class="empty">wszystkie zadania odebrane (◕‿◕)</div>');
+}
+function renderLog() {
+  $('log').innerHTML = [...state.log].slice(-30).reverse()
+    .map((e) => `<div><span class="meta">dzień ${e.day}</span> ${esc(e.message)}</div>`).join('');
+}
+function drawScene() {
+  const ctx = $('scene').getContext('2d');
+  C.drawCanvasCommands(ctx, C.canvasCommands(state, 960, 540));
+}
+function render() {
+  renderHud(); renderCustomers(); renderStationsAndJobs(); renderDishes();
+  renderMenu(); renderShop(); renderUpgradesQuests(); renderLog(); drawScene();
+  $('btn-pause').textContent = paused ? '▶ graj' : '⏸ pauza';
+  $('btn-speed').textContent = `prędkość ×${speed}`;
+  $('btn-bot').textContent = botOn ? '🤖 pomocnik: wł.' : '🤖 pomocnik: wył.';
+  $('btn-bot').classList.toggle('on', botOn);
+}
+
+// ---------- actions (delegacja, duże cele dotykowe) ----------
+$('panels').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-act]');
+  const card = ev.target.closest('[data-select-customer]');
+  if (!btn && card) { selectedCustomer = card.dataset.selectCustomer; render(); return; }
+  if (!btn) return;
+  const { act: a, id } = btn.dataset;
+  if (a === 'greet') act({ type: 'greet', customerId: id }, '👋 witamy w chmurce!');
+  else if (a === 'cook-for') act({ type: 'cook_for', customerId: id }, '🍳 gotuje się...');
+  else if (a === 'cook') act({ type: 'cook', recipeId: id }, '🍳 na stanowisku!');
+  else if (a === 'finish') { const d = act({ type: 'finish', jobId: id }); if (d) toast(`🍩 ${d.name} — ocena ${d.grade} (${d.gradeLabel})`); }
+  else if (a === 'flip') act({ type: 'flip', jobId: id });
+  else if (a === 'stir') act({ type: 'stir', jobId: id });
+  else if (a === 'discard') act({ type: 'discard', dishId: id }, '🗑️ wyrzucone, chmurka wzdycha');
+  else if (a === 'serve') serveAndToast(btn.dataset.customer, btn.dataset.dish);
+  else if (a === 'serve-dish') {
+    const dish = state.dishes.find((d) => d.id === btn.dataset.dish);
+    const target = (selectedCustomer && state.customers.some((c) => c.id === selectedCustomer))
+      ? selectedCustomer
+      : (state.customers.find((c) => c.id === dish?.customerId)
+        || state.customers.find((c) => c.orderRecipeId === dish?.recipeId))?.id;
+    if (target) serveAndToast(target, btn.dataset.dish); else toast('☁️ nikt nie czeka na to danie');
+  }
+  else if (a === 'temp') {
+    const st = state.stations.find((s) => s.id === id);
+    act({ type: 'set_temp', stationId: id, temp: st.targetTemp + Number(btn.dataset.delta) });
+  }
+  else if (a === 'repair') act({ type: 'repair', stationId: id }, '🔧 naprawione');
+  else if (a === 'buy') act({ type: 'buy', ingredientId: id, qty: Number(btn.dataset.qty) }, '🧺 kupione');
+  else if (a === 'price') {
+    const f = (state.priceAdjustments[id] ?? 1) * Number(btn.dataset.delta);
+    act({ type: 'price', recipeId: id, factor: f });
+  }
+  else if (a === 'upgrade') act({ type: 'upgrade', upgradeId: id }, '✨ ulepszone!');
+  else if (a === 'claim') act({ type: 'claim_quest', questId: id }, '🎯 nagroda odebrana!');
+});
+function serveAndToast(customerId, dishId) {
+  const r = act({ type: 'serve', customerId, dishId });
+  if (r) toast(`${r.evaluation.correct ? '💗' : '☁️'} ${r.customer.name}: +${r.payment.total}🪙${r.stampsAwarded ? `, pieczątka ×${r.stampsAwarded} ✿` : ''}${r.levelUps?.length ? ', poziom w górę! ⭐' : ''}`);
+  if (selectedCustomer === customerId) selectedCustomer = null;
+}
+addEventListener('pointerdown', () => { pointerDown = true; });
+addEventListener('pointerup', () => { pointerDown = false; });
+
+// ---------- pasek sterowania ----------
+$('btn-pause').onclick = () => { paused = !paused; render(); };
+$('btn-speed').onclick = () => { speed = speed >= 4 ? 1 : speed * 2; render(); };
+$('btn-bot').onclick = () => { botOn = !botOn; toast(botOn ? '🤖 pomocnik przejmuje patelnię (botStep)' : '🤖 pomocnik idzie drzemać'); render(); };
+$('btn-save').onclick = () => {
+  try { localStorage.setItem(SAVE_KEY, C.serializeGame(state)); toast('💾 zapisano chmurkę'); }
+  catch (e) { toast('☁️ ' + e.message); }
+};
+$('btn-load').onclick = () => {
+  try {
+    const text = localStorage.getItem(SAVE_KEY);
+    if (!text) { toast('☁️ brak zapisu'); return; }
+    state = C.deserializeGame(text); selectedCustomer = null;
+    toast('📂 wczytano — dzień ' + state.day); render();
+  } catch (e) { toast('☁️ ' + e.message); }
+};
+$('btn-new').onclick = () => {
+  const seed = Number.parseInt($('seed').value, 10);
+  state = C.createGame(Number.isFinite(seed) ? seed : Math.floor(Math.random() * 100000));
+  selectedCustomer = null; paused = false;
+  toast('🌱 nowa kuchnia, seed ' + state.seed); render();
+};
+addEventListener('keydown', (ev) => {
+  if (ev.target.matches('input,select,textarea')) return;
+  const k = ev.key.toLowerCase();
+  if (k === ' ') { ev.preventDefault(); paused = !paused; render(); }
+  else if (k === 'b') $('btn-bot').click();
+  else if (k === '+' || k === '=') { speed = Math.min(4, speed * 2); render(); }
+  else if (k === '-') { speed = Math.max(1, speed / 2); render(); }
+  else if (k === 'g') { const c = C.mostUrgentCustomer(state); if (c) act({ type: 'greet', customerId: c.id }, '👋 witamy!'); }
+  else if (k === 'f') {
+    const job = [...state.cooking].sort((a, b) => C.jobProgress(b).doneness - C.jobProgress(a).doneness)[0];
+    if (job) { const d = act({ type: 'finish', jobId: job.id }); if (d) toast(`🍩 ${d.name} — ocena ${d.grade}`); }
+  }
+  else if (k === 'enter') {
+    const dish = state.dishes.find((d) => state.customers.some((c) => c.orderRecipeId === d.recipeId));
+    const cust = dish && state.customers.find((c) => c.orderRecipeId === dish.recipeId);
+    if (dish && cust) serveAndToast(cust.id, dish.id); else toast('☁️ nie ma pasującej pary danie–gość');
+  }
+});
+
+// ---------- pętla czasu: 10 ticków/s × prędkość, dzień = 600 ticków ----------
+setInterval(() => {
+  if (paused || state.gameOver) return;
+  try {
+    if (botOn) { for (let i = 0; i < speed; i++) C.botStep(state, 'gentle'); }
+    else C.applyAction(state, { type: 'tick', dt: speed });
+  } catch (e) { paused = true; toast('☁️ ' + e.message); }
+  if (state.actions.length > 4000) state.actions.splice(0, state.actions.length - 4000); // tylko higiena pamięci UI
+  drawScene();
+}, 100);
+setInterval(() => { if (!paused && !pointerDown) render(); }, 350);
+
+render();
+toast('☁️ kuchnia otwarta... pierwszy gość zaraz zajrzy');
+</script>
+</body>
+</html>

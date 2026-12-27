@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>☁️ Cloudbell School — TempleOS-paw</title>
+<style>
+  :root{--bg:#fff6ec;--card:#fffdf8;--ink:#5b4636;--pink:#ffb7c5;--pink2:#ff8fab;--sky:#bfe8ff;--mint:#b8e6c9;--gold:#ffd93d;--line:#f3ddc8}
+  *{box-sizing:border-box} body{margin:0;font-family:ui-rounded,system-ui,"Hiragino Maru Gothic ProN",sans-serif;background:linear-gradient(180deg,#e8f6ff,var(--bg) 45%);color:var(--ink)}
+  header{padding:14px 16px 4px;text-align:center} h1{margin:0;font-size:clamp(22px,5vw,34px)} .sub{opacity:.75;font-size:14px}
+  main{max-width:1060px;margin:0 auto;padding:10px 12px 40px;display:grid;gap:12px}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 4px 0 var(--line)}
+  .card h2{margin:0 0 10px;font-size:18px}
+  canvas#scene{width:100%;height:auto;border-radius:16px;display:block}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  button{font:inherit;font-weight:700;border:2px solid var(--line);background:#fff;border-radius:999px;padding:10px 16px;min-height:48px;cursor:pointer;color:var(--ink);box-shadow:0 3px 0 var(--line)}
+  button:active{transform:translateY(2px);box-shadow:none} button:disabled{opacity:.4;cursor:not-allowed}
+  button.big{background:var(--pink);border-color:var(--pink2)} button.sky{background:var(--sky)} button.mint{background:var(--mint)} button.gold{background:var(--gold)}
+  select,input{font:inherit;padding:10px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);min-height:48px}
+  .needs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+  .need{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 10px;font-size:14px}
+  .bar{height:12px;background:#f6e8d8;border-radius:99px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pink2),var(--gold));border-radius:99px;transition:width .4s}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+  .tile{background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px;font-size:14px;display:grid;gap:6px}
+  .tile b{font-size:15px}.muted{opacity:.7;font-size:13px}
+  #toast{position:sticky;bottom:10px;background:#5b4636;color:#fff8ec;border-radius:14px;padding:12px 16px;text-align:center;font-weight:700;min-height:48px}
+  #log{max-height:200px;overflow:auto;font-size:14px;display:grid;gap:4px}
+  pre{overflow:auto;background:#2b2440;color:#ffeef5;border-radius:14px;padding:12px;font-size:12px;line-height:1.35}
+  .pill{display:inline-block;background:var(--sky);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+  .stamp{font-size:26px;text-align:center}.stamp.off{opacity:.25;filter:grayscale(1)}
+  kbd{background:#fff;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:0 6px;font-size:12px}
+  .choice{font-size:18px;min-width:72px}
+</style>
+</head>
+<body>
+<header>
+  <h1>☁️ cloudbell school 🦌</h1>
+  <div class="sub">prawdziwy silnik <code>src/school</code> (SchoolSim) w przeglądarce · lekcje, przyjaciele, festiwal i sata andagi (´꒳`)</div>
+</header>
+<main>
+  <section class="card">
+    <canvas id="scene" width="720" height="420" aria-label="dziedziniec szkoły"></canvas>
+    <div class="row" style="margin-top:10px">
+      <span class="pill" id="hud-day"></span><span class="pill" id="hud-weather"></span>
+      <span class="pill" id="hud-coins"></span><span class="pill" id="hud-gpa"></span>
+      <span class="pill" id="hud-festival"></span><span class="pill" id="hud-stamps"></span>
+    </div>
+    <div class="needs" id="player-bars" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="big" id="btn-lessons">📚 idź na lekcje</button>
+      <button class="gold" id="btn-snack">🍩 sata andagi <kbd>S</kbd></button>
+      <button id="btn-rest">🌳 odpoczynek <kbd>R</kbd></button>
+      <button class="sky" id="btn-cloud">☁️ patrz w chmury <kbd>C</kbd></button>
+      <button class="mint" id="btn-deer">🦌 zawołaj jelonka <kbd>D</kbd></button>
+      <button id="btn-homework">📝 zadanie domowe <kbd>H</kbd></button>
+      <button class="big" id="btn-endday">🌙 koniec dnia <kbd>N</kbd></button>
+    </div>
+    <p class="muted" id="day-note"></p>
+  </section>
+
+  <section class="card"><h2>🗓️ plan na dziś</h2><div class="grid" id="lessons"></div>
+    <p class="muted" id="homework-note"></p></section>
+
+  <section class="card">
+    <h2>📖 nauka i oceny</h2>
+    <div class="row"><select id="study-select" aria-label="przedmiot"></select>
+      <button class="mint" id="btn-study">ucz się 40 min</button>
+      <span class="muted">silnik liczy mastery, zapominanie i quizy… powoli, jak chmurki</span></div>
+    <div class="needs" id="mastery" style="margin-top:10px"></div>
+    <div class="grid" id="report" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card">
+    <h2>🎲 minigierka z silnika</h2>
+    <div class="row"><select id="mini-kind" aria-label="rodzaj minigierki"></select>
+      <button class="big" id="btn-mini">nowe zadanie</button>
+      <span class="muted">odpowiedź sprawdza silnik (<kbd>1</kbd>–<kbd>4</kbd>)</span></div>
+    <div id="mini" style="margin-top:10px"><p class="muted">sekwencje, słówka, chmurki do policzenia…</p></div>
+  </section>
+
+  <section class="card"><h2>💬 koledzy i koleżanki</h2><div class="grid" id="friends"></div></section>
+
+  <section class="card"><h2>🎨 kółka zainteresowań</h2><div class="grid" id="clubs"></div></section>
+
+  <section class="card">
+    <h2>🎪 festiwal szkolny</h2>
+    <div class="needs"><div class="need">gotowość <b id="fest-ready"></b>
+      <div class="bar"><i id="fest-bar"></i></div></div></div>
+    <div class="row" style="margin-top:10px" id="fest-actions"></div>
+  </section>
+
+  <section class="card"><h2>印 zadania</h2><div class="grid" id="quests"></div></section>
+
+  <section class="card">
+    <h2>🛒 sklepik szkolny</h2>
+    <div class="grid" id="shop"></div>
+    <h3>🎒 plecak</h3><div class="row" id="inventory"></div>
+  </section>
+
+  <section class="card"><h2>印 książeczka pieczątek</h2><div class="grid" id="stampbook"></div></section>
+
+  <section class="card">
+    <h2>☁️ nowy semestr / zapis</h2>
+    <div class="row">
+      <input id="player-name" value="Momo" maxlength="24" aria-label="imię">
+      <input id="school-seed" value="42" maxlength="12" aria-label="seed">
+      <button class="big" id="btn-new">nowy semestr</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="btn-save">💾 zapisz</button><button id="btn-load">📂 wczytaj</button>
+      <select id="bot-policy" aria-label="polityka bota">
+        <option>balanced</option><option>studious</option><option>social</option>
+        <option>festival</option><option>saver</option><option>dreamy</option>
+      </select>
+      <button id="btn-bot">🤖 bot: 7 dni</button>
+      <button id="btn-verify">🔗 sprawdź replay</button>
+      <button id="btn-ascii">⌨️ ascii / plan tygodnia</button>
+    </div>
+    <pre id="ascii" hidden></pre>
+  </section>
+
+  <section class="card"><h2>📜 dzienniczek</h2><div id="log"></div></section>
+  <div id="toast" role="status">dzwonek dzwoni powoli… 🔔</div>
+</main>
+
+<script type="module">
+import * as S from "../src/school/index.mjs";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SAVE_KEY = "templeos-paw-school-save";
+let sim;
+let lessonsDoneDay = -1;
+function restore() {
+  try {
+    const loaded = S.SchoolSim.load(localStorage.getItem(SAVE_KEY));
+    if (loaded.ok) return loaded.sim;
+  } catch {}
+  return new S.SchoolSim({ seed: 42, playerName: "Momo" });
+}
+sim = restore();
+
+function toast(msg) { $("toast").textContent = msg; }
+function autosave() { try { localStorage.setItem(SAVE_KEY, sim.save()); } catch {} }
+function act(action, label) {
+  const r = sim.act(action);
+  if (!r || r.ok === false) { toast("oj… " + (r?.reason ?? "nie udało się")); render(); return r; }
+  autosave(); render();
+  if (label) toast(typeof label === "function" ? label(r) : label);
+  return r;
+}
+
+/* --- scena: HeadlessCanvas silnika rysowany na prawdziwy canvas --- */
+const ctx = $("scene").getContext("2d");
+function drawScene(t = 0) {
+  sim.drawScene($("scene").width, $("scene").height).applyTo(ctx);
+  ctx.font = "22px sans-serif"; ctx.textAlign = "center";
+  for (let i = 0; i < 4; i++) {
+    const x = ((t / 90 + i * 210) % 820) - 50;
+    ctx.globalAlpha = 0.75;
+    ctx.fillText("☁", x, 36 + (i % 2) * 26);
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(drawScene);
+}
+
+function bar(label, value, max = 100) {
+  const pct = Math.max(0, Math.min(100, (value / max) * 100));
+  return `<div class="need">${label} <b>${Math.round(value)}</b><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+}
+
+function render() {
+  const sum = sim.summary();
+  $("hud-day").textContent = `🗓️ ${sum.calendarLabel} (dzień ${sim.day})`;
+  $("hud-weather").textContent = `${sim.weather.symbol ?? "☁"} ${sim.weather.name ?? sim.weather.id}`;
+  $("hud-coins").textContent = `🪙 ${sim.wallet.coins}`;
+  $("hud-gpa").textContent = `🎓 GPA ${sum.gpa} · mastery ${sum.averageMastery} · ${sum.honors}`;
+  $("hud-festival").textContent = `🎪 festiwal za ${sum.daysUntilFestival} dni · gotowość ${sum.festivalReadiness}%`;
+  $("hud-stamps").textContent = `印 ${sum.stamps} · 🍩 ${sum.counters.sataEaten} · ☁ ${sum.counters.cloud} · 🦌 ${sum.counters.deer}`;
+  $("player-bars").innerHTML =
+    bar("⚡ energia", sim.player.energy) + bar("💗 nastrój", sim.player.mood) + bar("🎯 skupienie", sim.player.focus * 100);
+  $("btn-lessons").disabled = lessonsDoneDay === sim.day;
+  $("day-note").textContent = lessonsDoneDay === sim.day
+    ? "lekcje na dziś odhaczone ✔ teraz czas na kółka, kolegów i chmurki…"
+    : "najpierw lekcje, potem przyjemności — albo odwrotnie, Osaka nie ocenia ☁️";
+
+  $("lessons").innerHTML = sim.today.lessons.map((l) =>
+    `<div class="tile"><b>${esc(l.label)} · ${esc(l.subjectName)}${l.isExam ? " 📝 EGZAMIN" : ""}</b>
+     <span class="muted">${esc(l.room)} · ${esc(l.topic)}</span></div>`).join("");
+  $("homework-note").textContent = sim.player.homework.length
+    ? "📝 zadania domowe: " + sim.player.homework.map((h) => `${h.title} (do dnia ${h.dueDay})`).join(", ")
+    : "📝 brak zadań domowych… podejrzanie spokojnie";
+
+  const sel = $("study-select"), prev = sel.value;
+  sel.innerHTML = S.SUBJECT_DEFS.map((d) =>
+    `<option value="${d.id}">${esc(d.name)} — ${Math.round(sim.mastery[d.id].level)}</option>`).join("");
+  if (prev) sel.value = prev;
+  $("mastery").innerHTML = S.SUBJECT_DEFS.map((d) =>
+    bar(`${esc(d.name)} <span class="muted">${esc(S.masteryBand(sim.mastery[d.id].level))}</span>`, sim.mastery[d.id].level)).join("");
+  $("report").innerHTML = sim.reportCard().rows.map((r) =>
+    `<div class="tile"><b>${esc(r.name)}: ${esc(r.letter)}${r.average != null ? " (" + Math.round(r.average) + ")" : ""}</b>
+     <span class="muted">${esc(r.comment)} · ocen: ${r.count}</span></div>`).join("");
+
+  const friends = [...sim.npcs].sort((a, b) => b.affinity - a.affinity).slice(0, 9);
+  $("friends").innerHTML = friends.map((n) =>
+    `<div class="tile"><b>${esc(n.name)}</b>
+     <span class="muted">${esc(n.traits.join(" · "))} · lubi ${esc(n.hobby)}<br>
+     przyjaźń ${Math.round(n.affinity)} (${esc(S.affinityBand(n.affinity))}) · kółko: ${esc(S.clubById(n.clubId)?.name ?? n.clubId)}</span>
+     <span class="row"><button data-chat="${n.id}">💬 pogadaj</button>
+     <button data-help="${n.id}">🤝 pomóż</button>
+     <button data-gift="${n.id}">🎁 ciasteczko</button></span></div>`).join("");
+  document.querySelectorAll("[data-chat]").forEach((b) => b.onclick = () =>
+    act({ type: "chat", npcId: b.dataset.chat, kind: "chat" }, (r) => `💬 ${r.line ?? ""} (przyjaźń ${Math.round(r.affinity)})`));
+  document.querySelectorAll("[data-help]").forEach((b) => b.onclick = () =>
+    act({ type: "chat", npcId: b.dataset.help, kind: "help" }, (r) => `🤝 ${r.line ?? ""} (przyjaźń ${Math.round(r.affinity)})`));
+  document.querySelectorAll("[data-gift]").forEach((b) => b.onclick = () =>
+    act({ type: "gift", npcId: b.dataset.gift, itemId: "deer-cookie" }, "🎁 podarowane ciasteczko jelonkowe"));
+
+  const joined = new Set(S.joinedClubs(sim.clubs));
+  $("clubs").innerHTML = S.CLUB_DEFS.map((c) => {
+    const st = sim.clubs[c.id];
+    return `<div class="tile"><b>${joined.has(c.id) ? "✔ " : ""}${esc(c.name)}</b>
+     <span class="muted">${esc(c.room)} · ${esc(c.vibe)} · członków ${st.members.length + (st.playerJoined ? 1 : 0)}${c.cost ? ` · wpis ${c.cost}🪙` : " · za darmo"}${st.playerJoined ? `<br>twoje xp ${Math.round(st.playerXp)} · obecności ${st.attendance}` : ""}</span>
+     ${st.playerJoined
+       ? `<button data-club="${c.id}">idź na spotkanie</button>`
+       : `<button data-join="${c.id}">zapisz się</button>`}</div>`;
+  }).join("");
+  document.querySelectorAll("[data-join]").forEach((b) => b.onclick = () =>
+    act({ type: "join-club", clubId: b.dataset.join }, "🎨 zapisano do kółka!"));
+  document.querySelectorAll("[data-club]").forEach((b) => b.onclick = () =>
+    act({ type: "club", clubId: b.dataset.club }, (r) => `🎨 ${r.activity ?? "spotkanie"} (+${Math.round(r.xpGain ?? 0)} xp)`));
+
+  $("fest-ready").textContent = Math.round(sim.festival.readiness) + "%" +
+    (sim.festival.deerInvited ? " · 🦌 jelonek zaproszony!" : "") +
+    (sim.festival.held ? " · festiwal już był 🎪" : "");
+  $("fest-bar").style.width = Math.min(100, sim.festival.readiness) + "%";
+  $("fest-actions").innerHTML = [["decorate", "🎀 dekoruj"], ["rehearse", "🎵 próba"], ["cook", "🍩 gotuj sata"], ["stamp", "印 pieczątki"], ["invite", "🦌 zaproś jelonka"]]
+    .map(([kind, label]) => `<button data-fest="${kind}">${label}</button>`).join("");
+  document.querySelectorAll("[data-fest]").forEach((b) => b.onclick = () =>
+    act({ type: "festival", kind: b.dataset.fest }, (r) => `🎪 ${r.label ?? b.dataset.fest} · gotowość ${Math.round(r.readiness)}%`));
+
+  $("quests").innerHTML = sim.quests.active.length ? sim.quests.active.map((q) =>
+    `<div class="tile"><b>${esc(q.title)}</b>
+     <span class="muted">${esc(q.kind)} · ${q.progress}/${q.goal} · nagroda ${q.rewardCoins}🪙 · do dnia ${q.deadlineDay}</span>
+     <button data-quest="${q.id}">zrób krok</button></div>`).join("")
+    : "<p class='muted'>brak zadań… chmurki też czasem odpoczywają</p>";
+  document.querySelectorAll("[data-quest]").forEach((b) => b.onclick = () =>
+    act({ type: "quest", questId: b.dataset.quest }, (r) => r.coinsEarned ? `印 zadanie skończone! +${r.coinsEarned}🪙` : "krok zrobiony… powoli ☁️"));
+
+  $("shop").innerHTML = sim.shop.items.map((i) =>
+    `<div class="tile"><b>${esc(i.name)}</b>
+     <span class="muted">${i.price}🪙 · na stanie ${i.stock} · masz ${sim.wallet.inventory[i.id] ?? 0}${i.energy ? ` · energia +${i.energy}` : ""}</span>
+     <button data-buy="${i.id}" ${i.stock > 0 && sim.wallet.coins >= i.price ? "" : "disabled"}>kup</button></div>`).join("");
+  document.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () =>
+    act({ type: "buy", itemId: b.dataset.buy, qty: 1 }, "🛒 kupione"));
+  $("inventory").innerHTML = Object.entries(sim.wallet.inventory).filter(([, n]) => n > 0).map(([id, n]) =>
+    `<span class="pill">${esc(S.shopById(id)?.name ?? id)} ×${n}
+     <button data-use="${id}" style="min-height:32px;padding:2px 10px">użyj/zjedz</button></span>`).join("")
+    || "<span class='muted'>pusto… tylko zeszyt i marzenia</span>";
+  document.querySelectorAll("[data-use]").forEach((b) => b.onclick = () =>
+    act({ type: "use", itemId: b.dataset.use }, "✨ użyte"));
+
+  $("stampbook").innerHTML = sim.stampBook().map((s) =>
+    `<div class="tile"><div class="stamp ${s.owned ? "" : "off"}">${esc(s.icon)}</div>
+     <b style="text-align:center">${esc(s.name)}</b>
+     <span class="muted" style="text-align:center">${s.owned ? "dzień " + s.day : esc(s.hint)}</span></div>`).join("");
+
+  $("log").innerHTML = [...sim.log].slice(-16).reverse()
+    .map((e) => `<div><span class="muted">dzień ${e.day}</span> ${esc(e.text)}</div>`).join("");
+  if (!$("ascii").hidden) $("ascii").textContent = sim.render() + "\n\n" + S.formatTimetable(sim.timetable.grid);
+}
+
+/* --- dzień szkolny --- */
+$("btn-lessons").onclick = () => {
+  const results = sim.attendLessons();
+  lessonsDoneDay = sim.day;
+  autosave(); render();
+  const quizzes = results.filter((r) => r.quiz != null).map((r) => `${r.subjectId} ${r.quiz}`).join(", ");
+  toast(`📚 lekcje: ${results.map((r) => r.subjectId).join(", ")}${quizzes ? " · quizy: " + quizzes : ""}`);
+};
+$("btn-snack").onclick = () => act({ type: "snack" }, (r) => `🍩 sata andagi nr ${r.sataEaten}… okrągłe szczęście`);
+$("btn-rest").onclick = () => act({ type: "rest" }, (r) => `🌳 energia ${r.energy} · nastrój ${r.mood}`);
+$("btn-cloud").onclick = () => act({ type: "cloud-watch" }, (r) => `☁️ ta chmura wygląda jak ${r.shape}…`);
+$("btn-deer").onclick = () => act({ type: "deer" }, (r) => r.deerCame ? "🦌 Piko przyszedł! wszyscy szepczą cześć ♡" : "🦌 cicho… jelonek chyba drzemie gdzie indziej");
+$("btn-homework").onclick = () => act({ type: "homework" }, (r) =>
+  r.done.length ? "📝 zrobione: " + r.done.map((d) => `${d.subjectId} ${d.score}`).join(", ") : "📝 nic pilnego na dziś");
+$("btn-endday").onclick = () => {
+  const end = sim.endDay();
+  lessonsDoneDay = -1;
+  autosave(); render();
+  toast(end.festivalResult
+    ? `🎪 FESTIWAL! ocena ${end.festivalResult.grade} · ${end.festivalResult.visitors} gości${end.festivalResult.deerCame ? " · jelonek był! 🦌" : ""}`
+    : `🌙 dzień ${end.nextDay} · pogoda ${end.weather} · GPA ${end.summary.gpa}`);
+};
+$("btn-study").onclick = () => act(
+  { type: "study", subjectId: $("study-select").value, minutes: 40 },
+  (r) => `📖 +${r.gain} mastery (teraz ${r.level})`);
+
+/* --- minigierka: to samo zadanie, które wygeneruje silnik przy odpowiedzi --- */
+$("mini-kind").innerHTML = S.MINIGAME_KINDS.map((k) => `<option>${k}</option>`).join("");
+let openMini = null;
+$("btn-mini").onclick = () => {
+  const kind = $("mini-kind").value;
+  // silnik w act({type:"minigame"}) generuje zadanie z tego seeda i trudności —
+  // generujemy identyczne, żeby pokazać prompt, a odpowiedź ocenia już silnik.
+  const difficulty = S.difficultyForMastery(S.averageMastery(sim.mastery));
+  const game = S.generateMinigame(kind, sim.seed * 1000 + sim.day * 17 + sim.replay.events.length, difficulty);
+  openMini = { kind, started: performance.now() };
+  $("mini").innerHTML = `<p style="font-size:19px"><b>${esc(game.prompt)}</b></p>
+    <div class="row">${game.choices.map((c, i) =>
+      `<button class="choice" data-choice="${esc(c)}">${i + 1}. ${esc(c)}</button>`).join("")}</div>
+    <p class="muted">nie rób innych akcji przed odpowiedzią — zadanie zmieniłoby się jak chmurka ☁️</p>`;
+  document.querySelectorAll("[data-choice]").forEach((b) => b.onclick = () => answerMini(b.dataset.choice));
+};
+function answerMini(raw) {
+  if (!openMini) return;
+  const answer = /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
+  const secondsUsed = Math.max(1, Math.round((performance.now() - openMini.started) / 1000));
+  const r = act({ type: "minigame", kind: openMini.kind, answer, secondsUsed });
+  openMini = null;
+  $("mini").innerHTML = r && r.ok !== false
+    ? `<p>${r.correct ? "★ dobrze!" : "oj… poprawna odpowiedź: " + esc(r.answer)} · wynik ${r.score} · +${r.coins ?? 0}🪙</p>
+       <p class="muted">${esc(r.explanation ?? "")}</p>`
+    : "<p>coś poszło nie tak…</p>";
+}
+
+/* --- semestr / zapis / bot --- */
+$("btn-new").onclick = () => {
+  const seedRaw = $("school-seed").value.trim();
+  sim = new S.SchoolSim({ seed: /^\d+$/.test(seedRaw) ? Number(seedRaw) : seedRaw || 42, playerName: $("player-name").value.trim() || "Momo" });
+  lessonsDoneDay = -1; openMini = null;
+  autosave(); render(); toast("🔔 nowy semestr w Cloudbell School…");
+};
+$("btn-save").onclick = () => { autosave(); toast("💾 zapisane w tej przeglądarce"); };
+$("btn-load").onclick = () => {
+  const loaded = S.SchoolSim.load(localStorage.getItem(SAVE_KEY) ?? "");
+  if (loaded.ok) { sim = loaded.sim; lessonsDoneDay = -1; render(); toast("📂 wczytane"); }
+  else toast("oj… zapis uszkodzony albo go nie ma");
+};
+$("btn-bot").onclick = () => {
+  const run = sim.runBot(7, $("bot-policy").value);
+  lessonsDoneDay = -1;
+  autosave(); render();
+  toast(`🤖 bot (${run.policy}) 7 dni · GPA ${run.summary.gpa} · mastery ${run.summary.averageMastery} · pieczątki ${run.summary.stamps}`);
+};
+$("btn-verify").onclick = () => {
+  const v = sim.verifyReplay();
+  toast(v.ok ? `🔗 replay OK · ${sim.summary().replayEvents} zdarzeń` : "🔗 replay NIE zgadza się…");
+};
+$("btn-ascii").onclick = () => { $("ascii").hidden = !$("ascii").hidden; render(); };
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input,select,textarea")) return;
+  const k = e.key.toLowerCase();
+  if (openMini && ["1", "2", "3", "4"].includes(k)) {
+    document.querySelectorAll("[data-choice]")[Number(k) - 1]?.click();
+  }
+  else if (k === "s") $("btn-snack").click();
+  else if (k === "r") $("btn-rest").click();
+  else if (k === "c") $("btn-cloud").click();
+  else if (k === "d") $("btn-deer").click();
+  else if (k === "h") $("btn-homework").click();
+  else if (k === "n") $("btn-endday").click();
+});
+
+render();
+requestAnimationFrame(drawScene);
+toast(`🔔 ${sim.player.name} w Cloudbell School · ${sim.calendarLabel}… powoli, powoli ☁️`);
+</script>
+</body>
+</html>

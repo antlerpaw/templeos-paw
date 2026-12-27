@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Sata Andagi Cloud Kart — TempleOS-paw</title>
+<style>
+  :root{
+    --ink:#5b4a68; --pink:#ff8fb3; --cream:#fff8ec; --sata:#f4b860;
+    --card:rgba(255,255,255,.82); --shadow:0 10px 30px rgba(139,90,140,.22);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:ui-rounded,"Hiragino Maru Gothic ProN","Comic Sans MS",system-ui,sans-serif;
+    color:var(--ink); min-height:100dvh;
+    background:
+      radial-gradient(220px 90px at 10% 6%, #fff 60%, transparent 61%),
+      radial-gradient(300px 110px at 90% 12%, #fff 60%, transparent 61%),
+      radial-gradient(260px 100px at 72% 94%, #ffe9f3 60%, transparent 61%),
+      linear-gradient(180deg,#aee7ff 0%,#d8f3ff 45%,#fff3d6 100%);
+    padding:10px clamp(8px,2.5vw,28px) 18px;
+  }
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;max-width:1080px;margin:2px auto 8px}
+  h1{font-size:clamp(19px,3.4vw,30px);margin:0}
+  h1 .kart{display:inline-block;animation:zoom 2.2s ease-in-out infinite}
+  @keyframes zoom{0%,100%{transform:translateX(0) rotate(-3deg)}50%{transform:translateX(6px) rotate(3deg)}}
+  .sub{opacity:.75;font-size:13px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+  select,button,label.chk{
+    font:inherit;font-size:14px;color:var(--ink);background:var(--card);
+    border:2px solid #fff;border-radius:999px;padding:7px 14px;cursor:pointer;
+    box-shadow:0 3px 10px rgba(139,90,140,.18);
+  }
+  button:hover,select:hover,label.chk:hover{background:#fff}
+  button:active{transform:translateY(1px)}
+  button.primary{background:linear-gradient(180deg,#ffb7d5,var(--pink));color:#fff;font-weight:700}
+  label.chk{display:inline-flex;gap:6px;align-items:center}
+  .stage{position:relative;max-width:1080px;margin:0 auto;border-radius:22px;overflow:hidden;
+    box-shadow:var(--shadow);border:4px solid rgba(255,255,255,.85);background:#aee7ff}
+  canvas{display:block;width:100%;aspect-ratio:16/9;touch-action:none}
+  #toast{position:absolute;left:50%;top:12%;transform:translate(-50%,0);background:rgba(255,248,236,.95);
+    border:2px solid var(--sata);border-radius:999px;padding:6px 16px;font-weight:700;
+    font-size:clamp(12px,2.4vw,17px);opacity:0;transition:opacity .25s;pointer-events:none;
+    white-space:nowrap;max-width:94%;z-index:6}
+  #banner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(91,74,104,.34);backdrop-filter:blur(2px);z-index:7}
+  #banner .card{background:var(--cream);border:3px solid #fff;border-radius:24px;box-shadow:var(--shadow);
+    padding:20px 28px;text-align:center;max-width:min(480px,92%);max-height:92%;overflow:auto}
+  #banner h2{margin:0 0 6px;font-size:clamp(22px,4vw,32px)}
+  #banner ol{text-align:left;margin:8px auto 14px;padding-left:26px;line-height:1.65;font-size:15px}
+  #banner ol .me{font-weight:800;color:#c2255c}
+  #banner .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .touch{position:absolute;inset:auto 0 0 0;display:flex;justify-content:space-between;align-items:flex-end;
+    padding:0 10px calc(10px + env(safe-area-inset-bottom));pointer-events:none;z-index:5}
+  .cluster{display:flex;gap:10px;align-items:flex-end}
+  .cluster.col{flex-direction:column;align-items:center}
+  .tbtn{pointer-events:auto;width:clamp(52px,11vw,72px);height:clamp(52px,11vw,72px);border-radius:50%;
+    border:2px solid rgba(255,255,255,.9);background:rgba(255,255,255,.55);color:var(--ink);
+    font-size:clamp(18px,3.4vw,26px);font-weight:800;display:flex;align-items:center;justify-content:center;
+    user-select:none;-webkit-user-select:none;touch-action:none;box-shadow:0 4px 14px rgba(91,74,104,.25)}
+  .tbtn.on{background:rgba(255,183,213,.92);transform:scale(.94)}
+  .tbtn.gas{width:clamp(66px,15vw,92px);height:clamp(66px,15vw,92px);background:rgba(184,241,204,.7)}
+  .tbtn small{font-size:10px;display:block;font-weight:700}
+  @media (hover:hover) and (pointer:fine){ .touch{opacity:.35} .touch:hover{opacity:1} }
+  footer{max-width:1080px;margin:10px auto 0;font-size:13px;opacity:.8;text-align:center;line-height:1.7}
+  kbd{background:#fff;border:1px solid #e5d5ea;border-bottom-width:3px;border-radius:6px;padding:0 6px;font-family:inherit}
+  .err{max-width:1080px;margin:8px auto;background:#ffe3e3;border:2px solid #ff9e9e;border-radius:14px;padding:10px 14px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="kart">🏎️</span> Sata Andagi Cloud Kart</h1>
+  <span class="sub">TempleOS-paw · silnik <code>src/racing</code> na żywo w przeglądarce ☁️</span>
+  <div class="toolbar">
+    <select id="track" aria-label="tor"></select>
+    <select id="difficulty" aria-label="poziom trudności">
+      <option value="cozy">cozy 🍵</option>
+      <option value="normal" selected>normal 🍩</option>
+      <option value="spicy">spicy 🌶️</option>
+    </select>
+    <select id="laps" aria-label="okrążenia">
+      <option value="1">1 okr.</option>
+      <option value="2">2 okr.</option>
+      <option value="3" selected>3 okr.</option>
+      <option value="5">5 okr.</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="autogas"> auto-gaz</label>
+    <button id="pause" type="button">⏸ pauza</button>
+    <button id="restart" type="button">↻ nowy wyścig</button>
+  </div>
+</header>
+
+<div class="err" id="err"></div>
+
+<div class="stage">
+  <canvas id="game" width="960" height="540"></canvas>
+  <div id="toast"></div>
+  <div id="banner"><div class="card">
+    <h2 id="banner-title">meta! 🏁</h2>
+    <ol id="banner-results"></ol>
+    <div class="row">
+      <button id="banner-next" class="primary" type="button">następny tor →</button>
+      <button id="banner-retry" type="button">jeszcze raz ↻</button>
+      <button id="banner-watch" type="button">oglądaj dalej 👀</button>
+    </div>
+  </div></div>
+  <div class="touch">
+    <div class="cluster">
+      <div class="tbtn" data-k="left" role="button" aria-label="skręt w lewo">◀</div>
+      <div class="tbtn" data-k="right" role="button" aria-label="skręt w prawo">▶</div>
+    </div>
+    <div class="cluster">
+      <div class="cluster col">
+        <div class="tbtn" data-k="item" role="button" aria-label="użyj przedmiotu"><span>🎁<small>item</small></span></div>
+        <div class="tbtn" data-k="drift" role="button" aria-label="drift"><span>🌀<small>drift</small></span></div>
+      </div>
+      <div class="cluster col">
+        <div class="tbtn gas" data-k="gas" role="button" aria-label="gaz"><span>▲<small>gaz</small></span></div>
+        <div class="tbtn" data-k="brake" role="button" aria-label="hamulec / wsteczny"><span>▼<small>ham.</small></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <kbd>↑</kbd>/<kbd>W</kbd> gaz · <kbd>↓</kbd>/<kbd>S</kbd> hamulec/wsteczny · <kbd>←</kbd><kbd>→</kbd> skręt ·
+  <kbd>shift</kbd>/<kbd>K</kbd> drift (puść = mini-boost!) · <kbd>spacja</kbd>/<kbd>J</kbd> przedmiot ·
+  <kbd>R</kbd> powrót na tor · <kbd>P</kbd> pauza · pudełka 🎁 dają itemy, złote pady = boost.
+  Na telefonie włącz <b>auto-gaz</b> i tylko skręcaj (´꒳`)
+</footer>
+
+<script type="module">
+import { KartGame, listTracks, drainEvents, respawnKart, getItem } from "../src/racing/index.mjs";
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("game"), ctx = canvas.getContext("2d");
+const W = 960, H = 540;
+let game = null, paused = false, bannerShown = false, lastTs = 0, toastUntil = 0;
+
+const tracks = listTracks();
+$("track").innerHTML = tracks.map((t) =>
+  `<option value="${t.id}">${t.name} · ~${t.summary.estimatedLapTime}s/okr.</option>`).join("");
+if (window.matchMedia && window.matchMedia("(pointer:coarse)").matches) $("autogas").checked = true;
+
+function start(trackId) {
+  if (trackId) $("track").value = trackId;
+  game = new KartGame({
+    presetId: $("track").value,
+    difficulty: $("difficulty").value,
+    laps: Number($("laps").value),
+    racerCount: 8,
+    width: W, height: H,
+    seed: "osaka-" + Date.now().toString(36),
+  });
+  paused = false; bannerShown = false;
+  $("banner").style.display = "none";
+  const t = tracks.find((x) => x.id === $("track").value);
+  toast(`☁️ ${t ? t.name : ""} — przygotuj się…`);
+  draw();
+}
+function toast(msg, ms = 2400) {
+  const el = $("toast"); el.textContent = msg; el.style.opacity = "1";
+  toastUntil = performance.now() + ms;
+}
+
+// ---------- wejście: klawiatura przez KartGame.keyDown/keyUp, dotyk przez setInput ----------
+const touch = { left:false, right:false, gas:false, brake:false, drift:false, item:false };
+let pendingItem = false;
+window.addEventListener("keydown", (e) => {
+  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
+  if (!game) return;
+  game.keyDown(e.code);
+  if (e.repeat) return;
+  if (e.code === "KeyP" || e.code === "Escape") togglePause();
+  if (e.code === "KeyR" && game.race.phase === "racing") { respawnKart(game.race, game.race.playerKartId); toast("☁️ z powrotem na torze!"); }
+  if (e.code === "Enter" && bannerShown) nextTrack();
+});
+window.addEventListener("keyup", (e) => { if (game) game.keyUp(e.code); });
+window.addEventListener("blur", () => { if (game) { game.keys.clear(); game.syncKeysToInput(); } });
+
+for (const btn of document.querySelectorAll(".tbtn")) {
+  const k = btn.dataset.k, pointers = new Set();
+  const sync = () => {
+    const on = pointers.size > 0;
+    if (on && !touch[k] && k === "item") pendingItem = true;
+    touch[k] = on; btn.classList.toggle("on", on);
+  };
+  btn.addEventListener("pointerdown", (e) => { e.preventDefault(); pointers.add(e.pointerId); sync(); });
+  const release = (e) => { pointers.delete(e.pointerId); sync(); };
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointercancel", release);
+  btn.addEventListener("pointerleave", release);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
+function applyInput() {
+  game.syncKeysToInput();                       // klawiatura -> game.input (mapowanie silnika)
+  const patch = {};
+  if (touch.left || touch.right) patch.steer = (touch.right ? 1 : 0) - (touch.left ? 1 : 0);
+  if (touch.gas) patch.throttle = 1;
+  if (touch.brake) { patch.brake = 1; patch.throttle = 0; }
+  else if ($("autogas").checked && game.race.phase === "racing") patch.throttle = 1;
+  if (touch.drift) patch.drift = true;
+  if (pendingItem) { patch.useItem = true; pendingItem = false; }
+  if (Object.keys(patch).length) game.setInput(patch);
+}
+
+// ---------- sterowanie ----------
+function togglePause() {
+  if (!game || bannerShown) return;
+  paused = !paused;
+  toast(paused ? "⏸ pauza — herbatka 🍵 (P = wznów)" : "▶ jedziemy dalej!");
+}
+function nextTrack() {
+  const i = tracks.findIndex((t) => t.id === $("track").value);
+  start(tracks[(i + 1) % tracks.length].id);
+}
+$("pause").addEventListener("click", togglePause);
+$("restart").addEventListener("click", () => start());
+$("track").addEventListener("change", () => start());
+$("difficulty").addEventListener("change", () => start());
+$("laps").addEventListener("change", () => start());
+$("banner-retry").addEventListener("click", () => start());
+$("banner-next").addEventListener("click", nextTrack);
+$("banner-watch").addEventListener("click", () => { $("banner").style.display = "none"; });
+
+function playerKart() { return game.race.karts.find((k) => k.id === game.race.playerKartId); }
+
+function handleEvents() {
+  const me = game.race.playerKartId;
+  for (const ev of drainEvents(game.race)) {
+    if (ev.type === "go") toast("🏁 GO! GO! GO!");
+    else if (ev.kartId !== me) continue;
+    else if (ev.type === "lap-complete")
+      toast(ev.lap >= game.race.laps ? "🏁 meta!" :
+        ev.lap === game.race.laps - 1 ? "🔔 ostatnie okrążenie!" :
+        `☁️ okrążenie ${ev.lap + 1}/${game.race.laps} · pozycja ${ev.position}`);
+    else if (ev.type === "item-granted") {
+      const def = getItem(ev.itemId);
+      toast(`${def ? def.icon : "🎁"} ${def ? def.name : ev.itemId} — spacja / 🎁 żeby użyć`);
+    }
+    else if (ev.type === "drift-boost") toast("🌀 drift-boost! wheee~");
+    else if (ev.type === "boost-pad") toast("✨ boost!");
+    else if (ev.type === "puddle-hit") toast("💤 śliska kałuża…");
+    else if (ev.type === "comet-hit") toast("☄️ kometa trafiła!");
+    else if (ev.type === "star-knock") toast("⭐ gwiazdkowe bum!");
+    else if (ev.type === "finish") showResults(ev.position);
+  }
+}
+
+function showResults(position) {
+  if (bannerShown) return;
+  bannerShown = true;
+  const medals = ["🥇", "🥈", "🥉"];
+  $("banner-title").textContent =
+    position === 1 ? "🥇 wygrałaś! sata andagi dla mistrzyni!" :
+    position <= 3 ? `${medals[position - 1]} podium! yay~` :
+    `meta na pozycji ${position} ☁️`;
+  $("banner-results").innerHTML = game.results().map((r) =>
+    `<li class="${r.kartId === game.race.playerKartId ? "me" : ""}">` +
+    `${r.name} — ${r.finished ? r.finishTimeText : "jeszcze jedzie…"}` +
+    `${r.bestLapText !== "--:--.---" ? ` · best ${r.bestLapText}` : ""}</li>`).join("");
+  $("banner").style.display = "flex";
+}
+
+// ---------- rysowanie: komendy silnika (track/karty/HUD/minimapa/odliczanie/wyniki) ----------
+function draw() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (canvas.width !== W * dpr) { canvas.width = W * dpr; canvas.height = H * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  game.draw(ctx);   // KartGame.draw -> applyRenderCommands(buildRenderCommands(race, camera))
+  if (paused) {
+    ctx.fillStyle = "rgba(91,74,104,.35)"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 44px ui-rounded, system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.fillText("⏸ pauza ☁️", W / 2, H / 2);
+  }
+}
+
+// ---------- pętla ----------
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (!game) return;
+  const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 1 / 60;
+  lastTs = ts;
+  if (!paused) {
+    applyInput();
+    game.update(dt);          // fixed-step stepRace + kamera, wewnątrz silnika
+    handleEvents();
+    if (game.finished && !bannerShown) showResults(playerKart().position);
+  }
+  draw();
+  if (toastUntil && performance.now() > toastUntil) { $("toast").style.opacity = "0"; toastUntil = 0; }
+}
+
+try {
+  const params = new URLSearchParams(location.search);
+  const wanted = params.get("track");
+  start(tracks.some((t) => t.id === wanted) ? wanted : tracks[0].id);
+  requestAnimationFrame(frame);
+} catch (err) {
+  const el = $("err");
+  el.style.display = "block";
+  el.textContent = "ojej… silnik się nie wczytał: " + err.message +
+    " (strona musi być serwowana po http(s), a src/racing musi leżeć obok play/)";
+  console.error(err);
+}
+</script>
+</body>
+</html>

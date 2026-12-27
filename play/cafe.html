@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kawiarnia Chmurka ☕ sata andagi — TempleOS-paw</title>
+<style>
+  :root{
+    --bg:#fff6f0; --card:#fffdfb; --ink:#6b4257; --muted:#a97e93;
+    --pink:#ffb3c6; --pink2:#ff8fab; --mint:#b7e4c7; --sky:#bde0fe;
+    --cream:#ffe5b4; --line:#f3d7e0; --bad:#e56b6f; --good:#57a773;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0; font-family:ui-rounded,"Hiragino Maru Gothic ProN","Segoe UI",system-ui,sans-serif;
+    background:linear-gradient(180deg,#ffeef5 0%,var(--bg) 220px); color:var(--ink)}
+  header{padding:14px 16px 6px; max-width:1180px; margin:0 auto}
+  h1{margin:0; font-size:clamp(22px,4.5vw,34px)}
+  .sub{color:var(--muted); margin:2px 0 10px; font-size:14px}
+  main{max-width:1180px; margin:0 auto; padding:0 12px 40px}
+  .hud{display:flex; flex-wrap:wrap; gap:8px; margin:8px 0}
+  .chip{background:var(--card); border:2px solid var(--line); border-radius:999px;
+    padding:6px 12px; font-size:14px; font-weight:600; box-shadow:0 2px 0 var(--line)}
+  .chip b{color:var(--pink2)}
+  canvas.scene{width:100%; height:auto; display:block; border-radius:20px;
+    border:3px solid #fff; box-shadow:0 8px 24px rgba(214,120,160,.25); background:#fff4f7}
+  .bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0}
+  button{font:inherit; font-weight:700; color:var(--ink); background:#fff;
+    border:2px solid var(--pink); border-radius:14px; padding:10px 14px; min-height:44px;
+    cursor:pointer; box-shadow:0 3px 0 var(--pink); touch-action:manipulation}
+  button:active{transform:translateY(2px); box-shadow:0 1px 0 var(--pink)}
+  button.primary{background:var(--pink2); border-color:var(--pink2); color:#fff; box-shadow:0 3px 0 #d96a8b; font-size:16px}
+  button.mint{border-color:var(--mint); box-shadow:0 3px 0 var(--mint)}
+  button.sky{border-color:var(--sky); box-shadow:0 3px 0 var(--sky)}
+  button.small{padding:6px 10px; min-height:38px; border-radius:11px; font-size:13px}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  button.on{background:var(--cream); border-color:#f2c879; box-shadow:0 3px 0 #f2c879}
+  input,select{font:inherit; padding:10px; border:2px solid var(--line); border-radius:12px;
+    background:#fff; color:var(--ink); min-height:44px; max-width:100%}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:14px; margin-top:6px}
+  section.panel{background:var(--card); border:2px solid var(--line); border-radius:20px;
+    padding:14px; box-shadow:0 4px 0 rgba(243,215,224,.7)}
+  section.panel h2{margin:0 0 4px; font-size:18px}
+  section.panel .hint{color:var(--muted); font-size:12.5px; margin:0 0 10px}
+  .row{display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1.5px dashed var(--line)}
+  .row:first-of-type{border-top:none}
+  .grow{flex:1; min-width:0}
+  .name{font-weight:700}
+  .meta{color:var(--muted); font-size:12.5px}
+  .meter{height:10px; background:#fbe9ef; border-radius:99px; overflow:hidden; margin-top:4px}
+  .meter>i{display:block; height:100%; background:linear-gradient(90deg,var(--pink),var(--pink2)); border-radius:99px}
+  .meter.good>i{background:linear-gradient(90deg,#95d5b2,var(--good))}
+  .tag{display:inline-block; background:#fff0f4; border:1.5px solid var(--line); color:var(--muted);
+    border-radius:99px; padding:1px 8px; font-size:11.5px; font-weight:700; margin-left:4px}
+  .tag.gold{background:#fff6dd; border-color:#f2c879; color:#a87b1e}
+  .empty{color:var(--muted); padding:14px 4px; text-align:center; font-size:14px}
+  .scroll{max-height:440px; overflow:auto; padding-right:2px}
+  .report{font-size:14.5px; line-height:1.6}
+  .report b{color:var(--pink2)}
+  .pos{color:var(--good); font-weight:800} .neg{color:var(--bad); font-weight:800}
+  #toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(80px);
+    background:var(--ink); color:#fff; padding:12px 18px; border-radius:999px; font-weight:700;
+    transition:transform .25s; z-index:9; max-width:92vw; text-align:center; box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  .kbd{font-size:12px; color:var(--muted)}
+  .fryer{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; padding:10px 0}
+  .piece{width:74px; height:74px; border-radius:50%; border:3px solid #d98a2b; font-size:22px;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 4px 0 #b96f1d; padding:0}
+  .piece.turned{outline:3px dashed var(--pink2); outline-offset:2px}
+  @media (max-width:560px){ .grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header>
+  <h1>☕ Kawiarnia Chmurka</h1>
+  <p class="sub">sata andagi, pieczątki i jelonek-gość (´▽`) — ustaw menu i spiżarnię, potem otwórz dzień. prawdziwy silnik <code>src/cafe</code></p>
+  <div class="hud" id="hud"></div>
+</header>
+<main>
+  <canvas class="scene" id="scene" width="960" height="540" aria-label="scena kawiarni rysowana z komend silnika"></canvas>
+
+  <div class="bar" role="toolbar" aria-label="sterowanie dniem i zapisem">
+    <button id="btn-day" class="primary">🌅 otwórz dzień</button>
+    <button id="btn-week" class="sky">📅 +7 dni</button>
+    <label class="meta">pomocnik
+      <select id="bot-personality" aria-label="osobowość pomocnika">
+        <option value="off">wył. — sama decyduję</option>
+        <option value="cute" selected>cute ♡</option>
+        <option value="balanced">balanced</option>
+        <option value="profit">profit</option>
+        <option value="cozy">cozy</option>
+      </select></label>
+    <button id="btn-save">💾 zapisz</button>
+    <button id="btn-load">📂 wczytaj</button>
+    <input id="seed" size="10" aria-label="ziarno nowej kawiarni" placeholder="seed">
+    <button id="btn-new">🌱 nowa kawiarnia</button>
+    <span class="kbd">klawiatura: <b>n</b> następny dzień · <b>s</b> zapisz</span>
+  </div>
+
+  <div class="grid" id="panels">
+    <section class="panel"><h2>🌇 raport dnia</h2>
+      <p class="hint">wynik symulacji silnika: goście, kuchnia, płace, zadania, festiwale.</p>
+      <div id="report" class="report"><div class="empty">dzień jeszcze się nie zaczął... chmurki czekają ☁️</div></div>
+      <canvas id="chart" width="520" height="120" style="width:100%;height:auto" aria-label="wykres zysku z historii"></canvas>
+      <div id="reviews"></div></section>
+
+    <section class="panel"><h2>📖 menu i ceny</h2>
+      <p class="hint">cena wpływa na popyt i zadowolenie. ★ = polecane, oko = dostępne dziś. zablokowane przepisy odblokowuje poziom kawiarni.</p>
+      <div id="menu" class="scroll"></div></section>
+
+    <section class="panel"><h2>🧺 spiżarnia i zamówienia</h2>
+      <p class="hint">dostawcy różnią się ceną, czasem i niezawodnością. zamówienie płacisz z kasy od razu.</p>
+      <div id="pantry"></div>
+      <div class="bar" style="margin:8px 0">
+        <select id="supplier" aria-label="dostawca"></select>
+        <select id="order-ingredient" aria-label="składnik"></select>
+        <input id="order-qty" type="number" value="40" min="1" max="500" style="width:84px" aria-label="ilość">
+      </div>
+      <div id="quote" class="meta"></div>
+      <div class="bar" style="margin:8px 0">
+        <button id="btn-order" class="mint">🚚 zamów</button>
+        <button id="btn-reorder" class="sky">🧾 plan uzupełnienia (silnik)</button>
+      </div>
+      <div id="reorder"></div><div id="pending"></div></section>
+
+    <section class="panel"><h2>🍩 minigra: smażenie sata andagi</h2>
+      <p class="hint">dotknij każdą sztukę mniej więcej w połowie smażenia, zdejmij wszystkie, gdy będą złote. nagroda raz dziennie, prosto z silnika.</p>
+      <div id="fryer-area"><div class="empty">patelnia zimna... olej czeka (´・ω・`)</div></div>
+      <div class="bar" style="margin:8px 0">
+        <button id="btn-fry-start" class="primary">🔥 rozgrzej olej</button>
+        <button id="btn-fry-finish" class="mint" disabled>🍩 zdejmij wszystkie</button>
+        <span id="fry-clock" class="meta"></span>
+      </div></section>
+
+    <section class="panel"><h2>🦌 ekipa i jelonek</h2>
+      <p class="hint">porozmawiaj albo podaruj sata andagi — sympatia rośnie.</p>
+      <div id="staff"></div></section>
+
+    <section class="panel"><h2>✿ dekoracje i zadania</h2>
+      <p class="hint">dekoracje podnoszą cute i komfort, a więc ruch i zadowolenie.</p>
+      <div id="decor"></div>
+      <h2 style="margin-top:14px">🎯 zadania</h2>
+      <div id="quests"></div>
+      <div id="advice" class="meta" style="margin-top:8px"></div></section>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+
+<script type="module">
+import * as F from '../src/cafe/index.mjs';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SAVE_KEY = 'templeos-paw-cafe-save';
+const money = (v) => F.money(v);
+
+let cafe = F.createCafe({ seed: 'sata-andagi' });
+let bot = F.createBot('cute');
+let lastResult = null, lastDecision = null, fryGame = null, fryStart = 0, fryTimer = 0, fryRewardDay = -1;
+let toastTimer = 0;
+
+const state = () => cafe.state;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+function meter(ratio, cls = '') {
+  const pct = Math.max(0, Math.min(1, ratio)) * 100;
+  return `<div class="meter ${cls}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+}
+
+// ---------- scena: renderer komend canvasCommands silnika ----------
+function drawScene() {
+  const ctx = $('scene').getContext('2d');
+  const scene = cafe.canvas(); // {width,height,commands} z silnika
+  for (const c of scene.commands) {
+    if (c.op === 'rect') { ctx.fillStyle = c.fill; ctx.fillRect(c.x, c.y, c.w, c.h); }
+    else if (c.op === 'cloud') {
+      ctx.fillStyle = c.fill; ctx.globalAlpha = c.alpha ?? 1;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.arc(c.x + c.r, c.y + 4, c.r * .75, 0, Math.PI * 2);
+      ctx.arc(c.x - c.r * .8, c.y + 6, c.r * .6, 0, Math.PI * 2);
+      ctx.fill(); ctx.globalAlpha = 1;
+    } else if (c.op === 'text' || c.op === 'banner') {
+      ctx.fillStyle = c.fill; ctx.font = `700 ${c.size ?? 24}px ui-rounded, system-ui, sans-serif`;
+      ctx.textAlign = c.op === 'banner' ? 'center' : 'left';
+      ctx.fillText(c.text, c.x, c.y); ctx.textAlign = 'left';
+    } else if (c.op === 'seat') {
+      ctx.fillStyle = c.fill;
+      ctx.beginPath(); ctx.roundRect(c.x, c.y, 72, 48, 14); ctx.fill();
+      ctx.fillStyle = '#7a4a5a'; ctx.font = '20px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(c.occupied ? '☕' : '☁️', c.x + 36, c.y + 32); ctx.textAlign = 'left';
+    } else if (c.op === 'jelonek') {
+      ctx.save(); ctx.translate(c.x, c.y); ctx.scale(c.scale, c.scale);
+      ctx.fillStyle = '#d9b38c';
+      ctx.beginPath(); ctx.ellipse(0, 30, 42, 34, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-24, -12, 12, 0, Math.PI * 2); ctx.arc(24, -12, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#a87b4f'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(s * 18, -18); ctx.lineTo(s * 30, -44);
+        ctx.moveTo(s * 25, -32); ctx.lineTo(s * 40, -38); ctx.stroke();
+      }
+      ctx.fillStyle = '#333';
+      ctx.beginPath(); ctx.arc(-12, 22, 4, 0, Math.PI * 2); ctx.arc(12, 22, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff8fab'; ctx.font = '18px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(c.mood === 'stamp' ? '✿' : '♡', 0, 48); ctx.restore();
+    } else if (c.op === 'sata-plate') {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(c.x, c.y + 18, 64, 14, 0, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < c.count; i++) {
+        ctx.fillStyle = i % 2 ? '#e8a94e' : '#d98a2b';
+        ctx.beginPath(); ctx.arc(c.x - 40 + i * 20, c.y + (i % 2) * -8, 13, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (c.op === 'stamp-wall') {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(c.x, c.y, 150, 74, 12); ctx.fill();
+      ctx.fillStyle = '#7a4a5a'; ctx.font = '700 15px system-ui';
+      ctx.fillText(`✿ pieczątki: ${c.stamps}`, c.x + 12, c.y + 30);
+      ctx.font = '18px system-ui';
+      ctx.fillText('☁️ 🦌 🍩 ✿ ♡'.slice(0, 2 + Math.min(8, c.stamps)), c.x + 12, c.y + 58);
+    } else if (c.op === 'bar') {
+      ctx.fillStyle = '#7a4a5a'; ctx.font = '700 13px system-ui';
+      ctx.fillText(c.label, c.x, c.y - 6);
+      ctx.fillStyle = '#fbe9ef'; ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w, c.h, 7); ctx.fill();
+      ctx.fillStyle = c.fill;
+      ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w * Math.max(0, Math.min(1, c.value)), c.h, 7); ctx.fill();
+    }
+  }
+}
+function drawChart() {
+  const ctx = $('chart').getContext('2d');
+  const hist = state().history.slice(-21);
+  ctx.clearRect(0, 0, 520, 120);
+  if (!hist.length) {
+    ctx.fillStyle = '#a97e93'; ctx.font = '14px system-ui';
+    ctx.fillText('wykres zysku pojawi się po pierwszym dniu ☁️', 10, 60); return;
+  }
+  const max = Math.max(50, ...hist.map((h) => Math.abs(h.profit)));
+  const bw = Math.min(22, 500 / hist.length);
+  hist.forEach((h, i) => {
+    const bh = Math.abs(h.profit) / max * 48;
+    ctx.fillStyle = h.profit >= 0 ? '#95d5b2' : '#ff8fa3';
+    ctx.beginPath();
+    ctx.roundRect(10 + i * (bw + 2), h.profit >= 0 ? 60 - bh : 60, bw, Math.max(2, bh), 3);
+    ctx.fill();
+  });
+  ctx.strokeStyle = '#f3d7e0'; ctx.beginPath(); ctx.moveTo(0, 60); ctx.lineTo(520, 60); ctx.stroke();
+  ctx.fillStyle = '#a97e93'; ctx.font = '12px system-ui';
+  ctx.fillText(`zysk dzienny, ostatnie ${hist.length} dni`, 10, 112);
+}
+
+// ---------- panele ----------
+function renderHud() {
+  const s = cafe.snapshot();
+  $('hud').innerHTML = [
+    `📅 dzień <b>${s.day}</b> · ${esc(s.season)} · ${esc(state().weather.name)}`,
+    `🪙 kasa <b>${money(s.cash)}</b>`,
+    `⭐ poziom <b>${s.level}</b> · xp ${s.xp}`,
+    `💗 reputacja <b>${Math.round(s.reputation)}</b>`,
+    `☕ obsłużono <b>${s.servedTotal}</b> · odeszło ${s.lostTotal}`,
+    `✿ cute ${s.decor.cute} · komfort ${s.decor.comfort}`,
+    `🧺 spiżarnia <b>${s.inventoryHealth.score}/100</b>`,
+    s.festival ? `🎪 ${esc(s.festival)}` : '',
+  ].filter(Boolean).map((x) => `<span class="chip">${x}</span>`).join('');
+}
+function renderReport() {
+  const el = $('report');
+  if (!lastResult) { drawChart(); return; }
+  const r = lastResult;
+  const profit = `<span class="${r.profit >= 0 ? 'pos' : 'neg'}">${r.profit >= 0 ? '+' : ''}${money(r.profit)}</span>`;
+  el.innerHTML = `
+    dzień <b>${r.day}</b> (${esc(r.season)}, ${esc(r.weather)}${r.festival ? `, festiwal ${esc(r.festival)}` : ''}${r.event ? `, zdarzenie: ${esc(r.event)}` : ''})<br>
+    goście <b>${r.arrivals}</b> · obsłużeni <b>${r.served}</b> · odeszli ${r.lost} ·
+    zadowolenie <b>${r.averageSatisfaction ?? '—'}</b>/5<br>
+    przychód ${money(r.income)} · koszty ${money(r.expenses)} · zysk ${profit} · kasa <b>${money(r.cash)}</b><br>
+    ${r.claimedQuests?.length ? `🎯 zadania: ${r.claimedQuests.map((q) => esc(q.name)).join(', ')}<br>` : ''}
+    ${r.challenge ? `🏁 wyzwanie dnia: ${esc(r.challenge.text)} — ${r.challenge.done ? 'zaliczone ✨' : `${r.challenge.progress}/${r.challenge.target}`}<br>` : ''}
+    ${r.levelUps?.length ? `⭐ poziom w górę: ${r.levelUps.map((u) => u.level).join(', ')}${r.levelUps.some((u) => u.unlocked.length) ? `, nowe przepisy: ${r.levelUps.flatMap((u) => u.unlocked).join(', ')}` : ''}<br>` : ''}
+    ${lastDecision ? `<span class="meta">🤖 pomocnik (${esc(lastDecision.personality)}): ${esc(F.explainDecision(lastDecision))}</span>` : ''}`;
+  const sales = F.salesReport(state()).slice(0, 5);
+  const reviews = F.topReviews(state(), 3);
+  $('reviews').innerHTML =
+    (sales.length ? `<div class="meta" style="margin-top:6px">🏆 bestsellery: ${sales.map((x) => `${esc(x.name)} ×${x.sold}`).join(' · ')}</div>` : '') +
+    reviews.map((v) => `<div class="row"><div class="grow"><span class="name">${esc(v.customer)}</span>
+      <span class="tag gold">${v.satisfaction.toFixed(1)}/5</span>
+      <div class="meta">„${esc(v.text)}”</div></div></div>`).join('');
+  drawChart();
+}
+function renderMenu() {
+  const st = state();
+  $('menu').innerHTML = F.RECIPES.map((r) => {
+    const item = st.menu.items[r.id];
+    const locked = r.level > st.level;
+    const servings = F.maxServings(r.id, st.inventory);
+    const rating = F.averageRating(st.menu, r.id);
+    return `<div class="row" style="${locked ? 'opacity:.5' : ''}">
+      <div class="grow"><span class="name">${esc(r.name)}</span>
+        ${item.featured ? '<span class="tag gold">★ polecane</span>' : ''}
+        ${locked ? `<span class="tag">🔒 poziom ${r.level}</span>` : ''}
+        <div class="meta">${esc(r.station)} · ${r.time} min · porcji ze spiżarni: ${servings} ·
+          sprzedano ${item.sold}${rating ? ` · ocena ${rating.toFixed(1)}` : ''} · marża ${Math.round(F.recipeMargin(r).ratio * 100)}%</div></div>
+      <button class="small sky" data-act="price" data-id="${r.id}" data-pct="-0.05" ${locked ? 'disabled' : ''}>−5%</button>
+      <span class="name" style="min-width:52px;text-align:center">${money(F.effectivePrice(st.menu, r.id))}</span>
+      <button class="small sky" data-act="price" data-id="${r.id}" data-pct="0.05" ${locked ? 'disabled' : ''}>+5%</button>
+      <button class="small ${item.featured ? 'on' : ''}" data-act="featured" data-id="${r.id}" ${locked ? 'disabled' : ''} title="polecane">★</button>
+      <button class="small ${item.available ? 'on' : ''}" data-act="available" data-id="${r.id}" ${locked ? 'disabled' : ''} title="dostępne dziś">${item.available ? '👁️' : '🙈'}</button>
+    </div>`;
+  }).join('');
+}
+function renderPantry() {
+  const st = state();
+  const health = F.inventoryHealth(st.inventory);
+  const low = F.lowStock(st.inventory, 15).slice(0, 10);
+  $('pantry').innerHTML = `
+    <div class="meta">stan spiżarni ${health.score}/100 · jednostek ${health.units} · wartość ${money(health.value)} · zmarnowane ${money(health.waste)}</div>
+    ${meter(health.score / 100, 'good')}
+    ${low.length ? `<div class="meta" style="margin-top:6px">⚠️ mało: ${low.map((x) => `${esc(x.name)} (${x.qty})`).join(', ')}</div>`
+      : '<div class="meta" style="margin-top:6px">spiżarnia pełna i spokojna ☁️</div>'}`;
+  const pending = F.pendingOrders(st.inventory);
+  $('pending').innerHTML = pending.length
+    ? '<div class="meta" style="margin-top:6px">🚚 w drodze: ' + pending.map((o) =>
+        `${esc(o.id)} (${esc(o.supplierId)}, dzień ${o.arriveDay})`).join(' · ') + '</div>'
+    : '';
+  updateQuote();
+}
+function currentOrder() {
+  return {
+    supplierId: $('supplier').value,
+    items: { [$('order-ingredient').value]: Math.max(1, Number($('order-qty').value) || 1) },
+  };
+}
+function updateQuote() {
+  if (!$('supplier').value) return;
+  const { supplierId, items } = currentOrder();
+  const q = F.quoteOrder(supplierId, items);
+  $('quote').innerHTML = `wycena silnika: razem <b>${money(q.total)}</b> (towar ${money(q.subtotal)} + dostawa ${money(q.deliveryFee)}),
+    dostawa za ${q.deliveryDays} dni${q.meetsMinimum ? '' : ` · <span style="color:var(--bad)">minimum zamówienia ${money(q.minOrder)}</span>`}`;
+  $('btn-order').disabled = !q.meetsMinimum || state().economy.cash < q.total;
+}
+function renderStaff() {
+  $('staff').innerHTML = state().staff.map((n) => `
+    <div class="row"><div style="font-size:22px">${n.id === 'jelonek' ? '🦌' : n.id === 'kiko-cat' ? '🐱' : '☁️'}</div>
+      <div class="grow"><span class="name">${esc(n.name)}</span><span class="tag">${esc(n.role)}</span>
+        <div class="meta">stanowisko: ${esc(n.station ?? '—')} · energia ${Math.round(n.energy)} · sympatia ${Math.round(n.affection)}</div>
+        ${meter(n.affection / 100)}</div>
+      <button class="small mint" data-act="talk" data-id="${n.id}">💬 porozmawiaj</button>
+      <button class="small" data-act="gift" data-id="${n.id}">🍩 sata andagi</button>
+    </div>`).join('');
+}
+function renderDecorQuests() {
+  const st = state();
+  const owned = st.decorations.map((id) => F.getDecoration(id).name).join(', ');
+  $('decor').innerHTML = `<div class="meta">masz: ${esc(owned)}</div>` +
+    F.availableDecorations(st).map((d) => `
+      <div class="row"><div class="grow"><span class="name">${esc(d.name)}</span>
+        <span class="tag">cute +${d.cute}</span><span class="tag">komfort +${d.comfort}</span></div>
+        <button class="small" data-act="decor" data-id="${d.id}" ${st.economy.cash < d.cost ? 'disabled' : ''}>kup · ${money(d.cost)}</button>
+      </div>`).join('');
+  $('quests').innerHTML = F.questProgressView(st.quests).map((q) => `
+    <div class="row"><div class="grow"><span class="name">${esc(q.name)}</span>
+      <span class="tag">${q.progress}/${q.target}</span>${q.done ? '<span class="tag gold">gotowe ✨</span>' : ''}
+      <div class="meta">${esc(q.text)}</div>${meter(q.percent / 100, q.done ? 'good' : '')}</div></div>`).join('')
+    || '<div class="empty">brak aktywnych zadań</div>';
+  try {
+    const advice = F.botAdvice(st, bot);
+    const analysis = cafe.analyze();
+    $('advice').innerHTML = `🤖 ${advice.advice.map(esc).join(' · ')}<br>
+      zdrowie kawiarni ${analysis.health.score}/100 · zapas gotówki ~${analysis.health.runwayDays} dni ·
+      menu: ${analysis.menu.available} pozycji, gotowalnych ${analysis.menu.cookable}`;
+  } catch { $('advice').textContent = ''; }
+}
+function render() {
+  renderHud(); renderReport(); renderMenu(); renderPantry(); renderStaff(); renderDecorQuests(); drawScene();
+}
+
+// ---------- dzień ----------
+function openDay() {
+  try {
+    const personality = $('bot-personality').value;
+    lastDecision = null;
+    if (personality !== 'off') {
+      if (bot.personality !== personality) bot = F.createBot(personality);
+      lastDecision = F.botAct(state(), bot);           // decyzje pomocnika przed otwarciem
+      F.recordBotDecision(cafe.replay, lastDecision);  // łańcuch replay z silnika
+    }
+    lastResult = cafe.runDay({ bot: false });          // pełna symulacja dnia w silniku
+    toast(`🌇 dzień ${lastResult.day}: obsłużeni ${lastResult.served}, zysk ${money(lastResult.profit)}`);
+  } catch (e) { toast('☁️ ' + e.message); }
+  render();
+}
+$('btn-day').onclick = openDay;
+$('btn-week').onclick = () => { for (let i = 0; i < 7; i++) openDay(); };
+
+// ---------- akcje paneli ----------
+$('panels').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-act]');
+  if (!btn) return;
+  const { act: a, id } = btn.dataset;
+  const st = state();
+  try {
+    if (a === 'price') {
+      const p = F.adjustPrice(st.menu, id, Number(btn.dataset.pct));
+      toast(`📖 ${F.getRecipe(id).name}: cena ${money(p)}`);
+    } else if (a === 'featured') {
+      const on = !st.menu.items[id].featured;
+      F.setFeatured(st.menu, id, on);
+      toast(on ? '★ polecane na tablicy' : '★ zdjęte z tablicy');
+    } else if (a === 'available') {
+      const on = !st.menu.items[id].available;
+      F.setAvailable(st.menu, id, on);
+      toast(on ? '👁️ dostępne dziś' : '🙈 schowane z menu');
+    } else if (a === 'decor') {
+      const r = F.buyDecoration(st, id);
+      toast(r.ok ? `✿ nowa dekoracja: ${r.decoration.name}` : '☁️ nie stać nas jeszcze');
+    } else if (a === 'talk') {
+      const npc = st.staff.find((n) => n.id === id);
+      const talk = F.talkTo(npc, st.rng, { day: st.day, rainy: st.weather.id === 'rainy', festival: !!st.quests.festival });
+      toast(`💬 ${talk.name}: „${talk.line}”`);
+    } else if (a === 'gift') {
+      const npc = st.staff.find((n) => n.id === id);
+      const gift = F.giveGift(npc, 'sata-andagi');
+      toast(gift.loved ? `🍩 ${npc.name} uwielbia sata andagi! sympatia ${Math.round(gift.affection)}`
+                       : `🍩 ${npc.name} dziękuje miękko. sympatia ${Math.round(gift.affection)}`);
+    }
+  } catch (e) { toast('☁️ ' + e.message); }
+  render();
+});
+
+// ---------- zamówienia ----------
+$('supplier').innerHTML = F.SUPPLIERS.map((s) =>
+  `<option value="${s.id}">${esc(s.name)} · dostawa ${s.deliveryDays} d · min ${money(s.minOrder)}</option>`).join('');
+$('order-ingredient').innerHTML = F.INGREDIENTS.map((i) =>
+  `<option value="${i.id}">${esc(i.name)}</option>`).join('');
+for (const id of ['supplier', 'order-ingredient', 'order-qty'])
+  $(id).addEventListener('input', updateQuote);
+
+function placeAndPay(supplierId, items) {
+  const st = state();
+  const quote = F.quoteOrder(supplierId, items);
+  if (!quote.meetsMinimum) { toast(`☁️ za małe zamówienie (minimum ${money(quote.minOrder)})`); return false; }
+  if (st.economy.cash < quote.total) { toast('☁️ za mało gotówki w kasie'); return false; }
+  const result = F.placeOrder(st.inventory, supplierId, items, st.day);
+  if (!result.ok) { toast('☁️ zamówienie odrzucone: ' + result.reason); return false; }
+  F.payExpense(st.economy, 'ingredients', result.quote.total, result.order.id); // jak bot silnika
+  toast(`🚚 ${result.order.id}: ${money(result.quote.total)}, dostawa dzień ${result.order.arriveDay}`);
+  return true;
+}
+$('btn-order').onclick = () => {
+  const { supplierId, items } = currentOrder();
+  if (placeAndPay(supplierId, items)) render();
+};
+$('btn-reorder').onclick = () => {
+  const st = state();
+  const plan = F.reorderPlan(st.inventory, st.salesByRecipe, { days: 3, safety: 10 });
+  const entries = Object.entries(plan.plan).filter(([, q]) => q > 0);
+  if (!entries.length) { $('reorder').innerHTML = '<div class="meta">plan: nic nie trzeba domawiać ☁️</div>'; return; }
+  $('reorder').innerHTML = `<div class="meta" style="margin-top:6px">🧾 plan silnika (~${money(plan.estimatedCost)}):
+    ${entries.map(([id, q]) => `${esc(F.getIngredient(id).name)} ×${q}`).join(', ')}</div>
+    <div class="bar" style="margin:6px 0"><button id="btn-reorder-go" class="small mint">zamów cały plan u wybranego dostawcy</button></div>`;
+  $('btn-reorder-go').onclick = () => { if (placeAndPay($('supplier').value, plan.plan)) render(); };
+};
+
+// ---------- minigra smażenia (prawdziwe API minigames) ----------
+function frySeconds() { return (performance.now() - fryStart) / 1000; }
+function renderFryer() {
+  if (!fryGame) return;
+  const secs = frySeconds();
+  const pieces = F.fryingStateAt(fryGame, secs);
+  $('fryer-area').innerHTML = `<div class="fryer">${pieces.map((p) => {
+    const piece = fryGame.batch.find((b) => b.id === p.id);
+    return `<button class="piece ${piece.turned ? 'turned' : ''}" data-piece="${p.id}"
+      style="background:${p.color}" title="${esc(p.stage)}">🍩</button>`;
+  }).join('')}</div>
+  <div class="meta" style="text-align:center">${pieces.map((p) => esc(p.stage)).join(' · ')}</div>`;
+  $('fry-clock').textContent = `⏱️ ${secs.toFixed(0)} s · olej ${fryGame.oilTemp}°`;
+}
+$('fryer-area').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-piece]');
+  if (!btn || !fryGame) return;
+  const r = F.turnPiece(fryGame, Number(btn.dataset.piece), frySeconds());
+  if (r.ok) toast(r.good ? '🔄 idealne obrócenie! ✨' : '🔄 obrócone (trochę za wcześnie/późno)');
+  renderFryer();
+});
+$('btn-fry-start').onclick = () => {
+  fryGame = F.createFryingGame(new F.Rng(`${state().seed}-fry-${state().day}-${Date.now()}`), 6);
+  fryStart = performance.now();
+  $('btn-fry-finish').disabled = false;
+  clearInterval(fryTimer); fryTimer = setInterval(renderFryer, 250);
+  renderFryer();
+  toast('🔥 olej gorący... obracaj w połowie, zdejmuj złote');
+};
+$('btn-fry-finish').onclick = () => {
+  if (!fryGame) return;
+  clearInterval(fryTimer);
+  const result = F.finishFrying(fryGame, frySeconds());
+  let rewardText = '';
+  if (fryRewardDay !== state().day) {
+    const reward = F.applyMinigameReward(state(), result.score, 'Osaka');
+    fryRewardDay = state().day;
+    rewardText = ` · nagroda ${money(reward.cash)}${reward.stamps ? ` + ${reward.stamps} pieczątek ✿` : ''}`;
+  } else rewardText = ' · nagroda dziś już odebrana';
+  $('fryer-area').innerHTML = `<div class="empty">🍩 wynik <b>${result.score}/106</b> · ocena <b>${result.grade}</b>${rewardText}<br>
+    <span class="meta">${result.pieces.map((p) => `${esc(p.stage)} ${p.points} pkt`).join(' · ')}</span></div>`;
+  $('fry-clock').textContent = '';
+  $('btn-fry-finish').disabled = true;
+  fryGame = null;
+  render();
+};
+
+// ---------- zapis / nowa gra / klawiatura ----------
+$('btn-save').onclick = () => {
+  try { localStorage.setItem(SAVE_KEY, F.saveToString(state(), cafe.replay)); toast('💾 zapisano kawiarnię (z checksumą silnika)'); }
+  catch (e) { toast('☁️ ' + e.message); }
+};
+$('btn-load').onclick = () => {
+  try {
+    const text = localStorage.getItem(SAVE_KEY);
+    if (!text) { toast('☁️ brak zapisu'); return; }
+    cafe = F.loadCafe(JSON.parse(text)); // weryfikuje checksumę w silniku
+    lastResult = state().history.at(-1) ?? null; lastDecision = null;
+    toast('📂 wczytano — dzień ' + state().day); render();
+  } catch (e) { toast('☁️ ' + e.message); }
+};
+$('btn-new').onclick = () => {
+  const seed = $('seed').value.trim() || ('chmurka-' + Math.floor(Math.random() * 100000));
+  cafe = F.createCafe({ seed });
+  lastResult = null; lastDecision = null; fryRewardDay = -1;
+  toast('🌱 nowa kawiarnia, seed ' + seed); render();
+};
+addEventListener('keydown', (ev) => {
+  if (ev.target.matches('input,select,textarea')) return;
+  const k = ev.key.toLowerCase();
+  if (k === 'n') openDay();
+  else if (k === 's') $('btn-save').click();
+});
+
+render();
+toast('☕ kawiarnia czeka... ustaw menu i otwórz dzień');
+</script>
+</body>
+</html>

@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sata Andagi Tower Defense ☁️ TempleOS-paw</title>
+<style>
+  :root{
+    --bg:#fff6ec; --card:#fffdf8; --ink:#5b4636; --muted:#9a7d68;
+    --pink:#ffb7c9; --pink2:#ff8fab; --mint:#b8e6c9; --sky:#bde0fe;
+    --butter:#ffe5a8; --lav:#dccdf5; --line:#f0ddc8; --bad:#e56b6f; --good:#5aa469;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,-apple-system,"Segoe UI",sans-serif}
+  body{background:
+    radial-gradient(circle at 8% 4%, #ffe3ee 0 90px, transparent 91px),
+    radial-gradient(circle at 94% 10%, #e2f2ff 0 110px, transparent 111px),
+    radial-gradient(circle at 88% 92%, #fff0c9 0 90px, transparent 91px),
+    var(--bg)}
+  header{padding:10px 14px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between;max-width:1280px;margin:0 auto}
+  h1{font-size:clamp(19px,3.4vw,28px);margin:0;font-weight:800;letter-spacing:.2px}
+  h1 .sub{font-size:.55em;color:var(--muted);font-weight:600}
+  .hud{display:flex;flex-wrap:wrap;gap:6px}
+  .pill{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:4px 11px;font-weight:700;font-size:14px;white-space:nowrap}
+  .pill b{color:#c96f2e}
+  main{max-width:1280px;margin:0 auto;padding:8px 12px 22px;display:grid;gap:10px;
+    grid-template-columns:minmax(0,1fr) 300px;align-items:start}
+  @media (max-width:900px){ main{grid-template-columns:minmax(0,1fr)} }
+  .stage{position:relative;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:8px;
+    box-shadow:0 6px 0 #f3e2cd}
+  canvas#board{display:block;width:100%;height:auto;border-radius:14px;touch-action:manipulation;cursor:pointer;background:#fdf3e3}
+  .banner{position:absolute;inset:8px;border-radius:14px;display:none;align-items:center;justify-content:center;
+    flex-direction:column;gap:8px;background:rgba(255,248,238,.88);text-align:center;padding:16px;z-index:3}
+  .banner.show{display:flex}
+  .banner .big{font-size:clamp(24px,5vw,40px);font-weight:900}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:10px 12px;box-shadow:0 4px 0 #f3e2cd}
+  .card h2{margin:0 0 8px;font-size:15px}
+  .side{display:grid;gap:10px}
+  button{font:inherit;font-weight:700;color:var(--ink);background:#fff;border:2px solid var(--line);
+    border-radius:13px;padding:8px 10px;cursor:pointer;min-height:42px}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--pink);border-color:var(--pink2);color:#6d2438}
+  button.mint{background:var(--mint);border-color:#8fd0a8}
+  button.sky{background:var(--sky);border-color:#93c4ee}
+  button.armed{background:var(--butter);border-color:#e8b64c;outline:3px dashed #e8b64c}
+  .row{display:flex;gap:6px;flex-wrap:wrap}
+  .row>button{flex:1}
+  select,input{font:inherit;font-weight:600;color:var(--ink);background:#fff;border:2px solid var(--line);
+    border-radius:11px;padding:8px;min-height:42px;min-width:0}
+  .palette{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  @media (max-width:900px){ .palette{grid-template-columns:repeat(4,1fr)} }
+  .tower-btn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 2px;font-size:12px;line-height:1.15}
+  .tower-btn .g{font-size:20px;line-height:1}
+  .tower-btn .cost{color:#c96f2e;font-size:12px}
+  .tower-btn.sel{outline:3px solid var(--pink2);background:#fff0f4}
+  .abilities{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .abilities button{font-size:13px;line-height:1.2}
+  .abilities .cd{display:block;font-size:11px;color:var(--muted);font-weight:600}
+  .muted{color:var(--muted);font-size:13px}
+  .small{font-size:12.5px}
+  #log{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:13px;max-height:150px;overflow:auto}
+  #log li{background:#fff8ee;border:1.5px solid var(--line);border-radius:9px;padding:3px 8px}
+  .upg{display:grid;gap:6px}
+  .upg button{text-align:left;font-size:13px;line-height:1.25}
+  .targeting{display:flex;gap:4px;flex-wrap:wrap}
+  .targeting button{flex:1;padding:5px 2px;font-size:12px;min-height:36px}
+  .targeting button.sel{background:var(--lav);border-color:#b79ce0}
+  .kbd-hint{font-size:12px;color:var(--muted)}
+  kbd{background:#fff;border:1.5px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:0 5px;font-family:inherit;font-weight:700}
+  .toast{min-height:20px;font-weight:700;font-size:14px}
+  .toast.bad{color:var(--bad)} .toast.good{color:var(--good)}
+  a{color:#c96f2e}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍡 Sata Andagi Tower Defense <span class="sub">templeos-paw · silnik src/towerdefense (run12)</span></h1>
+  <div class="hud" aria-label="stan gry">
+    <span class="pill">🪙 <b id="hud-gold">–</b></span>
+    <span class="pill">💗 <b id="hud-lives">–</b></span>
+    <span class="pill">🌊 fala <b id="hud-wave">–</b></span>
+    <span class="pill">👾 <b id="hud-enemies">0</b></span>
+    <span class="pill">🏆 <b id="hud-score">0</b></span>
+    <span class="pill" id="hud-state">budowanie</span>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="stage">
+      <canvas id="board" width="1000" height="700" aria-label="plansza tower defense"></canvas>
+      <div class="banner" id="banner">
+        <div class="big" id="banner-title">koniec</div>
+        <div id="banner-body" class="muted"></div>
+        <button class="primary" id="banner-again">jeszcze raz (´꒳`)</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div class="row">
+        <button class="primary" id="btn-wave" style="flex:2">▶ start fali</button>
+        <button id="btn-pause">⏸ pauza</button>
+        <button id="btn-speed">⏩ ×1</button>
+      </div>
+      <p class="toast" id="toast" role="status"></p>
+      <p class="muted small" id="wave-preview"></p>
+      <p class="kbd-hint">klik / dotyk: postaw wieżę albo wybierz stojącą · <kbd>1</kbd>–<kbd>8</kbd> wieża ·
+        strzałki + <kbd>Enter</kbd> kursor · <kbd>spacja</kbd> fala/pauza · <kbd>F</kbd> prędkość ·
+        <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> zdolności · <kbd>Esc</kbd> odznacz.
+        wieże zawężają drogę (mazing), ale silnika nie da się zamurować — ścieżka musi zostać (´꒳`)</p>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h2>🗼 wieże (kliknij, potem kliknij pole)</h2>
+      <div class="palette" id="palette"></div>
+      <p class="muted small" id="tower-desc"></p>
+    </div>
+
+    <div class="card" id="selected-card">
+      <h2>🌸 wybrana wieża</h2>
+      <div id="selected-body" class="muted small">żadna… kliknij stojącą wieżę, żeby ją ulepszyć albo sprzedać.</div>
+    </div>
+
+    <div class="card">
+      <h2>✨ zdolności</h2>
+      <div class="abilities" id="abilities"></div>
+      <p class="muted small">meteor: uzbrój, potem kliknij pole na planszy ☄️</p>
+    </div>
+
+    <div class="card">
+      <h2>🗺️ mapa i gra</h2>
+      <div class="row">
+        <select id="map-select" aria-label="mapa" style="flex:2"></select>
+        <input id="seed-input" aria-label="seed" value="42" inputmode="numeric" style="flex:1">
+      </div>
+      <p class="muted small" id="map-desc"></p>
+      <div class="row">
+        <button class="mint" id="btn-new">🌱 nowa gra</button>
+        <button id="btn-save">💾 zapisz</button>
+        <button id="btn-load">📂 wczytaj</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button class="sky" id="btn-replay">🎞️ zweryfikuj replay</button>
+      </div>
+      <p class="muted small" id="save-info"></p>
+    </div>
+
+    <div class="card">
+      <h2>☁️ dziennik</h2>
+      <ul id="log"></ul>
+    </div>
+  </aside>
+</main>
+
+<script type="module">
+import {
+  TowerDefenseSim, TOWER_TYPES, ENEMY_TYPES, ABILITY_DEFS, TARGETING_MODES, CELL,
+  mapNames, getMap, configForMap, nextUpgrade, sellValue, generateWave,
+  waveCompositionSummary, isBossWave, isMiniBossWave, computeScore,
+  unlockedAchievements, ParticleSystem, describeTower,
+} from "../src/towerdefense/index.mjs";
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("board"), ctx = canvas.getContext("2d");
+const SAVE_KEY = "templeos-paw-td-save-v1";
+
+const TOWER_ART = {
+  arrow:     { emoji:"🏹", color:"#ffd9a0", name:"łucznicza" },
+  cannon:    { emoji:"💣", color:"#ffc4c4", name:"armatnia" },
+  frost:     { emoji:"❄️", color:"#c4e8ff", name:"mroźna" },
+  lightning: { emoji:"⚡", color:"#fff3a6", name:"błyskawic" },
+  sniper:    { emoji:"🎯", color:"#d9f2c4", name:"snajperska" },
+  poison:    { emoji:"🍵", color:"#c9ecc9", name:"trucizny" },
+  mortar:    { emoji:"🌋", color:"#ffd0b3", name:"moździerz" },
+  tesla:     { emoji:"🔮", color:"#e3d4ff", name:"tesli" },
+};
+const ENEMY_COLORS = {
+  grunt:"#a8d8a8", runner:"#ffd93d", swarm:"#ffb7c9", tank:"#b8a9c9", armored:"#c9c9d4",
+  shielded:"#a6d8f0", regen:"#8fd0a8", flyer:"#bde0fe", splitter:"#f4a6c0", healer:"#fff0a6",
+  brute:"#e5989b", ghost:"#e8e8f5", miniboss:"#ff9e7d", boss:"#ff7d7d", finalboss:"#c77dff",
+};
+const ABILITY_ART = {
+  meteor:{emoji:"☄️",name:"meteor",key:"Q"}, freeze:{emoji:"🧊",name:"głęboki mróz",key:"W"},
+  goldRush:{emoji:"🪙",name:"gorączka złota",key:"E"}, overcharge:{emoji:"🔋",name:"przeładowanie",key:"R"},
+};
+const REASONS = {
+  "not enough gold":"za mało złota… (´･ω･`)",
+  "cell not buildable":"tu nie da się budować",
+  "would block path":"to by zamurowało drogę! ścieżka musi zostać ☁️",
+  "enemy in cell":"wróg stoi na tym polu!",
+  "out of bounds":"poza planszą",
+  "unknown tower":"nieznana wieża",
+  "wave already running":"fala już idzie 🌊",
+  "cooldown":"zdolność się jeszcze ładuje…",
+  "no target":"brak celu",
+  "no upgrade available":"ta gałąź jest już max",
+  "no such tower":"nie ma takiej wieży",
+};
+
+let sim, particles, selectedType = "arrow", selectedTowerId = null;
+let hoverCell = null, cursorCell = { x: 4, y: 6 }, meteorArmed = false;
+let paused = false, speed = 1, seenEvents = new Set(), enemyPos = new Map();
+let cellPx = 40, viewW = 0, viewH = 0;
+
+function seedValue() {
+  const raw = $("seed-input").value.trim();
+  const n = Number(raw);
+  if (Number.isFinite(n) && raw !== "") return Math.floor(Math.abs(n)) >>> 0 || 1;
+  let h = 2166136261;
+  for (const ch of raw || "sata") { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
+  return (h >>> 0) || 1;
+}
+
+function newGame() {
+  const map = $("map-select").value || "meadow";
+  sim = new TowerDefenseSim(seedValue(), configForMap(map));
+  particles = new ParticleSystem(sim.seed);
+  selectedTowerId = null; meteorArmed = false; paused = false;
+  seenEvents = new Set(); enemyPos = new Map();
+  cursorCell = { x: Math.min(4, sim.cfg.width - 1), y: Math.floor(sim.cfg.height / 2) - 1 };
+  $("map-desc").textContent = getMap(map).description;
+  $("banner").classList.remove("show");
+  $("log").innerHTML = "";
+  log(`nowa gra: ${getMap(map).name}, seed ${sim.seed}. postaw wieże i puść falę 🍡`);
+  toast("postaw wieże przy drodze, potem ▶ start fali", "good");
+  resize(); refreshAll(true);
+}
+
+function toast(msg, kind = "") {
+  const t = $("toast"); t.textContent = msg; t.className = "toast " + kind;
+}
+function log(msg) {
+  const li = document.createElement("li"); li.textContent = msg;
+  const list = $("log"); list.prepend(li);
+  while (list.children.length > 30) list.lastChild.remove();
+}
+
+/* ---------- palette / abilities (built from engine defs) ---------- */
+const towerKeys = Object.keys(TOWER_TYPES);
+towerKeys.forEach((type, i) => {
+  const def = TOWER_TYPES[type], art = TOWER_ART[type];
+  const b = document.createElement("button");
+  b.className = "tower-btn"; b.dataset.type = type;
+  b.title = `${def.name} — ${def.description}`;
+  b.innerHTML = `<span class="g">${art.emoji}</span><span>${art.name}</span><span class="cost">🪙${def.cost} · ${i + 1}</span>`;
+  b.onclick = () => { selectedType = type; selectedTowerId = null; meteorArmed = false; refreshAll(true); };
+  $("palette").appendChild(b);
+});
+for (const name of Object.keys(ABILITY_DEFS)) {
+  const b = document.createElement("button");
+  b.dataset.ability = name;
+  b.onclick = () => castAbility(name);
+  $("abilities").appendChild(b);
+}
+for (const name of mapNames()) {
+  const o = document.createElement("option");
+  o.value = name; o.textContent = getMap(name).name;
+  $("map-select").appendChild(o);
+}
+$("map-select").onchange = newGame;
+$("btn-new").onclick = newGame;
+$("banner-again").onclick = newGame;
+
+function castAbility(name) {
+  if (name === "meteor") {
+    if (!sim.abilities.isReady("meteor")) { toast(REASONS.cooldown, "bad"); return; }
+    meteorArmed = !meteorArmed;
+    toast(meteorArmed ? "☄️ kliknij pole, w które ma spaść meteor" : "meteor schowany z powrotem ☁️");
+    refreshAll(true); return;
+  }
+  const r = sim.castAbility(name);
+  if (r.ok) { toast(`${ABILITY_ART[name].emoji} ${ABILITY_ART[name].name}!`, "good"); log(`zdolność: ${ABILITY_DEFS[name].name}`); }
+  else toast(REASONS[r.reason] || r.reason, "bad");
+  refreshAll(true);
+}
+
+/* ---------- board interaction ---------- */
+function cellFromEvent(ev) {
+  const rect = canvas.getBoundingClientRect();
+  const x = Math.floor((ev.clientX - rect.left) / rect.width * sim.cfg.width);
+  const y = Math.floor((ev.clientY - rect.top) / rect.height * sim.cfg.height);
+  return { x, y };
+}
+function towerAt(x, y) { return sim.towers.find((t) => t.x === x && t.y === y) || null; }
+
+function tapCell(x, y) {
+  cursorCell = { x, y };
+  if (meteorArmed) {
+    meteorArmed = false;
+    const r = sim.castAbility("meteor", { x: x + 0.5, y: y + 0.5 });
+    if (r.ok) {
+      particles.explosion(x + 0.5, y + 0.5, ABILITY_DEFS.meteor.radius);
+      toast(`☄️ meteor! trafionych: ${r.hits}, zabitych: ${r.kills}`, "good");
+      log(`meteor w (${x},${y}): ${r.hits} trafień, ${r.kills} zabójstw`);
+    } else toast(REASONS[r.reason] || r.reason, "bad");
+    refreshAll(true); return;
+  }
+  const existing = towerAt(x, y);
+  if (existing) { selectedTowerId = existing.id; refreshAll(true); return; }
+  const r = sim.placeTower(selectedType, x, y);
+  if (r.ok) {
+    selectedTowerId = r.tower.id;
+    particles.burst("spark", x + 0.5, y + 0.5, 8);
+    toast(`${TOWER_ART[selectedType].emoji} wieża ${TOWER_ART[selectedType].name} stoi! złoto: ${sim.gold}`, "good");
+  } else {
+    toast(REASONS[r.reason] || r.reason, "bad");
+  }
+  refreshAll(true);
+}
+canvas.addEventListener("pointerdown", (ev) => {
+  ev.preventDefault();
+  const c = cellFromEvent(ev);
+  if (sim.grid.inBounds(c.x, c.y)) tapCell(c.x, c.y);
+});
+canvas.addEventListener("pointermove", (ev) => {
+  if (ev.pointerType === "touch") return;
+  const c = cellFromEvent(ev);
+  hoverCell = sim.grid.inBounds(c.x, c.y) ? c : null;
+});
+canvas.addEventListener("pointerleave", () => { hoverCell = null; });
+
+/* ---------- controls ---------- */
+$("btn-wave").onclick = () => {
+  const r = sim.startWave();
+  if (r.ok) { paused = false; toast(`🌊 fala ${r.wave}: ${r.def.totalEnemies} wrogów nadchodzi…`, "good"); }
+  else toast(REASONS[r.reason] || r.reason, "bad");
+  refreshAll(true);
+};
+$("btn-pause").onclick = () => { paused = !paused; refreshAll(true); };
+$("btn-speed").onclick = () => { speed = speed >= 4 ? 1 : speed * 2; refreshAll(true); };
+$("btn-save").onclick = () => {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(sim.save()));
+    $("save-info").textContent = `zapisano: fala ${sim.wave}, tick ${sim.tickCount}, checksum ${sim.checksum()}`;
+    toast("💾 zapisano", "good");
+  } catch (e) { toast("nie udało się zapisać: " + e.message, "bad"); }
+};
+$("btn-load").onclick = () => {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) { toast("brak zapisu (´･ω･`)", "bad"); return; }
+    sim = TowerDefenseSim.load(JSON.parse(raw));
+    particles = new ParticleSystem(sim.seed);
+    selectedTowerId = null; meteorArmed = false; seenEvents = new Set();
+    $("seed-input").value = sim.seed;
+    $("banner").classList.remove("show");
+    $("save-info").textContent = `wczytano: fala ${sim.wave}, checksum ${sim.checksum()}`;
+    log("wczytano zapis 📂"); resize(); refreshAll(true);
+  } catch (e) { toast("nie udało się wczytać: " + e.message, "bad"); }
+};
+$("btn-replay").onclick = () => {
+  const replay = sim.exportReplay();
+  const v = TowerDefenseSim.verifyReplay(replay);
+  $("save-info").textContent = v.ok
+    ? `🎞️ replay OK — checksum ${v.checksum} zgadza się po odtworzeniu ${replay.actions.length} akcji`
+    : `🎞️ replay NIE zgadza się: ${v.checksum} ≠ ${v.expected}`;
+  toast(v.ok ? "replay zweryfikowany ✓" : "replay się rozjechał!", v.ok ? "good" : "bad");
+};
+
+window.addEventListener("keydown", (ev) => {
+  if (ev.target.matches("input,select,textarea")) return;
+  const k = ev.key;
+  if (k >= "1" && k <= "8") { selectedType = towerKeys[Number(k) - 1]; selectedTowerId = null; refreshAll(true); }
+  else if (k === " ") { ev.preventDefault(); sim.state === "wave" ? $("btn-pause").click() : $("btn-wave").click(); }
+  else if (k === "f" || k === "F") $("btn-speed").click();
+  else if (k === "q" || k === "Q") castAbility("meteor");
+  else if (k === "w" || k === "W") castAbility("freeze");
+  else if (k === "e" || k === "E") castAbility("goldRush");
+  else if (k === "r" || k === "R") castAbility("overcharge");
+  else if (k === "Escape") { selectedTowerId = null; meteorArmed = false; refreshAll(true); }
+  else if (k.startsWith("Arrow")) {
+    ev.preventDefault();
+    const d = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[k];
+    cursorCell.x = Math.max(0, Math.min(sim.cfg.width - 1, cursorCell.x + d[0]));
+    cursorCell.y = Math.max(0, Math.min(sim.cfg.height - 1, cursorCell.y + d[1]));
+  }
+  else if (k === "Enter") tapCell(cursorCell.x, cursorCell.y);
+});
+
+/* ---------- HUD / panels ---------- */
+let panelSig = "";
+function refreshAll(force = false) {
+  $("hud-gold").textContent = sim.gold;
+  $("hud-lives").textContent = Math.max(0, sim.lives);
+  $("hud-wave").textContent = `${sim.wave}/${sim.cfg.maxWaves}`;
+  $("hud-enemies").textContent = sim.aliveEnemies().length;
+  $("hud-score").textContent = computeScore(sim).total;
+  $("hud-state").textContent =
+    sim.state === "build" ? "🔨 budowanie" :
+    sim.state === "wave" ? (paused ? "⏸ pauza" : "🌊 fala idzie") :
+    sim.state === "victory" ? "🏆 zwycięstwo" : "💔 koniec";
+  $("btn-wave").disabled = sim.state !== "build";
+  $("btn-wave").textContent = sim.state === "wave" ? `🌊 fala ${sim.wave} idzie…` : `▶ start fali ${sim.wave}`;
+  $("btn-pause").textContent = paused ? "▶ wznów" : "⏸ pauza";
+  $("btn-speed").textContent = `⏩ ×${speed}`;
+
+  for (const b of $("palette").children) {
+    const type = b.dataset.type;
+    b.classList.toggle("sel", type === selectedType && !selectedTowerId);
+    b.disabled = sim.gold < TOWER_TYPES[type].cost;
+  }
+  const def = TOWER_TYPES[selectedType];
+  $("tower-desc").textContent =
+    `${TOWER_ART[selectedType].emoji} ${def.name} · 🪙${def.cost} · zasięg ${def.range} · obrażenia ${def.damage} — ${def.description}`;
+
+  const status = sim.abilities.status();
+  for (const b of $("abilities").children) {
+    const name = b.dataset.ability, st = status[name], art = ABILITY_ART[name];
+    b.classList.toggle("armed", name === "meteor" && meteorArmed);
+    b.disabled = !st.ready;
+    b.innerHTML = `${art.emoji} ${art.name} <span class="cd">${st.ready
+      ? (st.activeLeft > 0 ? `aktywna jeszcze ${(st.activeLeft / 10).toFixed(0)}s` : `gotowa · klawisz ${art.key}`)
+      : `ładowanie ${(st.cooldownLeft / 10).toFixed(0)}s`}</span>`;
+  }
+
+  const preview = sim.state === "wave" && sim.waveDef ? sim.waveDef
+    : generateWave(sim.wave, typeof sim.seed === "number" ? sim.seed : 1);
+  const comp = Object.entries(waveCompositionSummary(preview))
+    .map(([t, n]) => `${ENEMY_TYPES[t].glyph} ${ENEMY_TYPES[t].name} ×${n}`).join(" · ");
+  $("wave-preview").textContent =
+    `fala ${preview.wave}${isBossWave(preview.wave) ? " 👑 BOSS" : isMiniBossWave(preview.wave) ? " ⭐ miniboss" : ""}: ` +
+    `${preview.totalEnemies} wrogów — ${comp} · zabójstwa ${sim.stats.kills}, przecieki ${sim.stats.leaks}`;
+
+  const tower = selectedTowerId != null ? sim.towerById(selectedTowerId) : null;
+  if (selectedTowerId != null && !tower) selectedTowerId = null;
+  const sig = tower ? [tower.id, tower.level, tower.branchLevels.join("/"), tower.targeting, sim.gold, tower.kills].join("|") : "none";
+  if (force || sig !== panelSig) { panelSig = sig; renderSelected(tower); }
+
+  if (sim.state === "gameover" || sim.state === "victory") {
+    const ach = unlockedAchievements(sim).map((a) => a.name).join(", ") || "brak";
+    $("banner-title").textContent = sim.state === "victory" ? "🏆 zwycięstwo! 🍡" : "💔 sata andagi przejęte…";
+    $("banner-body").textContent =
+      `fala ${sim.wave} · wynik ${computeScore(sim).total} · zabójstwa ${sim.stats.kills} · ` +
+      `przecieki ${sim.stats.leaks} · osiągnięcia: ${ach}`;
+    $("banner").classList.add("show");
+  }
+}
+
+function renderSelected(tower) {
+  const body = $("selected-body");
+  if (!tower) {
+    body.className = "muted small";
+    body.textContent = "żadna… kliknij stojącą wieżę, żeby ją ulepszyć albo sprzedać.";
+    return;
+  }
+  body.className = "small";
+  const art = TOWER_ART[tower.type], s = tower.stats;
+  let html = `<b>${art.emoji} ${tower.name}</b> lv${tower.level} [${tower.branchLevels.join("/")}]` +
+    `${tower.highGround ? " ⛰️ wzgórze" : ""}<br>` +
+    `obrażenia ${s.damage.toFixed(0)} · zasięg ${s.range.toFixed(1)} · dps ${s.dps.toFixed(0)} · ` +
+    `zabójstwa ${tower.kills}<br><span class="muted">${describeTower(tower)}</span>` +
+    `<div class="upg" style="margin-top:8px">`;
+  for (let i = 0; i < 3; i++) {
+    const up = nextUpgrade(tower, i);
+    const branch = TOWER_TYPES[tower.type].branches[i];
+    html += up
+      ? `<button data-upg="${i}" ${sim.gold < up.cost ? "disabled" : ""}>⬆ ${branch.name} ${"●".repeat(tower.branchLevels[i])}${"○".repeat(3 - tower.branchLevels[i])} — ${up.label} · 🪙${up.cost}</button>`
+      : `<button disabled>⬆ ${branch.name} ${"●".repeat(tower.branchLevels[i])}${"○".repeat(3 - tower.branchLevels[i])} — max</button>`;
+  }
+  html += `</div><p class="muted small" style="margin:8px 0 4px">celowanie:</p><div class="targeting">`;
+  for (const mode of TARGETING_MODES) {
+    html += `<button data-targeting="${mode}" class="${tower.targeting === mode ? "sel" : ""}">${mode}</button>`;
+  }
+  html += `</div><div class="row" style="margin-top:8px">` +
+    `<button data-sell="1">💸 sprzedaj za 🪙${sellValue(tower, sim.cfg.sellRefundRate)}</button></div>`;
+  body.innerHTML = html;
+  body.querySelectorAll("[data-upg]").forEach((b) => b.onclick = () => {
+    const r = sim.upgradeTower(tower.id, Number(b.dataset.upg));
+    toast(r.ok ? `⬆ ${r.upgrade.branchName}: ${r.upgrade.label}` : (REASONS[r.reason] || r.reason), r.ok ? "good" : "bad");
+    if (r.ok) particles.burst("spark", tower.cx, tower.cy, 10);
+    refreshAll(true);
+  });
+  body.querySelectorAll("[data-targeting]").forEach((b) => b.onclick = () => {
+    sim.setTargeting(tower.id, b.dataset.targeting); refreshAll(true);
+  });
+  body.querySelector("[data-sell]").onclick = () => {
+    const r = sim.sellTower(tower.id);
+    if (r.ok) { selectedTowerId = null; toast(`💸 sprzedana, zwrot 🪙${r.refund}`, "good"); }
+    refreshAll(true);
+  };
+}
+
+/* ---------- engine events -> juice + log ---------- */
+function processEvents() {
+  for (const ev of sim.events) {
+    if (seenEvents.has(ev)) continue;
+    seenEvents.add(ev);
+    if (ev.type === "enemyKilled") {
+      const p = enemyPos.get(ev.enemyId);
+      if (p) { particles.deathBurst(p.x, p.y, ev.boss); particles.goldSparkle(p.x, p.y, ev.bounty); }
+      if (ev.boss) log(`👑 boss padł! +🪙${ev.bounty}`);
+    } else if (ev.type === "enemyLeaked") {
+      particles.burst("smoke", sim.cfg.exit.x + 0.5, sim.cfg.exit.y + 0.5, 10);
+      log(`💔 ${ENEMY_TYPES[ev.enemyType].name} przeciekł! -${ev.leak} 💗 (zostało ${Math.max(0, ev.lives)})`);
+    } else if (ev.type === "waveCleared") {
+      log(`🌊 fala ${ev.wave} czysta! bonus 🪙${ev.bonus} + odsetki 🪙${ev.interest}`);
+      toast(`fala ${ev.wave} czysta! +🪙${ev.bonus + ev.interest} — buduj dalej 🍡`, "good");
+      particles.burst("gold", sim.cfg.exit.x + 0.5, sim.cfg.exit.y + 0.5, 22);
+    } else if (ev.type === "waveStarted") {
+      log(`🌊 fala ${ev.wave} startuje (${ev.total} wrogów${ev.boss ? ", jest boss!" : ""})`);
+    } else if (ev.type === "gameover") log("💔 koniec gry…");
+    else if (ev.type === "victory") log("🏆 zwycięstwo!");
+  }
+  if (seenEvents.size > 4000) seenEvents = new Set(sim.events);
+}
+
+/* ---------- drawing ---------- */
+function resize() {
+  const w = canvas.parentElement.clientWidth - 16;
+  const aspect = sim.cfg.height / sim.cfg.width;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  viewW = Math.max(280, w); viewH = viewW * aspect;
+  canvas.width = Math.round(viewW * dpr); canvas.height = Math.round(viewH * dpr);
+  canvas.style.height = viewH + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cellPx = viewW / sim.cfg.width;
+}
+window.addEventListener("resize", resize);
+
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function draw() {
+  const { width: W, height: H } = sim.cfg, c = cellPx;
+  ctx.clearRect(0, 0, viewW, viewH);
+  const pathSet = new Set((sim.currentPath || []).map((p) => p.x + "," + p.y));
+
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const cell = sim.grid.get(x, y);
+    ctx.fillStyle = (x + y) % 2 ? "#fdf0dc" : "#fbe7cd";
+    if (pathSet.has(x + "," + y)) ctx.fillStyle = (x + y) % 2 ? "#ffe3c2" : "#ffdcae";
+    ctx.fillRect(x * c, y * c, c + 0.5, c + 0.5);
+    if (cell === CELL.HIGH) {
+      ctx.fillStyle = "#e9ddf7"; rr(x * c + 2, y * c + 2, c - 4, c - 4, 7); ctx.fill();
+      ctx.font = `${c * 0.42}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("⛰️", x * c + c / 2, y * c + c / 2 + 1);
+    } else if (cell === CELL.OBSTACLE) {
+      ctx.fillStyle = "#d9c3a5"; rr(x * c + 3, y * c + 5, c - 6, c - 9, 9); ctx.fill();
+      ctx.fillStyle = "#c8ab84"; rr(x * c + 7, y * c + 3, c - 16, c - 16, 7); ctx.fill();
+    } else if (cell === CELL.SPAWN) {
+      ctx.fillStyle = "#ffc4c4"; rr(x * c + 2, y * c + 2, c - 4, c - 4, 8); ctx.fill();
+      ctx.font = `${c * 0.55}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("🌀", x * c + c / 2, y * c + c / 2 + 1);
+    } else if (cell === CELL.EXIT) {
+      ctx.fillStyle = "#ffe5a8"; rr(x * c + 2, y * c + 2, c - 4, c - 4, 8); ctx.fill();
+      ctx.font = `${c * 0.58}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("🍡", x * c + c / 2, y * c + c / 2 + 1);
+    } else if (pathSet.has(x + "," + y)) {
+      ctx.fillStyle = "rgba(201,111,46,.35)";
+      ctx.beginPath(); ctx.arc(x * c + c / 2, y * c + c / 2, Math.max(1.6, c * 0.07), 0, 7); ctx.fill();
+    }
+  }
+
+  // placement / meteor preview
+  const focus = hoverCell || cursorCell;
+  if (focus && sim.state !== "gameover" && sim.state !== "victory") {
+    const { x, y } = focus;
+    ctx.strokeStyle = meteorArmed ? "#e56b6f" : "#ff8fab"; ctx.lineWidth = 2.5;
+    rr(x * c + 1.5, y * c + 1.5, c - 3, c - 3, 8); ctx.stroke();
+    if (meteorArmed) {
+      ctx.fillStyle = "rgba(229,107,111,.18)";
+      ctx.beginPath(); ctx.arc((x + 0.5) * c, (y + 0.5) * c, ABILITY_DEFS.meteor.radius * c, 0, 7); ctx.fill();
+    } else if (!towerAt(x, y) && !selectedTowerId) {
+      const ok = sim.canPlace(selectedType, x, y).ok;
+      ctx.fillStyle = ok ? "rgba(90,164,105,.14)" : "rgba(229,107,111,.16)";
+      ctx.beginPath(); ctx.arc((x + 0.5) * c, (y + 0.5) * c, TOWER_TYPES[selectedType].range * c, 0, 7); ctx.fill();
+      ctx.globalAlpha = 0.65; ctx.font = `${c * 0.6}px sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(TOWER_ART[selectedType].emoji, (x + 0.5) * c, (y + 0.5) * c);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // towers
+  for (const t of sim.towers) {
+    const art = TOWER_ART[t.type];
+    if (t.id === selectedTowerId) {
+      ctx.fillStyle = "rgba(183,156,224,.16)";
+      ctx.beginPath(); ctx.arc(t.cx * c, t.cy * c, t.stats.range * c, 0, 7); ctx.fill();
+      if (t.stats.minRange > 0) {
+        ctx.fillStyle = "rgba(229,107,111,.15)";
+        ctx.beginPath(); ctx.arc(t.cx * c, t.cy * c, t.stats.minRange * c, 0, 7); ctx.fill();
+      }
+      ctx.strokeStyle = "#b79ce0"; ctx.lineWidth = 2.5;
+      rr(t.x * c + 1, t.y * c + 1, c - 2, c - 2, 9); ctx.stroke();
+    }
+    ctx.fillStyle = art.color;
+    rr(t.x * c + 3, t.y * c + 3, c - 6, c - 6, 10); ctx.fill();
+    ctx.strokeStyle = "rgba(91,70,54,.35)"; ctx.lineWidth = 1.5; ctx.stroke();
+    // barrel toward engine target angle
+    ctx.strokeStyle = "#8a6d4f"; ctx.lineWidth = Math.max(2, c * 0.09); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(t.cx * c, t.cy * c);
+    ctx.lineTo((t.cx + Math.cos(t.angle) * 0.42) * c, (t.cy + Math.sin(t.angle) * 0.42) * c); ctx.stroke();
+    ctx.font = `${c * 0.52}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(art.emoji, t.cx * c, t.cy * c + 1);
+    for (let i = 0; i < t.level - 1 && i < 6; i++) {
+      ctx.fillStyle = "#c96f2e";
+      ctx.beginPath(); ctx.arc(t.x * c + 6 + i * 6, t.y * c + c - 5, 2.2, 0, 7); ctx.fill();
+    }
+  }
+
+  // enemies
+  for (const e of sim.aliveEnemies()) {
+    const lift = e.flying ? c * 0.16 : 0;
+    const r = c * (e.boss ? 0.46 : 0.34);
+    if (e.flying) {
+      ctx.fillStyle = "rgba(91,70,54,.18)";
+      ctx.beginPath(); ctx.ellipse(e.x * c, e.y * c + r * 0.8, r * 0.8, r * 0.3, 0, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = ENEMY_COLORS[e.type] || "#ccc";
+    ctx.beginPath(); ctx.arc(e.x * c, e.y * c - lift, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = e.boss ? "#c0392b" : "rgba(91,70,54,.4)";
+    ctx.lineWidth = e.boss ? 3 : 1.5; ctx.stroke();
+    ctx.fillStyle = "#5b4636";
+    ctx.font = `bold ${r * 1.05}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(e.glyph, e.x * c, e.y * c - lift + 1);
+    const kinds = e.status.effects.map((s) => s.kind);
+    const badge = kinds.includes("stun") ? "💫" : kinds.includes("poison") ? "🟢" : kinds.includes("slow") ? "❄️" : "";
+    if (badge) { ctx.font = `${c * 0.34}px sans-serif`; ctx.fillText(badge, e.x * c + r, e.y * c - lift - r); }
+    // hp + shield bars
+    const bw = Math.max(18, r * 2), bx = e.x * c - bw / 2, by = e.y * c - lift - r - 8;
+    ctx.fillStyle = "rgba(91,70,54,.25)"; rr(bx, by, bw, 5, 2.5); ctx.fill();
+    ctx.fillStyle = e.hp / e.maxHp > 0.35 ? "#5aa469" : "#e56b6f";
+    rr(bx, by, bw * Math.max(0, e.hp / e.maxHp), 5, 2.5); ctx.fill();
+    if (e.maxShield > 0 && e.shield > 0) {
+      ctx.fillStyle = "#6bb8e8"; rr(bx, by - 5, bw * Math.max(0, e.shield / e.maxShield), 3.5, 2); ctx.fill();
+    }
+  }
+
+  // projectiles
+  for (const p of sim.projectiles.items) {
+    ctx.fillStyle = p.crit ? "#ff8fab" : "#8a6d4f";
+    ctx.beginPath(); ctx.arc(p.x * c, p.y * c, p.crit ? 4 : 2.8, 0, 7); ctx.fill();
+  }
+
+  // engine particles + floating texts
+  for (const p of particles.particles) {
+    ctx.globalAlpha = particles.alphaOf(p);
+    ctx.font = `${Math.max(10, c * 0.4)}px sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(p.glyph, p.x * c, p.y * c);
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = `bold ${Math.max(11, c * 0.42)}px sans-serif`;
+  for (const t of particles.texts) {
+    ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+    ctx.fillStyle = "#c96f2e"; ctx.fillText(t.text, t.x * c, t.y * c);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- main loop: engine ticks at TICK_SECONDS=0.1 ---------- */
+let last = performance.now(), acc = 0, hudTimer = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(250, now - last); last = now;
+  if (!paused && sim.state === "wave") {
+    acc += dt * speed;
+    let steps = 0;
+    while (acc >= 100 && steps < 40) {
+      for (const e of sim.aliveEnemies()) enemyPos.set(e.id, { x: e.x, y: e.y });
+      sim.tick();
+      acc -= 100; steps++;
+      if (sim.state !== "wave") { acc = 0; break; }
+    }
+    processEvents();
+  }
+  particles.tick();
+  draw();
+  hudTimer += dt;
+  if (hudTimer > 150) { hudTimer = 0; refreshAll(); }
+}
+
+newGame();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

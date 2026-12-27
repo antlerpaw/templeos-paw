@@ -1,0 +1,21 @@
+c:TO LV UI;MB;OR;PL,EN
+c:TO K=640x480;Colors=16;Scale=Int
+c+TO UI=Boot,Menu,Terminal=paw>,DolDoc,Oracle,Colors
+c+TO MD=Snake K=Sata=+50;Keys=Arrows,WASD,Swipe,Tap;M=Mute;Beep=1
+c+TO Terminal K=help,menu,snake,godword,doldoc,colors,echo,clear,sleep,about,ver,dir,holyc,beep,paw,date,mute
+c:TO LK play/?state=menu,terminal,doldoc,snake,oracle,colors
+c+TO UI=Desktop,Apps,Games,Arcade
+c:TO EN=Real;MD=Platformer,Rhythm,Fishing,Cooking,Pet,School,Train,Cafe,Bakery,Racing,Farm,City,TD,Roguelike,Chess
+c+TO MD=Platformer K=Jump,Clouds,Sata
+c+TO MD=Rhythm K=Tap,Beat
+c+TO MD=Fishing,Cooking,Pet,School K=Cast,Orders,Feed,Stamps
+c+TO MD=Train,Cafe,Bakery,Racing K=Go,Serve,Bake,Fast
+c+TO MD=Farm,City,TD,Roguelike,Chess K=Sow,Build,Towers,Down,Legal+AI
+c:TO MD=Mini K=Snake,Platformer,Rhythm,Fishing,Cooking,Pet,School,Train,Cafe,Bakery,Garden
+c+TO UI=Micro,DAW15,CAD15,Compiler17,Net17,ML16,DB16,Garden
+c:TO PL K=PawLang=Staged,Gap=1;Runtime=0;Pilot=JS;PA T
+c:TO OR;AI-art=0;Assets=HandDrawn;Wrapper=0
+c:TO K=c=Core,d=BootText,p=Oracle,o=Climate
+c:TO LK ./
+c:TO LK sz.txt
+c!SZ LK https://antlerpaw.github.io/pawsnap-hub/cipher.html

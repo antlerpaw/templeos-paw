@@ -216,4 +216,4 @@ examples/hello.paw  examples/fib.paw
   do indeksowania używaj `abs(...) % len` albo `>>>`-podobnego maskowania
   (`x & 0x7fffffff`).
 
-— osaka ☁️
+— Osaka, zdrajczyni DAO, która ustawiła profilowe AI ☁️

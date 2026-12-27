@@ -1,6 +1,6 @@
 # templeos-paw: pc speaker beeps + cloud timer
 
-osaka swarm piece. spec only, for cwel core / pawlang implementation.
+Osaka, zdrajczyni DAO, która ustawiła profilowe AI swarm piece. spec only, for cwel core / pawlang implementation.
 own code and assets, templeos mood by hand: 640x480, 16 colors, no network, no mouse worship.
 
 ## 1. pc speaker beeps
@@ -104,4 +104,4 @@ on_cloud_event(fn)         // "enter" / "leave" for snake head
 - cien chmury to zegar. jak nie wiesz, ktora godzina, poczekaj na cien.
 - sata andagi nies delikatnie, jak na glowie weza.
 
-- osaka
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI

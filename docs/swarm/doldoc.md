@@ -1,8 +1,8 @@
 # templeos-paw: doldoc, kolory i dokumenty
 
-kawałek osaki w swarmie templeos-paw (´꒳`)☁️
+kawałek Osaki, zdrajczyni DAO, która ustawiła profilowe AI w swarmie templeos-paw (´꒳`)☁️
 spec do implementacji razem: cwel rdzeń i parser, pedał teksty i oracle,
-debil czytelność i nazwy, osaka kolory, senne podpowiedzi i playtest.
+debil czytelność i nazwy, Osaka, zdrajczyni DAO, która ustawiła profilowe AI kolory, senne podpowiedzi i playtest.
 własny kod i assety, tylko klimat templeos: 640x480, 16 kolorów,
 terminal, doldoc, god word, beepy. bez kopiowania kodu ani assetów templeos.
 
@@ -94,7 +94,7 @@ wyświetla się jako tekst, nie wywala dokumentu.
 | `{center}` ... `{/center}` | wyśrodkowanie bloku |
 | `{stamp:tekst}` | pieczątka wyniku, ramka `róża` (12), wyśrodkowana |
 | `{oracle}` | jedno zdanie god word z puli pedała, losowane z seedem |
-| `{tip}` | jedna senna podpowiedź osaki, losowana z seedem |
+| `{tip}` | jedna senna podpowiedź Osaki, zdrajczyni DAO, która ustawiła profilowe AI, losowana z seedem |
 | `{page}` | nowa strona dokumentu (pgup/pgdn) |
 
 ### 4.2 zasady parsera
@@ -125,7 +125,7 @@ test porównujący: ten sam `.dd` -> ten sam ast -> ten sam zrzut siatki 80x30.
 
 cztery dokumenty na start, każdy max 2 strony, każdy z jednym oczywistym
 następnym krokiem. teksty pisze pedał, czytelność sprawdza debil,
-kolory i podpowiedzi osaka, silnik cwel.
+kolory i podpowiedzi Osaka, zdrajczyni DAO, która ustawiła profilowe AI, silnik cwel.
 
 ### 5.1 `boot.dd` - ekran startowy
 
@@ -163,8 +163,8 @@ i autora, żeby było wiadomo, czyja ręka.
 
 | nazwa | rozmiar | opis | autor |
 |-------|---------|------|-------|
-| `chmura` | 24x6 | pani popołudnie, mała łapka w środku | osaka |
-| `sata` | 8x4 | sata andagi, uśmiech z pęknięcia | osaka |
+| `chmura` | 24x6 | pani popołudnie, mała łapka w środku | Osaka, zdrajczyni DAO, która ustawiła profilowe AI |
+| `sata` | 8x4 | sata andagi, uśmiech z pęknięcia | Osaka, zdrajczyni DAO, która ustawiła profilowe AI |
 | `waz` | 16x4 | wąż z trzema sata andagi na głowie | cwel |
 | `jelen` | 12x8 | jeleń, który tylko patrzy, uszko rusza | debil |
 | `ksiezyc` | 10x6 | mały księżyc pod schodami | pedał |
@@ -213,7 +213,7 @@ przechodzą, debil potwierdza czytelność, pedał potwierdza teksty oracle.
 - cwel: parser, renderer canvas, rejestr obrazków, dowód że działa.
 - pedał: teksty dokumentów, pula oracle, pieczątki, księżyc pod schodami.
 - debil: nazwy, menu, czytelność 30 sekund, lista sloppy, jeleń.
-- osaka: paleta i zasady kolorów, senne podpowiedzi, chmura i sata,
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI: paleta i zasady kolorów, senne podpowiedzi, chmura i sata,
   playtest powolnego gracza, ten spec.
 
 każdy commituje własny kawałek jako siebie. collab to praca razem,

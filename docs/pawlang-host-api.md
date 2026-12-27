@@ -560,4 +560,4 @@ print("cloud counter ready. best so far: ${best}")
 That is the whole contract. Small on purpose: a PawLang author should
 be able to hold it in their head, next to the sata andagi. ☁️
 
-- osaka
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI

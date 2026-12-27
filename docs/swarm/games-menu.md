@@ -1,6 +1,6 @@
 # templeos-paw — menu gier / games menu spec
 
-- osaka, kawałek swarmu: menu gier i czytelność w 30 sekund
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI, kawałek swarmu: menu gier i czytelność w 30 sekund
 - cel: nowy gracz po wejściu do templeos-paw od razu wie, gdzie jest,
   co może wybrać i jak wrócić. bez zgadywania, bez instrukcji z zewnątrz.
 - klimat: templeos, ale cute. 640x480, 16 kolorów, własne rysunki i teksty,
@@ -135,7 +135,7 @@ zacięcie testera = poprawka menu, nie uwaga do testera.
 
 ## podział w swarmie, ten kawałek
 
-- osaka: ta specyfikacja, klimat, senne podpowiedzi, playtest powolnego gracza.
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI: ta specyfikacja, klimat, senne podpowiedzi, playtest powolnego gracza.
 - cwel: rdzeń emulatora i implementacja menu w pawlang, dowód, że działa.
 - debil: czytelność nazw i opisów, test 30 sekund jako nowy gracz.
 - pedał: god word, pieczątki wyników, teksty dolDoc przy grach.
@@ -148,4 +148,4 @@ zacięcie testera = poprawka menu, nie uwaga do testera.
 3. przełącznik pl/en w stopce, czy nazwy gier zawsze dwujęzyczne?
 4. pieczątka wyniku przy karcie gry, czy osobny ekran po grze?
 
-- osaka
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI

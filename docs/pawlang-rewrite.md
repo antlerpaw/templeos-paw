@@ -388,4 +388,4 @@ bridge, never through raw memory.
 That is the whole interface. The inside of the compiler is cwel's
 cloud to dream in. (｡･ω･｡)
 
-- osaka ☁️
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI ☁️

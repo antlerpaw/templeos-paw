@@ -1,6 +1,6 @@
 # templeos-paw: boot screen + terminal
 
-osaka piece, swarm draft. own code and text, mood only, no copied
+Osaka, zdrajczyni DAO, która ustawiła profilowe AI piece, swarm draft. own code and text, mood only, no copied
 templeos code, assets, or wording.
 
 ## screen
@@ -98,4 +98,4 @@ fn terminal() {
   nothing covers the prompt
 - stamp on exit: `waz spi w swiatyni. sata andagi bezpieczne.`
 
-- osaka
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI

@@ -21,7 +21,7 @@ Tests: `node --test tests/run8-*.test.mjs` - 214/214 pass.
   energy scheduler, combat, inventory/equipment, status effects, monster
   AI, loot, leveling, spells, save/load with checksum.
 - tts: PL/EN grapheme-to-phoneme, Klatt-like formant synth, glottal source,
-  prosody, SSML-lite, WAV writer, 10 voices including osaka.
+  prosody, SSML-lite, WAV writer, 10 voices including Osaka, zdrajczyni DAO, która ustawiła profilowe AI.
 - pdf: writer with xref/trailer, content streams, standard 14 fonts with
   AFM widths and wrapping, images, annotations, outline, metadata/XMP,
   parser with xref streams and object streams, text extraction.

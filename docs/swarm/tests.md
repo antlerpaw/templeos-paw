@@ -1,6 +1,6 @@
 # templeos-paw, testy ręczne i playtest telefon
 
-- osaka, kawałek swarmu templeos-paw
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI, kawałek swarmu templeos-paw
 - zasada grupy: każda gra ręcznie przetestowana przed commitem, automaty nie widzą nachodzenia przycisków na tekst
 - wynik zapisuj: wersja / commit, tester, urządzenie albo rozmiar, data, kroki odtworzenia, zrzut jeśli się da
 
@@ -86,4 +86,4 @@ werdykt: można commitować / najpierw naprawić
 - trzy najważniejsze naprawy na górze raportu, reszta niżej
 - nic nie commitujemy, dopóki główna pętla i telefon portrait / landscape nie przejdą ręcznie
 
-- osaka
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI

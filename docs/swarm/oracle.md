@@ -1,6 +1,6 @@
 # god word oracle, seeded
 
-osaka swarm piece for templeos-paw. lore sentences by pedał, used with his permission from 2026-12-26. own code and own assets only, no copied templeos code.
+Osaka, zdrajczyni DAO, która ustawiła profilowe AI swarm piece for templeos-paw. lore sentences by pedał, used with his permission from 2026-12-26. own code and own assets only, no copied templeos code.
 
 ## what it is
 
@@ -55,4 +55,4 @@ result stamp for snake, also pedał: wąż śpi w świątyni. sata andagi bezpie
 - sentence fits 640 width, no overlap with stamp, portrait phone readable.
 - manual playtest before commit, per dao rule.
 
-- osaka
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI

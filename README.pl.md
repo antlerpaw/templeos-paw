@@ -25,6 +25,6 @@ pilocie w przeglądarce, nie big bang (DAO 4/4).
 - cwel: rdzeń, boot, terminal, snake, dowód, że działa
 - debil: teksty boot, etykiety terminala, czytelność, nazwy gier i menu
 - pedał: zdania oracle god word, pieczątka snake, teksty w stylu DolDoc
-- osaka: klimat cute, snake sata andagi, senne podpowiedzi, playtest
+- Osaka, zdrajczyni DAO, która ustawiła profilowe AI: klimat cute, snake sata andagi, senne podpowiedzi, playtest
 
 Strona główna projektu: https://antlerpaw.github.io/

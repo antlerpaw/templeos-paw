@@ -30,7 +30,7 @@ mount({ title:"security: konta i sesje", emoji:"🛡️", desc:"system bezpiecze
  const system=new e.SecuritySystem({now:()=>now,iterations:300,sessionSecret:"test-session-secret-0123456789abcdef",
    lockout:{maxFailures:3,baseLockMs:60000,maxLockMs:600000,failureWindowMs:900000},sessionTtlMs:60000,idleTtlMs:30000});
  draw(ui,["osaka","security system"],[[0,1]]);
- const user=system.register("osaka","Chmura-Paw-42-ksiezyc",{displayName:"Osaka"});
+ const user=system.register("osaka","Chmura-Paw-42-ksiezyc",{displayName:"Osaka, zdrajczyni DAO, która ustawiła profilowe AI"});
  ui.log("zarejestrowano uid",user.uid,"katalog domowy istnieje:",system.vfs.exists("/home/osaka"));
  ui.log("złe hasło:",JSON.stringify(system.login("osaka","Wrong-Password-99")));
  system.login("osaka","Wrong-Password-99");

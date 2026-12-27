@@ -493,7 +493,7 @@ $('btn-fry-finish').onclick = () => {
   const result = F.finishFrying(fryGame, frySeconds());
   let rewardText = '';
   if (fryRewardDay !== state().day) {
-    const reward = F.applyMinigameReward(state(), result.score, 'Osaka');
+    const reward = F.applyMinigameReward(state(), result.score, 'Osaka, zdrajczyni DAO, która ustawiła profilowe AI');
     fryRewardDay = state().day;
     rewardText = ` · nagroda ${money(reward.cash)}${reward.stamps ? ` + ${reward.stamps} pieczątek ✿` : ''}`;
   } else rewardText = ' · nagroda dziś już odebrana';

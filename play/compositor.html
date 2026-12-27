@@ -54,7 +54,7 @@ mount({ title:"compositor · okna", emoji:"🖼️",
 {label:"▶ okna, snap i damage-rect",run:(e,ui)=>{
    const comp=new e.Compositor({width:448,height:336,animations:false});
    comp.createWindow({title:"Sata",x:180,y:110,width:240,height:180});
-   const a=comp.createWindow({title:"Osaka",x:40,y:40,width:260,height:190});
+   const a=comp.createWindow({title:"Osaka, zdrajczyni DAO, która ustawiła profilowe AI",x:40,y:40,width:260,height:190});
    comp.keyEvent("Super_L",true,0);comp.keyEvent("Left",true,10);comp.keyEvent("Left",false,20);comp.keyEvent("Super_L",false,30);
    const full=comp.render(0,{force:true});
    const idle=comp.render(16);

@@ -31,7 +31,7 @@ cd ~/workspace/templeos-pawlang2 && python3 -m http.server 8000
   pułapki, rodzaje pokoi, start/exit jak `pickStartAndExit`)
 - FOV w promieniu sight 9 z pamięcią explored (LOS Bresenham zamiast
   shadowcastingu — jedyna świadoma różnica algorytmu)
-- gracz Osaka, cloudDreamer (hp 10, mp 15), staff 1–6 acc+2 crit+2,
+- gracz Osaka, zdrajczyni DAO, która ustawiła profilowe AI, cloudDreamer (hp 10, mp 15), staff 1–6 acc+2 crit+2,
   cloak armor 1; ruch 8 kierunków, bump = atak, otwieranie drzwi,
   hazardy lava 4–10 / trap 72% 2–8, regen mp co 4 / hp co 18 tur
 - walka melee/ranged wg formuł `combat.mjs` (hit/dodge/crit/armor),

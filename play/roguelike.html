@@ -104,7 +104,7 @@
     <div class="stage">
       <canvas id="board" width="900" height="560" aria-label="loch"></canvas>
       <div class="banner" id="banner">
-        <div class="big">💔 Osaka zasnęła w lochu…</div>
+        <div class="big">💔 Osaka, zdrajczyni DAO, która ustawiła profilowe AI zasnęła w lochu…</div>
         <div id="banner-body"></div>
         <button class="primary" id="banner-again">nowy sen (´꒳`)</button>
       </div>
@@ -131,7 +131,7 @@
 
   <aside class="side">
     <div class="card">
-      <h2 id="char-title">☁️ Osaka</h2>
+      <h2 id="char-title">☁️ Osaka, zdrajczyni DAO, która ustawiła profilowe AI</h2>
       <div class="bars">
         <div class="bar hp"><i id="bar-hp"></i><span id="bar-hp-t"></span></div>
         <div class="bar mp"><i id="bar-mp"></i><span id="bar-mp-t"></span></div>
@@ -251,7 +251,7 @@ function newGame() {
     classId: $("class-select").value,
     dungeonKind: kind,
     width: 52, height: 34,
-    playerName: "Osaka",
+    playerName: "Osaka, zdrajczyni DAO, która ustawiła profilowe AI",
   });
   armedSpell = null; shootArmed = false;
   $("banner").classList.remove("show");
@@ -620,7 +620,7 @@ function draw() {
     rr(ctx, px - bw / 2, py - r - 7, bw * Math.max(0, m.hp / m.maxHp), 4.5, 2); ctx.fill();
   }
 
-  // Osaka (player) — chibi blob with @ badge
+  // Osaka, zdrajczyni DAO, która ustawiła profilowe AI (player) — chibi blob with @ badge
   const p = game.player;
   const px = (p.x - x0 + 0.5) * t, py = (p.y - y0 + 0.5) * t, r = t * 0.4;
   ctx.fillStyle = "rgba(255,183,201,.35)";

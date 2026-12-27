@@ -14,7 +14,7 @@ mount({ title:"pdf", emoji:"📄", desc:"pisze prawdziwe pliki PDF, parsuje je z
   input:{label:"tekst na stronę pdf", value:"Sata andagi\nchmurka plynie powoli nad szkolna klasa i mysli o cieplych sata andagi"},
   demos:[
     {label:"▶ zbuduj pdf z tekstu i sparsuj z powrotem", run:(e,ui)=>{
-      const buf=e.mergeTextPages([ui.input()],{compress:false,metadata:{title:"Chmurka",author:"Osaka"}});
+      const buf=e.mergeTextPages([ui.input()],{compress:false,metadata:{title:"Chmurka",author:"Osaka, zdrajczyni DAO, która ustawiła profilowe AI"}});
       const v=e.validatePdf(buf), info=e.inspectPdf(buf);
       ui.table([{bajtów:buf.length,poprawny:v.valid,stron:info.pageCount,wersja:info.version,tytuł:info.info.title,autor:info.info.author}]);
       const lines=e.wrapTextWithWidths(ui.input().replace(/\n/g," "),"Helvetica",12,300);
@@ -26,7 +26,7 @@ mount({ title:"pdf", emoji:"📄", desc:"pisze prawdziwe pliki PDF, parsuje je z
     }},
     {label:"▶ dwie strony z outline", run:(e,ui)=>{
       const buf=e.mergeTextPages(["Sata andagi\nchmurka plynie powoli","Druga strona\nosaka patrzy w pustke i czeka"],
-        {compress:false,outlineFromTitles:true,metadata:{title:"Chmurka",author:"Osaka"}});
+        {compress:false,outlineFromTitles:true,metadata:{title:"Chmurka",author:"Osaka, zdrajczyni DAO, która ustawiła profilowe AI"}});
       const v=e.validatePdf(buf), info=e.inspectPdf(buf);
       ui.bars(info.pages.map((p,i)=>({label:"strona "+(i+1)+" szerokość pt",value:Math.round(p.width)})));
       ui.table(info.pages.map((p,i)=>({strona:i+1,szerokość_pt:Math.round(p.width),wysokość_pt:Math.round(p.height),tekst:info.text[i]})));

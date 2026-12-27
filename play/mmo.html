@@ -44,7 +44,7 @@ mount({ title:"mmo · świat", emoji:"🌍",
  }},
 {label:"▶ replikacja snapshot → delta",run:(e,ui)=>{
    const sim=new e.MmoSimulation({seed:31});
-   const player=sim.createPlayer("Osaka",{x:0,y:0});
+   const player=sim.createPlayer("Osaka, zdrajczyni DAO, która ustawiła profilowe AI",{x:0,y:0});
    sim.populateMobsAround(0,0,8,30);
    const ids=sim.ecs.query(["position","identity"]);
    const s1=e.createSnapshot(sim.ecs,ids,0);
@@ -55,7 +55,7 @@ mount({ title:"mmo · świat", emoji:"🌍",
    const update=sim.clientUpdate(player.entityId);
    ui.bars([{label:"encje snapshot",value:s2.entityCount},{label:"zaktualizowane w delcie",value:delta.updated.length},
      {label:"bajty delty/10",value:JSON.stringify(delta).length/10}]);
-   ui.log("czat:",sim.chat.send("world",player.entityId,"Osaka","sata andagi!",sim.tickCount).ok);
+   ui.log("czat:",sim.chat.send("world",player.entityId,"Osaka, zdrajczyni DAO, która ustawiła profilowe AI","sata andagi!",sim.tickCount).ok);
    return {encje:rebuilt.entityCount,deltaUpdated:delta.updated.length,typAktualizacji:update.type};
  }}
   ]});

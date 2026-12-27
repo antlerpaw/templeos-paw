@@ -23,7 +23,7 @@ zależności zewnętrznych, deterministyczna z seeda.
   dostawców, prognoza popytu, plan uzupełnień.
 - `customers.mjs` — goście, cierpliwość, satysfakcja, napiwki, recenzje,
   karty pieczątek i lojalność.
-- `npc.mjs` — Osaka, Jelonek, Momo, Piko, Sora, Babcia Yuki, Kiko i Rin:
+- `npc.mjs` — Osaka, zdrajczyni DAO, która ustawiła profilowe AI, Jelonek, Momo, Piko, Sora, Babcia Yuki, Kiko i Rin:
   grafiki, rozmowy, prezenty, przyjaźń, przydział stacji.
 - `economy.mjs` — księga rachunkowa, czynsz, podatki, pożyczki, reputacja,
   marketing, zdrowie finansowe.

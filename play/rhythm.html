@@ -105,7 +105,7 @@ function loadProgress() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) return PlayerProgress.fromJSON(raw);
   } catch (e) { /* prywatny tryb itp. — gramy bez zapisu */ }
-  return new PlayerProgress({ playerName: "Osaka" });
+  return new PlayerProgress({ playerName: "Osaka, zdrajczyni DAO, która ustawiła profilowe AI" });
 }
 function saveProgress() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress.toJSON())); } catch (e) {}

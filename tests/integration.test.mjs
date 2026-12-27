@@ -36,9 +36,18 @@ function fixture(files) {
 }
 
 function countJson(dir, extra = []) {
-  const r = spawnSync("python3", [counter, dir, "--json", ...extra],
-                      { encoding: "utf8" });
-  assert.equal(r.status, 0, r.stderr);
+  // The --json report lists every file, so on the real tree it is
+  // well over spawnSync's default 1 MiB maxBuffer; exceeding it
+  // kills the child with ENOBUFS and status null. Give it room,
+  // a generous timeout for counting the whole tree, and surface
+  // r.error so a spawn failure is not reported as a bare null.
+  const dirs = Array.isArray(dir) ? dir : [dir];
+  const r = spawnSync("python3", [counter, ...dirs, "--json", ...extra],
+                      { encoding: "utf8",
+                        maxBuffer: 64 * 1024 * 1024,
+                        timeout: 180000 });
+  assert.equal(r.status, 0,
+               `${r.error ?? ""}\n${r.stderr ?? ""}`);
   return JSON.parse(r.stdout);
 }
 
@@ -223,7 +232,12 @@ test("integration: LOC counter sees the real tree, per directory", (t) => {
     t.skip("src/ does not exist yet");
     return;
   }
-  const report = countJson(repoRoot);
+  // Count src/ and tools/ directly instead of the whole repo
+  // root: big/ and the test tree only slow this down and bloat
+  // the JSON report, and the assertions below are about these
+  // two directories. Multi-root display paths keep the src/ and
+  // tools/ prefixes, so by_directory keys are unchanged.
+  const report = countJson([srcDir, path.join(repoRoot, "tools")]);
   assert.ok(report.totals.code_lines > 0);
   assert.ok(report.by_directory["src"]?.code_lines > 0,
             JSON.stringify(Object.keys(report.by_directory)));

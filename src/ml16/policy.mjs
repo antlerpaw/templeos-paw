@@ -178,7 +178,13 @@ export class ActorCriticAgent {
           const rewards = buffer.map((t) => t.reward);
           const targets = discountedReturns(rewards, this.gamma, bootstrap);
           const rawAdvantages = buffer.map((t, i) => targets[i] - this.valueNet.value(t.obs));
-          const advantages = buffer.length > 2 ? normalize(rawAdvantages) : rawAdvantages.map((a) => a / 10);
+          // Do not normalize advantages within a short n-step buffer: when the
+          // value net is already close, raw advantages are tiny and dividing
+          // by their std amplifies pure noise into full-size policy updates,
+          // which made training collapse on some Node versions (CI run24:
+          // actor-critic 9.12 vs random 21.7). A fixed scale keeps the update
+          // proportional to the actual advantage.
+          const advantages = rawAdvantages.map((a) => a / 10);
           this.policy.batchUpdate(
             buffer.map((t, i) => ({ obs: t.obs, action: t.action, advantage: advantages[i] })),
             this.entropyCoef);

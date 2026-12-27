@@ -94,7 +94,6 @@ export class LockManager {
           this.timeouts++;
           reject(new LockConflictError(`txn ${txnId} timed out waiting for ${mode} on ${resource}`));
         }, timeoutMs);
-        if (waiter.timer.unref) waiter.timer.unref();
       }
       entry.queue.push(waiter);
       this._refreshWaitEdges(entry);

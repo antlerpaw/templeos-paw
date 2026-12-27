@@ -59,7 +59,6 @@ export class Replica {
           if (i >= 0) this.waiters.splice(i, 1);
           reject(new DbError(`replica ${this.name} did not reach LSN ${lsn} in ${timeoutMs}ms (at ${this.appliedLsn})`, "REPLICATION_TIMEOUT"));
         }, timeoutMs);
-        if (waiter.timer.unref) waiter.timer.unref();
       }
       this.waiters.push(waiter);
     });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffb7d5">
-<title>templeos-paw chess w pawlang ☁️♟</title>
+<title>templeos-paw chess w pawlang</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
@@ -16,9 +16,9 @@
   }
   h1 { margin: 6px 0 2px; font-size: clamp(26px, 6vw, 42px); color: #7a2e5a; text-shadow: 2px 2px 0 #fff; }
   .tagline { margin: 0 0 10px; font-weight: 700; color: #8a4a6a; }
-  main { width: min(96vw, 720px); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  main { width: min(96vw, 720px); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
   canvas#screen {
-    width: min(100%, 640px); height: auto; aspect-ratio: 4 / 3; display: block;
+    width: min(100%, 560px); height: auto; aspect-ratio: 4 / 3; display: block;
     background: #0000AA; border: 4px solid #4a2c3a; border-radius: 20px;
     box-shadow: 6px 6px 0 #4a2c3a; touch-action: manipulation; cursor: pointer;
   }
@@ -51,23 +51,23 @@
 </head>
 <body>
   <header>
-    <h1>chess ☁️♟</h1>
+    <h1>chess</h1>
     <p class="tagline">logika ruchów z src/chess przepisana do pawlang · gra dla dwojga na jednej planszy</p>
   </header>
   <main>
     <canvas id="screen" width="640" height="480"
       aria-label="plansza szachowa templeos-paw uruchomiona z pawlang"></canvas>
-    <p id="status" role="status">budzę szachy z pawlang… ☁️</p>
+    <p id="status" role="status">budzę szachy z pawlang…</p>
     <div class="row" id="promo" aria-label="wybór figury promocji">
       <span>promocja:</span>
-      <button type="button" data-promo="q">Q</button>
-      <button type="button" data-promo="n">N</button>
-      <button type="button" data-promo="r">R</button>
-      <button type="button" data-promo="b">B</button>
+      <button type="button" data-promo="q" aria-label="promocja na hetmana">♕ hetman</button>
+      <button type="button" data-promo="n" aria-label="promocja na skoczka">♘ skoczek</button>
+      <button type="button" data-promo="r" aria-label="promocja na wieżę">♖ wieża</button>
+      <button type="button" data-promo="b" aria-label="promocja na gońca">♗ goniec</button>
     </div>
     <div class="row">
-      <button type="button" id="undo">cofnij ↩</button>
-      <button type="button" id="reset">nowa gra ↻</button>
+      <button type="button" id="undo">cofnij</button>
+      <button type="button" id="reset">nowa gra</button>
     </div>
     <div id="moves" aria-label="historia ruchów">ruchy: —</div>
     <div id="fen" aria-label="pozycja FEN">FEN: —</div>
@@ -79,7 +79,7 @@
     </p>
   </main>
   <section id="error-screen" role="alert">
-    <h2>ojej… szachy się nie obudziły (´･ω･`)</h2>
+    <h2>ojej… szachy się nie obudziły</h2>
     <pre id="error-detail"></pre>
     <p>sprawdź, czy strona idzie przez http (nie file://) i czy istnieje
       <b>../pawlang/games/chess.paw</b> oraz <b>../src/pawlang/index.mjs</b>.</p>
@@ -95,8 +95,7 @@
     var initial = el.textContent;
     function show(msg) {
       if (el.textContent === initial) {
-        el.textContent = "ojej… nie obudziło się (´･ω･) " + msg +
-          " — odśwież stronę ☁️";
+        el.textContent = "ojej… nie obudziło się: " + msg + " — odśwież stronę";
       }
     }
     addEventListener("error", function (e) {
@@ -127,7 +126,7 @@ function showError(err) {
   document.getElementById("error-detail").textContent =
     String((err && err.message) || err);
   document.getElementById("error-screen").classList.add("show");
-  statusEl.textContent = "szachy śpią dalej… zobacz błąd poniżej ☁️";
+  statusEl.textContent = "szachy śpią dalej… zobacz błąd poniżej";
 }
 
 const host = {
@@ -151,7 +150,9 @@ const host = {
     },
     text: (x, y, str, color = 15) => {
       ctx.fillStyle = PALETTE[((color % 16) + 16) % 16];
-      ctx.font = "bold 26px 'Courier New', monospace";
+      ctx.font = /[\u2654-\u265F]/.test(String(str))
+        ? "34px 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif"
+        : "bold 26px 'Courier New', monospace";
       ctx.textBaseline = "top";
       ctx.fillText(String(str), x, y);
     },
@@ -167,6 +168,7 @@ let interp, game, chess;
 let selected = -1;
 let targets = [];        // pola docelowe zaznaczonej figury
 let pendingPromo = null; // {from, to} gdy promocja czeka na wybór
+let notice = ""; // komunikat np. nielegalnego ruchu (chess-BLK #1720)
 
 const cv = (fn, ...args) => interp.callValue(fn, args);
 const sqName = (sq) => "abcdefgh"[sq & 7] + ((sq >> 3) + 1);
@@ -175,10 +177,10 @@ function redraw() {
   cv(game.draw, CELL, OX, OY, selected, targets);
   const st = cv(game.status);
   const side = cv(game.turn) === 0 ? "białe" : "czarne";
-  statusEl.textContent = st.checkmate ? `mat! wynik ${st.result} ♟`
+  statusEl.textContent = (notice ? notice + " · " : "") + (st.checkmate ? `mat! wynik ${st.result}`
     : st.stalemate ? "pat — remis 1/2-1/2"
     : st.draw ? "remis 1/2-1/2"
-    : `${side} do ruchu${st.in_check ? " (szach!)" : ""}`;
+    : `${side} do ruchu${st.in_check ? " (szach!)" : ""}`);
   const hist = cv(game.history_uci);
   movesEl.textContent = "ruchy: " + (hist.length
     ? hist.map((u, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${u}` : u)).join("  ")
@@ -194,7 +196,8 @@ function select(sq) {
 
 function tryMove(from, to, promo = "") {
   const ok = cv(game.make_uci, sqName(from) + sqName(to) + promo);
-  if (ok) { selected = -1; targets = []; pendingPromo = null; promoEl.classList.remove("show"); }
+  if (ok) { selected = -1; targets = []; pendingPromo = null; notice = ""; promoEl.classList.remove("show"); }
+  else notice = `nielegalny ruch ${sqName(from)}-${sqName(to)}`;
   redraw();
   return ok;
 }
@@ -216,7 +219,7 @@ canvas.addEventListener("pointerdown", (ev) => {
     if (promos.length > 1) {
       pendingPromo = { from: selected, to: sq };
       promoEl.classList.add("show");
-      statusEl.textContent = "promocja — wybierz figurę ♟";
+      statusEl.textContent = "promocja — wybierz figurę";
       return;
     }
     tryMove(selected, sq);
@@ -224,8 +227,11 @@ canvas.addEventListener("pointerdown", (ev) => {
   }
   const piece = cv(game.piece_at, sq);
   const mine = piece !== 0 && (piece > 0) === (cv(game.turn) === 0);
-  if (mine) select(sq);
-  else { selected = -1; targets = []; redraw(); }
+  if (mine) { notice = ""; select(sq); }
+  else if (selected >= 0) {
+    notice = `nielegalny ruch ${sqName(selected)}-${sqName(sq)} — wybierz zielone/czerwone pole`;
+    redraw();
+  } else { selected = -1; targets = []; redraw(); }
 });
 
 promoEl.addEventListener("click", (ev) => {
@@ -236,7 +242,7 @@ promoEl.addEventListener("click", (ev) => {
 document.getElementById("undo").addEventListener("click", () => {
   if (!game) return;
   try { cv(game.unmake); } catch { /* brak ruchu do cofnięcia */ }
-  selected = -1; targets = []; pendingPromo = null;
+  selected = -1; targets = []; pendingPromo = null; notice = "";
   promoEl.classList.remove("show");
   redraw();
 });

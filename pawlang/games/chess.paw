@@ -953,7 +953,10 @@ export fn create_chess(fen = START_FEN) {
 
   // rysowanie przez host gfx (paleta 0-15): jasne pole 7, ciemne 2,
   // zaznaczenie 14, cele 10/12, biale figury 15 na ciemnym obrysie,
-  // czarne 0 na jasnym; litera figury jak w PIECE_LETTERS.
+  // czarne 0 na jasnym; symbole figur (nie litery), status PL/EN/SZ
+  // pokazuje host w DOM -- canvas nie dubluje go po angielsku i nie
+  // zaslania plikow a-h (chess-BLK #1720, lore: pion sata idzie prosto,
+  // pex i senis pilnuja, zeby nikt nie zgubil pola).
   fn draw_board(cell_px, ox, oy, selected, targets) {
     let cell = cell_px
     if cell == none or cell < 1 { cell = 48 }
@@ -981,13 +984,15 @@ export fn create_chess(fen = START_FEN) {
         }
         let piece = squares[sq]
         if piece != EMPTY {
-          let letter = PIECE_LETTERS[piece_type(piece)]
+          let glyphs = ["", "♙", "♘", "♗", "♖", "♕", "♔"]
+          let letter = glyphs[piece_type(piece)]
           let fg = 15
           let bg = 0
           if piece < 0 {
             fg = 0
             bg = 15
-            letter = lower(letter)
+            glyphs = ["", "♟", "♞", "♝", "♜", "♛", "♚"]
+            letter = glyphs[piece_type(piece)]
           }
           let tx = x + floor(cell / 2) - 8
           let ty = y + floor(cell / 2) - 12
@@ -1007,19 +1012,6 @@ export fn create_chess(fen = START_FEN) {
       gfx.text(ox - 22, oy + (7 - rank) * cell + floor(cell / 2) - 12,
         "" + (rank + 1), 15)
     }
-    let side = "white to move"
-    if turn_v == BLACK { side = "black to move" }
-    let st = status()
-    if st.checkmate {
-      side = "checkmate " + st.result
-    } else if st.stalemate {
-      side = "stalemate 1/2-1/2"
-    } else if st.draw {
-      side = "draw 1/2-1/2"
-    } else if st.in_check {
-      side = side + " (check)"
-    }
-    gfx.text(ox, oy + 8 * cell + 24, side, 14)
     return none
   }
 

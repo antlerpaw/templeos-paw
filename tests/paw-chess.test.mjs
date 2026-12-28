@@ -288,8 +288,16 @@ test("draw: gfx rysuje plansze, figury, zaznaczenie i cele", () => {
   assert.ok(rects.length >= 64, `pola: ${rects.length}`);
   assert.ok(rects.some((c) => c[5] === 14), "zaznaczenie kolorem 14");
   assert.ok(rects.some((c) => c[5] === 10), "cel kolorem 10");
-  assert.ok(texts.some((c) => c[3] === "K"), "bialy krol");
-  assert.ok(texts.some((c) => c[3] === "k"), "czarny krol");
-  assert.ok(texts.some((c) => String(c[3]).includes("white to move")));
+  assert.ok(texts.some((c) => c[3] === "♔"), "bialy krol symbolem");
+  assert.ok(texts.some((c) => c[3] === "♚"), "czarny krol symbolem");
+  assert.ok(texts.some((c) => c[3] === "♙"), "bialy pion symbolem");
+  assert.ok(texts.some((c) => c[3] === "♟"), "czarny pion symbolem");
+  // chess-BLK #1720: canvas nie dubluje statusu po angielsku (DOM PL
+  // jest zrodlem) i nie zaslania plikow a-h
+  assert.ok(!texts.some((c) => /to move|checkmate|stalemate/.test(String(c[3]))),
+    "brak EN statusu na canvasie");
+  for (const f of "abcdefgh") {
+    assert.ok(texts.some((c) => c[3] === f), `plik ${f}`);
+  }
   assert.equal(calls[0][0], "gfx.clear");
 });

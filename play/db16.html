@@ -22,7 +22,7 @@ button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
 .examples button{font-size:14px;padding:8px 6px;min-height:52px}
 .examples button small{display:block;font-weight:600;font-size:11px;opacity:.75;margin-top:2px}
 #out{background:#2b1a24;color:#ffe9f4;border:3px solid #4a2c3a;border-radius:16px;
-padding:12px;height:min(46dvh,420px);min-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;
+padding:12px;height:min(34dvh,340px);min-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;
 font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 #out .cmd{color:#8fe3ff;font-weight:700}
 #out .err{color:#ff9db1}
@@ -54,10 +54,6 @@ code{background:#ffe3f0;border-radius:6px;padding:1px 5px}
 <a href="../">← strona główna</a> · <a href="games.html">mini gierki</a></p>
 
 <div class="wrap">
-  <section class="card">
-    <h2>przykłady — stuknij i patrz (´･ω･`)</h2>
-    <div class="examples" id="examples"></div>
-  </section>
 
   <section class="card">
     <h2>konsola</h2>
@@ -89,9 +85,13 @@ code{background:#ffe3f0;border-radius:6px;padding:1px 5px}
     <section class="card">
       <h2>klucze <span id="keys-title"></span></h2>
       <div id="keys"></div>
-      <p class="hint">stuknij klucz, żeby podejrzeć jego zawartość właściwą komendą dla typu.</p>
+      <p class="hint">stuknij klucz, żeby podejrzeć jego zawartość właściwą komendą dla typu. cache-skarbów: pex chowa sata andagi pod kluczem, senis pilnuje TTL i budzi się, gdy skarb wygasa (pex i senis).</p>
     </section>
   </div>
+  <section class="card">
+    <h2>przykłady — stuknij i patrz (´･ω･`)</h2>
+    <div class="examples" id="examples"></div>
+  </section>
 </div>
 
 <script type="module">
@@ -108,6 +108,7 @@ try {
   if (saved) restored = db.restoreSnapshot(saved) || 0;
 } catch (e) { /* uszkodzony snapshot = start od zera */ }
 
+const klucze = (n) => n === 1 ? 'klucz' : (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14)) ? 'klucze' : 'kluczy';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -193,7 +194,7 @@ function saveSnapshot() {
   try { localStorage.setItem(LS_KEY, db.snapshotEncoded()); } catch (e) { /* pełny localStorage */ }
 }
 
-function run(line, { echo = true } = {}) {
+function run(line, { echo = true, confirmed = false } = {}) {
   const args = parseLine(line.trim());
   if (!args.length) return;
   if (echo) print(`db16:${db.defaultSession.db}> ${line.trim()}`, 'cmd');
@@ -204,6 +205,13 @@ function run(line, { echo = true } = {}) {
     return;
   }
   if (name === 'CLEAR' || name === 'CLS') { out.innerHTML = ''; return; }
+  if ((name === 'FLUSHDB' || name === 'FLUSHALL') && !confirmed) {
+    const cel = name === 'FLUSHALL' ? 'WSZYSTKIE bazy' : `bazę db${db.defaultSession.db}`;
+    if (!confirm(`Na pewno wyczyścić ${cel}? Tego nie cofniesz.`)) {
+      print(`(${name} anulowane — nic nie usunięto)`, 'sys');
+      return;
+    }
+  }
   const result = db.executeSafe(name, args.slice(1));
   const f = fmt(result);
   print(f.text, f.err ? 'err' : '');
@@ -269,11 +277,11 @@ function refresh() {
   const types = Object.entries(db.store.typeCounts(dbi))
     .map(([t, n]) => `${t}:${n}`).join(' ') || '—';
   const cells = [
-    [db.store.dbSize(dbi), `kluczy w db${dbi}`],
+    [db.store.dbSize(dbi), `${klucze(db.store.dbSize(dbi))} w db${dbi}`],
     [s.totalCommands, 'komend'],
     [s.totalErrors, 'błędów'],
     [`${s.keyspaceHits}/${s.keyspaceMisses}`, 'trafienia/pudła'],
-    [`${Math.round((s.hitRatio || 0) * 100)}%`, 'hit ratio'],
+    [(s.keyspaceHits + s.keyspaceMisses) === 0 ? '—' : `${Math.round((s.hitRatio || 0) * 100)}%`, 'hit ratio'],
     [s.usedMemoryHuman, 'pamięć'],
     [s.expiredKeys, 'wygasłych'],
     [s.evictedKeys, 'wyrzuconych'],
@@ -327,7 +335,7 @@ $('btn-aof').addEventListener('click', () => {
 });
 $('btn-clear-out').addEventListener('click', () => { out.innerHTML = ''; });
 $('btn-flush').addEventListener('click', () => {
-  if (confirm(`Na pewno wyczyścić bazę db${db.defaultSession.db}?`)) run('FLUSHDB');
+  if (confirm(`Na pewno wyczyścić bazę db${db.defaultSession.db}?`)) run('FLUSHDB', { confirmed: true });
 });
 
 /* podpowiedzi komend z prawdziwego silnika */
@@ -337,14 +345,14 @@ $('cmdlist').innerHTML = db.engine.commandNames()
 /* ---------- start ---------- */
 print('☁️ db16 — silnik cache w przeglądarce (src/db16, bez serwera)', 'sys');
 print(`silnik zna ${db.engine.commandNames().length} komend. wpisz POMOC albo stuknij przykład.`, 'sys');
-if (restored) print(`przywrócono ${restored} kluczy ze snapshotu w tej przeglądarce.`, 'sys');
+if (restored) print(`przywrócono ${restored} ${klucze(restored)} ze snapshotu w tej przeglądarce.`, 'sys');
 run('PING');
 refresh();
 
 /* aktywne wygasanie kluczy + odświeżanie TTL co sekundę */
 setInterval(() => {
   const t = db.tick();
-  if (t.expired > 0) { print(`(wygasło kluczy: ${t.expired})`, 'sys'); saveSnapshot(); }
+  if (t.expired > 0) { print(`(wygasło ${klucze(t.expired)}: ${t.expired})`, 'sys'); saveSnapshot(); }
   refresh();
 }, 1000);
 </script>

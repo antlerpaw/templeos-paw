@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>tracker rhythm ☁️ templeos-paw</title>
+<meta name="description" content="wczytaj własny MOD/S3M/XM, a templeos-paw zrobi z niego grę rytmiczną DDR / Beatmania. sata andagi, chmurki i pieczątki.">
+<style>
+  :root{--bg:#1d1830;--panel:#2a2344;--ink:#fff6ea;--muted:#cfc3e8;--pink:#ff8fb5;--mint:#9fe8c9;--sky:#a8d8ff;--gold:#ffd98a}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:radial-gradient(120% 90% at 50% 0%,#3a2c5e,var(--bg));color:var(--ink);
+    font-family:ui-rounded,system-ui,"Segoe UI",sans-serif;min-height:100dvh}
+  main{max-width:760px;margin:0 auto;padding:14px 14px 28px}
+  h1{font-size:1.55rem;margin:.2em 0 .1em} h1 .paw{color:var(--pink)}
+  .tag{color:var(--muted);margin:0 0 12px}
+  .panel{background:var(--panel);border:2px solid #4a3d75;border-radius:18px;padding:12px;margin:10px 0}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  button,select,input[type=file]::file-selector-button{background:#453a6e;color:var(--ink);border:2px solid #6b5aa3;
+    border-radius:999px;padding:10px 16px;font:inherit;font-size:.95rem;cursor:pointer;min-height:44px}
+  button:active{transform:translateY(1px)} button.primary{background:var(--pink);color:#3a1030;border-color:#ffc2d6;font-weight:700}
+  button:disabled{opacity:.45;cursor:default}
+  select{padding:8px 12px}
+  label{color:var(--muted);font-size:.9rem;display:flex;gap:6px;align-items:center}
+  input[type=range]{accent-color:var(--pink)}
+  #drop{border:2px dashed #6b5aa3;border-radius:14px;padding:14px;text-align:center;color:var(--muted)}
+  #drop.over{border-color:var(--pink);color:var(--ink);background:#382c5c}
+  #info{font-size:.92rem;color:var(--muted);white-space:pre-wrap}
+  #info b{color:var(--ink)}
+  #stage{position:relative;border-radius:18px;overflow:hidden;border:2px solid #4a3d75;background:#17122a}
+  canvas{display:block;width:100%;height:min(62dvh,560px);touch-action:none}
+  #hud{display:flex;gap:14px;flex-wrap:wrap;font-variant-numeric:tabular-nums;margin:8px 2px}
+  #hud b{color:var(--gold)}
+  #cloudbar{height:12px;border-radius:999px;background:#17122a;overflow:hidden;border:1px solid #4a3d75}
+  #cloudbar i{display:block;height:100%;width:50%;background:linear-gradient(90deg,var(--sky),var(--mint));transition:width .2s}
+  #judge{position:absolute;inset:auto 0 22% 0;text-align:center;font-size:1.5rem;font-weight:800;
+    text-shadow:0 2px 10px #000;pointer-events:none;opacity:0;transition:opacity .15s}
+  #result{position:absolute;inset:0;display:none;place-items:center;background:rgba(20,14,40,.82);text-align:center;padding:20px}
+  #result .stamp{border:3px dashed var(--pink);border-radius:50%;width:210px;height:210px;display:grid;place-items:center;
+    margin:0 auto 12px;padding:18px;transform:rotate(-6deg);background:rgba(255,143,181,.12)}
+  .keys{color:var(--muted);font-size:.88rem}
+  a{color:var(--sky)}
+  @media (max-width:520px){canvas{height:58dvh}h1{font-size:1.3rem}}
+</style>
+</head>
+<body>
+<main>
+  <h1>tracker rhythm <span class="paw">☁️🍩</span></h1>
+  <p class="tag">wczytaj własny <b>.mod / .s3m / .xm</b>, a świątynia zrobi z niego grę rytmiczną (´꒳`)♡
+  plik zostaje u ciebie w przeglądarce, nic nie wysyłamy. - osaka</p>
+
+  <div class="panel">
+    <div id="drop">upuść tutaj plik MOD / S3M / XM<br>
+      <input id="file" type="file" accept=".mod,.s3m,.xm,audio/*">
+      <button id="demo" type="button">▶ demo osaki (bez pliku)</button>
+    </div>
+    <p id="info">demo czeka powoli... albo wybierz własny tracker ☁️</p>
+    <div class="row">
+      <label>trudność
+        <select id="difficulty">
+          <option value="sen">sen</option>
+          <option value="chmura" selected>chmura</option>
+          <option value="sata">sata andagi</option>
+          <option value="swit">świt świątyni</option>
+        </select></label>
+      <label>tryb
+        <select id="lanes">
+          <option value="4" selected>4 strzałki (DDR, melodia)</option>
+          <option value="7">7 torów (Beatmania, melodia+perkusja)</option>
+        </select></label>
+      <label>głośność <input id="volume" type="range" min="0" max="100" value="80"></label>
+      <label>offset <input id="offset" type="range" min="-200" max="200" value="0" step="5">
+        <span id="offsetVal">0 ms</span></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="start" class="primary" type="button">▶ start</button>
+      <button id="pause" type="button" disabled>⏸ pauza</button>
+      <button id="restart" type="button" disabled>↺ od nowa</button>
+    </div>
+    <p class="keys">klawiatura: 4 tory = ← ↓ ↑ → albo D F J K · 7 torów = S D F spacja J K L ·
+    na telefonie stukaj w tory. bas gra tylko w tle wizualnym, holdy trzymaj na długich nutach.
+    miss nie boli, sata andagi zostają całe 🍡</p>
+  </div>
+
+  <div id="hud">
+    <span>wynik <b id="score">0</b></span>
+    <span>combo <b id="combo">0</b></span>
+    <span>celność <b id="acc">100%</b></span>
+    <span id="counts"></span>
+  </div>
+  <div id="cloudbar" aria-hidden="true"><i id="cloudFill"></i></div>
+
+  <div id="stage">
+    <canvas id="game" width="720" height="560"></canvas>
+    <div id="judge"></div>
+    <div id="result"><div>
+      <div class="stamp"><div><div style="font-size:2rem">☁️🍩</div><b id="stampName"></b>
+        <div id="stampText"></div></div></div>
+      <p id="resultStats"></p>
+      <button id="again" class="primary" type="button">jeszcze raz powoli</button>
+    </div></div>
+  </div>
+  <p class="keys"><a href="../index.html">← templeos-paw</a> · audio: sample MOD/S3M/XM w WebAudio
+  (bez obwiedni XM i większości efektów pitch/volume-slide; chart działa dla wszystkich trzech)</p>
+</main>
+
+<script type="module">
+import { parseTracker, demoSong, buildChart, TrackerPlayer, judge,
+         JUDGEMENTS, stampFor, stampName, DIFFICULTIES } from "./tracker-rhythm.mjs";
+
+const $ = id => document.getElementById(id);
+const canvas = $("game"), ctx2d = canvas.getContext("2d");
+let song = null, chart = [], player = null, audio = null, master = null;
+let startAt = 0, playing = false, paused = false, raf = 0;
+let score = 0, combo = 0, maxCombo = 0;
+const counts = { perfect: 0, great: 0, good: 0, miss: 0 };
+const held = new Set();
+let bassIdx = 0, bassPulse = 0;
+
+const lanes = () => +$("lanes").value;
+const difficulty = () => $("difficulty").value;
+const offsetSec = () => (+$("offset").value) / 1000;
+const approach = () => ({ sen: 2.6, chmura: 2.2, sata: 1.8, swit: 1.45 })[difficulty()];
+
+function describe() {
+  if (!song) return;
+  chart = buildChart(song, { lanes: lanes(), difficulty: difficulty() });
+  const mm = Math.floor(song.duration / 60), ss = String(Math.floor(song.duration % 60)).padStart(2, "0");
+  $("info").innerHTML =
+    `<b>${escapeHtml(song.title)}</b> · ${song.format} · ${song.channels} kanałów · ` +
+    `${Math.round(song.bpm)} bpm · ${mm}:${ss} · patternów ${song.patterns} · ` +
+    `nut ${song.notes.filter(n => !n.off).length} · chart (${DIFFICULTIES[difficulty()].label}, ` +
+    `${lanes()} tory): <b>${chart.length} nut</b>` +
+    (chart.some(n => n.hold) ? `, holdów ${chart.filter(n => n.hold).length}` : "");
+  draw(0);
+}
+const escapeHtml = s => s.replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function loadFile(file) {
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    song = parseTracker(buf, file.name);
+    stopGame();
+    describe();
+  } catch (e) {
+    $("info").textContent = "nie udało się wczytać powoli... " + e.message;
+  }
+}
+$("file").addEventListener("change", e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+const drop = $("drop");
+for (const ev of ["dragover", "dragenter"]) drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.add("over"); });
+for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.remove("over"); });
+drop.addEventListener("drop", e => {
+  const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+$("demo").addEventListener("click", () => { song = demoSong(); stopGame(); describe(); });
+$("difficulty").addEventListener("change", describe);
+$("lanes").addEventListener("change", describe);
+$("offset").addEventListener("input", () => $("offsetVal").textContent = $("offset").value + " ms");
+$("volume").addEventListener("input", () => {
+  if (master) master.gain.value = (+$("volume").value) / 100; });
+
+function resetScore() {
+  score = 0; combo = 0; maxCombo = 0; bassIdx = 0; bassPulse = 0;
+  for (const k in counts) counts[k] = 0;
+  chart = buildChart(song, { lanes: lanes(), difficulty: difficulty() });
+  updateHud();
+}
+function accuracy() {
+  const total = counts.perfect + counts.great + counts.good + counts.miss;
+  if (!total) return 100;
+  return 100 * (counts.perfect + counts.great * 0.8 + counts.good * 0.5) / total;
+}
+function updateHud() {
+  $("score").textContent = score;
+  $("combo").textContent = combo;
+  $("acc").textContent = accuracy().toFixed(1) + "%";
+  $("counts").textContent =
+    `idealnie ${counts.perfect} · dobrze-powoli ${counts.great} · ` +
+    `spóźniona-chmura ${counts.good} · zgubione ${counts.miss}`;
+  $("cloudFill").style.width = Math.max(4, accuracy()) + "%";
+}
+let judgeTimer = 0;
+function showJudge(kind) {
+  const el = $("judge");
+  el.textContent = JUDGEMENTS[kind].label + (combo > 1 ? ` ×${combo}` : "");
+  el.style.color = { perfect: "#ffd98a", great: "#9fe8c9", good: "#a8d8ff", miss: "#cfc3e8" }[kind];
+  el.style.opacity = 1;
+  clearTimeout(judgeTimer);
+  judgeTimer = setTimeout(() => el.style.opacity = 0, 450);
+}
+function applyJudge(kind) {
+  counts[kind]++;
+  if (kind === "miss") combo = 0;
+  else { combo++; maxCombo = Math.max(maxCombo, combo); score += JUDGEMENTS[kind].score; }
+  showJudge(kind); updateHud();
+}
+
+async function startGame() {
+  if (!song) { song = demoSong(); describe(); }
+  stopGame();
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  await audio.resume();
+  if (!master) { master = audio.createGain(); master.connect(audio.destination); }
+  master.gain.value = (+$("volume").value) / 100;
+  resetScore();
+  $("result").style.display = "none";
+  player = new TrackerPlayer(song, audio, master);
+  startAt = audio.currentTime + 1.4; // oddech przed pierwszą nutą
+  player.start(startAt);
+  playing = true; paused = false;
+  $("pause").disabled = false; $("restart").disabled = false;
+  $("pause").textContent = "⏸ pauza";
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(frame);
+}
+function stopGame() {
+  if (player) player.stop();
+  player = null; playing = false; paused = false;
+  cancelAnimationFrame(raf);
+}
+$("start").addEventListener("click", startGame);
+$("restart").addEventListener("click", startGame);
+$("again").addEventListener("click", startGame);
+$("pause").addEventListener("click", async () => {
+  if (!audio || !playing) return;
+  if (paused) { await audio.resume(); paused = false; $("pause").textContent = "⏸ pauza"; }
+  else { await audio.suspend(); paused = true; $("pause").textContent = "▶ dalej"; }
+});
+
+const songTime = () => audio ? audio.currentTime - startAt + offsetSec() : -1.4;
+
+function frame() {
+  if (!playing) return;
+  const t = songTime();
+  // bas/perkusja: tło wizualne
+  const bass = song.bassNotes || [];
+  while (bassIdx < bass.length && bass[bassIdx].time <= t) { bassPulse = 1; bassIdx++; }
+  bassPulse *= 0.94;
+  for (const n of chart) {
+    if (!n.judged && t - n.time > 0.14) { n.judged = "miss"; applyJudge("miss"); }
+    if (n.judged && n.judged !== "miss" && n.hold && !n.holdDone && t >= n.time + n.hold) {
+      n.holdDone = true;
+      if (held.has(n.lane)) { score += 100; combo++; maxCombo = Math.max(maxCombo, combo); updateHud(); }
+    }
+  }
+  draw(t);
+  if (t > song.duration + 0.5) { finish(); return; }
+  raf = requestAnimationFrame(frame);
+}
+function finish() {
+  stopGame();
+  $("pause").disabled = true;
+  const acc = accuracy();
+  $("stampName").textContent = stampName(acc);
+  $("stampText").textContent = stampFor(acc);
+  $("resultStats").textContent =
+    `wynik ${score} · max combo ${maxCombo} · celność ${acc.toFixed(1)}% · ` +
+    `idealnie ${counts.perfect}, dobrze-powoli ${counts.great}, ` +
+    `spóźniona-chmura ${counts.good}, zgubione-sata-andagi ${counts.miss}`;
+  $("result").style.display = "grid";
+  draw(song.duration);
+}
+
+function hitLane(lane) {
+  held.add(lane);
+  if (!playing || paused) return;
+  const t = songTime();
+  let best = null, bestDelta = 1e9;
+  for (const n of chart) {
+    if (n.judged || n.lane !== lane) continue;
+    const d = t - n.time;
+    if (Math.abs(d) < Math.abs(bestDelta)) { best = n; bestDelta = d; }
+    if (n.time - t > 0.2) break;
+  }
+  if (best && Math.abs(bestDelta) <= 0.14) {
+    best.judged = judge(bestDelta);
+    applyJudge(best.judged);
+  }
+  draw(t);
+}
+const KEYMAP4 = { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3,
+                  KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 };
+const KEYMAP7 = { KeyS: 0, KeyD: 1, KeyF: 2, Space: 3, KeyJ: 4, KeyK: 5, KeyL: 6 };
+addEventListener("keydown", e => {
+  const map = lanes() === 4 ? KEYMAP4 : KEYMAP7;
+  if (e.code in map) { e.preventDefault(); if (!e.repeat) hitLane(map[e.code]); }
+  if (e.code === "Escape" && playing) $("pause").click();
+});
+addEventListener("keyup", e => {
+  const map = lanes() === 4 ? KEYMAP4 : KEYMAP7;
+  if (e.code in map) held.delete(map[e.code]);
+});
+function laneFromEvent(e) {
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width;
+  return Math.max(0, Math.min(lanes() - 1, Math.floor(x * lanes())));
+}
+canvas.addEventListener("pointerdown", e => {
+  canvas.setPointerCapture(e.pointerId);
+  hitLane(laneFromEvent(e));
+});
+canvas.addEventListener("pointerup", e => held.delete(laneFromEvent(e)));
+canvas.addEventListener("pointercancel", () => held.clear());
+
+const ARROWS = ["←", "↓", "↑", "→"];
+const LANE_COLORS = ["#a8d8ff", "#9fe8c9", "#ffd98a", "#ff8fb5", "#c9b8ff", "#9fe8c9", "#a8d8ff"];
+function draw(t) {
+  const W = canvas.width, H = canvas.height, L = lanes();
+  const laneW = Math.min(96, (W - 40) / L), x0 = (W - laneW * L) / 2;
+  const hitY = H - 92;
+  ctx2d.clearRect(0, 0, W, H);
+  // chmurki w tle + puls basu
+  ctx2d.save();
+  ctx2d.globalAlpha = 0.16 + bassPulse * 0.25;
+  ctx2d.fillStyle = "#a8d8ff";
+  for (let i = 0; i < 7; i++) {
+    const cx = 70 + i * 100, cy = 60 + (i % 3) * 46 + Math.sin(t * 0.7 + i) * 6;
+    const r = 26 + bassPulse * 14;
+    ctx2d.beginPath();
+    ctx2d.ellipse(cx, cy, r * 1.5, r * 0.62, 0, 0, Math.PI * 2); ctx2d.fill();
+  }
+  ctx2d.restore();
+  // tory
+  for (let i = 0; i < L; i++) {
+    ctx2d.fillStyle = held.has(i) ? "rgba(255,143,181,.28)" : (i % 2 ? "#1e1838" : "#241c42");
+    ctx2d.fillRect(x0 + i * laneW, 0, laneW - 3, H);
+    // receptor
+    ctx2d.strokeStyle = LANE_COLORS[i]; ctx2d.lineWidth = 3;
+    ctx2d.beginPath();
+    ctx2d.arc(x0 + i * laneW + laneW / 2, hitY, laneW * 0.34, 0, Math.PI * 2); ctx2d.stroke();
+    ctx2d.fillStyle = "#cfc3e8"; ctx2d.font = "bold 26px system-ui";
+    ctx2d.textAlign = "center"; ctx2d.textBaseline = "middle";
+    ctx2d.fillText(L === 4 ? ARROWS[i] : "🍩", x0 + i * laneW + laneW / 2, hitY);
+  }
+  ctx2d.strokeStyle = "rgba(255,246,234,.5)"; ctx2d.lineWidth = 2;
+  ctx2d.beginPath(); ctx2d.moveTo(x0, hitY); ctx2d.lineTo(x0 + laneW * L, hitY); ctx2d.stroke();
+  if (!chart.length) {
+    ctx2d.fillStyle = "#cfc3e8"; ctx2d.font = "22px system-ui"; ctx2d.textAlign = "center";
+    ctx2d.fillText("wybierz demo albo własny tracker ☁️", W / 2, H / 2);
+    return;
+  }
+  const ap = approach();
+  for (const n of chart) {
+    const dt = n.time - t;
+    if (dt > ap) break;
+    if (n.judged === "miss" && dt < -0.25) continue;
+    if (n.judged && n.judged !== "miss" && !n.hold) continue;
+    const x = x0 + n.lane * laneW + laneW / 2;
+    const y = hitY - (dt / ap) * (hitY - 30);
+    if (n.hold) {
+      const yTail = hitY - ((n.time + n.hold - t) / ap) * (hitY - 30);
+      ctx2d.fillStyle = held.has(n.lane) && n.judged ? "#ffd98a" : "rgba(168,216,255,.55)";
+      ctx2d.fillRect(x - 9, Math.min(y, yTail), 18, Math.abs(y - yTail));
+    }
+    if (y < -40 || y > H + 40) continue;
+    ctx2d.save();
+    ctx2d.globalAlpha = n.judged === "miss" ? 0.35 : 1;
+    ctx2d.fillStyle = LANE_COLORS[n.lane];
+    ctx2d.beginPath(); ctx2d.arc(x, y, laneW * 0.32, 0, Math.PI * 2); ctx2d.fill();
+    ctx2d.fillStyle = "#241c42"; ctx2d.font = "bold 26px system-ui";
+    ctx2d.textAlign = "center"; ctx2d.textBaseline = "middle";
+    ctx2d.fillText(L === 4 ? ARROWS[n.lane] : (n.kind === "perc" ? "✿" : "🍩"), x, y + 1);
+    ctx2d.restore();
+  }
+  if (t < 0 && playing) {
+    ctx2d.fillStyle = "#fff6ea"; ctx2d.font = "bold 34px system-ui"; ctx2d.textAlign = "center";
+    ctx2d.fillText("powoli... " + Math.ceil(-t), W / 2, 90);
+  }
+}
+function fitCanvas() {
+  const r = canvas.getBoundingClientRect();
+  canvas.width = Math.round(r.width * devicePixelRatio);
+  canvas.height = Math.round(r.height * devicePixelRatio);
+  draw(playing ? songTime() : 0);
+}
+addEventListener("resize", fitCanvas);
+song = demoSong();
+describe();
+fitCanvas();
+</script>
+</body>
+</html>

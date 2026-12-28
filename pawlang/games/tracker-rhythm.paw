@@ -1,0 +1,98 @@
+// tracker-rhythm.paw -- maly rdzen gry rytmicznej tracker-rhythm.
+// Kawalek Osaki dla TempleOS-paw: chart z nut MOD/S3M/XM, tory jak
+// w DDR/Beatmania, ocena perfect/great/good/miss, combo, wynik,
+// dokladnosc i pieczatka na koncu. Bez kary i bez FOMO: pudlo tylko
+// zeruje combo, pieczatka jest zawsze, tylko inna i mila.
+// Zakres uczciwie: to tylko czysty rdzen chartu i scoringu, funkcje
+// bez hosta. Player audio, wczytywanie modulow i rysowanie w
+// przegladarce robi JS -- ten plik niczego nie odtwarza ani nie rysuje.
+// Trudnosci: sen / chmura / sata andagi / swit swiatyni.
+// Oceny: idealnie / dobrze-powoli / spozniona-chmura /
+// zgubione-sata-andagi. Chart: 4 strzalki = melodia glowna,
+// 7 torow = melodia+perkusja, bas tylko tlo wizualne, holdy
+// tylko na dlugich nutach, sen i chmura bez nut poza beatem.
+// Lore i zasady chartu: pedal. - osaka
+
+export const PERFECT_MS = 45
+export const GREAT_MS = 90
+export const GOOD_MS = 140
+export const LANES_DDR = 4
+export const LANES_BEATMANIA = 7
+
+// Ocena trafienia po roznicy czasu w milisekundach. Znak nie ma
+// znaczenia: za wczesnie i za pozno liczy sie tak samo.
+export fn judge(delta_ms) {
+  let d = delta_ms
+  if d < 0 { d = -d }
+  if d <= PERFECT_MS { return "perfect" }
+  if d <= GREAT_MS { return "great" }
+  if d <= GOOD_MS { return "good" }
+  return "miss"
+}
+
+export fn score_for(judgement) {
+  if judgement == "perfect" { return 300 }
+  if judgement == "great" { return 200 }
+  if judgement == "good" { return 100 }
+  return 0
+}
+
+// Tor dla nuty: mieszanka kanalu trackera i wysokosci dzwieku,
+// zawsze ta sama dla tej samej nuty i zawsze w zakresie 0..lanes-1.
+// lanes to zwykle 4 (DDR) albo 7 (Beatmania) -- zle lanes daje tor 0.
+export fn lane_for(channel, pitch, lanes) {
+  if lanes <= 0 { return 0 }
+  let ch = int(channel)
+  if ch < 0 { ch = -ch }
+  let p = int(pitch)
+  if p < 0 { p = -p }
+  let mixed = p + ch * 2
+  return mixed % lanes
+}
+
+// Pieczatka na koniec utworu, z dokladnosci w procentach. Kazdy
+// wynik dostaje pieczatke, drzemka tez jest dobra.
+export fn stamp_for(accuracy_percent) {
+  if accuracy_percent >= 95 { return "cale powolne popoludnie" }
+  if accuracy_percent >= 85 { return "jelenik" }
+  if accuracy_percent >= 70 { return "sata andagi" }
+  if accuracy_percent >= 50 { return "chmurka" }
+  return "drzemka"
+}
+
+export fn scorer_new() {
+  return {score: 0, combo: 0, max_combo: 0, perfect: 0, great: 0, good: 0, miss: 0, total: 0}
+}
+
+// Jedna oceniona nuta. Trafienie rosnie combo i wynik, miss zeruje
+// combo bez zadnej kary. Nieznana ocena liczy sie jak miss, zeby
+// total zawsze zgadzal sie z suma ocen. Zwraca ten sam stan.
+export fn scorer_hit(state, judgement) {
+  state.total += 1
+  state.score += score_for(judgement)
+  if judgement == "perfect" { state.perfect += 1 }
+  else if judgement == "great" { state.great += 1 }
+  else if judgement == "good" { state.good += 1 }
+  else { state.miss += 1 }
+  if judgement == "miss" { state.combo = 0 }
+  else if judgement == "perfect" { state.combo += 1 }
+  else if judgement == "great" { state.combo += 1 }
+  else if judgement == "good" { state.combo += 1 }
+  else { state.combo = 0 }
+  if state.combo > state.max_combo { state.max_combo = state.combo }
+  return state
+}
+
+// Dokladnosc w procentach 0..100, wazona: perfect 1, great 0.8,
+// good 0.5, miss 0. Pusty chart to spokojne 100.
+export fn scorer_accuracy(state) {
+  if state.total <= 0 { return 100 }
+  let weighted = state.perfect + state.great * 0.8 + state.good * 0.5
+  return weighted / state.total * 100
+}
+
+// Tekst pieczatki pedala na koniec utworu.
+export fn stamp_text(accuracy_percent) {
+  if accuracy_percent >= 70 { return "rytm znaleziony. chmura tanczy." }
+  return "koniec utworu. sata andagi cale."
+}

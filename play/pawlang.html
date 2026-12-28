@@ -29,7 +29,7 @@
   main { width: min(96vw, 760px); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; }
   .screen-wrap {
     position: relative;
-    width: min(100%, calc((100dvh - 300px) * 4 / 3));
+    width: min(100%, calc((100dvh - 395px) * 4 / 3));
     min-width: min(100%, 300px);
     line-height: 0;
   }
@@ -42,20 +42,30 @@
     touch-action: none; /* swipe należy do templeos, nie do scrolla */
   }
   /* mobilna klawiatura: prawdziwy <input>, bo sam keydown na canvasie
-     nie otwiera klawiatury na telefonie. prawie niewidoczny (tekst rysuje
-     templeos na canvasie), ale NIE display:none / visibility:hidden —
-     takich inputów przeglądarki odmawiają fokusować. font-size 16px,
-     żeby iOS nie zoomował strony przy fokusie. */
-  #kbd-input {
-    position: absolute; left: 10px; bottom: 10px;
-    width: 120px; height: 32px; margin: 0; padding: 0 6px;
-    font-size: 16px; font-family: inherit;
-    color: #fff; background: #000;
-    border: 2px solid #ff55ff; border-radius: 8px;
-    caret-color: #ffff55;
-    opacity: 0.01; pointer-events: none;
+     nie otwiera klawiatury na telefonie. osaka, wieczór 28.12: pole
+     było prawie niewidoczne i leżało na canvasie, zasłaniając prompt,
+     więc teraz stoi jako jasny pasek POD ekranem - widać, gdzie
+     tapnąć, a literki i tak rysuje templeos na canvasie powyżej.
+     font-size 16px, żeby iOS nie zoomował strony przy fokusie. */
+  .kbd-label {
+    display: block; margin-top: 10px; line-height: 1.4;
+    font-weight: 800; font-size: 15px; color: #7a2e5a;
   }
-  #kbd-input:focus { opacity: 0.85; outline: 2px solid #ffff55; }
+  #kbd-input {
+    display: block; width: 100%; min-height: 52px;
+    margin: 6px 0 0; padding: 12px 16px;
+    font-size: 16px; font-family: inherit; font-weight: 700;
+    color: #4a2c3a; background: #fffdf5;
+    border: 3px solid #4a2c3a; border-radius: 999px;
+    box-shadow: 3px 3px 0 #4a2c3a;
+    caret-color: #b51e63;
+    opacity: 1; pointer-events: auto;
+  }
+  #kbd-input::placeholder { color: #8a4a6a; opacity: 1; }
+  #kbd-input:focus {
+    background: #fff; border-color: #b51e63;
+    outline: 3px solid #ff8fbf; outline-offset: 2px;
+  }
   #status { min-height: 24px; font-weight: 800; font-size: 16px; color: #7a2e5a; }
   .quick, .pad { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
   button {
@@ -110,6 +120,8 @@
     .quick { flex-direction: column; flex-wrap: nowrap; }
     .controls { flex-direction: column; width: auto; }
     #status { display: none; }
+    .kbd-label { display: none; }
+    #kbd-input { min-height: 44px; margin-top: 6px; padding: 8px 14px; }
   }
   @media (orientation: portrait) { .side { display: contents; } }
 </style>
@@ -140,7 +152,9 @@
       <!-- fokusowany tapnięciem ekranu albo przyciskiem klawiatura.
            wartość to tylko wartownik (sentinel) dla Backspace na
            androidzie; prawdziwa linia żyje w templeos na canvasie. -->
+      <label class="kbd-label" for="kbd-input">⌨ tu tapnij i pisz - literki widać na ekranie powyżej ☁️</label>
       <input id="kbd-input" type="text" value=" "
+        placeholder="wpisz komendę, np. help ☁️"
         autocomplete="off" autocorrect="off" autocapitalize="none"
         spellcheck="false" enterkeyhint="go" inputmode="text"
         aria-label="wpisz komendę templeos-paw, na przykład help">
@@ -183,7 +197,7 @@
 
   <p class="hint">
     pisz na klawiaturze: <b>help</b>, <b>snake</b>, <b>sata</b>.
-    na telefonie: tapnij ekran albo <b>⌨ klawiatura</b> i pisz;
+    na telefonie: tapnij jasne pole pod ekranem, ekran albo <b>⌨ klawiatura</b> i pisz;
     swipe po ekranie też działa, a duże przyciski są pod kciukiem 🐾
   </p>
 

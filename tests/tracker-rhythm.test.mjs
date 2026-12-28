@@ -304,3 +304,26 @@ test("demo xm pedala: plik z DEMO_XM_URL parsuje sie i buduje chart", async () =
       Math.abs(n.time / beat - Math.round(n.time / beat)) < 1e-6));
   }
 });
+
+test("tracker-BLK #1798/#1828: fold/tofu/pasek/lead-in/trudnosc", async () => {
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../play/tracker-rhythm.html", import.meta.url), "utf8");
+  // plansza i sterowanie przed panelem plikow (receptory nad foldem)
+  assert.ok(html.indexOf('id="stage"') < html.indexOf('id="drop"'));
+  assert.ok(html.indexOf('id="start"') < html.indexOf('id="stage"'));
+  // zero tofu: kaomoji i emoji precz
+  assert.ok(!/[☁🍩🍡⏸↺꒳]/.test(html));
+  // pasek postepu: start 0%, nie 50% celnosci
+  assert.ok(html.includes("#cloudbar i{display:block;height:100%;width:0%"));
+  assert.ok(html.includes("postęp utworu"));
+  assert.ok(!html.includes('Math.max(4, accuracy())'));
+  // pierwsza nuta: lead-in = caly czas podejscia
+  assert.ok(html.includes("approach() + 0.6"));
+  // trudnosc/tryb zablokowane w trakcie gry
+  assert.ok(html.includes('$("difficulty").disabled = true'));
+  assert.ok(html.includes("if (playing) return;"));
+  // holdy sen nie zalewaja planszy
+  const s = demoSong(); const beat = 60 / s.bpm;
+  for (const n of buildChart(s, { lanes: 4, difficulty: "sen" }))
+    assert.ok(n.hold <= beat * 2 + 1e-9, "sen hold " + n.hold);
+});

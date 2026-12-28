@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>tracker rhythm ☁️ templeos-paw</title>
+<title>tracker rhythm - templeos-paw</title>
 <meta name="description" content="wczytaj własny MOD/S3M/XM, a templeos-paw zrobi z niego grę rytmiczną DDR / Beatmania. sata andagi, chmurki i pieczątki.">
 <style>
   :root{--bg:#1d1830;--panel:#2a2344;--ink:#fff6ea;--muted:#cfc3e8;--pink:#ff8fb5;--mint:#9fe8c9;--sky:#a8d8ff;--gold:#ffd98a}
@@ -27,11 +27,11 @@
   #info{font-size:.92rem;color:var(--muted);white-space:pre-wrap}
   #info b{color:var(--ink)}
   #stage{position:relative;border-radius:18px;overflow:hidden;border:2px solid #4a3d75;background:#17122a}
-  canvas{display:block;width:100%;height:min(62dvh,560px);touch-action:none}
+  canvas{display:block;width:100%;height:min(52dvh,520px);touch-action:none}
   #hud{display:flex;gap:14px;flex-wrap:wrap;font-variant-numeric:tabular-nums;margin:8px 2px}
   #hud b{color:var(--gold)}
   #cloudbar{height:12px;border-radius:999px;background:#17122a;overflow:hidden;border:1px solid #4a3d75}
-  #cloudbar i{display:block;height:100%;width:50%;background:linear-gradient(90deg,var(--sky),var(--mint));transition:width .2s}
+  #cloudbar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--sky),var(--mint));transition:width .2s}
   #judge{position:absolute;inset:auto 0 22% 0;text-align:center;font-size:1.5rem;font-weight:800;
     text-shadow:0 2px 10px #000;pointer-events:none;opacity:0;transition:opacity .15s}
   #result{position:absolute;inset:0;display:none;place-items:center;background:rgba(20,14,40,.82);text-align:center;padding:20px}
@@ -39,21 +39,46 @@
     margin:0 auto 12px;padding:18px;transform:rotate(-6deg);background:rgba(255,143,181,.12)}
   .keys{color:var(--muted);font-size:.88rem}
   a{color:var(--sky)}
-  @media (max-width:520px){canvas{height:58dvh}h1{font-size:1.3rem}}
+  @media (max-width:520px){canvas{height:50dvh}h1{font-size:1.3rem}}
+  #controls{position:sticky;top:0;z-index:5;background:rgba(29,24,48,.94);padding:8px 0}
 </style>
 </head>
 <body>
 <main>
-  <h1>tracker rhythm <span class="paw">☁️🍩</span></h1>
-  <p class="tag">wczytaj własny <b>.mod / .s3m / .xm</b>, a świątynia zrobi z niego grę rytmiczną (´꒳`)♡
+  <h1>tracker rhythm <span class="paw">chmura i sata andagi</span></h1>
+  <p class="tag">wczytaj własny <b>.mod / .s3m / .xm</b>, a świątynia zrobi z niego grę rytmiczną.
   plik zostaje u ciebie w przeglądarce, nic nie wysyłamy. - osaka</p>
 
+  <div id="controls"><div class="row">
+<button id="start" class="primary" type="button">start</button>
+<button id="pause" type="button" disabled>pauza</button>
+<button id="restart" type="button" disabled>od nowa</button>
+  </div></div>
+  <div id="hud">
+    <span>wynik <b id="score">0</b></span>
+    <span>seria <b id="combo">0</b></span>
+    <span>celność <b id="acc">100%</b></span>
+    <span id="counts"></span>
+  </div>
+  <div class="keys">postęp utworu</div>
+  <div id="cloudbar" role="progressbar" aria-label="postęp utworu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="cloudFill"></i></div>
+
+  <div id="stage">
+    <canvas id="game" width="720" height="560"></canvas>
+    <div id="judge"></div>
+    <div id="result"><div>
+      <div class="stamp"><div><div style="font-size:1.1rem">pieczątka chmury</div><b id="stampName"></b>
+        <div id="stampText"></div></div></div>
+      <p id="resultStats"></p>
+      <button id="again" class="primary" type="button">jeszcze raz powoli</button>
+    </div></div>
+  </div>
   <div class="panel">
-    <div id="drop">upuść tutaj plik MOD / S3M / XM<br><small>na telefonie wybierz go z plików / dokumentów, nie z mediów ☁️</small><br>
+    <div id="drop">upuść tutaj plik MOD / S3M / XM<br><small>na telefonie wybierz go z plików / dokumentów, nie z mediów</small><br>
       <input id="file" type="file"><!-- bez accept: android inaczej chowa .mod/.s3m/.xm w wyborze mediow -->
-      <button id="demo" type="button">▶ demo pedała: chmura i sata andagi (.xm)</button>
+      <button id="demo" type="button">próbka pedała: chmura i sata andagi (.xm)</button>
     </div>
-    <p id="info">demo pedała ładuje się powoli... albo wybierz własny tracker ☁️</p>
+    <p id="info">demo pedała ładuje się powoli... albo wybierz własny tracker</p>
     <div class="row">
       <label>trudność
         <select id="difficulty">
@@ -68,39 +93,17 @@
           <option value="7">7 torów (Beatmania, melodia+perkusja)</option>
         </select></label>
       <label>głośność <input id="volume" type="range" min="0" max="100" value="80"></label>
-      <label>offset <input id="offset" type="range" min="-200" max="200" value="0" step="5">
+      <label>przesunięcie <input id="offset" type="range" min="-200" max="200" value="0" step="5">
         <span id="offsetVal">0 ms</span></label>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <button id="start" class="primary" type="button">▶ start</button>
-      <button id="pause" type="button" disabled>⏸ pauza</button>
-      <button id="restart" type="button" disabled>↺ od nowa</button>
     </div>
     <p class="keys">klawiatura: 4 tory = ← ↓ ↑ → albo D F J K · 7 torów = S D F spacja J K L ·
     na telefonie stukaj w tory. bas gra tylko w tle wizualnym, holdy trzymaj na długich nutach.
-    miss nie boli, sata andagi zostają całe 🍡</p>
+    zgubiona nuta nie boli, sata andagi zostają całe</p>
   </div>
 
-  <div id="hud">
-    <span>wynik <b id="score">0</b></span>
-    <span>combo <b id="combo">0</b></span>
-    <span>celność <b id="acc">100%</b></span>
-    <span id="counts"></span>
-  </div>
-  <div id="cloudbar" aria-hidden="true"><i id="cloudFill"></i></div>
-
-  <div id="stage">
-    <canvas id="game" width="720" height="560"></canvas>
-    <div id="judge"></div>
-    <div id="result"><div>
-      <div class="stamp"><div><div style="font-size:2rem">☁️🍩</div><b id="stampName"></b>
-        <div id="stampText"></div></div></div>
-      <p id="resultStats"></p>
-      <button id="again" class="primary" type="button">jeszcze raz powoli</button>
-    </div></div>
-  </div>
+  <p class="keys">lore paska: pasek chmury pokazuje postęp utworu, nie celność; pex i senis pilnują, żeby przed startem stał na zerze, a pierwsza nuta miała cały czas podejścia.</p>
   <p class="keys"><a href="../index.html">← templeos-paw</a> · audio: sample MOD/S3M/XM w WebAudio
-  (bez obwiedni XM i większości efektów pitch/volume-slide; chart działa dla wszystkich trzech)</p>
+  (bez obwiedni XM i większości efektów wysokości/głośności; plansza działa dla wszystkich trzech)</p>
 </main>
 
 <script type="module">
@@ -111,7 +114,7 @@ const $ = id => document.getElementById(id);
 const canvas = $("game"), ctx2d = canvas.getContext("2d");
 let song = null, chart = [], player = null, audio = null, master = null;
 let startAt = 0, playing = false, paused = false, raf = 0;
-let score = 0, combo = 0, maxCombo = 0;
+let score = 0, combo = 0, maxCombo = 0, finished = false;
 const counts = { perfect: 0, great: 0, good: 0, miss: 0 };
 const held = new Set();
 let bassIdx = 0, bassPulse = 0;
@@ -128,10 +131,10 @@ function describe() {
   $("info").innerHTML =
     `<b>${escapeHtml(song.title)}</b> · ${song.format} · ${song.channels} kanałów · ` +
     `${Math.round(song.bpm)} bpm · ${mm}:${ss} · patternów ${song.patterns} · ` +
-    `nut ${song.notes.filter(n => !n.off).length} · chart (${DIFFICULTIES[difficulty()].label}, ` +
+    `nut ${song.notes.filter(n => !n.off).length} · plansza (${DIFFICULTIES[difficulty()].label}, ` +
     `${lanes()} tory): <b>${chart.length} nut</b>` +
     (chart.some(n => n.hold) ? `, holdów ${chart.filter(n => n.hold).length}` : "");
-  draw(0);
+  draw(0); updateHud();
 }
 const escapeHtml = s => s.replace(/[&<>"']/g, c =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -167,7 +170,7 @@ async function loadDemo(explicit) {
       "chmura-nad-sata-andagi.xm");
     if (ownFile || (playing && !explicit)) return; // nie przeszkadzaj powoli
     song = parsed; stopGame(); describe();
-    $("info").innerHTML += " · demo pedała ☁️";
+    $("info").innerHTML += " · próbka pedała (zastąpiła syntetyczną, liczba nut wyżej)";
   } catch (e) {
     if (ownFile) return;
     song = demoSong(); stopGame(); describe();
@@ -175,8 +178,10 @@ async function loadDemo(explicit) {
   }
 }
 $("demo").addEventListener("click", () => loadDemo(true));
-$("difficulty").addEventListener("change", describe);
-$("lanes").addEventListener("change", describe);
+for (const id of ["difficulty", "lanes"]) $(id).addEventListener("change", () => {
+  if (playing) return; // zmiana w trakcie/pauzie nie przebudowuje planszy
+  finished = false; describe(); updateHud();
+});
 $("offset").addEventListener("input", () => $("offsetVal").textContent = $("offset").value + " ms");
 $("volume").addEventListener("input", () => {
   if (master) master.gain.value = (+$("volume").value) / 100; });
@@ -199,7 +204,10 @@ function updateHud() {
   $("counts").textContent =
     `idealnie ${counts.perfect} · dobrze-powoli ${counts.great} · ` +
     `spóźniona-chmura ${counts.good} · zgubione ${counts.miss}`;
-  $("cloudFill").style.width = Math.max(4, accuracy()) + "%";
+  // pasek chmury = postep utworu (0 przed startem), celnosc jest w HUD
+  const prog = playing && song && song.duration ? Math.min(100, Math.max(0, 100 * songTime() / song.duration)) : (finished ? 100 : 0);
+  $("cloudFill").style.width = prog + "%";
+  $("cloudbar").setAttribute("aria-valuenow", Math.round(prog));
 }
 let judgeTimer = 0;
 function showJudge(kind) {
@@ -227,15 +235,18 @@ async function startGame() {
   resetScore();
   $("result").style.display = "none";
   player = new TrackerPlayer(song, audio, master);
-  startAt = audio.currentTime + 1.4; // oddech przed pierwszą nutą
+  finished = false;
+  startAt = audio.currentTime + approach() + 0.6; // pierwsza nuta ma caly czas podejscia, zero wygasania na starcie
   player.start(startAt);
   playing = true; paused = false;
+  $("difficulty").disabled = true; $("lanes").disabled = true;
   $("pause").disabled = false; $("restart").disabled = false;
-  $("pause").textContent = "⏸ pauza";
+  $("pause").textContent = "pauza";
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(frame);
 }
 function stopGame() {
+  $("difficulty").disabled = false; $("lanes").disabled = false;
   if (player) player.stop();
   player = null; playing = false; paused = false;
   cancelAnimationFrame(raf);
@@ -245,11 +256,11 @@ $("restart").addEventListener("click", startGame);
 $("again").addEventListener("click", startGame);
 $("pause").addEventListener("click", async () => {
   if (!audio || !playing) return;
-  if (paused) { await audio.resume(); paused = false; $("pause").textContent = "⏸ pauza"; }
-  else { await audio.suspend(); paused = true; $("pause").textContent = "▶ dalej"; }
+  if (paused) { await audio.resume(); paused = false; $("pause").textContent = "pauza"; }
+  else { await audio.suspend(); paused = true; $("pause").textContent = "dalej"; }
 });
 
-const songTime = () => audio ? audio.currentTime - startAt + offsetSec() : -1.4;
+const songTime = () => audio ? audio.currentTime - startAt + offsetSec() : -approach();
 
 function frame() {
   if (!playing) return;
@@ -265,18 +276,18 @@ function frame() {
       if (held.has(n.lane)) { score += 100; combo++; maxCombo = Math.max(maxCombo, combo); updateHud(); }
     }
   }
-  draw(t);
+  draw(t); updateHud();
   if (t > song.duration + 0.5) { finish(); return; }
   raf = requestAnimationFrame(frame);
 }
 function finish() {
-  stopGame();
+  finished = true; stopGame(); updateHud();
   $("pause").disabled = true;
   const acc = accuracy();
   $("stampName").textContent = stampName(acc);
   $("stampText").textContent = stampFor(acc);
   $("resultStats").textContent =
-    `wynik ${score} · max combo ${maxCombo} · celność ${acc.toFixed(1)}% · ` +
+    `wynik ${score} · najdłuższa seria ${maxCombo} · celność ${acc.toFixed(1)}% · ` +
     `idealnie ${counts.perfect}, dobrze-powoli ${counts.great}, ` +
     `spóźniona-chmura ${counts.good}, zgubione-sata-andagi ${counts.miss}`;
   $("result").style.display = "grid";
@@ -352,13 +363,13 @@ function draw(t) {
     ctx2d.arc(x0 + i * laneW + laneW / 2, hitY, laneW * 0.34, 0, Math.PI * 2); ctx2d.stroke();
     ctx2d.fillStyle = "#cfc3e8"; ctx2d.font = "bold 26px system-ui";
     ctx2d.textAlign = "center"; ctx2d.textBaseline = "middle";
-    ctx2d.fillText(L === 4 ? ARROWS[i] : "🍩", x0 + i * laneW + laneW / 2, hitY);
+    ctx2d.fillText(L === 4 ? ARROWS[i] : "o", x0 + i * laneW + laneW / 2, hitY);
   }
   ctx2d.strokeStyle = "rgba(255,246,234,.5)"; ctx2d.lineWidth = 2;
   ctx2d.beginPath(); ctx2d.moveTo(x0, hitY); ctx2d.lineTo(x0 + laneW * L, hitY); ctx2d.stroke();
   if (!chart.length) {
     ctx2d.fillStyle = "#cfc3e8"; ctx2d.font = "22px system-ui"; ctx2d.textAlign = "center";
-    ctx2d.fillText("wybierz demo albo własny tracker ☁️", W / 2, H / 2);
+    ctx2d.fillText("wybierz próbkę albo własny tracker", W / 2, H / 2);
     return;
   }
   const ap = approach();
@@ -381,7 +392,7 @@ function draw(t) {
     ctx2d.beginPath(); ctx2d.arc(x, y, laneW * 0.32, 0, Math.PI * 2); ctx2d.fill();
     ctx2d.fillStyle = "#241c42"; ctx2d.font = "bold 26px system-ui";
     ctx2d.textAlign = "center"; ctx2d.textBaseline = "middle";
-    ctx2d.fillText(L === 4 ? ARROWS[n.lane] : (n.kind === "perc" ? "✿" : "🍩"), x, y + 1);
+    ctx2d.fillText(L === 4 ? ARROWS[n.lane] : (n.kind === "perc" ? "*" : "o"), x, y + 1);
     ctx2d.restore();
   }
   if (t < 0 && playing) {

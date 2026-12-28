@@ -8,10 +8,10 @@
 export const DEMO_XM_URL = "./chmura-nad-sata-andagi.xm"; // xm pedala
 
 export const DIFFICULTIES = {
-  sen:      { label: "sen",            grid: 1,    minGapBeats: 2,   maxChord: 1, holds: true,  maxPerSec: 2 },
-  chmura:   { label: "chmura",         grid: 1,    minGapBeats: 1,   maxChord: 1, holds: true,  maxPerSec: 3 },
-  sata:     { label: "sata andagi",    grid: 0.5,  minGapBeats: 0.5, maxChord: 2, holds: true,  maxPerSec: 5 },
-  swit:     { label: "świt świątyni",  grid: 0.25, minGapBeats: 0.25,maxChord: 2, holds: true,  maxPerSec: 7 },
+  sen:      { label: "sen",            grid: 1,    minGapBeats: 2,   maxChord: 1, holds: true,  maxPerSec: 2, maxHoldBeats: 2 },
+  chmura:   { label: "chmura",         grid: 1,    minGapBeats: 1,   maxChord: 1, holds: true,  maxPerSec: 3, maxHoldBeats: 3 },
+  sata:     { label: "sata andagi",    grid: 0.5,  minGapBeats: 0.5, maxChord: 2, holds: true,  maxPerSec: 5, maxHoldBeats: 4 },
+  swit:     { label: "świt świątyni",  grid: 0.25, minGapBeats: 0.25,maxChord: 2, holds: true,  maxPerSec: 7, maxHoldBeats: 4 },
 };
 // sen i chmura: zero nut poza beatem (grid = caly beat).
 
@@ -564,7 +564,7 @@ export function buildChart(song, { lanes = 4, difficulty = "chmura" } = {}) {
       }
       const isLong = (c._gap || 0) >= beat * 2;
       const hold = diff.holds && isLong && c.kind === "melody"
-        ? Math.min(c._gap - gridSec * 0.5, beat * 4) : 0;
+        ? Math.min(c._gap - gridSec * 0.5, beat * (diff.maxHoldBeats || 4)) : 0;
       chart.push({ time: t, lane, midi: c.midi, kind: c.kind,
         hold: hold > beat * 0.9 ? hold : 0, hit: false, judged: null, holdDone: false });
       usedLanes.add(lane);

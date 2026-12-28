@@ -21,7 +21,7 @@ export function startFight(state, fish, cast, hook) {
     jumps: 0,
     dives: 0,
     perfectSteers: 0,
-    log: [`ryba bierze! ${fish.name}, napiecie rosnie`],
+    log: [`ryba bierze! ${fish.name}, napięcie rośnie`],
     status: 'fighting',
   };
 }
@@ -86,10 +86,10 @@ export function stepFight(state, fight, fish, move, rng) {
       distanceDelta -= stats.power * 0.12;
       staminaDelta -= 2;
       fight.perfectSteers += 1;
-      events.push('dobre prowadzenie wedki');
+      events.push('dobre prowadzenie wędki');
     } else if (wanted) {
       tensionDelta += 4.5;
-      events.push('ryba ciagnie w druga strone!');
+      events.push('ryba ciągnie w druga stronę!');
     } else {
       tensionDelta -= 1.5;
     }
@@ -97,10 +97,10 @@ export function stepFight(state, fight, fish, move, rng) {
     if (staminaRatio < 0.35) {
       distanceDelta -= stats.power * 0.3;
       tensionDelta += 5;
-      events.push('podnosisz rybe ku powierzchni');
+      events.push('podnosisz rybę ku powierzchni');
     } else {
       tensionDelta += 10;
-      events.push('za wczesnie na podnoszenie!');
+      events.push('za wcześnie na podnoszenie!');
     }
     staminaDelta -= 1.1;
   }
@@ -113,7 +113,7 @@ export function stepFight(state, fight, fish, move, rng) {
     fight.dives += 1;
     distanceDelta += rng.range(0.3, 0.9);
     tensionDelta += rng.range(1, 4);
-    events.push('ryba nurkuje w glebina');
+    events.push('ryba nurkuje w głębina');
   }
   const stretchAbsorb = stats.stretch * clamp(tensionDelta, 0, 20) * 0.22;
   fight.tension = roundTo(clamp(fight.tension + tensionDelta - stretchAbsorb, 0, 160), 2);
@@ -137,7 +137,7 @@ export function stepFight(state, fight, fish, move, rng) {
     status = 'caught';
   } else if (fight.tick > 240) {
     status = 'escaped';
-    events.push('ryba zmeczyla wedkarza, nie odwrotnie');
+    events.push('ryba zmęczyła wędkarza, nie odwrotnie');
   }
   fight.status = status;
   const line = describeFightTick(fight, move, zone, events);
@@ -148,8 +148,8 @@ export function stepFight(state, fight, fish, move, rng) {
 export function describeFightTick(fight, move, zone, events = []) {
   const dir = fight.direction === -1 ? '<-' : fight.direction === 1 ? '->' : '--';
   const base = `t${fight.tick} ${move} ${dir} dystans ${fight.distance} m, `
-    + `napiecie ${Math.round(fight.tension)} (${zone}), `
-    + `sily ryby ${Math.round((fight.stamina / fight.maxStamina) * 100)}%`;
+    + `napięcie ${Math.round(fight.tension)} (${zone}), `
+    + `siły ryby ${Math.round((fight.stamina / fight.maxStamina) * 100)}%`;
   return events.length ? `${base}; ${events.join('; ')}` : base;
 }
 export function fightScore(fight) {

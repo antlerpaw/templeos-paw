@@ -74,11 +74,11 @@ export function repairCost(state) {
 }
 export function repairRod(state) {
   const cost = repairCost(state);
-  if (cost === 0) return { ok: true, cost: 0, message: 'wedka jak nowa' };
+  if (cost === 0) return { ok: true, cost: 0, message: 'wędka jak nowa' };
   if (state.coins < cost) return { ok: false, cost, reason: 'not-enough-coins' };
   state.coins -= cost;
   state.rodWear = 0;
-  return { ok: true, cost, message: 'wedka naprawiona i pachnie lakierem' };
+  return { ok: true, cost, message: 'wędka naprawiona i pachnie lakierem' };
 }
 export function equipRod(state, rodId) {
   if (!state.ownedRods.includes(rodId)) return { ok: false, reason: 'not-owned' };
@@ -124,23 +124,23 @@ export function recommendedBait(state, candidates) {
 export function tackleWarnings(state) {
   const warnings = [];
   const stats = tackleStats(state);
-  if (totalBait(state) === 0) warnings.push('brak przynety: kup sata andagi albo okruchy');
-  if (baitCount(state, state.baitId) === 0) warnings.push('wybrana przyneta sie skonczyla');
-  if (stats.condition < 0.35) warnings.push('wedka jest bardzo zuzyta');
-  if (stats.lineStrength < 30) warnings.push('zylka jest slaba na duze ryby');
-  if (state.bag.length >= state.bagCapacity) warnings.push('koszyk jest pelny');
+  if (totalBait(state) === 0) warnings.push('brak przynęty: kup sata andagi albo okruchy');
+  if (baitCount(state, state.baitId) === 0) warnings.push('wybrana przynęta sie skończyła');
+  if (stats.condition < 0.35) warnings.push('wędka jest bardzo zużyta');
+  if (stats.lineStrength < 30) warnings.push('żyłka jest słaba na duże ryby');
+  if (state.bag.length >= state.bagCapacity) warnings.push('koszyk jest pełny');
   if (state.coins < 10) warnings.push('sakiewka prawie pusta: sprzedaj ryby');
   return warnings;
 }
 export function describeTackle(state) {
   const stats = tackleStats(state);
   const baitText = stats.bait
-    ? `${stats.bait.name} x${baitCount(state, stats.bait.id)}` : 'brak przynety';
+    ? `${stats.bait.name} x${baitCount(state, stats.bait.id)}` : 'brak przynęty';
   return [
-    `wedka: ${stats.rod.name} (stan ${Math.round(stats.condition * 100)}%)`,
-    `zylka: ${stats.line.name} (wytrzymalosc ${stats.lineStrength})`,
-    `przyneta: ${baitText}`,
-    `moc ${stats.power}, kontrola ${stats.control}, czulosc ${stats.sensitivity}`,
+    `wędka: ${stats.rod.name} (stan ${Math.round(stats.condition * 100)}%)`,
+    `żyłka: ${stats.line.name} (wytrzymałość ${stats.lineStrength})`,
+    `przynęta: ${baitText}`,
+    `moc ${stats.power}, kontrola ${stats.control}, czułość ${stats.sensitivity}`,
   ].join('\n');
 }
 export function syncRodWear(state) {

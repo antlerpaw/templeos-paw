@@ -95,8 +95,8 @@ export function qualityMultiplier(quality) {
   return { scruffy: 0.7, normal: 1, fine: 1.45, shiny: 2.6, cloud: 4.2 }[quality] ?? 1;
 }
 export function qualityLabel(quality) {
-  return { scruffy: 'troche potargana', normal: 'zwykla', fine: 'ladna',
-    shiny: 'blyszczaca', cloud: 'chmurna jak sen' }[quality] ?? quality;
+  return { scruffy: 'trochę potargana', normal: 'zwykła', fine: 'ladna',
+    shiny: 'błyszcząca', cloud: 'chmurna jak sen' }[quality] ?? quality;
 }
 export function weightFor(species, cm) {
   return species.weightCoeff * cm ** 3 / 1000;
@@ -153,7 +153,7 @@ export function describeFish(fish) {
   const species = SPECIES_BY_ID.get(fish.speciesId);
   const rarity = rarityOf(fish.rarity);
   return `${fish.name} (${rarity.label}, ${qualityLabel(fish.quality)}), `
-    + `${fish.cm} cm, ${fish.kg} kg, wartosc ${fish.value} monet`
+    + `${fish.cm} cm, ${fish.kg} kg, wartość ${fish.value} monet`
     + (species ? ` — ${species.blurb}` : '');
 }
 export function freshnessDecay(fish, ticks) {

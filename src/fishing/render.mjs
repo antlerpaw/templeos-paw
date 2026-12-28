@@ -64,7 +64,7 @@ export function renderAscii(state, width = 64, height = 18) {
     bobberY = horizon + 2;
     put(grid, bobberX - 2, bobberY, '><>');
     const tension = Math.round(state.fight.tension);
-    put(grid, 2, h - 1, `napiecie ${tension} ${'#'.repeat(clamp(Math.floor(tension / 5), 0, 20))}`);
+    put(grid, 2, h - 1, `napięcie ${tension} ${'#'.repeat(clamp(Math.floor(tension / 5), 0, 20))}`);
   } else if (state.phase === 'waiting' || state.phase === 'bite') {
     put(grid, bobberX, bobberY, state.phase === 'bite' ? '!' : 'o');
     put(grid, bobberX - 3, horizon + 2, '><>');
@@ -77,7 +77,7 @@ export function renderAscii(state, width = 64, height = 18) {
   const header = `${lake?.name ?? state.locationId} | ${currentSpot(state)?.name ?? ''} | `
     + `${env.clock} ${env.phaseLabel} | ${env.weatherLabel} | monety ${state.coins}`;
   const footer = `koszyk ${state.bag.length}/${state.bagCapacity} | ryby ${state.stats.catches} | `
-    + `faza ${state.phase} | przyneta ${state.baitId}`;
+    + `faza ${state.phase} | przynęta ${state.baitId}`;
   return [header, ...grid.map((row) => row.join('').trimEnd()), footer].join('\n');
 }
 export function renderCanvasCommands(state, width = 640, height = 360) {
@@ -117,9 +117,9 @@ export function renderCanvasCommands(state, width = 640, height = 360) {
     const stats = tackleStats(state);
     commands.push({ op: 'tension-bar', x: 24, y: height - 34, w: 240, h: 14,
       ratio: clamp(state.fight.tension / stats.lineStrength, 0, 1.2),
-      label: `napiecie ${Math.round(state.fight.tension)}/${stats.lineStrength}` });
+      label: `napięcie ${Math.round(state.fight.tension)}/${stats.lineStrength}` });
     commands.push({ op: 'stamina-bar', x: 24, y: height - 56, w: 240, h: 10,
-      ratio: state.fight.stamina / state.fight.maxStamina, label: 'sily ryby' });
+      ratio: state.fight.stamina / state.fight.maxStamina, label: 'siły ryby' });
   }
   commands.push({ op: 'text', x: 18, y: 24,
     text: `${env.clock} ${env.weatherLabel}, ${env.seasonLabel}`, fill: '#1f2937' });
@@ -132,11 +132,11 @@ export function renderHud(state) {
   const env = environmentSnapshot(state);
   const summary = bagSummary(state.bag);
   return [
-    `${state.playerName} | dzien ${env.day} ${env.clock} (${env.phaseLabel})`,
-    `${env.seasonLabel}, ${env.weatherLabel}, woda ${env.waterTemp} C, ksiezyc ${env.moon.name}`,
+    `${state.playerName} | dzień ${env.day} ${env.clock} (${env.phaseLabel})`,
+    `${env.seasonLabel}, ${env.weatherLabel}, woda ${env.waterTemp} C, księżyca ${env.moon.name}`,
     `monety ${state.coins}, koszyk ${summary.count} ryb (${summary.totalKg} kg, ~${summary.totalValue} monet)`,
-    `zlapane ${state.stats.catches}, gatunki ${Object.keys(state.collection).length}, `
-      + `pieczatki ${Object.keys(state.stamps).length}`,
+    `złapane ${state.stats.catches}, gatunki ${Object.keys(state.collection).length}, `
+      + `pieczątki ${Object.keys(state.stamps).length}`,
   ].join('\n');
 }
 export function renderBag(state) {
@@ -144,7 +144,7 @@ export function renderBag(state) {
   return state.bag.map((fish, i) => `${i + 1}. ${describeFish(fish)} [${fish.uid}]`).join('\n');
 }
 export function renderShop(state) {
-  const lines = ['sklep nad woda (ceny dzienne):'];
+  const lines = ['sklep nad wodą (ceny dzienne):'];
   for (const item of shopStock(state)) {
     const mark = item.index < 0.9 ? ' *okazja*' : item.index > 1.15 ? ' (drogo)' : '';
     lines.push(`${item.kind} ${item.id}: ${item.name} — ${item.price} monet, masz ${item.owned}${mark}`);
@@ -155,7 +155,7 @@ export function renderEncyclopedia(state) {
   return encyclopedia(state).map((page) => {
     const mark = page.found ? '[x]' : '[ ]';
     return `${mark} ${page.name} (${page.rarity}) ${page.sizeRange[0]}-${page.sizeRange[1]} cm; `
-      + `zlapane ${page.entry.count}; ${page.blurb}`;
+      + `złapane ${page.entry.count}; ${page.blurb}`;
   }).join('\n');
 }
 export function renderStamps(state) {
@@ -174,7 +174,7 @@ export function renderNpcs(state) {
   return npcDirectory(state).map((npc) => {
     const here = npc.here ? ' *tutaj*' : '';
     return `${npc.name} (${npc.role}) @ ${npc.locationName}${here}; `
-      + `przyjazn ${npc.friendship.points} (${npc.friendship.level})`;
+      + `przyjaźń ${npc.friendship.points} (${npc.friendship.level})`;
   }).join('\n');
 }
 export function renderFight(state) {
@@ -185,7 +185,7 @@ export function renderFight(state) {
   return [
     `walka: ${state.pendingFish?.name ?? 'ryba'} (${rarityOf(state.pendingFish?.rarity ?? 1).label})`,
     `dystans ${state.fight.distance} m, kierunek ${state.fight.direction}`,
-    `napiecie [${bar}] ${Math.round(state.fight.tension)}/${stats.lineStrength}`,
-    `sily ryby ${Math.round(state.fight.stamina / state.fight.maxStamina * 100)}%`,
+    `napięcie [${bar}] ${Math.round(state.fight.tension)}/${stats.lineStrength}`,
+    `siły ryby ${Math.round(state.fight.stamina / state.fight.maxStamina * 100)}%`,
   ].join('\n');
 }

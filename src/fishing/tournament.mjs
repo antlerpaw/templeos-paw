@@ -1,8 +1,8 @@
 import { NPCS, SPECIES } from './catalog.mjs';
 import { Rng, roundTo } from './rng.mjs';
 export const TOURNAMENT_KINDS = [
-  { id: 'biggest', label: 'najwieksza ryba', metric: 'cm' },
-  { id: 'heaviest', label: 'najciezsza ryba', metric: 'kg' },
+  { id: 'biggest', label: 'największa ryba', metric: 'cm' },
+  { id: 'heaviest', label: 'najcięższa ryba', metric: 'kg' },
   { id: 'rarest', label: 'najrzadsza ryba', metric: 'rarityScore' },
   { id: 'basket', label: 'najlepszy koszyk', metric: 'value' },
   { id: 'sata-cup', label: 'puchar sata andagi', metric: 'sataScore' },
@@ -105,7 +105,7 @@ export function finishTournament(state, tournament) {
     winner: standings[0] };
 }
 export function renderTournament(tournament) {
-  const lines = [`turniej: ${tournament.label} (dzien ${tournament.day}), pula ${tournament.prizePool}`];
+  const lines = [`turniej: ${tournament.label} (dzień ${tournament.day}), pula ${tournament.prizePool}`];
   for (const entry of tournamentStandings(tournament)) {
     const fishText = entry.fish ? `${entry.fish.name} ${entry.fish.cm} cm` : 'brak ryby';
     lines.push(`${entry.place}. ${entry.entrant}: ${entry.score} pkt (${fishText})`);

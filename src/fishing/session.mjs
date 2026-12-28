@@ -98,7 +98,7 @@ export function advanceTime(state, minutes, rng) {
   const weatherEvent = advanceWeather(state, rng);
   if (weatherEvent) pushLog(state, `pogoda zmienia sie: ${weatherEvent.weather}`);
   for (const fish of state.bag) freshnessDecay(fish, minutes / 10);
-  if (newDay) pushLog(state, `nowy dzien ${state.day}, ${seasonOfDay(state.day).label}`);
+  if (newDay) pushLog(state, `nowy dzień ${state.day}, ${seasonOfDay(state.day).label}`);
   return { newDay, weatherEvent };
 }
 export function travel(state, lakeId, spotId = null) {
@@ -155,7 +155,7 @@ export function castLine(state, input = {}) {
   syncRodWear(state);
   advanceTime(state, 2, rng);
   syncRng(state, rng);
-  pushLog(state, `rzucasz przynete ${baitId}: ${cast.timingLabel}, ${cast.distance} m`);
+  pushLog(state, `rzucasz przynętę ${baitId}: ${cast.timingLabel}, ${cast.distance} m`);
   return { ok: true, cast: state.cast, waitTicks: wait, consumed };
 }
 export function waitTick(state) {
@@ -188,7 +188,7 @@ export function waitTick(state) {
     state.biteWindow = hookWindowTicks(state, fish);
     state.biteStartedTick = state.tick;
     state.stats.bites += 1;
-    pushLog(state, 'branie! splawik znika pod woda');
+    pushLog(state, 'branie! spławik znika pod woda');
     return { ok: true, event: 'bite', fishHint: fishHint(fish), window: state.biteWindow };
   }
   if (state.phase === 'bite') {
@@ -199,21 +199,21 @@ export function waitTick(state) {
       state.phase = 'idle';
       state.stats.escapes += 1;
       syncRng(state, rng);
-      pushLog(state, 'za pozno, ryba odplynela z sata andagi w myslach');
+      pushLog(state, 'za późno, ryba odpłynęła z sata andagi w myślach');
       return { ok: true, event: 'missed-bite', fish: lost };
     }
     syncRng(state, rng);
     return { ok: true, event: 'bite-waiting', elapsed, window: state.biteWindow };
   }
   syncRng(state, rng);
-  if (nibble) pushLog(state, 'splawik drga... tylko probuje');
+  if (nibble) pushLog(state, 'spławik drga... tylko próbuje');
   return { ok: true, event: nibble ? 'nibble' : 'waiting',
     ticksToBite: Math.max(0, state.biteAtTick - state.tick) };
 }
 export function fishHint(fish) {
-  const size = fish.cm < 15 ? 'mala' : fish.cm < 35 ? 'srednia' : fish.cm < 70 ? 'duza' : 'ogromna';
+  const size = fish.cm < 15 ? 'mała' : fish.cm < 35 ? 'srednia' : fish.cm < 70 ? 'duża' : 'ogromna';
   const mood = fish.fightProfile.erratic > 5 ? 'nerwowa' : fish.fightProfile.power > 7 ? 'silna' : 'spokojna';
-  return { size, mood, rarityHint: fish.rarity >= 4 ? 'cos niezwykłego' : 'zwykly cien' };
+  return { size, mood, rarityHint: fish.rarity >= 4 ? 'coś niezwykłego' : 'zwykly cień' };
 }
 export function hookFish(state, reactionTicks = 0) {
   if (state.phase !== 'bite' || !state.pendingFish) {
@@ -282,15 +282,15 @@ function finishFight(state, result) {
     noteQuestEvent(state, { type: 'catch', fish });
     const newStamps = checkStamps(state);
     const claimed = claimReadyQuests(state);
-    pushLog(state, `zlapana: ${fish.name}, ${fish.cm} cm, ${fish.kg} kg`);
-    for (const stamp of newStamps) pushLog(state, `nowa pieczatka: ${stamp.name} [${stamp.icon}]`);
-    for (const claim of claimed) pushLog(state, `quest ukonczony: ${claim.quest.title} +${claim.reward}`);
+    pushLog(state, `złapana: ${fish.name}, ${fish.cm} cm, ${fish.kg} kg`);
+    for (const stamp of newStamps) pushLog(state, `nowa pieczątka: ${stamp.name} [${stamp.icon}]`);
+    for (const claim of claimed) pushLog(state, `quest ukończony: ${claim.quest.title} +${claim.reward}`);
     return { ok: true, event: 'caught', fish, fight, score, record, newStamps, claimed };
   }
   if (result.event === 'snapped') state.stats.snaps += 1;
   else state.stats.escapes += 1;
   pushLog(state, result.event === 'snapped'
-    ? 'zylka peka! ryba odplywa z historia' : 'ryba ucieka w chmury pod woda');
+    ? 'żyłka pęka! ryba odpływa z historia' : 'ryba ucieka w chmury pod woda');
   return { ok: true, event: result.event, fish, fight, score };
 }
 export function reelIn(state) {
@@ -299,7 +299,7 @@ export function reelIn(state) {
   state.cast = null;
   state.pendingFish = null;
   state.fight = null;
-  pushLog(state, 'zwijasz wedke i patrzysz na chmury');
+  pushLog(state, 'zwijasz wędkę i patrzysz na chmury');
   return { ok: true };
 }
 export function sleep(state, hours = 8) {
@@ -314,7 +314,7 @@ export function sleep(state, hours = 8) {
   if (migration) pushLog(state, migration.message);
   for (const fish of state.bag) freshnessDecay(fish, hours * 2);
   syncRng(state, rng);
-  pushLog(state, `sen pod chmurami; budzisz sie: dzien ${state.day}, ${describeEnvironment(state)}`);
+  pushLog(state, `sen pod chmurami; budzisz sie: dzień ${state.day}, ${describeEnvironment(state)}`);
   return { ok: true, daysPassed: state.day - beforeDay, day: state.day };
 }
 export function releaseFromBag(state, uid) {

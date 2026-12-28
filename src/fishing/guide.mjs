@@ -42,8 +42,8 @@ export function speciesGuide(query = '') {
       baitTags: species.baitTags,
       size: `${species.minCm}-${species.maxCm} cm`,
       tip: species.rarity >= 4
-        ? 'rzadka: cierpliwosc, dobra zylka i sata andagi'
-        : 'low spokojnie, patrz na splawik',
+        ? 'rzadka: cierpliwość, dobra żyłka i sata andagi'
+        : 'łów spokojnie, patrz na spławik',
     }));
 }
 export function upgradePath(state) {
@@ -74,12 +74,12 @@ export function dailyPlan(state) {
   const rng = rngOf(state);
   const weatherForecast = forecast(state, rng, 3);
   const plan = [
-    { at: '06:00', action: 'swit: low w potoku albo przy trzcinach' },
+    { at: '06:00', action: 'świt: łów w potoku albo przy trzcinach' },
     { at: '09:00', action: `najlepsze miejsce teraz: ${ranking[0].lakeName} (${ranking[0].spotName})` },
-    { at: '12:00', action: 'poludnie: sprzedaj ryby, kup sata andagi, napraw wedke' },
-    { at: '15:00', action: 'popoludnie z Panią Popoludnie: herbata i slodka przyneta' },
-    { at: '18:00', action: 'wieczor: duze ryby wychodza na plytka wode' },
-    { at: '21:00', action: 'noc: swiecacy granulat i ploc ksiezycowa, albo sen' },
+    { at: '12:00', action: 'południe: sprzedaj ryby, kup sata andagi, napraw wędkę' },
+    { at: '15:00', action: 'popołudnie z Panią Popołudnie: herbata i słodka przynęta' },
+    { at: '18:00', action: 'wieczor: duże ryby wychodzą na płytka wodę' },
+    { at: '21:00', action: 'noc: świecący granulat i płoć księżycowa, albo sen' },
   ];
   return {
     day: state.day,
@@ -93,17 +93,17 @@ export function dailyPlan(state) {
 export function renderGuide(state) {
   const plan = dailyPlan(state);
   const lines = [
-    `przewodnik na dzien ${plan.day} (teraz ${plan.now})`,
+    `przewodnik na dzień ${plan.day} (teraz ${plan.now})`,
     `najlepsze jezioro: ${plan.bestLake.lakeName}, ${plan.bestLake.spotName}, `
       + `oczekiwane ${plan.bestLake.expectedCoins} monet/rzut`,
     'prognoza: ' + plan.forecast.map((f) => `+${f.inHours}h ${f.label}`).join(', '),
   ];
   for (const step of plan.plan) lines.push(`${step.at} ${step.action}`);
   if (plan.upgrade.nextRod) {
-    lines.push(`nastepna wedka: ${plan.upgrade.nextRod.name} za ${plan.upgrade.nextRod.shopPrice}`);
+    lines.push(`następna wędka: ${plan.upgrade.nextRod.name} za ${plan.upgrade.nextRod.shopPrice}`);
   }
   if (plan.upgrade.nextLine) {
-    lines.push(`nastepna zylka: ${plan.upgrade.nextLine.name} za ${plan.upgrade.nextLine.shopPrice}`);
+    lines.push(`następna żyłka: ${plan.upgrade.nextLine.name} za ${plan.upgrade.nextLine.shopPrice}`);
   }
   return lines.join('\n');
 }

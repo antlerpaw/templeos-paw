@@ -3,33 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Łowienie nad Stawem Chmurnym 🎣 sata andagi</title>
+<title>Łowienie nad Stawem Chmurnym — sata andagi</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;min-height:100%}
   body{background:linear-gradient(180deg,#ffeef6,#e3f2ff 45%,#d8f3dc);color:#40513f;
        font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif;
        display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 10px 30px}
-  h1{font-size:clamp(22px,5vw,34px);margin:4px 0 0;color:#2a9d8f;text-align:center}
-  .sub{margin:0;text-align:center;opacity:.85;font-size:14px}
+  h1{font-size:clamp(22px,5vw,34px);margin:4px 0 0;color:#17665c;text-align:center;max-width:96vw;overflow-wrap:break-word}
+  .sub{margin:0;text-align:center;opacity:.9;font-size:14px;line-height:1.5;max-width:min(96vw,860px);overflow-wrap:break-word;padding:0 4px}
   canvas{width:min(96vw,860px);aspect-ratio:16/9;display:block;border-radius:22px;border:4px solid #fff;
          box-shadow:0 10px 30px rgba(42,157,143,.28);touch-action:none;background:#bfe3f2}
   #hud{width:min(96vw,860px);background:rgba(255,255,255,.85);border:2px solid #b8e0d2;border-radius:16px;
        padding:9px 14px;white-space:pre-line;font-size:14px;line-height:1.5}
-  #msg{min-height:1.5em;text-align:center;font-size:17px;font-weight:700;color:#e76f8a;max-width:96vw}
+  #msg{min-height:1.5em;text-align:center;font-size:17px;font-weight:700;color:#a4133c;width:min(96vw,860px);overflow-wrap:anywhere;line-height:1.45;background:rgba(255,255,255,.75);border-radius:12px;padding:6px 12px}
   .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:min(96vw,860px)}
   button.ui,select.ui{font:inherit;border:2px solid #95d5b2;background:#f4fff8;color:#40513f;
        border-radius:999px;padding:10px 16px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
   button.ui:disabled{opacity:.45;cursor:default}
   button.ui:active:not(:disabled){transform:translateY(2px)}
-  button.big{font-size:20px;font-weight:800;padding:16px 30px;background:#ff9eb5;border-color:#e76f8a;color:#fff}
-  button.big.bite{background:#ef476f;animation:pulse .45s infinite alternate}
+  button.big{font-size:20px;font-weight:800;padding:16px 30px;background:#c2255c;border-color:#a4133c;color:#fff;min-height:56px;max-width:96vw;overflow-wrap:anywhere}
+  button.big.bite{background:#a4133c;animation:pulse .45s infinite alternate}
   @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
-  .tabs button[aria-selected="true"]{background:#95d5b2;color:#fff;font-weight:700}
+  .tabs{position:sticky;top:0;z-index:5;background:rgba(255,238,246,.96);padding:8px 4px;border-radius:0 0 16px 16px;box-shadow:0 4px 14px rgba(64,81,63,.15)}
+  .tabs button{min-height:48px}
+  .tabs button[aria-selected="true"]{background:#2a9d8f;color:#fff;font-weight:700}
   #panel{width:min(96vw,860px);background:rgba(255,255,255,.88);border:2px dashed #f2a65a;border-radius:18px;
          padding:12px 16px;font-size:14px;line-height:1.55}
   #panel:empty{display:none}
-  #panel h2{margin:2px 0 8px;font-size:18px;color:#e76f8a}
+  #panel h2{margin:2px 0 8px;font-size:18px;color:#a4133c}
   #panel pre{white-space:pre-wrap;font:inherit;margin:6px 0}
   .item{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;
         border-bottom:1px solid #e8f3ec;padding:7px 0}
@@ -40,12 +42,12 @@
   #log{width:min(96vw,860px);font-size:13px;opacity:.9;white-space:pre-line;
        background:rgba(255,255,255,.6);border-radius:14px;padding:8px 14px}
   .hint{font-size:13px;text-align:center;opacity:.85;max-width:860px;line-height:1.55}
-  a{color:#e76f8a}
+  a{color:#a4133c;font-weight:700}
 </style>
 </head>
 <body>
-<h1>🎣 Łowienie nad Stawem Chmurnym ☁️</h1>
-<p class="sub">przynęta: sata andagi 🍩 · prawdziwy silnik <code>src/fishing</code> · powoli, miękko, jak Osaka, zdrajczyni DAO, która ustawiła profilowe AI…</p>
+<h1>Łowienie nad Stawem Chmurnym</h1>
+<p class="sub">przynęta: sata andagi · prawdziwy silnik <code>src/fishing</code> · powoli, miękko, jak Osaka, zdrajczyni DAO, która ustawiła profilowe AI…</p>
 
 <canvas id="c" width="960" height="540" aria-label="Staw Chmurny: Osaka, zdrajczyni DAO, która ustawiła profilowe AI z wędką, spławik, rybki"></canvas>
 <div id="hud"></div>
@@ -55,8 +57,8 @@
 <div class="row">
   <label>przynęta <select class="ui" id="baitSel"></select></label>
   <label>miejsce <select class="ui" id="spotSel"></select></label>
-  <button class="ui" id="sleepBtn" type="button">🌙 śpij 8 h</button>
-  <button class="ui" id="resetBtn" type="button">↻ nowa gra</button>
+  <button class="ui" id="sleepBtn" type="button">śpij 8 h</button>
+  <button class="ui" id="resetBtn" type="button">nowa gra</button>
 </div>
 <div class="row tabs" id="tabs" role="tablist"></div>
 <div id="panel"></div>
@@ -64,11 +66,11 @@
 
 <p class="hint">
   jak łowić: <b>przytrzymaj</b> „rzuć wędkę” — moc rośnie, a znacznik celności płynie;
-  puść, gdy znacznik jest przy 🍩 (idealny rzut silnika to timing 0.72, moc ok. 0.65).
+  puść, gdy znacznik jest przy znaczniku sata andagi (idealny rzut silnika to timing 0.72, moc ok. 0.65).
   potem patrz na spławik… gdy zniknie: <b>ZACINAJ!</b> szybko.
   w walce: zwijaj, gdy napięcie niskie; oddaj żyłkę, gdy czerwone; prowadź wędkę przeciwnie do ryby.<br>
-  klawiatura: <b>spacja</b> rzut/zacinanie/zwijanie · <b>← →</b> prowadzenie · <b>↑</b> podnieś · <b>↓</b> oddaj żyłkę · <b>H</b> trzymaj<br>
-  <a href="./index.html">← templeos-paw</a> · <a href="./rhythm.html">Chmurkowy Rytm 🍩</a>
+  klawiatura: <b>spacja</b> rzut/zacinanie/zwijanie · <b>lewo/prawo</b> prowadzenie · <b>góra</b> podnieś · <b>dół</b> oddaj żyłkę · <b>H</b> trzymaj<br>
+  <a href="./index.html">templeos-paw</a> · <a href="./rhythm.html">Chmurkowy Rytm</a>
 </p>
 
 <script type="module">
@@ -133,7 +135,7 @@ function doCast(power, timing) {
   const baitId = baitSel.value || state.baitId;
   const result = castLine(state, { power, timing, baitId, spotId: spotSel.value || state.spotId });
   if (!result.ok) {
-    const why = { "no-bait": "brak przynęty… kup sata andagi w sklepie 🍩",
+    const why = { "no-bait": "brak przynęty… kup sata andagi w sklepie",
       "bag-full": "koszyk pełny! sprzedaj rybki w zakładce Koszyk",
       busy: "najpierw dokończ to łowienie…" }[result.reason] || result.reason;
     return after(result, why);
@@ -153,7 +155,7 @@ function doFight(move) {
   if (!result.ok) return after(result, "nie ma walki… woda jest spokojna");
   if (result.event === "caught") {
     const stamps = result.newStamps?.length ? ` · nowa pieczątka: ${result.newStamps.map(s => s.name).join(", ")}` : "";
-    return after(result, `🎣 złapana: ${describeFish(result.fish)}${stamps}`);
+    return after(result, `złapana: ${describeFish(result.fish)}${stamps}`);
   }
   if (result.event !== "fighting") {
     return after(result, result.event === "snapped"
@@ -168,7 +170,7 @@ function engineTick() {
   const result = waitTick(state);
   if (result.event === "bite") {
     biteFlashUntil = performance.now() + 900;
-    say(`❗ BRANIE! ${result.fishHint.size}, ${result.fishHint.mood} rybka — ZACINAJ!`);
+    say(`BRANIE! ${result.fishHint.size}, ${result.fishHint.mood} rybka — ZACINAJ!`);
     try { navigator.vibrate?.(120); } catch (e) {}
   } else if (result.event === "nibble") say("spławik drga… tylko próbuje");
   else if (result.event === "no-fish") say("nic nie bierze; woda tylko mruga. rzuć jeszcze raz");
@@ -263,16 +265,16 @@ function drawOverlay(now) {
   ctx.fillStyle = "#40513f"; ctx.fillText(label, W - 22, 33);
   if (state.phase === "bite" || now < biteFlashUntil) {
     ctx.textAlign = "center"; ctx.font = "900 64px ui-rounded, system-ui, sans-serif";
-    ctx.fillStyle = "#ef476f"; ctx.fillText("❗ BRANIE!", W / 2, 120);
+    ctx.fillStyle = "#ef476f"; ctx.fillText("BRANIE!", W / 2, 120);
   } else if (state.phase === "waiting") {
     ctx.textAlign = "center"; ctx.font = "700 22px ui-rounded, system-ui, sans-serif";
     ctx.fillStyle = "rgba(64,81,63,.75)";
-    ctx.fillText("czekamy… spławik jak mała chmurka ☁️", W / 2, 64);
+    ctx.fillText("czekamy… spławik jak mała chmurka ", W / 2, 64);
   } else if (state.phase === "fight" && state.fight) {
     const stats = tackleStats(state);
     const zone = tensionZone(state.fight.tension, stats.lineStrength);
-    const dir = state.fight.direction === -1 ? "← rybka ciągnie w lewo" :
-      state.fight.direction === 1 ? "rybka ciągnie w prawo →" : "rybka prosto…";
+    const dir = state.fight.direction === -1 ? "rybka ciągnie w lewo" :
+      state.fight.direction === 1 ? "rybka ciągnie w prawo " : "rybka prosto…";
     ctx.textAlign = "center"; ctx.font = "700 22px ui-rounded, system-ui, sans-serif";
     ctx.fillStyle = zone === "danger" || zone === "snap" ? "#ef476f" : "#40513f";
     ctx.fillText(`${dir} · dystans ${state.fight.distance} m · napięcie: ${zone}`, W / 2, 64);
@@ -285,7 +287,7 @@ function drawOverlay(now) {
     ctx.fillStyle = "#40513f"; ctx.fillText("moc", x, y - 12);
     ctx.fillStyle = "#e8f3ec"; ctx.fillRect(x, y - 6, w, 14);
     ctx.fillStyle = "#2a9d8f"; ctx.fillRect(x, y - 6, w * power, 14);
-    ctx.fillStyle = "#40513f"; ctx.fillText("celność — puść przy 🍩", x, y + 24);
+    ctx.fillStyle = "#40513f"; ctx.fillText("celność — puść przy znaczniku sata andagi", x, y + 24);
     ctx.fillStyle = "#e8f3ec"; ctx.fillRect(x, y + 30, w, 14);
     ctx.fillStyle = "#ff9eb5"; ctx.fillRect(x + w * 0.635, y + 30, w * 0.17, 14);  // strefa great/perfect
     drawSata(x + w * 0.72, y + 37, 11);                                           // timing 0.72 silnika
@@ -309,24 +311,24 @@ function button(label, cls, onClick) {
 function renderControls() {
   controlsEl.innerHTML = "";
   if (state.phase === "idle") {
-    const castBtn = button("🎣 przytrzymaj: rzuć wędkę", "big", () => {});
+    const castBtn = button("przytrzymaj: rzuć wędkę", "big", () => {});
     castBtn.addEventListener("pointerdown", (ev) => { ev.preventDefault(); startCharge(); });
     castBtn.addEventListener("pointerup", () => releaseCharge());
     castBtn.addEventListener("pointercancel", () => { castCharge = null; });
     controlsEl.append(castBtn);
   } else if (state.phase === "waiting") {
     controlsEl.append(
-      button("☁️ czekamy na rybkę…", "big", () => say("cierpliwie… chmurki też czekają")),
-      button("↩ zwiń wędkę", "", () => after(reelIn(state), "zwijasz wędkę i patrzysz na chmury")),
+      button(" czekamy na rybkę…", "big", () => say("cierpliwie… chmurki też czekają")),
+      button("zwiń wędkę", "", () => after(reelIn(state), "zwijasz wędkę i patrzysz na chmury")),
     );
   } else if (state.phase === "bite") {
-    controlsEl.append(button("❗ ZACINAJ!", "big bite", doHook));
+    controlsEl.append(button("ZACINAJ!", "big bite", doHook));
   } else if (state.phase === "fight") {
     const advice = fightAdvice(state.fight, tackleStats(state));
-    const moves = [["reel", "🎣 zwijaj"], ["hold", "✋ trzymaj"], ["give", "🫧 oddaj żyłkę"],
-                   ["left", "← w lewo"], ["right", "w prawo →"], ["lift", "⬆ podnieś"]];
+    const moves = [["reel", "zwijaj"], ["hold", "trzymaj"], ["give", "oddaj żyłkę"],
+                   ["left", "w lewo"], ["right", "w prawo "], ["lift", "⬆ podnieś"]];
     for (const [move, label] of moves) {
-      controlsEl.append(button(label + (move === advice ? " 💡" : ""), move === "reel" ? "big" : "",
+      controlsEl.append(button(label + (move === advice ? "  (rada)" : ""), move === "reel" ? "big" : "",
         () => doFight(move)));
     }
   }
@@ -334,7 +336,7 @@ function renderControls() {
 function startCharge() {
   if (state.phase !== "idle" || castCharge) return;
   castCharge = { startedAt: performance.now() };
-  say("moc rośnie… puść przy 🍩");
+  say("moc rośnie… puść przy znaczniku sata andagi");
 }
 function releaseCharge() {
   if (!castCharge) return;
@@ -357,7 +359,7 @@ function renderSelectors() {
   }
   if (!baitSel.options.length) {
     const o = document.createElement("option");
-    o.value = ""; o.textContent = "brak przynęty — sklep ↓"; baitSel.appendChild(o);
+    o.value = ""; o.textContent = "brak przynęty — sklep dół"; baitSel.appendChild(o);
   }
   spotSel.innerHTML = "";
   for (const spot of lake.spots) {
@@ -378,17 +380,17 @@ spotSel.addEventListener("change", () => {
 });
 document.getElementById("sleepBtn").addEventListener("click", () => {
   const r = sleep(state, 8);
-  after(r, r.ok ? `sen pod chmurami… dzień ${r.day} ☀️` : "najpierw dokończ łowienie…");
+  after(r, r.ok ? `sen pod chmurami… dzień ${r.day}` : "najpierw dokończ łowienie…");
 });
 document.getElementById("resetBtn").addEventListener("click", () => {
   if (!confirm("Zacząć nową grę? Koszyk i pieczątki znikną jak chmurka.")) return;
   state = createGame({ seed: "osaka-" + Date.now(), playerName: "Osaka, zdrajczyni DAO, która ustawiła profilowe AI" });
-  after(null, "nowa gra nad Stawem Chmurnym ☁️");
+  after(null, nowa gra nad Stawem Chmurnym");
 });
 
 // ---------- panele: koszyk / sklep / jeziora / album / questy ----------
-const TABS = [["gra", "🎣 gra"], ["koszyk", "🧺 koszyk"], ["sklep", "🛒 sklep"],
-              ["jeziora", "🗺️ jeziora"], ["album", "📖 album"], ["questy", "🎀 questy i ludzie"]];
+const TABS = [["gra", "gra"], ["koszyk", "koszyk"], ["sklep", "sklep"],
+              ["jeziora", "jeziora"], ["album", "album"], ["questy", "questy i ludzie"]];
 function renderTabs() {
   tabsEl.innerHTML = "";
   for (const [id, label] of TABS) {
@@ -416,34 +418,34 @@ function renderPanel() {
   if (tab === "gra") {
     const advice = spotAdvice(state)[0];
     panelEl.innerHTML = `<h2>nad wodą</h2><pre>${renderHud(state)}\n${describeTackle(state)}</pre>` +
-      `<p>💡 ${contextualHint(state)}</p>` +
+      `<p> (rada) ${contextualHint(state)}</p>` +
       (advice ? `<p>najlepsze miejsce tutaj: <b>${advice.spot.name}</b> ` +
         `(oczekiwane ~${Math.round(advice.expectedCoins)} monet za rzut)</p>` : "") +
       (state.phase === "fight" ? `<pre>${renderFight(state)}</pre>` : "");
   } else if (tab === "koszyk") {
-    panelEl.innerHTML = `<h2>🧺 koszyk ${state.bag.length}/${state.bagCapacity}</h2>`;
-    if (!state.bag.length) panelEl.innerHTML += "<p>koszyk pusty, tylko zapach sata andagi 🍩</p>";
+    panelEl.innerHTML = `<h2>koszyk ${state.bag.length}/${state.bagCapacity}</h2>`;
+    if (!state.bag.length) panelEl.innerHTML += "<p>koszyk pusty, tylko zapach sata andagi</p>";
     for (const fish of state.bag) {
       panelEl.appendChild(itemRow(
-        `${rarityOf(fish.rarity).label === "legendarna" ? "⭐" : "🐟"} ${describeFish(fish)}`,
+        `${rarityOf(fish.rarity).label === "legendarna" ? "[legendarna]" : "[ryba]"} ${describeFish(fish)}`,
         [smallButton("sprzedaj", busy, () => {
            const r = sellFish(state, fish.uid);
-           after(r, r.ok ? `sprzedana za ${r.price} monet 🪙` : "nie udało się…");
+           after(r, r.ok ? `sprzedana za ${r.price} monet ` : "nie udało się…");
          }),
          smallButton("wypuść", busy, () => {
            const r = releaseFromBag(state, fish.uid);
-           after(r, r.ok ? `${fish.name} wraca do chmur pod wodą ☁️` : "nie ma jej w koszyku");
+           after(r, r.ok ? `${fish.name} wraca do chmur pod wodą ` : "nie ma jej w koszyku");
          })]));
     }
     if (state.bag.length) {
       panelEl.appendChild(itemRow("<b>wszystkie rybki naraz</b>",
         [smallButton("sprzedaj wszystkie", busy, () => {
           const r = sellAll(state);
-          after(r, `sprzedane: ${r.count} rybek za ${r.total} monet 🪙`);
+          after(r, `sprzedane: ${r.count} rybek za ${r.total} monet `);
         })]));
     }
   } else if (tab === "sklep") {
-    panelEl.innerHTML = `<h2>🛒 sklep nad wodą · masz ${state.coins} monet 🪙</h2>`;
+    panelEl.innerHTML = `<h2>sklep nad wodą · masz ${state.coins} monet </h2>`;
     const cost = repairCost(state);
     if (cost > 0) {
       panelEl.appendChild(itemRow(`naprawa wędki (${cost} monet)`,
@@ -462,31 +464,31 @@ function renderPanel() {
           const r = buyItem(state, "bait", item.id, 5);
           after(r, r.ok ? `kupione: ${item.name} ×5` : "za mało monet…");
         }));
-        if (item.owned > 0) buttons.push(smallButton(equipped ? "założona ✓" : "załóż", busy || equipped, () => {
+        if (item.owned > 0) buttons.push(smallButton(equipped ? "założona" : "załóż", busy || equipped, () => {
           after(equipBait(state, item.id), `przynęta: ${item.name}`);
         }));
       } else if (item.owned) {
-        buttons.push(smallButton(equipped ? "założona ✓" : "załóż", busy || equipped, () => {
+        buttons.push(smallButton(equipped ? "założona" : "załóż", busy || equipped, () => {
           const r = item.kind === "rod" ? equipRod(state, item.id) : equipLine(state, item.id);
           after(r, r.ok ? `założone: ${item.name}` : "nie udało się…");
         }));
       } else {
         buttons.push(smallButton(`kup (${item.price})`, state.coins < item.price, () => {
           const r = buyItem(state, item.kind, item.id);
-          after(r, r.ok ? `kupione: ${item.name} 🎀` : "za mało monet… połów jeszcze trochę");
+          after(r, r.ok ? `kupione: ${item.name}` : "za mało monet… połów jeszcze trochę");
         }));
       }
       panelEl.appendChild(itemRow(
-        `${item.kind === "bait" ? "🍩" : item.kind === "rod" ? "🎣" : "🧵"} <b>${item.name}</b>` +
+        `${item.kind === "bait" ? "przynęta" : item.kind === "rod" ? "wędka" : "żyłka"} <b>${item.name}</b>` +
         ` — ${item.price} monet${item.detail ? ` · ${item.detail}` : ""} · masz ${item.owned}` +
         `${item.index < 0.9 ? " · okazja!" : ""}`, buttons));
     }
   } else if (tab === "jeziora") {
-    panelEl.innerHTML = `<h2>🗺️ jeziora (podróż kosztuje monety i czas)</h2>`;
+    panelEl.innerHTML = `<h2>jeziora (podróż kosztuje monety i czas)</h2>`;
     for (const lake of LAKES) {
       const here = lake.id === state.locationId;
       panelEl.appendChild(itemRow(
-        `${here ? "📍" : "☁️"} <b>${lake.name}</b> — ${lake.blurb}` +
+        `${here ? "tu:" : ""} <b>${lake.name}</b> — ${lake.blurb}` +
         `<br><small>miejsca: ${lake.spots.map(s => s.name).join(", ")}${here ? "" : ` · podróż ${lake.fee} monet`}</small>`,
         [smallButton(here ? "jesteś tutaj" : "idź tam", busy || here || state.coins < lake.fee, () => {
           const r = travel(state, lake.id);
@@ -495,23 +497,23 @@ function renderPanel() {
     }
   } else if (tab === "album") {
     const progress = collectionProgress(state);
-    panelEl.innerHTML = `<h2>📖 album rybek: ${progress.found}/${progress.total} gatunków (${progress.percent}%)</h2>` +
+    panelEl.innerHTML = `<h2>album rybek: ${progress.found}/${progress.total} gatunków (${progress.percent}%)</h2>` +
       `<pre>${renderStamps(state)}</pre><pre>${renderEncyclopedia(state)}</pre>`;
   } else if (tab === "questy") {
-    panelEl.innerHTML = `<h2>🎀 questy</h2>`;
+    panelEl.innerHTML = `<h2>questy</h2>`;
     for (const q of questLog(state)) {
       panelEl.appendChild(itemRow(
-        `<b>${q.title}</b> (${q.status}) ${q.progress}/${q.amount} · nagroda ${q.reward} 🪙<br><small>${q.text}</small>`,
+        `<b>${q.title}</b> (${q.status}) ${q.progress}/${q.amount} · nagroda ${q.reward} <br><small>${q.text}</small>`,
         q.status === "available"
           ? [smallButton("przyjmij", false, () => {
               const r = acceptQuest(state, q.id);
-              after(r, r.ok ? `quest przyjęty: ${q.title} 🎀` : "nie można…");
+              after(r, r.ok ? `quest przyjęty: ${q.title}` : "nie można…");
             })]
           : []));
     }
-    panelEl.innerHTML += `<h2>🧑‍🤝‍🧑 ludzie</h2><pre>${renderNpcs(state)}</pre>`;
+    panelEl.innerHTML += `<h2>ludzie</h2><pre>${renderNpcs(state)}</pre>`;
     for (const npc of npcsHere(state)) {
-      panelEl.appendChild(itemRow(`💬 <b>${npc.name}</b> jest tutaj (${npc.role})`,
+      panelEl.appendChild(itemRow(`<b>${npc.name}</b> jest tutaj (${npc.role})`,
         [smallButton("porozmawiaj", busy, () => {
           const r = applyAction(state, { type: "talk", npcId: npc.id });
           after(r, r.ok ? `${npc.name}: „${r.line}”` : "nie ma czasu…");
@@ -559,8 +561,8 @@ function frame(now) {
   drawOverlay(now);
 }
 say(state.phase === "idle"
-  ? "przytrzymaj „rzuć wędkę” i puść przy 🍩… albo najpierw popatrz na chmurki"
-  : "wracasz nad wodę… łowienie trwa ☁️");
+  ? "przytrzymaj „rzuć wędkę” i puść przy znaczniku sata andagi… albo najpierw popatrz na chmurki"
+  : "wracasz nad wodę… łowienie trwa ");
 refresh();
 requestAnimationFrame(frame);
 </script>

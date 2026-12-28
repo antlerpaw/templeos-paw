@@ -49,10 +49,10 @@ export function journalEntries(state) {
     const best = [...fishThatDay].sort((a, b) => b.value - a.value)[0];
     entries.push({
       day,
-      title: `dzien ${day}: ${fishThatDay.length} ryb`,
+      title: `dzień ${day}: ${fishThatDay.length} ryb`,
       text: `najlepsza: ${best.name} (${best.cm} cm) nad `
         + `${LAKES_BY_ID.get(best.lakeId)?.name ?? best.lakeId}; `
-        + `lacznie ${roundTo(fishThatDay.reduce((s, f) => s + f.kg, 0), 2)} kg`,
+        + `łącznie ${roundTo(fishThatDay.reduce((s, f) => s + f.kg, 0), 2)} kg`,
     });
   }
   return entries;
@@ -62,19 +62,19 @@ export function diaryText(state) {
   const progress = collectionProgress(state);
   const stamps = stampAlbum(state).filter((stamp) => stamp.owned);
   const lines = [
-    `dziennik ${state.playerName}, dzien ${state.day}`,
-    `zlapane ryby: ${analytics.total}, gatunki: ${progress.found}/${progress.total} (${progress.percent}%)`,
-    `pieczatki: ${stamps.length} ${stamps.map((s) => `[${s.icon}]`).join(' ')}`,
+    `dziennik ${state.playerName}, dzień ${state.day}`,
+    `złapane ryby: ${analytics.total}, gatunki: ${progress.found}/${progress.total} (${progress.percent}%)`,
+    `pieczątki: ${stamps.length} ${stamps.map((s) => `[${s.icon}]`).join(' ')}`,
   ];
   if (analytics.favoriteLake) {
     lines.push(`ulubione miejsce: ${LAKES_BY_ID.get(analytics.favoriteLake.key)?.name ?? analytics.favoriteLake.key}`);
   }
-  if (analytics.favoriteBait) lines.push(`ulubiona przyneta: ${analytics.favoriteBait.key}`);
+  if (analytics.favoriteBait) lines.push(`ulubiona przynęta: ${analytics.favoriteBait.key}`);
   if (analytics.rarest) {
     lines.push(`najrzadsza: ${analytics.rarest.name} `
       + `(${SPECIES_BY_ID.get(analytics.rarest.speciesId)?.blurb ?? ''})`);
   }
-  lines.push('chmury plyna, sata andagi czeka, pani popoludnie pije herbate');
+  lines.push('chmury płyną, sata andagi czeka, pani popołudnie pije herbate');
   for (const entry of journalEntries(state)) lines.push(`${entry.title} — ${entry.text}`);
   return lines.join('\n');
 }
@@ -84,7 +84,7 @@ export function nextMilestones(state) {
   for (const target of [1, 10, 25, 50, 100, 250]) {
     if (catches < target) {
       milestones.push({ kind: 'catches', target, remaining: target - catches,
-        label: `zlap jeszcze ${target - catches} ryb do ${target}` });
+        label: `złap jeszcze ${target - catches} ryb do ${target}` });
       break;
     }
   }
@@ -92,34 +92,34 @@ export function nextMilestones(state) {
   for (const target of [5, 10, 20, 30, 36]) {
     if (found < target) {
       milestones.push({ kind: 'species', target, remaining: target - found,
-        label: `odkryj jeszcze ${target - found} gatunkow` });
+        label: `odkryj jeszcze ${target - found} gatunków` });
       break;
     }
   }
   const stamps = Object.keys(state.stamps).length;
   milestones.push({ kind: 'stamps', target: stamps + 1, remaining: 1,
-    label: `zdobadz kolejna pieczatke (masz ${stamps})` });
+    label: `zdobądź kolejna pieczątkę (masz ${stamps})` });
   if (state.stats.bestRarity < 5) {
     milestones.push({ kind: 'rarity', target: 5, remaining: 5 - state.stats.bestRarity,
-      label: 'legendarna ryba gdzies tam plywa' });
+      label: 'legendarna ryba gdzieś tam pływa' });
   }
   return milestones;
 }
 export function contextualHint(state) {
-  if (state.phase === 'bite') return 'teraz! zacinaj szybko, ale miekko';
+  if (state.phase === 'bite') return 'teraz! zacinaj szybko, ale miękko';
   if (state.phase === 'fight' && state.fight) {
-    if (state.fight.tension > 70) return 'napiecie wysokie: oddaj troche zylki (give)';
-    if (state.fight.direction !== 0) return 'prowadz wedke przeciwnie do ryby';
-    return 'zwijaj spokojnie (reel), patrz na napiecie';
+    if (state.fight.tension > 70) return 'napięcie wysokie: oddaj trochę żyłki (give)';
+    if (state.fight.direction !== 0) return 'prowadź wędkę przeciwnie do ryby';
+    return 'zwijaj spokojnie (reel), patrz na napięcie';
   }
-  if (state.bag.length >= state.bagCapacity) return 'koszyk pelny: sprzedaj ryby w sklepie';
+  if (state.bag.length >= state.bagCapacity) return 'koszyk pełny: sprzedaj ryby w sklepie';
   const baitTotal = Object.values(state.baitInventory).reduce((s, n) => s + n, 0);
-  if (baitTotal === 0) return 'brak przynety: kup sata andagi';
+  if (baitTotal === 0) return 'brak przynęty: kup sata andagi';
   const hour = state.minuteOfDay / 60;
-  if (hour >= 14 && hour < 18) return 'popoludnie: pani popoludnie i sata andagi dzialaja najlepiej';
+  if (hour >= 14 && hour < 18) return 'popołudnie: pani popołudnie i sata andagi działają najlepiej';
   if (state.weather.id === 'rain' || state.weather.id === 'drizzle') {
-    return 'deszcz: ryby biora chetniej, zwlaszcza w potoku';
+    return 'deszcz: ryby biorą chętniej, zwłaszcza w potoku';
   }
-  if (state.weather.id === 'storm') return 'burza: lepiej przeczekac albo spac';
-  return 'rzucaj pod trzciny i patrz na splawik jak na mala chmure';
+  if (state.weather.id === 'storm') return 'burza: lepiej przeczekac albo spać';
+  return 'rzucaj pod trzciny i patrz na spławik jak na mała chmurę';
 }

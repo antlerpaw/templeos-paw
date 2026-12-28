@@ -46,7 +46,7 @@ test('create game defaults', () => {
   assert.equal(s.phase, 'idle');
   assert.ok(s.baitInventory['sata-andagi'] > 0);
   assert.ok(s.ecology['cloud-pond']);
-  assert.match(F.stateSummary(s).environment, /dzien 1/);
+  assert.match(F.stateSummary(s).environment, /dzień 1/);
 });
 
 test('cast timing grades', () => {
@@ -159,7 +159,7 @@ test('tackle wear repair equip warnings', () => {
   assert.ok(F.repairCost(s) > 0);
   assert.equal(F.repairRod(s).ok, true);
   assert.equal(s.rodWear, 0);
-  assert.match(F.describeTackle(s), /wedka/);
+  assert.match(F.describeTackle(s), /wędka/);
   s.baitInventory = {};
   assert.ok(F.tackleWarnings(s).length > 0);
 });
@@ -251,7 +251,7 @@ test('render ascii canvas hud pages', () => {
   assert.match(F.renderEncyclopedia(s), /cm/);
   assert.match(F.renderStamps(s), /pierwsza ryba/);
   assert.match(F.renderQuests(s), /pierwsza chmurka/);
-  assert.match(F.renderNpcs(s), /Pani Popoludnie/);
+  assert.match(F.renderNpcs(s), /Pani Popołudnie/);
 });
 
 test('ecology depletion recovery stocking', () => {

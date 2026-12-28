@@ -7,7 +7,7 @@ export function npcLocationAt(npc, state) {
   if (hour < 6 || hour >= 22) return 'home-asleep';
   if (npc.id === 'pani-popoldnie' && hour >= 14 && hour < 18) return 'afternoon-lake';
   if (npc.id === 'sprzedawczyni-sata' && hour >= 8 && hour < 12) return 'sata-garden';
-  if (npc.id === 'kapitan-ksiezyc' && hour >= 18) return 'moon-harbor';
+  if (npc.id === 'kapitan-księżyca' && hour >= 18) return 'moon-harbor';
   if (npc.id === 'jelonek' && hour >= 7 && hour < 10) return 'ribbon-stream';
   return npc.home;
 }
@@ -50,27 +50,27 @@ export function talkToNpc(state, npcId, rng) {
 }
 function specialLine(state, npc, phase) {
   if (state.weather.id === 'golden' && npc.id === 'pani-popoldnie') {
-    return 'zlote popoludnie! herbata i sata andagi, w tej kolejnosci albo odwrotnie';
+    return 'złote popołudnie! herbata i sata andagi, w tej kolejności albo odwrotnie';
   }
-  if (state.weather.id === 'rain' && npc.id === 'mala-mzawa') {
-    return 'deszcz gra na wodzie, ryby tancza pod spodem';
+  if (state.weather.id === 'rain' && npc.id === 'mała-mzawa') {
+    return 'deszcz gra na wodzie, ryby tańczą pod spodem';
   }
-  if (phase === 'night' && npc.id === 'kapitan-ksiezyc') {
-    return 'ksiezyc swieci, zylka spiewa, ryba slucha';
+  if (phase === 'night' && npc.id === 'kapitan-księżyca') {
+    return 'księżyca świeci, żyłka śpiewa, ryba słucha';
   }
   if (state.bag.some((fish) => npc.giftFish.includes(fish.speciesId))) {
-    return `o! masz w koszyku cos, co bardzo lubie`;
+    return `o! masz w koszyku coś, co bardzo lubię`;
   }
   return null;
 }
 export function npcTip(state, npc) {
   const candidates = candidateSpecies(state, { baitId: state.baitId });
   const top = candidates[0]?.species;
-  if (!top) return 'dzis woda milczy, sprobuj innego miejsca';
+  if (!top) return 'dziś woda milczy, spróbuj innego miejsca';
   const friend = friendship(state, npc.id).points;
-  if (friend < 12) return 'low powoli i patrz na chmury';
-  return `podobno ${top.name} lubi przynete ${top.baitTags.join('/')} `
-    + `i pore ${top.hours[0]}-${top.hours[1]}`;
+  if (friend < 12) return 'łów powoli i patrz na chmury';
+  return `podobno ${top.name} lubi przynętę ${top.baitTags.join('/')} `
+    + `i porę ${top.hours[0]}-${top.hours[1]}`;
 }
 export function giftFishToNpc(state, npcId, uid) {
   const npc = NPCS_BY_ID.get(npcId);
@@ -89,7 +89,7 @@ export function giftFishToNpc(state, npcId, uid) {
   if (giftBack) state.baitInventory[giftBack] = (state.baitInventory[giftBack] ?? 0) + 2;
   return { ok: true, fish, points, friendship: friend, giftBack,
     message: giftBack ? `${npc.name} daje ci dwa sata andagi w zamian`
-      : `${npc.name} dziekuje za ${fish.name}` };
+      : `${npc.name} dziękuję za ${fish.name}` };
 }
 export function giftBaitToNpc(state, npcId, baitId) {
   const npc = NPCS_BY_ID.get(npcId);
@@ -100,13 +100,13 @@ export function giftBaitToNpc(state, npcId, baitId) {
   const liked = bait.tags.some((tag) => npc.likes.includes(tag));
   const points = liked ? 9 : 3;
   return { ok: true, points, friendship: addFriendship(state, npcId, points),
-    message: liked ? `${npc.name} bardzo lubi ${bait.name}` : `${npc.name} dziekuje uprzejmie` };
+    message: liked ? `${npc.name} bardzo lubi ${bait.name}` : `${npc.name} dziękuję uprzejmie` };
 }
 export function npcDirectory(state) {
   return NPCS.map((npc) => ({
     id: npc.id, name: npc.name, role: npc.role,
     location: npcLocationAt(npc, state),
-    locationName: LAKES_BY_ID.get(npcLocationAt(npc, state))?.name ?? 'dom (spi)',
+    locationName: LAKES_BY_ID.get(npcLocationAt(npc, state))?.name ?? 'dom (śpi)',
     here: npcLocationAt(npc, state) === state.locationId,
     friendship: friendship(state, npc.id),
   }));

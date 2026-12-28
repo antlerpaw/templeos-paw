@@ -33,7 +33,7 @@ export function shopStock(state) {
     items.push({ kind: 'line', id: line.id, name: line.name,
       price: Math.round(line.price * index), basePrice: line.price, index,
       owned: state.ownedLines.includes(line.id) ? 1 : 0,
-      detail: `wytrzymalosc ${line.strength}` });
+      detail: `wytrzymałość ${line.strength}` });
   }
   return items;
 }
@@ -120,9 +120,9 @@ export function budgetPlan(state, goalCoins) {
     goalCoins, coins: state.coins, missing,
     bagValue, afterSellingBag: state.coins + bagValue,
     reachableBySelling: state.coins + bagValue >= goalCoins,
-    advice: missing === 0 ? 'stac cie na to'
+    advice: missing === 0 ? 'stać cie na to'
       : state.coins + bagValue >= goalCoins ? 'sprzedaj koszyk ryb'
-        : 'low dalej, najlepiej popoludniem na sata andagi',
+        : 'łów dalej, najlepiej popołudniem na sata andagi',
   };
 }
 export function haggle(state, rng, kind, id) {
@@ -132,5 +132,5 @@ export function haggle(state, rng, kind, id) {
   const discount = clamp(rng.range(0, 0.18) + charm, 0, 0.25);
   const price = Math.max(1, Math.round(item.price * (1 - discount)));
   return { ok: true, item, discount: roundTo(discount, 3), price,
-    message: discount > 0.12 ? 'sprzedawczyni mruga i obniza cene' : 'cena prawie bez zmian' };
+    message: discount > 0.12 ? 'sprzedawczyni mruga i obniża cenę' : 'cena prawie bez zmian' };
 }

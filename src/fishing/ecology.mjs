@@ -124,7 +124,7 @@ export function migrationEvent(state, rng) {
   state.ecology[lake.id][species.id] = roundTo(clamp(current + 0.18, 0, 1), 4);
   return { lakeId: lake.id, lakeName: lake.name, speciesId: species.id,
     speciesName: species.name,
-    message: `migracja: ${species.name} przyplywa do ${lake.name}` };
+    message: `migracja: ${species.name} przypływa do ${lake.name}` };
 }
 export function bestLakeForSpecies(state, speciesId) {
   const species = SPECIES_BY_ID.get(speciesId);

@@ -18,8 +18,8 @@ export function dayPhase(minuteOfDay) {
   return 'night';
 }
 export function phaseLabel(phase) {
-  return { night: 'noc', dawn: 'swit', morning: 'rano', midday: 'poludnie',
-    afternoon: 'popoludnie', evening: 'wieczor', dusk: 'zmierzch' }[phase] ?? phase;
+  return { night: 'noc', dawn: 'świt', morning: 'rano', midday: 'południe',
+    afternoon: 'popołudnie', evening: 'wieczor', dusk: 'zmierzch' }[phase] ?? phase;
 }
 export function hourInWindow(hour, window) {
   const [start, end] = window;
@@ -40,7 +40,7 @@ export function moonPhase(day) {
   const illumination = 0.5 - 0.5 * Math.cos((cycle / 28) * Math.PI * 2);
   let name = 'now';
   if (illumination > 0.92) name = 'pelnia';
-  else if (illumination > 0.65) name = 'garbaty ksiezyc';
+  else if (illumination > 0.65) name = 'garbaty księżyca';
   else if (illumination > 0.35) name = 'polksiezyc';
   else if (illumination > 0.08) name = 'sierp';
   return { cycle, illumination, name };
@@ -176,13 +176,13 @@ export function temperatureScore(species, temp) {
 export function describeEnvironment(state) {
   const env = environmentSnapshot(state);
   const parts = [
-    `dzien ${env.day}, ${env.clock} (${env.phaseLabel})`,
+    `dzień ${env.day}, ${env.clock} (${env.phaseLabel})`,
     `${env.seasonLabel}, ${env.weatherLabel}`,
     `woda ${env.waterTemp} C`,
-    `ksiezyc: ${env.moon.name}`,
+    `księżyca: ${env.moon.name}`,
   ];
-  if (env.weather === 'golden') parts.push('pani popoludnie pewnie pije herbate');
-  if (env.weather === 'cloudy') parts.push('chmury plyna nisko i miekko');
+  if (env.weather === 'golden') parts.push('pani popołudnie pewnie pije herbate');
+  if (env.weather === 'cloudy') parts.push('chmury płyną nisko i miękko');
   if (env.phase === 'afternoon') parts.push('to dobry czas na sata andagi');
   return parts.join(', ');
 }

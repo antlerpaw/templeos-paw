@@ -92,9 +92,9 @@ export function runBot(state, maxSteps = 400, options = {}) {
 }
 export function botReport(state, run) {
   return [
-    `bot: ${run.steps} krokow, ${run.catches} ryb, monety ${run.coins}`,
-    `dzien ${run.day}, koszyk ${run.bagCount}/${state.bagCapacity}`,
-    `gatunki ${Object.keys(state.collection).length}, pieczatki ${Object.keys(state.stamps).length}`,
-    `najlepsza rzadkosc ${state.stats.bestRarity}, najdluzsza ${state.stats.bestCm} cm`,
+    `bot: ${run.steps} kroków, ${run.catches} ryb, monety ${run.coins}`,
+    `dzień ${run.day}, koszyk ${run.bagCount}/${state.bagCapacity}`,
+    `gatunki ${Object.keys(state.collection).length}, pieczątki ${Object.keys(state.stamps).length}`,
+    `najlepsza rzadkość ${state.stats.bestRarity}, najdłuższa ${state.stats.bestCm} cm`,
   ].join('\n');
 }

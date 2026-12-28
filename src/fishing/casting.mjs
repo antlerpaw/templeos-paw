@@ -9,8 +9,8 @@ export function timingQuality(timing) {
   if (distance <= 0.035) return { grade: 'perfect', quality: 1, label: 'idealny jak chmura' };
   if (distance <= 0.09) return { grade: 'great', quality: 0.88, label: 'bardzo dobry' };
   if (distance <= 0.18) return { grade: 'good', quality: 0.7, label: 'dobry' };
-  if (distance <= 0.3) return { grade: 'ok', quality: 0.48, label: 'jakos poszlo' };
-  return { grade: 'poor', quality: 0.25, label: 'plusk! ryby sie obudzily' };
+  if (distance <= 0.3) return { grade: 'ok', quality: 0.48, label: 'jakos poszło' };
+  return { grade: 'poor', quality: 0.25, label: 'plusk! ryby sie obudziły' };
 }
 export function powerQuality(power, target = 0.65) {
   const distance = Math.abs(clamp(power, 0, 1) - target);
@@ -77,10 +77,10 @@ export function hookWindowTicks(state, fish) {
   return clamp(base - rarityPenalty, 2, 7);
 }
 export function hookQuality(reactionTicks, windowTicks) {
-  if (reactionTicks < 0) return { grade: 'early', quality: 0.18, label: 'za wczesnie!' };
-  if (reactionTicks > windowTicks) return { grade: 'late', quality: 0.1, label: 'ryba juz odplynela' };
+  if (reactionTicks < 0) return { grade: 'early', quality: 0.18, label: 'za wcześnie!' };
+  if (reactionTicks > windowTicks) return { grade: 'late', quality: 0.1, label: 'ryba już odpłynęła' };
   const ratio = reactionTicks / Math.max(1, windowTicks);
-  if (ratio <= 0.34) return { grade: 'perfect', quality: 1, label: 'haczyk jak pieczatka!' };
+  if (ratio <= 0.34) return { grade: 'perfect', quality: 1, label: 'haczyk jak pieczątka!' };
   if (ratio <= 0.67) return { grade: 'good', quality: 0.78, label: 'dobrze zaciête' };
   return { grade: 'weak', quality: 0.52, label: 'ledwo trzyma' };
 }
@@ -109,6 +109,6 @@ export function castAnimationFrames(cast, frames = 8) {
   return out;
 }
 export function describeCast(cast) {
-  return `rzut: ${cast.timingLabel}, ${cast.distance} m, glebokosc ${cast.depth} m, `
-    + `plusk ${Math.round(cast.splash * 100)}%, jakosc ${Math.round(cast.quality * 100)}%`;
+  return `rzut: ${cast.timingLabel}, ${cast.distance} m, głębokość ${cast.depth} m, `
+    + `plusk ${Math.round(cast.splash * 100)}%, jakość ${Math.round(cast.quality * 100)}%`;
 }

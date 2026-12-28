@@ -52,7 +52,7 @@ export function encyclopediaPage(state, speciesId) {
     hours: species.hours,
     baitTags: species.baitTags,
     sizeRange: [species.minCm, species.maxCm],
-    blurb: found ? species.blurb : 'jeszcze nie spotkana; chmury cos wiedza',
+    blurb: found ? species.blurb : 'jeszcze nie spotkana; chmury coś wiedza',
     entry: entry ?? emptyCollectionEntry(speciesId),
     found,
   };
@@ -132,7 +132,7 @@ export function missingHints(state, limit = 5) {
     return {
       ...missing,
       hint: `szukaj: ${species.habitats.join('/')}, pora ${species.hours[0]}-${species.hours[1]}, `
-        + `przyneta ${species.baitTags.join('/')}, sezon ${species.seasons.join('/')}`,
+        + `przynęta ${species.baitTags.join('/')}, sezon ${species.seasons.join('/')}`,
     };
   });
 }

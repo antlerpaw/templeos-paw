@@ -23,22 +23,28 @@
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
   .tile{background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px;font-size:14px;display:grid;gap:6px}
   .tile b{font-size:15px}.muted{opacity:.7;font-size:13px}
-  #toast{position:sticky;bottom:10px;background:#5b4636;color:#fff8ec;border-radius:14px;padding:12px 16px;text-align:center;font-weight:700;min-height:48px}
+  #toast{position:static;background:#5b4636;color:#fff8ec;border-radius:14px;padding:12px 16px;text-align:center;font-weight:700;min-height:48px}
   #log{max-height:200px;overflow:auto;font-size:14px;display:grid;gap:4px}
   pre{overflow:auto;background:#2b2440;color:#ffeef5;border-radius:14px;padding:12px;font-size:12px;line-height:1.35}
   .pill{display:inline-block;background:var(--sky);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
   .stamp{font-size:26px;text-align:center}.stamp.off{opacity:.25;filter:grayscale(1)}
   kbd{background:#fff;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:0 6px;font-size:12px}
   .choice{font-size:18px;min-width:72px}
+  nav.toc{position:sticky;top:0;z-index:5;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-wrap:wrap;gap:6px}
+  nav.toc a{color:var(--ink);font-weight:700;text-decoration:none;background:#fff;border:2px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px}
+  section.card{scroll-margin-top:64px}
 </style>
 </head>
 <body>
 <header>
   <h1>☁️ cloudbell school 🦌</h1>
-  <div class="sub">prawdziwy silnik <code>src/school</code> (SchoolSim) w przeglądarce · lekcje, przyjaciele, festiwal i sata andagi (´꒳`)</div>
+  <div class="sub">prawdziwy silnik <code>src/school</code> (SchoolSim) w przeglądarce · lekcje, przyjaciele, festiwal i sata andagi</div>
 </header>
 <main>
-  <section class="card">
+  <nav class="toc" aria-label="nawigacja szkoły">
+    <a href="#dzien">dzień</a><a href="#plan">plan</a><a href="#nauka">nauka</a><a href="#mini-sec">minigierka</a><a href="#koledzy">koledzy</a><a href="#kolka">kółka</a><a href="#festiwal">festiwal</a><a href="#zadania">zadania</a><a href="#sklepik">sklepik</a><a href="#pieczatki">pieczątki</a><a href="#zapis">zapis</a>
+  </nav>
+  <section class="card" id="dzien">
     <canvas id="scene" width="720" height="420" aria-label="dziedziniec szkoły"></canvas>
     <div class="row" style="margin-top:10px">
       <span class="pill" id="hud-day"></span><span class="pill" id="hud-weather"></span>
@@ -47,30 +53,31 @@
     </div>
     <div class="needs" id="player-bars" style="margin-top:10px"></div>
     <div class="row" style="margin-top:12px">
-      <button class="big" id="btn-lessons">📚 idź na lekcje</button>
-      <button class="gold" id="btn-snack">🍩 sata andagi <kbd>S</kbd></button>
-      <button id="btn-rest">🌳 odpoczynek <kbd>R</kbd></button>
-      <button class="sky" id="btn-cloud">☁️ patrz w chmury <kbd>C</kbd></button>
+      <button class="big" id="btn-lessons">📚 idź na lekcje (energia −6,5/lekcję)</button>
+      <button class="gold" id="btn-snack">🍩 sata andagi (energia +18, z plecaka albo sklepiku) <kbd>S</kbd></button>
+      <button id="btn-rest">🌳 odpoczynek (energia +26) <kbd>R</kbd></button>
+      <button class="sky" id="btn-cloud">☁️ patrz w chmury (energia +3) <kbd>C</kbd></button>
       <button class="mint" id="btn-deer">🦌 zawołaj jelonka <kbd>D</kbd></button>
-      <button id="btn-homework">📝 zadanie domowe <kbd>H</kbd></button>
+      <button id="btn-homework">📝 zadanie domowe (energia −4/zadanie) <kbd>H</kbd></button>
       <button class="big" id="btn-endday">🌙 koniec dnia <kbd>N</kbd></button>
     </div>
     <p class="muted" id="day-note"></p>
+    <p class="muted">GPA to średnia ocen z quizów, egzaminów i zadań domowych — słaby quiz obniża GPA od razu. Energia poniżej 35 obniża skupienie na lekcjach, więc najpierw sata andagi albo odpoczynek, potem lekcje. Pex i senis pilnują pieczątek pod schodami.</p>
   </section>
 
-  <section class="card"><h2>🗓️ plan na dziś</h2><div class="grid" id="lessons"></div>
+  <section class="card" id="plan"><h2>🗓️ plan na dziś</h2><div class="grid" id="lessons"></div>
     <p class="muted" id="homework-note"></p></section>
 
-  <section class="card">
+  <section class="card" id="nauka">
     <h2>📖 nauka i oceny</h2>
     <div class="row"><select id="study-select" aria-label="przedmiot"></select>
-      <button class="mint" id="btn-study">ucz się 40 min</button>
+      <button class="mint" id="btn-study">ucz się 40 min (energia −6)</button>
       <span class="muted">silnik liczy mastery, zapominanie i quizy… powoli, jak chmurki</span></div>
     <div class="needs" id="mastery" style="margin-top:10px"></div>
     <div class="grid" id="report" style="margin-top:10px"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="mini-sec">
     <h2>🎲 minigierka z silnika</h2>
     <div class="row"><select id="mini-kind" aria-label="rodzaj minigierki"></select>
       <button class="big" id="btn-mini">nowe zadanie</button>
@@ -78,28 +85,28 @@
     <div id="mini" style="margin-top:10px"><p class="muted">sekwencje, słówka, chmurki do policzenia…</p></div>
   </section>
 
-  <section class="card"><h2>💬 koledzy i koleżanki</h2><div class="grid" id="friends"></div></section>
+  <section class="card" id="koledzy"><h2>💬 koledzy i koleżanki</h2><div class="grid" id="friends"></div></section>
 
-  <section class="card"><h2>🎨 kółka zainteresowań</h2><div class="grid" id="clubs"></div></section>
+  <section class="card" id="kolka"><h2>🎨 kółka zainteresowań</h2><div class="grid" id="clubs"></div></section>
 
-  <section class="card">
+  <section class="card" id="festiwal">
     <h2>🎪 festiwal szkolny</h2>
     <div class="needs"><div class="need">gotowość <b id="fest-ready"></b>
       <div class="bar"><i id="fest-bar"></i></div></div></div>
     <div class="row" style="margin-top:10px" id="fest-actions"></div>
   </section>
 
-  <section class="card"><h2>印 zadania</h2><div class="grid" id="quests"></div></section>
+  <section class="card" id="zadania"><h2>zadania</h2><div class="grid" id="quests"></div></section>
 
-  <section class="card">
+  <section class="card" id="sklepik">
     <h2>🛒 sklepik szkolny</h2>
     <div class="grid" id="shop"></div>
     <h3>🎒 plecak</h3><div class="row" id="inventory"></div>
   </section>
 
-  <section class="card"><h2>印 książeczka pieczątek</h2><div class="grid" id="stampbook"></div></section>
+  <section class="card" id="pieczatki"><h2>książeczka pieczątek</h2><div class="grid" id="stampbook"></div></section>
 
-  <section class="card">
+  <section class="card" id="zapis">
     <h2>☁️ nowy semestr / zapis</h2>
     <div class="row">
       <input id="player-name" value="Momo" maxlength="24" aria-label="imię">
@@ -129,6 +136,7 @@ import * as S from "../src/school/index.mjs";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const SAVE_KEY = "templeos-paw-school-save";
+const LESSONS_KEY = "templeos-paw-school-lessons-day";
 let sim;
 let lessonsDoneDay = -1;
 function restore() {
@@ -139,9 +147,13 @@ function restore() {
   return new S.SchoolSim({ seed: 42, playerName: "Momo" });
 }
 sim = restore();
+try {
+  const savedLessons = JSON.parse(localStorage.getItem(LESSONS_KEY) ?? "null");
+  if (savedLessons && savedLessons.day === sim.day && String(savedLessons.seed) === String(sim.seed)) lessonsDoneDay = sim.day;
+} catch {}
 
 function toast(msg) { $("toast").textContent = msg; }
-function autosave() { try { localStorage.setItem(SAVE_KEY, sim.save()); } catch {} }
+function autosave() { try { localStorage.setItem(SAVE_KEY, sim.save()); localStorage.setItem(LESSONS_KEY, JSON.stringify({ day: lessonsDoneDay, seed: sim.seed })); } catch {} }
 function act(action, label) {
   const r = sim.act(action);
   if (!r || r.ok === false) { toast("oj… " + (r?.reason ?? "nie udało się")); render(); return r; }
@@ -154,13 +166,6 @@ function act(action, label) {
 const ctx = $("scene").getContext("2d");
 function drawScene(t = 0) {
   sim.drawScene($("scene").width, $("scene").height).applyTo(ctx);
-  ctx.font = "22px sans-serif"; ctx.textAlign = "center";
-  for (let i = 0; i < 4; i++) {
-    const x = ((t / 90 + i * 210) % 820) - 50;
-    ctx.globalAlpha = 0.75;
-    ctx.fillText("☁", x, 36 + (i % 2) * 26);
-  }
-  ctx.globalAlpha = 1;
   requestAnimationFrame(drawScene);
 }
 
@@ -176,7 +181,7 @@ function render() {
   $("hud-coins").textContent = `🪙 ${sim.wallet.coins}`;
   $("hud-gpa").textContent = `🎓 GPA ${sum.gpa} · mastery ${sum.averageMastery} · ${sum.honors}`;
   $("hud-festival").textContent = `🎪 festiwal za ${sum.daysUntilFestival} dni · gotowość ${sum.festivalReadiness}%`;
-  $("hud-stamps").textContent = `印 ${sum.stamps} · 🍩 ${sum.counters.sataEaten} · ☁ ${sum.counters.cloud} · 🦌 ${sum.counters.deer}`;
+  $("hud-stamps").textContent = `${sum.stamps} · 🍩 ${sum.counters.sataEaten} · ☁ ${sum.counters.cloud} · 🦌 ${sum.counters.deer}`;
   $("player-bars").innerHTML =
     bar("⚡ energia", sim.player.energy) + bar("💗 nastrój", sim.player.mood) + bar("🎯 skupienie", sim.player.focus * 100);
   $("btn-lessons").disabled = lessonsDoneDay === sim.day;
@@ -205,8 +210,8 @@ function render() {
   $("friends").innerHTML = friends.map((n) =>
     `<div class="tile"><b>${esc(n.name)}</b>
      <span class="muted">${esc(n.traits.join(" · "))} · lubi ${esc(n.hobby)}<br>
-     przyjaźń ${Math.round(n.affinity)} (${esc(S.affinityBand(n.affinity))}) · kółko: ${esc(S.clubById(n.clubId)?.name ?? n.clubId)}</span>
-     <span class="row"><button data-chat="${n.id}">💬 pogadaj</button>
+     przyjaźń ${Math.round(n.affinity)} (${esc(S.affinityBand(n.affinity))}) · kółko: ${esc(S.clubById(n.clubId)?.name ?? "brak kółka")}</span>
+     <span class="row"><button data-chat="${n.id}">💬 pogadaj (energia −2)</button>
      <button data-help="${n.id}">🤝 pomóż</button>
      <button data-gift="${n.id}">🎁 ciasteczko</button></span></div>`).join("");
   document.querySelectorAll("[data-chat]").forEach((b) => b.onclick = () =>
@@ -222,7 +227,7 @@ function render() {
     return `<div class="tile"><b>${joined.has(c.id) ? "✔ " : ""}${esc(c.name)}</b>
      <span class="muted">${esc(c.room)} · ${esc(c.vibe)} · członków ${st.members.length + (st.playerJoined ? 1 : 0)}${c.cost ? ` · wpis ${c.cost}🪙` : " · za darmo"}${st.playerJoined ? `<br>twoje xp ${Math.round(st.playerXp)} · obecności ${st.attendance}` : ""}</span>
      ${st.playerJoined
-       ? `<button data-club="${c.id}">idź na spotkanie</button>`
+       ? `<button data-club="${c.id}">idź na spotkanie (energia −7)</button>`
        : `<button data-join="${c.id}">zapisz się</button>`}</div>`;
   }).join("");
   document.querySelectorAll("[data-join]").forEach((b) => b.onclick = () =>
@@ -234,18 +239,18 @@ function render() {
     (sim.festival.deerInvited ? " · 🦌 jelonek zaproszony!" : "") +
     (sim.festival.held ? " · festiwal już był 🎪" : "");
   $("fest-bar").style.width = Math.min(100, sim.festival.readiness) + "%";
-  $("fest-actions").innerHTML = [["decorate", "🎀 dekoruj"], ["rehearse", "🎵 próba"], ["cook", "🍩 gotuj sata"], ["stamp", "印 pieczątki"], ["invite", "🦌 zaproś jelonka"]]
-    .map(([kind, label]) => `<button data-fest="${kind}">${label}</button>`).join("");
+  $("fest-actions").innerHTML = [["decorate", "🎀 dekoruj"], ["rehearse", "🎵 próba"], ["cook", "🍩 gotuj sata"], ["stamp", "pieczątki"], ["invite", "🦌 zaproś jelonka"]]
+    .map(([kind, label]) => `<button data-fest="${kind}">${label} (energia −8)</button>`).join("");
   document.querySelectorAll("[data-fest]").forEach((b) => b.onclick = () =>
     act({ type: "festival", kind: b.dataset.fest }, (r) => `🎪 ${r.label ?? b.dataset.fest} · gotowość ${Math.round(r.readiness)}%`));
 
   $("quests").innerHTML = sim.quests.active.length ? sim.quests.active.map((q) =>
     `<div class="tile"><b>${esc(q.title)}</b>
-     <span class="muted">${esc(q.kind)} · ${q.progress}/${q.goal} · nagroda ${q.rewardCoins}🪙 · do dnia ${q.deadlineDay}</span>
+     <span class="muted">krok: energia −${Math.min(14, Math.round((q.energyCost ?? 0) / Math.max(1, q.goal)))} · ${q.progress}/${q.goal} · nagroda ${q.rewardCoins}🪙 · do dnia ${q.deadlineDay}</span>
      <button data-quest="${q.id}">zrób krok</button></div>`).join("")
     : "<p class='muted'>brak zadań… chmurki też czasem odpoczywają</p>";
   document.querySelectorAll("[data-quest]").forEach((b) => b.onclick = () =>
-    act({ type: "quest", questId: b.dataset.quest }, (r) => r.coinsEarned ? `印 zadanie skończone! +${r.coinsEarned}🪙` : "krok zrobiony… powoli ☁️"));
+    act({ type: "quest", questId: b.dataset.quest }, (r) => r.coinsEarned ? `zadanie skończone! +${r.coinsEarned}🪙` : "krok zrobiony… powoli ☁️"));
 
   $("shop").innerHTML = sim.shop.items.map((i) =>
     `<div class="tile"><b>${esc(i.name)}</b>
@@ -276,12 +281,12 @@ $("btn-lessons").onclick = () => {
   lessonsDoneDay = sim.day;
   autosave(); render();
   const quizzes = results.filter((r) => r.quiz != null).map((r) => `${r.subjectId} ${r.quiz}`).join(", ");
-  toast(`📚 lekcje: ${results.map((r) => r.subjectId).join(", ")}${quizzes ? " · quizy: " + quizzes : ""}`);
+  toast(`📚 lekcje zrobione (energia −${Math.round(results.length * 6.5)}): ${results.map((r) => r.subjectId).join(", ")}${quizzes ? " · quizy: " + quizzes + " — te oceny wchodzą do GPA" : " · bez quizów, GPA bez zmian"}`);
 };
 $("btn-snack").onclick = () => act({ type: "snack" }, (r) => `🍩 sata andagi nr ${r.sataEaten}… okrągłe szczęście`);
 $("btn-rest").onclick = () => act({ type: "rest" }, (r) => `🌳 energia ${r.energy} · nastrój ${r.mood}`);
 $("btn-cloud").onclick = () => act({ type: "cloud-watch" }, (r) => `☁️ ta chmura wygląda jak ${r.shape}…`);
-$("btn-deer").onclick = () => act({ type: "deer" }, (r) => r.deerCame ? "🦌 Piko przyszedł! wszyscy szepczą cześć ♡" : "🦌 cicho… jelonek chyba drzemie gdzie indziej");
+$("btn-deer").onclick = () => act({ type: "deer" }, (r) => r.deerCame ? "🦌 Piko przyszedł! wszyscy szepczą cześć" : "🦌 cicho… jelonek chyba drzemie gdzie indziej");
 $("btn-homework").onclick = () => act({ type: "homework" }, (r) =>
   r.done.length ? "📝 zrobione: " + r.done.map((d) => `${d.subjectId} ${d.score}`).join(", ") : "📝 nic pilnego na dziś");
 $("btn-endday").onclick = () => {
@@ -297,7 +302,8 @@ $("btn-study").onclick = () => act(
   (r) => `📖 +${r.gain} mastery (teraz ${r.level})`);
 
 /* --- minigierka: to samo zadanie, które wygeneruje silnik przy odpowiedzi --- */
-$("mini-kind").innerHTML = S.MINIGAME_KINDS.map((k) => `<option>${k}</option>`).join("");
+const MINI_LABELS = { sequence: "sekwencje", math: "matematyka", memory: "pamięć", pattern: "wzory", word: "słówka", "logic-grid": "siatka logiczna", "cloud-count": "liczenie chmurek", balance: "równowaga" };
+$("mini-kind").innerHTML = S.MINIGAME_KINDS.map((k) => `<option value="${k}">${MINI_LABELS[k] ?? k}</option>`).join("");
 let openMini = null;
 $("btn-mini").onclick = () => {
   const kind = $("mini-kind").value;
@@ -334,7 +340,7 @@ $("btn-new").onclick = () => {
 $("btn-save").onclick = () => { autosave(); toast("💾 zapisane w tej przeglądarce"); };
 $("btn-load").onclick = () => {
   const loaded = S.SchoolSim.load(localStorage.getItem(SAVE_KEY) ?? "");
-  if (loaded.ok) { sim = loaded.sim; lessonsDoneDay = -1; render(); toast("📂 wczytane"); }
+  if (loaded.ok) { sim = loaded.sim; lessonsDoneDay = -1; autosave(); render(); toast("📂 wczytane"); }
   else toast("oj… zapis uszkodzony albo go nie ma");
 };
 $("btn-bot").onclick = () => {

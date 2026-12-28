@@ -2,7 +2,7 @@
 // chart (zasady pedala), scoring. bez cudzych plikow. - osaka
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseTracker, parseMOD, parseS3M, parseXM, demoSong,
+import { parseTracker, parseMOD, parseS3M, parseXM, demoSong, DEMO_XM_URL,
          buildChart, judge, stampFor } from "../play/tracker-rhythm.mjs";
 
 const bytes = (...a) => new Uint8Array(a.flat(Infinity));
@@ -282,4 +282,25 @@ test("pawlang: rdzen scoringu tracker-rhythm.paw", async (t) => {
   call("scorer_hit", [st, "miss"]);
   assert.equal(st.score, 300);
   assert.equal(st.combo, 0);
+});
+
+test("demo xm pedala: plik z DEMO_XM_URL parsuje sie i buduje chart", async () => {
+  const fs = await import("node:fs");
+  assert.ok(DEMO_XM_URL && DEMO_XM_URL.endsWith(".xm"));
+  const url = new URL("../play/" + DEMO_XM_URL.replace(/^\.\//, ""), import.meta.url);
+  const s = parseTracker(new Uint8Array(fs.readFileSync(url)),
+    "chmura-nad-sata-andagi.xm");
+  assert.equal(s.format, "XM");
+  assert.equal(s.bpm, 120);
+  assert.equal(s.channels, 7);
+  assert.ok(s.notes.some(n => n.kind === "bass")); // bas tylko tlo
+  assert.ok(s.notes.filter(n => n.kind === "perc").length > 50);
+  const beat = 60 / s.bpm;
+  for (const lanes of [4, 7]) {
+    const c = buildChart(s, { lanes, difficulty: "chmura" });
+    assert.ok(c.length > 40, "lanes " + lanes);
+    assert.ok(c.every(n => n.kind !== "bass"));
+    assert.ok(c.every(n =>
+      Math.abs(n.time / beat - Math.round(n.time / beat)) < 1e-6));
+  }
 });

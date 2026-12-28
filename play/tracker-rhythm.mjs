@@ -1,10 +1,11 @@
 // tracker-rhythm.mjs - odtwarzacz trackerow MOD/S3M/XM jako gra rytmiczna
 // templeos-paw, kawalek osaki (parser + chart + audio webaudio).
 // plik gracza wczytywany lokalnie w przegladarce, nic nie wysylamy.
-// demo wbudowane jest syntetyczne (wlasne nuty i sample z kodu);
-// miejsce na podmiane na wlasny .xm pedala: DEMO_XM_URL ponizej. - osaka
+// demo: wlasny .xm pedala "chmura i sata andagi" (120 bpm, 4/4),
+// wczytany z DEMO_XM_URL ponizej; syntetyczne demo osaki zostaje
+// jako fallback, gdyby plik nie doszedl. - osaka
 
-export const DEMO_XM_URL = null; // TODO pedal: wlasny xm 120bpm 4/4
+export const DEMO_XM_URL = "./chmura-nad-sata-andagi.xm"; // xm pedala
 
 export const DIFFICULTIES = {
   sen:      { label: "sen",            grid: 1,    minGapBeats: 2,   maxChord: 1, holds: true,  maxPerSec: 2 },
@@ -60,6 +61,10 @@ const clamp = (v, a, z) => Math.max(a, Math.min(z, v));
 
 const PERC_WORDS = /drum|kick|snare|hat|perc|tom|clap|bongo|conga|shaker|cymbal|ride|crash|bd|sd|hh/i;
 function isPercName(name) { return !!name && PERC_WORDS.test(name); }
+// bas po nazwie instrumentu tez jest tlem wizualnym (zasada pedala),
+// nie tylko po niskiej wysokosci nuty. - osaka
+const BASS_WORDS = /bass|\bbas\b|sub[- ]?bass/i;
+function isBassName(name) { return !!name && BASS_WORDS.test(name); }
 
 // wspolny model utworu:
 // { format, title, channels, bpm, duration, notes, bassNotes, samples, instruments }
@@ -73,7 +78,8 @@ function classify(song) {
     if (n.off) { n.kind = "off"; continue; }
     const inst = song.instruments[n.instrument] || {};
     if (isPercName(inst.name) || isPercName((song.samples[n.sample] || {}).name)) n.kind = "perc";
-    else if (n.midi != null && n.midi < 45) n.kind = "bass";
+    else if (isBassName(inst.name) || isBassName((song.samples[n.sample] || {}).name) ||
+             (n.midi != null && n.midi < 45)) n.kind = "bass";
     else n.kind = "melody";
   }
   song.bassNotes = song.notes.filter(n => n.kind === "bass" || n.kind === "perc");

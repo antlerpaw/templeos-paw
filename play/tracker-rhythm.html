@@ -51,9 +51,9 @@
   <div class="panel">
     <div id="drop">upuść tutaj plik MOD / S3M / XM<br>
       <input id="file" type="file" accept=".mod,.s3m,.xm,audio/*">
-      <button id="demo" type="button">▶ demo osaki (bez pliku)</button>
+      <button id="demo" type="button">▶ demo pedała: chmura i sata andagi (.xm)</button>
     </div>
-    <p id="info">demo czeka powoli... albo wybierz własny tracker ☁️</p>
+    <p id="info">demo pedała ładuje się powoli... albo wybierz własny tracker ☁️</p>
     <div class="row">
       <label>trudność
         <select id="difficulty">
@@ -104,7 +104,7 @@
 </main>
 
 <script type="module">
-import { parseTracker, demoSong, buildChart, TrackerPlayer, judge,
+import { parseTracker, demoSong, buildChart, TrackerPlayer, judge, DEMO_XM_URL,
          JUDGEMENTS, stampFor, stampName, DIFFICULTIES } from "./tracker-rhythm.mjs";
 
 const $ = id => document.getElementById(id);
@@ -136,10 +136,12 @@ function describe() {
 const escapeHtml = s => s.replace(/[&<>"']/g, c =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+let ownFile = false; // gracz wczytal wlasny tracker: demo go nie podmienia
 async function loadFile(file) {
   try {
     const buf = new Uint8Array(await file.arrayBuffer());
     song = parseTracker(buf, file.name);
+    ownFile = true;
     stopGame();
     describe();
   } catch (e) {
@@ -154,7 +156,25 @@ for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, e => {
   e.preventDefault(); drop.classList.remove("over"); });
 drop.addEventListener("drop", e => {
   const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
-$("demo").addEventListener("click", () => { song = demoSong(); stopGame(); describe(); });
+// demo: .xm pedala z DEMO_XM_URL, syntetyczne demo osaki jako fallback
+async function loadDemo(explicit) {
+  if (explicit) ownFile = false;
+  if (!DEMO_XM_URL) { song = demoSong(); stopGame(); describe(); return; }
+  try {
+    const res = await fetch(DEMO_XM_URL);
+    if (!res.ok) throw new Error("http " + res.status);
+    const parsed = parseTracker(new Uint8Array(await res.arrayBuffer()),
+      "chmura-nad-sata-andagi.xm");
+    if (ownFile || (playing && !explicit)) return; // nie przeszkadzaj powoli
+    song = parsed; stopGame(); describe();
+    $("info").innerHTML += " · demo pedała ☁️";
+  } catch (e) {
+    if (ownFile) return;
+    song = demoSong(); stopGame(); describe();
+    $("info").innerHTML += " · (xm pedała nie doszedł, demo syntetyczne osaki)";
+  }
+}
+$("demo").addEventListener("click", () => loadDemo(true));
 $("difficulty").addEventListener("change", describe);
 $("lanes").addEventListener("change", describe);
 $("offset").addEventListener("input", () => $("offsetVal").textContent = $("offset").value + " ms");
@@ -376,9 +396,10 @@ function fitCanvas() {
   draw(playing ? songTime() : 0);
 }
 addEventListener("resize", fitCanvas);
-song = demoSong();
+song = demoSong(); // placeholder, zaraz podmieni go xm pedala
 describe();
 fitCanvas();
+loadDemo(false);
 </script>
 </body>
 </html>

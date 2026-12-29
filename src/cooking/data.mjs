@@ -2183,7 +2183,7 @@ export const UPGRADES = [
     effect: "stamps",
     baseCost: 70,
     maxLevel: 3,
-    description: "więcej pieczątek za questy",
+    description: "więcej pieczątek za zadania",
   },
   {
     id: "deer_cushion",

@@ -31,6 +31,7 @@ export function deserializeGame(text) {
   } catch {
     throw new Error('save is not valid JSON');
   }
+  requireCondition(payload && typeof payload === 'object', 'bad_save', 'nieprawidłowy zapis');
   requireCondition(payload.magic === SAVE_MAGIC, 'bad_save', 'to nie jest zapis kuchni chmurkowej');
   requireCondition(payload.version === SAVE_VERSION, 'bad_save_version', `nieobsługiwana wersja zapisu: ${payload.version}`);
   const actual = checksum(payload.state);
@@ -40,13 +41,29 @@ export function deserializeGame(text) {
 }
 
 export function validateStateShape(state) {
-  const required = ['seed', 'tick', 'day', 'coins', 'level', 'inventory', 'stations', 'cooking', 'dishes', 'customers', 'stats', 'stamps'];
-  for (const key of required) {
-    requireCondition(key in state, 'bad_state', `brakuje pola stanu: ${key}`);
+  const template = createGame(42);
+  function check(value, expected, path) {
+    requireCondition(value !== null && value !== undefined, 'bad_state', `brakuje pola stanu: ${path}`);
+    if (Array.isArray(expected)) {
+      requireCondition(Array.isArray(value), 'bad_state', `nieprawidłowa tablica: ${path}`);
+    } else if (typeof expected === 'object') {
+      requireCondition(typeof value === 'object' && !Array.isArray(value), 'bad_state', `nieprawidłowy obiekt: ${path}`);
+      for (const key of Object.keys(expected)) check(value[key], expected[key], `${path}.${key}`);
+    } else {
+      requireCondition(typeof value === typeof expected && (typeof value !== 'number' || Number.isFinite(value)), 'bad_state', `nieprawidłowe pole: ${path}`);
+    }
   }
-  requireCondition(Array.isArray(state.stations), 'bad_state', 'stations musi być tablicą');
-  requireCondition(Array.isArray(state.customers), 'bad_state', 'customers musi być tablicą');
-  requireCondition(typeof state.coins === 'number', 'bad_state', 'coins musi być liczbą');
+  // Festival is optional; all other initial fields must retain their expected shape.
+  for (const [key, expected] of Object.entries(template)) {
+    if (key !== 'festival') check(state?.[key], expected, key);
+  }
+  for (const station of state.stations) check(station, template.stations[0], 'stations');
+  for (const key of ['cooking', 'dishes', 'customers', 'batches', 'ledger', 'log', 'actions']) {
+    for (const item of state[key]) {
+      requireCondition(item && typeof item === 'object' && !Array.isArray(item), 'bad_state', `nieprawidłowy wpis: ${key}`);
+    }
+  }
+  requireCondition(state.day >= 1 && state.level >= 1 && state.tick >= 0 && state.tickInDay >= 0 && state.tickInDay < 600, 'bad_state', 'nieprawidłowy czas lub poziom');
   return true;
 }
 

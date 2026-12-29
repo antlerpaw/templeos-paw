@@ -81,7 +81,7 @@
     <button id="btn-bot" class="mint" title="bot z silnika (botStep) pomaga w kuchni">🤖 pomocnik: wył.</button>
     <button id="btn-save">💾 zapisz</button>
     <button id="btn-load">📂 wczytaj</button>
-    <input id="seed" size="8" inputmode="numeric" aria-label="ziarno nowej gry" placeholder="seed">
+    <input id="seed" size="8" inputmode="numeric" aria-label="ziarno nowej gry" placeholder="ziarno">
     <button id="btn-new">🌱 nowa gra</button>
     <span class="kbd">klawiatura: <b>spacja</b> pauza · <b>f</b> zdejmij gotowe · <b>enter</b> podaj danie · <b>g</b> przywitaj · <b>b</b> pomocnik · <b>+/-</b> prędkość</span>
   </div>
@@ -96,7 +96,7 @@
       <div id="stations"></div><div id="jobs"></div></section>
 
     <section class="panel"><h2>🍩 gotowe dania</h2>
-      <p class="hint">świeżość ucieka powoli... podaj pasującemu gościowi (albo wybranemu).</p>
+      <p class="hint">świeżość ucieka powoli... podaj pasującemu gościowi. Na koniec dnia nieserwowane dania znikają z półki.</p>
       <div id="dishes"></div></section>
 
     <section class="panel"><h2>📖 menu</h2>
@@ -112,7 +112,7 @@
       <div id="upgrades"></div><div id="quests"></div></section>
 
     <section class="panel"><h2>📜 dziennik chmurki</h2>
-      <p class="hint">zdarzenia prosto z silnika.</p>
+      <p class="hint">pex i senis pilnują kuchni i pomagają dbać o gości.</p>
       <div id="log"></div></section>
   </div>
 </main>
@@ -120,12 +120,12 @@
 
 <script type="module">
 import * as C from '../src/cooking/index.mjs';
+import { SAVE_KEY, saveSession, loadSession, sessionAction } from '../src/cooking/session.mjs';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SAVE_KEY = 'templeos-paw-cooking-save';
-
-let state = C.createGame(42);
+const initial = loadSession(localStorage);
+let state = initial.state;
 let paused = false, speed = 1, botOn = false, selectedCustomer = null, pointerDown = false;
 let toastTimer = 0;
 
@@ -135,12 +135,19 @@ function toast(msg) {
 }
 function act(action, okMsg) {
   try {
-    const r = C.applyAction(state, action);
+    if (paused) { toast('⏸ gra jest wstrzymana'); return null; }
+    const r = sessionAction(state, paused, action);
+    autosave();
     if (okMsg) toast(okMsg);
     render();
     return r;
   } catch (e) { toast('☁️ ' + e.message); return null; }
 }
+
+function autosave() {
+  try { saveSession(localStorage, state); } catch { /* gra działa także bez dostępu do zapisu */ }
+}
+const stationName = (id) => C.STATIONS.find((st) => st.id === id)?.name ?? id;
 
 // ---------- render ----------
 function meter(ratio, cls = '') {
@@ -196,7 +203,7 @@ function renderStationsAndJobs() {
     const cls = p.inPerfectWindow ? 'good' : p.overcooked ? 'bad' : p.doneness > .75 ? 'warn' : '';
     const label = p.inPerfectWindow ? '✨ idealne okno — zdejmij!' : p.overcooked ? '🔥 przypala się!' : p.undercooked ? 'jeszcze surowe...' : 'prawie...';
     return `<div class="row"><div class="grow"><span class="name">${esc(p.name)}</span>
-      <span class="tag">${esc(p.stationId)}</span>
+      <span class="tag">${esc(stationName(p.stationId))}</span>
       <div class="meta">${label} · ${Math.round(p.dishTemp)}°/${p.idealTemp}° · obrócono ${job.flips}×, mieszano ${job.stirred}×</div>
       ${meter(Math.min(1.25, p.doneness) / 1.25, cls)}</div>
       <button class="small" data-act="flip" data-id="${job.id}">🔄 obróć</button>
@@ -230,7 +237,7 @@ function renderMenu() {
     const miss = Object.entries(missing).map(([id, q]) => `${C.ingredient(id).name} ×${q}`).join(', ');
     const factor = state.priceAdjustments[r.id] ?? 1;
     return `<div class="row"><div class="grow"><span class="name">${esc(r.name)}</span>
-      <span class="tag">${esc(r.station)}</span><span class="tag">${r.cookTime} ticków</span>
+      <span class="tag">${esc(stationName(r.station))}</span><span class="tag">${r.cookTime} ticków</span>
       <div class="meta">cena ${C.menuPrice(state, r.id)} monet (×${factor.toFixed(2)}) · koszt składników ${C.recipeIngredientCost(r.id)}${miss ? ` · <span style="color:var(--bad)">brakuje: ${esc(miss)}</span>` : ''}</div></div>
       <button class="small sky" data-act="price" data-id="${r.id}" data-delta="0.9">cena −</button>
       <button class="small sky" data-act="price" data-id="${r.id}" data-delta="1.1">cena +</button>
@@ -295,6 +302,7 @@ $('panels').addEventListener('click', (ev) => {
   const card = ev.target.closest('[data-select-customer]');
   if (!btn && card) { selectedCustomer = card.dataset.selectCustomer; render(); return; }
   if (!btn) return;
+  if (paused) { toast('⏸ gra jest wstrzymana'); return; }
   const { act: a, id } = btn.dataset;
   if (a === 'greet') act({ type: 'greet', customerId: id }, '👋 witamy w chmurce!');
   else if (a === 'cook-for') act({ type: 'cook_for', customerId: id }, '🍳 gotuje się...');
@@ -338,7 +346,7 @@ $('btn-pause').onclick = () => { paused = !paused; render(); };
 $('btn-speed').onclick = () => { speed = speed >= 4 ? 1 : speed * 2; render(); };
 $('btn-bot').onclick = () => { botOn = !botOn; toast(botOn ? '🤖 pomocnik przejmuje patelnię (botStep)' : '🤖 pomocnik idzie drzemać'); render(); };
 $('btn-save').onclick = () => {
-  try { localStorage.setItem(SAVE_KEY, C.serializeGame(state)); toast('💾 zapisano chmurkę'); }
+  try { saveSession(localStorage, state); toast('💾 zapisano chmurkę'); }
   catch (e) { toast('☁️ ' + e.message); }
 };
 $('btn-load').onclick = () => {
@@ -352,8 +360,8 @@ $('btn-load').onclick = () => {
 $('btn-new').onclick = () => {
   const seed = Number.parseInt($('seed').value, 10);
   state = C.createGame(Number.isFinite(seed) ? seed : Math.floor(Math.random() * 100000));
-  selectedCustomer = null; paused = false;
-  toast('🌱 nowa kuchnia, seed ' + state.seed); render();
+  selectedCustomer = null; paused = false; autosave();
+  toast('🌱 nowa kuchnia, ziarno ' + state.seed); render();
 };
 addEventListener('keydown', (ev) => {
   if (ev.target.matches('input,select,textarea')) return;
@@ -362,6 +370,7 @@ addEventListener('keydown', (ev) => {
   else if (k === 'b') $('btn-bot').click();
   else if (k === '+' || k === '=') { speed = Math.min(4, speed * 2); render(); }
   else if (k === '-') { speed = Math.max(1, speed / 2); render(); }
+  else if (paused && ['g', 'f', 'enter'].includes(k)) { ev.preventDefault(); toast('⏸ gra jest wstrzymana'); }
   else if (k === 'g') { const c = C.mostUrgentCustomer(state); if (c) act({ type: 'greet', customerId: c.id }, '👋 witamy!'); }
   else if (k === 'f') {
     const job = [...state.cooking].sort((a, b) => C.jobProgress(b).doneness - C.jobProgress(a).doneness)[0];
@@ -377,17 +386,23 @@ addEventListener('keydown', (ev) => {
 // ---------- pętla czasu: 10 ticków/s × prędkość, dzień = 600 ticków ----------
 setInterval(() => {
   if (paused || state.gameOver) return;
+  const oldDay = state.day;
   try {
     if (botOn) { for (let i = 0; i < speed; i++) C.botStep(state, 'gentle'); }
     else C.applyAction(state, { type: 'tick', dt: speed });
   } catch (e) { paused = true; toast('☁️ ' + e.message); }
+  if (state.day !== oldDay) {
+    const notice = [...state.log].reverse().find((e) => e.type === 'day_dishes_discarded');
+    if (notice && notice.day === state.day) toast('☁️ ' + notice.message);
+  }
+  autosave();
   if (state.actions.length > 4000) state.actions.splice(0, state.actions.length - 4000); // tylko higiena pamięci UI
   drawScene();
 }, 100);
 setInterval(() => { if (!paused && !pointerDown) render(); }, 350);
 
 render();
-toast('☁️ kuchnia otwarta... pierwszy gość zaraz zajrzy');
+toast(initial.corrupt ? '☁️ uszkodzony zapis usunięto; rozpoczęto nową grę' : initial.loaded ? '📂 wczytano zapis — dzień ' + state.day : '☁️ kuchnia otwarta... pierwszy gość zaraz zajrzy');
 </script>
 </body>
 </html>

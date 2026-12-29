@@ -267,3 +267,50 @@ test('afternoon events: deer, gifts, stamps, friendship', () => {
   assert.equal(maybeTriggerEvent(state, rng, 0), null);
   assert.ok(deerFriendship(state).title.includes('jelonek'));
 });
+
+test('autosave restores progress and rejects corrupt saves', async () => {
+  const { saveSession, loadSession, SAVE_KEY } = await import('../src/cooking/session.mjs');
+  const data = new Map();
+  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
+  const state = createGame(42);
+  state.day = 3; state.coins = 247; state.level = 2; state.inventory.flour = 7;
+  saveSession(storage, state);
+  const loaded = loadSession(storage);
+  assert.equal(loaded.loaded, true);
+  assert.equal(loaded.state.day, 3);
+  assert.equal(loaded.state.coins, 247);
+  assert.equal(loaded.state.level, 2);
+  assert.equal(loaded.state.inventory.flour, 7);
+  data.set(SAVE_KEY, '{broken');
+  const corrupt = loadSession(storage);
+  assert.equal(corrupt.corrupt, true);
+  assert.equal(corrupt.state.day, 1);
+  assert.equal(data.has(SAVE_KEY), false);
+  const malformed = createGame(42); malformed.priceAdjustments = null;
+  saveSession(storage, malformed);
+  assert.equal(loadSession(storage).corrupt, true);
+});
+
+test('paused session blocks game actions', async () => {
+  const { sessionAction } = await import('../src/cooking/session.mjs');
+  const state = createGame(42);
+  const before = JSON.stringify(state);
+  for (const action of [
+    { type: 'greet', customerId: 'x' }, { type: 'cook', recipeId: 'x' },
+    { type: 'serve', customerId: 'x', dishId: 'x' }, { type: 'claim_quest', questId: 'x' },
+    { type: 'buy', ingredientId: 'flour', qty: 5 }, { type: 'tick', dt: 1 },
+  ]) assert.equal(sessionAction(state, true, action), null);
+  assert.equal(JSON.stringify(state), before);
+  sessionAction(state, false, { type: 'tick', dt: 1 });
+  assert.equal(state.tick, 1);
+});
+
+test('end of day announces unsold dishes before clearing the shelf', () => {
+  const state = createGame(42);
+  state.tickInDay = 599;
+  state.dishes.push({ id: 'test', recipeId: 'sata_andagi', freshness: 1, freshnessDecay: 0.001, age: 0, servingTemp: 90 });
+  const events = applyAction(state, { type: 'tick', dt: 1 });
+  assert.equal(state.dishes.length, 0);
+  assert.match(events.find((event) => event.type === 'day_dishes_discarded').message, /koniec dnia.*dania.*znikają/);
+  assert.ok(state.log.some((entry) => entry.type === 'day_dishes_discarded'));
+});

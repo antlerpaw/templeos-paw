@@ -144,6 +144,7 @@ export function advanceDay(state, rng) {
   events.push({ type: 'day_costs', message: `koszty dnia: ${costs.total}${interest ? `, odsetki ${interest}` : ''}` });
   for (const customer of state.customers) state.stats.customersLeft += 1;
   state.customers = [];
+  if (state.dishes.length) events.push({ type: 'day_dishes_discarded', message: `koniec dnia: nieserwowane gotowe dania (${state.dishes.length}) znikają z półki.` });
   for (const dish of state.dishes) state.stats.wasted += 1;
   state.dishes = [];
   state.cooking = [];

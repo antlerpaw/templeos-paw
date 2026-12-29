@@ -126,6 +126,67 @@ function wrapText(text, width) {
   return out;
 }
 
+// Poprawki terminala stosowane tylko w przeglądarkowym hoście.
+export function patchTerminalSource(source) {
+  const replace = (before, after) => {
+    if (!source.includes(before)) throw new Error("niezgodna wersja terminala pawlang");
+    source = source.replace(before, after);
+  };
+  replace('  let history = []\n  let hist_idx = -1\n  let input = ""',
+    '  let saved = terminal_load()\n  let history = saved.history\n  let hist_idx = -1\n  let input = saved.input\n  let draft = input');
+  replace('    hist_idx = -1\n    let echo_color', '    hist_idx = -1\n    draft = ""\n    terminal_save(input, history)\n    let echo_color');
+  replace('        if hist_idx < 0 { hist_idx = history.len - 1 }',
+    '        if hist_idx < 0 { draft = input; hist_idx = history.len - 1 }');
+  replace('          input = ""\n        } else {\n          input = history[hist_idx]',
+    '          input = draft\n        } else {\n          input = history[hist_idx]');
+  replace('      input = input + name\n    }\n  }',
+    '      input = input + name\n    }\n    terminal_save(input, history)\n  }');
+  replace('    gfx.text(14, 8, "TempleOS-paw", 14)',
+    '    gfx.rect(8, 5, 125, 21, 1)\n    gfx.text(14, 8, "TempleOS-paw", 14)');
+  replace('    gfx.text(w - 14 - right.len * 9, 14, right, 11)',
+    '    gfx.rect(w - 20 - right.len * 9, 11, right.len * 9 + 12, 21, 1)\n    gfx.text(w - 14 - right.len * 9, 14, right, 11)');
+  const start = source.indexOf('    let line_h = 19\n    let top = 58');
+  const end = source.indexOf('\n  let draw_colors = fn', start);
+  if (start < 0 || end < 0) throw new Error("niezgodny rysunek terminala pawlang");
+  source = source.slice(0, start) + `    let line_h = 19
+    let top = 58
+    let prompt = prompt_text() + " "
+    let full = prompt + input
+    let cols = 67
+    let rows = []
+    while full.len >= cols {
+      rows.push(full.slice(0, cols))
+      full = full.slice(cols)
+    }
+    rows.push(full)
+    let max_input_rows = int((h - top - 12) / line_h)
+    let input_rows = rows.slice(-max_input_rows)
+    let y = h - 12 - input_rows.len * line_h
+    let max_rows = int((y - top - 8) / line_h)
+    let visible = []
+    if max_rows > 0 { visible = buf.slice(-max_rows) }
+    let i = 0
+    while i < visible.len {
+      gfx.text(14, top + i * line_h, visible[i].text, visible[i].color)
+      i = i + 1
+    }
+    gfx.rect(0, y - 5, w, 2, 8)
+    i = 0
+    while i < input_rows.len {
+      gfx.text(14, y + i * line_h, input_rows[i], 15)
+      i = i + 1
+    }
+    if int(now / 550) % 2 == 0 {
+      gfx.rect(14 + full.len * 9, y + (input_rows.len - 1) * line_h + 2, 9, 16, 14)
+    }
+    if input == "" and mode == "shell" {
+      gfx.text(14 + prompt.len * 9 + 16, y, "...help? snake? sata?", 7)
+    }
+  }
+` + source.slice(end);
+  return source;
+}
+
 // ------------------------------------------------- moduły .paw (fetch)
 // Wszystkie .paw pobieramy PRZED startem (BFS po importach od
 // templeos/main), potem host.loadModule(name) działa synchronicznie
@@ -162,7 +223,8 @@ async function fetchModule(name) {
   if (!res.ok) {
     throw new Error(`nie udało się pobrać modułu „${canonical}” (${file}): http ${res.status}`);
   }
-  const source = await res.text();
+  let source = await res.text();
+  if (canonical === "templeos/shell") source = patchTerminalSource(source);
   moduleSources.set(canonical, source);
   return source;
 }
@@ -312,6 +374,17 @@ const storage = {
   },
 };
 
+function terminalLoad() {
+  try {
+    const saved = JSON.parse(storage.get("terminal") || "{}");
+    return { input: typeof saved.input === "string" ? saved.input : "",
+      history: Array.isArray(saved.history) ? saved.history.filter(x => typeof x === "string").slice(-200) : [] };
+  } catch { return { input: "", history: [] }; }
+}
+function terminalSave(input, history) {
+  storage.set("terminal", JSON.stringify({ input, history: history.slice(-200) }));
+}
+
 // klawiatura widziana przez pawlang: host.keys to FUNKCJE
 // { pressed(name) -> bool, last() -> string | null } (stdlib woła je
 // tak: host.keys.pressed(name), host.keys.last()). Stan trzymamy obok.
@@ -347,7 +420,7 @@ function makeHost() {
     // global dla shella run/paw: paw_eval(code) -> {value, output, error},
     // nigdy nie rzuca (shell.paw nie ma jak złapać wyjątku hosta).
     // interpreter opakuje tę funkcję w natywną funkcję PawLang.
-    globals: { paw_eval: pawEval },
+    globals: { paw_eval: pawEval, terminal_load: terminalLoad, terminal_save: terminalSave },
     gfx: {
       // liczby, nie funkcje: stdlib czyta host.gfx.width/height raz
       // i wystawia je w PawLang jako gfx.width / gfx.height (liczby)
@@ -438,7 +511,12 @@ function sendKey(key, momentary = false) {
   try {
     if (!booted) return;
     try {
+      const wasBoot = templeosMode() === "boot";
       callPaw(templeos.key, [key]);
+      if (wasBoot && templeosMode() === "shell") {
+        termLines.length = 0;
+        callPaw(templeos.draw, []);
+      }
     } catch (err) {
       console.error("[pawlang-host] błąd w obsłudze klawisza", key, err);
       termPrint(`błąd klawisza ${key}: ${err.message || err}`, 12);
@@ -536,6 +614,7 @@ const kbdButton = document.querySelector("[data-kbd]");
 function focusKeyboard() {
   if (!kbdInput) return;
   keyboardWanted = true;
+  document.body.classList.add("keyboard-open");
   try { kbdInput.focus({ preventScroll: true }); } catch { kbdInput.focus(); }
   resetKbdInput();
   setTimeout(() => {
@@ -544,16 +623,20 @@ function focusKeyboard() {
 }
 function blurKeyboard() {
   keyboardWanted = false;
+  document.body.classList.remove("keyboard-open");
   if (kbdInput) kbdInput.blur();
 }
 if (kbdInput) {
   if (!kbdInput.value) kbdInput.value = KBD_SENTINEL;
   kbdInput.addEventListener("focus", () => {
     keyboardWanted = true;
+    document.body.classList.add("keyboard-open");
     if (kbdButton) kbdButton.setAttribute("aria-pressed", "true");
     resetKbdInput();
   });
   kbdInput.addEventListener("blur", () => {
+    keyboardWanted = false;
+    document.body.classList.remove("keyboard-open");
     if (kbdButton) kbdButton.setAttribute("aria-pressed", "false");
   });
   kbdInput.addEventListener("beforeinput", (event) => {
@@ -775,7 +858,7 @@ function frame(now) {
   try { callPaw(templeos.draw, [elapsedMs]); }
   catch (err) { frameOk = false; reportFrameError(err); }
   if (frameOk) lastFrameError = "";
-  drawTerm();
+  if (templeosMode() === "boot") drawTerm();
   if (now - lastStatusAt > 500) {
     lastStatusAt = now;
     const mode = templeosMode();

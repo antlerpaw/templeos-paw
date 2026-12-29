@@ -1,3 +1,4 @@
+import { addStamps, createStampCard } from "./customers.mjs";
 import { clamp, roundMoney } from "./rng.mjs";
 export function createFryingGame(rng, pieces = 6) {
   const batch = [];
@@ -205,6 +206,10 @@ export function minigameReward(score) {
 }
 export function applyMinigameReward(state, score, customerName = "Osaka") {
   const reward = minigameReward(score);
+  if (reward.stamps) {
+    const card = state.stampCards[customerName] ??= createStampCard(customerName);
+    addStamps(card, reward.stamps, "minigame", state.day);
+  }
   state.economy.cash = roundMoney(state.economy.cash + reward.cash);
   state.economy.ledger.push({ day: state.day, type: "minigame", amount: reward.cash, note: `score-${score}`, balanceAfter: state.economy.cash });
   state.economy.reputation = clamp(state.economy.reputation + reward.reputation, 0, 100);

@@ -115,13 +115,14 @@ export function serializeState(state) {
     events: state.events.slice(-120),
     counters: { ...state.counters },
     salesByRecipe: { ...state.salesByRecipe },
-    history: state.history,
+    history: state.history.slice(),
   };
   return data;
 }
-export function saveGame(state, replay = null) {
+export function saveGame(state, replay = null, session = null) {
   const data = serializeState(state);
   const payload = { data, replay: replay ? JSON.parse(JSON.stringify(replay)) : null };
+  if (session) payload.session = session;
   const sum = checksum(payload);
   return { format: "templeos-paw-cafe-save", version: 1, checksum: sum, payload };
 }
@@ -157,13 +158,14 @@ export function loadGame(save) {
   state.counters = { ...data.counters };
   state.salesByRecipe = { ...data.salesByRecipe };
   state.history = data.history ?? [];
+  state.challenge = state.history.at(-1)?.challenge ?? null;
   state.customers = [];
   state.orders = [];
   state.queue = [];
   return { state, replay: save.payload.replay };
 }
-export function saveToString(state, replay = null) {
-  return JSON.stringify(saveGame(state, replay));
+export function saveToString(state, replay = null, session = null) {
+  return JSON.stringify(saveGame(state, replay, session));
 }
 export function loadFromString(text) {
   let parsed;

@@ -36,10 +36,16 @@ export function sumByType(economy, type, day = null) {
 }
 export function dayTotals(economy, day = economy.day) {
   const entries = economy.ledger.filter((entry) => entry.day === day);
-  const income = entries.filter((e) => e.amount > 0).reduce((acc, e) => acc + e.amount, 0);
-  const expenses = entries.filter((e) => e.amount < 0).reduce((acc, e) => acc + e.amount, 0);
+  // Loan proceeds and repayments change cash but are not operating profit.
+  let income = 0, expenses = 0, financing = 0;
+  for (const { type, amount } of entries) {
+    if (type === "loan" || type === "loan-repayment") financing += amount;
+    else if (amount > 0) income += amount;
+    else expenses += amount;
+  }
   return {
     day,
+    financing: roundMoney(financing),
     income: roundMoney(income),
     expenses: roundMoney(expenses),
     profit: roundMoney(income + expenses),
@@ -86,7 +92,7 @@ export function takeLoan(economy, amount, dailyRate = 0.004, termDays = 30) {
 export function repayLoan(economy, loanId, amount) {
   const loan = economy.loans.find((item) => item.id === loanId);
   if (!loan || loan.remaining <= 0) return { ok: false, reason: "no-loan" };
-  const payment = Math.min(amount, loan.remaining, Math.max(0, economy.cash));
+  const payment = roundMoney(Math.min(amount, loan.remaining, Math.max(0, economy.cash)));
   if (payment <= 0) return { ok: false, reason: "no-cash" };
   loan.remaining = roundMoney(loan.remaining - payment);
   payExpense(economy, "loan-repayment", payment, loanId);

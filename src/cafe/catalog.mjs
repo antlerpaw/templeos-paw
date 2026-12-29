@@ -41,13 +41,13 @@ export const RECIPES = [
   { id: "strawberry-milk", name: "mleko truskawkowe", price: 9, time: 3, station: "bar", level: 1, tags: ["drink", "pink", "fruit"], needs: { strawberry: 2, milk: 2, sugar: 1 } },
   { id: "jelonek-parfait", name: "parfait jelonka", price: 16, time: 10, station: "cold", level: 3, tags: ["signature", "jelonek", "cute"], needs: { cream: 2, strawberry: 1, blueberry: 1, mochi: 1, chocolate: 1 } },
   { id: "cloud-cake", name: "ciasto chmura", price: 14, time: 12, station: "oven", level: 2, tags: ["cake", "cloud", "cute"], needs: { flour: 2, egg: 2, cream: 2, vanilla: 1, sugar: 1 } },
-  { id: "strawberry-shortcake", name: "shortcake truskawkowy", price: 15, time: 11, station: "oven", level: 2, tags: ["cake", "pink"], needs: { flour: 2, egg: 1, cream: 2, strawberry: 2, sugar: 1 } },
+  { id: "strawberry-shortcake", name: "torcik truskawkowy", price: 15, time: 11, station: "oven", level: 2, tags: ["cake", "pink"], needs: { flour: 2, egg: 1, cream: 2, strawberry: 2, sugar: 1 } },
   { id: "matcha-roll", name: "rolada matcha", price: 13.5, time: 11, station: "oven", level: 3, tags: ["cake", "matcha"], needs: { flour: 2, egg: 2, matcha: 1, cream: 1, anko: 1 } },
   { id: "honey-toast", name: "tost miodowy", price: 8.5, time: 5, station: "oven", level: 1, tags: ["warm", "sweet"], needs: { flour: 1, butter: 1, honey: 1, cinnamon: 1 } },
   { id: "cocoa-cloud", name: "kakao z chmurką", price: 9.5, time: 4, station: "bar", level: 1, tags: ["drink", "choco", "cloud"], needs: { cocoa: 1, milk: 2, cream: 1, sugar: 1 } },
   { id: "sakura-tea", name: "herbata sakura", price: 10, time: 3, station: "bar", level: 2, tags: ["drink", "sakura", "tea"], needs: { tea: 1, sakura: 1, honey: 1 } },
   { id: "yuzu-soda", name: "soda yuzu", price: 9, time: 3, station: "cold", level: 2, tags: ["drink", "fresh"], needs: { yuzu: 1, lemon: 1, mint: 1, sugar: 1 } },
-  { id: "peach-sundae", name: "sundae brzoskwiniowe", price: 13, time: 7, station: "cold", level: 2, tags: ["pink", "fruit", "cold"], needs: { peach: 2, cream: 1, mochi: 1, vanilla: 1 } },
+  { id: "peach-sundae", name: "lody brzoskwiniowe", price: 13, time: 7, station: "cold", level: 2, tags: ["pink", "fruit", "cold"], needs: { peach: 2, cream: 1, mochi: 1, vanilla: 1 } },
   { id: "mochi-plate", name: "talerzyk mochi", price: 11.5, time: 6, station: "cold", level: 2, tags: ["soft", "cute"], needs: { mochi: 2, anko: 1, matcha: 1, strawberry: 1 } },
   { id: "caramel-pudding", name: "pudding karmelowy", price: 10.5, time: 8, station: "cold", level: 1, tags: ["sweet", "soft"], needs: { egg: 1, milk: 2, caramel: 1, vanilla: 1 } },
   { id: "apple-pie", name: "szarlotka mała", price: 11, time: 12, station: "oven", level: 1, tags: ["warm", "fruit"], needs: { flour: 2, apple: 2, butter: 1, cinnamon: 1, sugar: 1 } },
@@ -57,9 +57,9 @@ export const RECIPES = [
   { id: "sesame-sata", name: "sata andagi sezamowe", price: 8.5, time: 6, station: "fryer", level: 1, tags: ["warm", "okinawa"], needs: { flour: 2, sugar: 1, egg: 1, sesame: 1 } },
   { id: "anko-sata", name: "sata andagi z anko", price: 9.5, time: 7, station: "fryer", level: 2, tags: ["warm", "soft"], needs: { flour: 2, sugar: 1, egg: 1, anko: 1 } },
   { id: "cloud-soda", name: "soda chmurkowa", price: 10, time: 3, station: "cold", level: 2, tags: ["drink", "cloud", "pink"], needs: { "cloud-candy": 1, lemon: 1, mint: 1, cream: 1 } },
-  { id: "jelonek-latte-art", name: "latte art jelonek", price: 13, time: 6, station: "bar", level: 3, tags: ["drink", "jelonek", "cute"], needs: { coffee: 1, milk: 2, cocoa: 1, cream: 1 } },
+  { id: "jelonek-latte-art", name: "latte z jelonkiem", price: 13, time: 6, station: "bar", level: 3, tags: ["drink", "jelonek", "cute"], needs: { coffee: 1, milk: 2, cocoa: 1, cream: 1 } },
   { id: "stamp-cookie", name: "ciastko pieczątkowe", price: 6.5, time: 5, station: "oven", level: 1, tags: ["stamp", "cute"], needs: { flour: 1, butter: 1, sugar: 1, egg: 1 } },
-  { id: "mini-set-osaka", name: "zestaw Osaki", price: 18, time: 14, station: "fryer", level: 3, tags: ["signature", "set", "cute"], needs: { flour: 2, sugar: 1, egg: 1, matcha: 1, cream: 1, strawberry: 1 } },
+  { id: "mini-set-osaka", name: "zestaw firmowy", price: 18, time: 14, station: "fryer", level: 3, tags: ["signature", "set", "cute"], needs: { flour: 2, sugar: 1, egg: 1, matcha: 1, cream: 1, strawberry: 1 } },
 ];
 export const DECORATIONS = [
   { id: "cloud-lamp", name: "lampa chmurka", cost: 120, cute: 8, comfort: 4, theme: "cloud" },
@@ -73,7 +73,7 @@ export const DECORATIONS = [
   { id: "tiny-bookshelf", name: "mała biblioteczka", cost: 180, cute: 4, comfort: 8, theme: "cozy" },
   { id: "plant-corner", name: "kącik roślin", cost: 110, cute: 5, comfort: 5, theme: "green" },
   { id: "cloud-rug", name: "dywan chmurka", cost: 140, cute: 7, comfort: 7, theme: "cloud" },
-  { id: "photo-booth", name: "budka zdjęć cute", cost: 260, cute: 11, comfort: 2, theme: "photo" },
+  { id: "photo-booth", name: "urocza fotobudka", cost: 260, cute: 11, comfort: 2, theme: "photo" },
 ];
 export const SUPPLIERS = [
   { id: "cloud-market", name: "Chmurkowy Targ", markup: 1, deliveryDays: 1, reliability: 0.95, minOrder: 30, tags: ["all"] },
@@ -211,10 +211,12 @@ export function recipeCuteness(recipeOrId) {
   const jelonekBonus = recipe.tags.includes("jelonek") ? 0.15 : 0;
   return clamp((qtyTotal ? weighted / qtyTotal : 0) + tagBonus + cloudBonus + jelonekBonus, 0, 1.25);
 }
-export function recipeMargin(recipeOrId) {
+export function recipeMargin(recipeOrId, price) {
   const recipe = typeof recipeOrId === "string" ? getRecipe(recipeOrId) : recipeOrId;
   const cost = recipeIngredientCost(recipe);
-  return { cost, price: recipe.price, gross: Math.round((recipe.price - cost) * 100) / 100, ratio: recipe.price ? cost / recipe.price : 1 };
+  price ??= recipe.price;
+  const gross = Math.round((price - cost) * 100) / 100;
+  return { cost, price, gross, ratio: price ? gross / price : 0 };
 }
 export function validateCatalog() {
   const errors = [];
@@ -260,7 +262,7 @@ export function weatherForDay(day, seed = "cafe") {
   return WEATHERS[4];
 }
 export function catalogSummary() {
-  const margins = RECIPES.map((recipe) => recipeMargin(recipe).ratio);
+  const margins = RECIPES.map((recipe) => recipeIngredientCost(recipe) / recipe.price);
   const avgRatio = margins.reduce((a, b) => a + b, 0) / margins.length;
   const cutest = [...RECIPES].sort((a, b) => recipeCuteness(b) - recipeCuteness(a))[0];
   const sweetest = [...RECIPES].sort((a, b) => recipeSweetness(b) - recipeSweetness(a))[0];

@@ -224,11 +224,19 @@ export function forecastDemand(salesByRecipe, days = 3) {
 export function reorderPlan(inventory, salesByRecipe, options = {}) {
   const days = options.days ?? 3;
   const safety = options.safety ?? 10;
-  const needed = forecastDemand(salesByRecipe, days);
+  const dailySales = {};
+  for (const [id, sold] of Object.entries(salesByRecipe)) dailySales[id] = sold / Math.max(1, options.elapsedDays ?? 1);
+  const needed = forecastDemand(dailySales, days);
+  const incoming = {};
+  for (const order of pendingOrders(inventory)) {
+    for (const [id, qty] of Object.entries(order.items)) incoming[id] = (incoming[id] ?? 0) + qty;
+  }
   const plan = {};
   const reasons = {};
   for (const ingredient of INGREDIENTS) {
-    const have = inventory.stock[ingredient.id] ?? 0;
+    const usable = inventory.batches[ingredient.id].reduce((sum, batch) =>
+      sum + (batch.expiresDay > inventory.day ? batch.qty : 0), 0);
+    const have = usable + (incoming[ingredient.id] ?? 0);
     const want = (needed[ingredient.id] ?? 0) + safety;
     const shortfall = want - have;
     if (shortfall > 0) {

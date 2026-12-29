@@ -1,6 +1,6 @@
 import { DECORATIONS, STATIONS, getDecoration, getRecipe, seasonForDay, weatherForDay } from "./catalog.mjs";
 import { Rng, clamp, roundMoney } from "./rng.mjs";
-import { createMenu, chooseRecipe, effectivePrice, recordSale, unlockForLevel } from "./menu.mjs";
+import { createMenu, chooseRecipe, effectivePrice, recordSale, tickSpecials, unlockForLevel } from "./menu.mjs";
 import { createInventory, defaultStartingStock, consumeRecipe, spoilExpired, receiveDueOrders, inventoryHealth } from "./inventory.mjs";
 import { createCustomer, satisfactionFor, tipFor, reviewText, tickPatience, arrivalCount, hourlyDistribution, createStampCard, addStamps, loyaltyTier } from "./customers.mjs";
 import { createStaff, jelonekPresentAt, staffWageTotal, workTick, restNpc, dailyNpcEvents, autoAssignStaff } from "./npc.mjs";
@@ -422,6 +422,7 @@ export function runDay(state, options = {}) {
     income: summary.income,
     expenses: summary.expenses,
     profit: summary.profit,
+    financing: summary.financing,
     cash: state.economy.cash,
     reputation: state.economy.reputation,
     spoiled: prep.spoiled,
@@ -434,7 +435,12 @@ export function runDay(state, options = {}) {
     inventoryHealth: inventoryHealth(state.inventory),
   };
   state.history.push(result);
+  tickSpecials(state.menu);
   state.day += 1;
+  state.inventory.day = state.day;
+  state.weather = weatherForDay(state.day, state.seed);
+  state.season = seasonForDay(state.day);
+  tickFestival(state.quests, state.day);
   state.minute = 8 * 60;
   return result;
 }

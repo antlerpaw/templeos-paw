@@ -1,4 +1,4 @@
-import { getRecipe } from "./catalog.mjs";
+import { getRecipe, getFestival, WEATHERS } from "./catalog.mjs";
 import { cloudDrift, clamp } from "./rng.mjs";
 import { decorStats, cafeSnapshot } from "./simulation.mjs";
 import { stampCardView } from "./customers.mjs";
@@ -8,7 +8,13 @@ export function bar(value, max, width = 18, filled = "█", empty = "░") {
   return filled.repeat(count) + empty.repeat(width - count);
 }
 export function money(value) {
-  return `${Number(value).toFixed(2)} zł`;
+  return `${Number(value).toFixed(2).replace(".", ",")} zł`;
+}
+export function seasonName(id) {
+  return { spring: "wiosna", summer: "lato", autumn: "jesień", winter: "zima" }[id] ?? "—";
+}
+export function weatherName(id) {
+  return WEATHERS.find((weather) => weather.id === id)?.name ?? "—";
 }
 export function clockText(minute) {
   const hour = Math.floor(minute / 60) % 24;
@@ -38,12 +44,12 @@ export function renderAscii(state, options = {}) {
   const lines = [];
   const border = "═".repeat(width);
   lines.push(`╔${border}╗`);
-  lines.push(padLine(`☁ ${state.name}  dzień ${state.day}  ${clockText(state.minute)}  ${state.season}/${state.weather.id}`, width));
+  lines.push(padLine(`☁ ${state.name}  dzień ${state.day}  ${clockText(state.minute)}  ${seasonName(state.season)}/${state.weather.name}`, width));
   lines.push(padLine(cloudLine(state.seed, state.day * 10 + Math.floor(state.minute / 30), width - 2), width));
   lines.push(padLine(`kasa ${money(snap.cash)}  reputacja ${snap.reputation} ${bar(snap.reputation, 100, 14)}`, width));
   lines.push(padLine(`poziom ${snap.level}  obsłużeni ${snap.servedTotal}  utraceni ${snap.lostTotal}  kolejka ${snap.queue}`, width));
-  lines.push(padLine(`cute ${decor.cute}  komfort ${decor.comfort}  dekoracje ${decor.count}  wolne miejsca ${snap.seatsFree}`, width));
-  if (snap.festival) lines.push(padLine(`✦ festiwal: ${snap.festival} ✦`, width));
+  lines.push(padLine(`urok ${decor.cute}  komfort ${decor.comfort}  dekoracje ${decor.count}  wolne miejsca ${snap.seatsFree}`, width));
+  if (snap.festival) lines.push(padLine(`✦ festiwal: ${getFestival(snap.festival).name} ✦`, width));
   lines.push(padLine(seatMap(state), width));
   const jelonek = jelonekAscii(snap.festival ? "stamp" : "happy");
   lines.push(padLine(`${jelonek[0]}   sata andagi: ${sataAscii(5)}`, width));
@@ -83,44 +89,62 @@ export function renderStampCard(card, name = "gość") {
 }
 export function renderDayReport(result) {
   const lines = [];
-  lines.push(`dzień ${result.day} (${result.season}, ${result.weather})${result.festival ? ` festiwal ${result.festival}` : ""}`);
+  lines.push(`dzień ${result.day} (${seasonName(result.season)}, ${weatherName(result.weather)})${result.festival ? ` festiwal ${getFestival(result.festival).name}` : ""}`);
   lines.push(`goście: przybyli ${result.arrivals}, obsłużeni ${result.served}, utraceni ${result.lost}`);
   lines.push(`ocena: ${result.averageSatisfaction ?? "-"}  reputacja: ${result.reputation}`);
   lines.push(`przychód ${money(result.income)}  wydatki ${money(Math.abs(result.expenses))}  zysk ${money(result.profit)}`);
   lines.push(`kasa: ${money(result.cash)}  spiżarnia: ${result.inventoryHealth.score}/100`);
-  if (result.claimedQuests?.length) lines.push(`questy: ${result.claimedQuests.map((q) => q.name).join(", ")}`);
+  if (result.claimedQuests?.length) lines.push(`zadania: ${result.claimedQuests.map((q) => q.name).join(", ")}`);
   if (result.challenge) lines.push(`wyzwanie dnia: ${result.challenge.text} (${result.challenge.progress}/${result.challenge.target})`);
   return lines.join("\n");
 }
 export function canvasCommands(state, options = {}) {
-  const width = options.width ?? 960;
-  const height = options.height ?? 540;
+  // Lay out once in the browser canvas coordinate system, then fit other viewports.
+  const width = 960, height = 540;
   const snap = cafeSnapshot(state);
   const commands = [];
   commands.push({ op: "rect", x: 0, y: 0, w: width, h: height, fill: "#fff4f7" });
   commands.push({ op: "rect", x: 0, y: height * 0.72, w: width, h: height * 0.28, fill: "#f6d9c8" });
   for (let i = 0; i < 6; i += 1) {
     const drift = cloudDrift(state.seed, state.day * 7 + i * 13);
-    const x = 40 + drift * (width - 180);
+    const x = 64 + drift * (width - 180);
     const y = 36 + i * 34;
     commands.push({ op: "cloud", x: Math.round(x), y, r: 26 + (i % 3) * 8, fill: "#ffffff", alpha: 0.88 });
   }
-  commands.push({ op: "text", x: 32, y: 42, text: state.name, size: 30, fill: "#7a4a5a", font: "rounded" });
-  commands.push({ op: "text", x: 32, y: 74, text: `dzień ${state.day} ${clockText(state.minute)} ${state.weather.name}`, size: 18, fill: "#9a6a7a" });
-  commands.push({ op: "text", x: 32, y: 104, text: `kasa ${money(snap.cash)} reputacja ${snap.reputation}`, size: 18, fill: "#7a4a5a" });
+  commands.push({ op: "text", maxWidth: 660, x: 32, y: 42, text: state.name, size: 30, fill: "#7a4a5a", font: "rounded" });
+  commands.push({ op: "text", maxWidth: 660, x: 32, y: 74, text: `dzień ${state.day} ${clockText(state.minute)} ${state.weather.name}`, size: 18, fill: "#9a6a7a" });
+  commands.push({ op: "text", maxWidth: 660, x: 32, y: 104, text: `kasa ${money(snap.cash)} reputacja ${snap.reputation}`, size: 18, fill: "#7a4a5a" });
   const seatCols = 7;
+  const rowHeight = Math.min(88, 200 / Math.ceil(state.seats.length / seatCols));
   state.seats.forEach((seat, index) => {
-    const x = 70 + (index % seatCols) * 112;
-    const y = 300 + Math.floor(index / seatCols) * 92;
-    commands.push({ op: "seat", id: seat.id, kind: seat.kind, x, y, occupied: Boolean(seat.occupiedBy), fill: seat.occupiedBy ? "#f2a7bb" : "#cfe8ff" });
+    const x = 32 + (index % seatCols) * 96;
+    const y = 268 + Math.floor(index / seatCols) * rowHeight;
+    commands.push({ op: "seat", id: seat.id, kind: seat.kind, x, y, w: 72, h: Math.min(48, rowHeight * 0.8), occupied: Boolean(seat.occupiedBy), fill: seat.occupiedBy ? "#f2a7bb" : "#cfe8ff" });
   });
-  commands.push({ op: "jelonek", x: width - 170, y: height - 190, scale: 1.2, mood: snap.festival ? "stamp" : "happy" });
-  commands.push({ op: "sata-plate", x: width - 300, y: height - 120, count: 5 });
-  commands.push({ op: "stamp-wall", x: width - 250, y: 90, stamps: Object.values(state.stampCards).reduce((acc, card) => acc + card.totalStamps, 0) });
-  if (snap.festival) commands.push({ op: "banner", x: width / 2, y: 58, text: snap.festival, fill: "#ff8fab" });
+  commands.push({ op: "jelonek", x: width - 150, y: height - 244, scale: 1.2, mood: snap.festival ? "stamp" : "happy" });
+  commands.push({ op: "sata-plate", x: width - 150, y: height - 120, count: 5 });
+  commands.push({ op: "stamp-wall", x: width - 225, y: 90, stamps: Object.values(state.stampCards).reduce((acc, card) => acc + card.totalStamps, 0) });
+  if (snap.festival) commands.push({ op: "banner", size: 24, maxWidth: width - 64, x: width / 2, y: 184, text: getFestival(snap.festival).name, fill: "#ff8fab" });
   commands.push({ op: "bar", x: 32, y: height - 42, w: 240, h: 14, value: snap.reputation / 100, fill: "#ffb3c6", label: "reputacja" });
   commands.push({ op: "bar", x: 300, y: height - 42, w: 240, h: 14, value: snap.inventoryHealth.score / 100, fill: "#a7d8b8", label: "spiżarnia" });
-  return { width, height, commands };
+  const w = options.width ?? width, h = options.height ?? height;
+  const scale = Math.min(w / width, h / height);
+  if (w !== width || h !== height) {
+    for (const c of commands) {
+      if (c.op === "rect") {
+        c.w = w;
+        c.y *= h / height;
+        c.h = h - c.y;
+        continue;
+      }
+      c.x = (w - width * scale) / 2 + c.x * scale;
+      c.y = (h - height * scale) / 2 + c.y * scale;
+      for (const key of ["w", "h", "r", "size", "scale", "maxWidth"]) {
+        if (key in c) c[key] *= scale;
+      }
+    }
+  }
+  return { width: w, height: h, commands };
 }
 export function renderCanvasHeadless(state, options = {}) {
   const scene = canvasCommands(state, options);
@@ -174,9 +198,9 @@ export function svgScene(state, options = {}) {
       parts.push(`<g fill="${command.fill}" opacity="${command.alpha}"><circle cx="${command.x}" cy="${command.y}" r="${command.r}"/><circle cx="${command.x + command.r}" cy="${command.y + 4}" r="${Math.round(command.r * 0.75)}"/></g>`);
     } else if (command.op === "text" || command.op === "banner") {
       const text = String(command.text).replaceAll("&", "&amp;").replaceAll("<", "&lt;");
-      parts.push(`<text x="${command.x}" y="${command.y}" font-size="${command.size ?? 24}" fill="${command.fill}" font-family="sans-serif">${text}</text>`);
+      parts.push(`<text x="${command.x}" y="${command.y}" text-anchor="${command.op === "banner" ? "middle" : "start"}" font-size="${command.size ?? 24}" fill="${command.fill}" font-family="sans-serif">${text}</text>`);
     } else if (command.op === "jelonek") {
-      parts.push(`<g transform="translate(${command.x} ${command.y})"><ellipse cx="0" cy="30" rx="42" ry="34" fill="#d9b38c"/><circle cx="-24" cy="-12" r="12" fill="#d9b38c"/><circle cx="24" cy="-12" r="12" fill="#d9b38c"/><circle cx="-12" cy="22" r="4" fill="#333"/><circle cx="12" cy="22" r="4" fill="#333"/><text x="-8" y="44" font-size="18">♡</text></g>`);
+      parts.push(`<g transform="translate(${command.x} ${command.y}) scale(${command.scale})"><ellipse cx="0" cy="30" rx="42" ry="34" fill="#d9b38c"/><circle cx="-24" cy="-12" r="12" fill="#d9b38c"/><circle cx="24" cy="-12" r="12" fill="#d9b38c"/><circle cx="-12" cy="22" r="4" fill="#333"/><circle cx="12" cy="22" r="4" fill="#333"/><text x="-8" y="44" font-size="18">♡</text></g>`);
     } else if (command.op === "bar") {
       parts.push(`<rect x="${command.x}" y="${command.y}" width="${command.w}" height="${command.h}" rx="7" fill="#eeeeee"/><rect x="${command.x}" y="${command.y}" width="${Math.round(command.w * clamp(command.value, 0, 1))}" height="${command.h}" rx="7" fill="${command.fill}"/>`);
     }

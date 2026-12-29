@@ -2,15 +2,15 @@ import { clamp } from "./rng.mjs";
 export const NPC_DEFS = [
   { id: "osaka", name: "Osaka", role: "właścicielka-marzycielka", species: "człowiek", cute: 1, skill: 0.72, speed: 0.62, wage: 0, tags: ["sata", "cloud", "dream"] },
   { id: "jelonek", name: "Jelonek", role: "gość specjalny", species: "jelonek", cute: 1, skill: 0.4, speed: 0.5, wage: 0, tags: ["jelonek", "forest", "stamp"] },
-  { id: "momo", name: "Momo", role: "baristka", species: "człowiek", cute: 0.9, skill: 0.88, speed: 0.95, wage: 95, tags: ["coffee", "latte-art"] },
-  { id: "piko", name: "Piko", role: "cukierniczka", species: "człowiek", cute: 0.85, skill: 0.92, speed: 0.78, wage: 105, tags: ["cake", "sata"] },
-  { id: "sora", name: "Sora", role: "kelnerka", species: "człowiek", cute: 0.8, skill: 0.8, speed: 1.05, wage: 82, tags: ["service", "stamp"] },
-  { id: "babcia-yuki", name: "Babcia Yuki", role: "mentorka", species: "człowiek", cute: 0.75, skill: 0.96, speed: 0.55, wage: 60, tags: ["tea", "wisdom"] },
-  { id: "kiko-cat", name: "Kiko", role: "kotka kawiarniana", species: "kot", cute: 0.98, skill: 0.3, speed: 0.7, wage: 12, tags: ["cat", "cozy"] },
-  { id: "rin", name: "Rin", role: "dostawczyni", species: "człowiek", cute: 0.7, skill: 0.84, speed: 1.2, wage: 78, tags: ["delivery", "bike"] },
+  { id: "momo", name: "Momo", role: "baristka", species: "człowiek", cute: 0.9, skill: 0.88, speed: 0.95, wage: 40, tags: ["coffee", "latte-art"] },
+  { id: "piko", name: "Piko", role: "cukierniczka", species: "człowiek", cute: 0.85, skill: 0.92, speed: 0.78, wage: 44, tags: ["cake", "sata"] },
+  { id: "sora", name: "Sora", role: "kelnerka", species: "człowiek", cute: 0.8, skill: 0.8, speed: 1.05, wage: 34, tags: ["service", "stamp"] },
+  { id: "babcia-yuki", name: "Babcia Yuki", role: "mentorka", species: "człowiek", cute: 0.75, skill: 0.96, speed: 0.55, wage: 24, tags: ["tea", "wisdom"] },
+  { id: "kiko-cat", name: "Kiko", role: "kotka kawiarniana", species: "kot", cute: 0.98, skill: 0.3, speed: 0.7, wage: 6, tags: ["cat", "cozy"] },
+  { id: "rin", name: "Rin", role: "dostawczyni", species: "człowiek", cute: 0.7, skill: 0.84, speed: 1.2, wage: 32, tags: ["delivery", "bike"] },
 ];
 const LINES = {
-  osaka: ["chmurki dziś płyną powoli... jak ciasto w misce (´-ω-`)", "sata andagi to małe słońca, prawda?", "jelonek znów patrzy w okno... może widzi las w herbacie.", "pieczątka... stamp... brzmi jak kropla."],
+  osaka: ["chmurki dziś płyną powoli... jak ciasto w misce (´-ω-`)", "sata andagi to małe słońca, prawda?", "jelonek znów patrzy w okno... może widzi las w herbacie.", "pieczątka... stuk... brzmi jak kropla."],
   jelonek: ["*jelonek delikatnie stuka kopytkiem o podłogę*", "*jelonek wącha sata andagi i kiwa uszami*", "*jelonek zostawia ślad kopytka jak pieczątkę*", "*jelonek patrzy na chmurkę z mleka, jakby to był księżyc*"],
   momo: ["latte art gotowe! dziś chmurka z uszami.", "kawa, mleko, cisza. w tej kolejności.", "ktoś zamawiał jelonka na piance?"],
   piko: ["piec mówi, że jeszcze minutka.", "cukier puder jak pierwszy śnieg, tylko smaczniejszy.", "sata andagi muszą być złote, nie brązowe. złote!"],
@@ -25,8 +25,8 @@ const QUEST_HINTS = {
   momo: "spróbuj latte art, gdy jelonek jest w środku.",
   piko: "festiwal kocha sata andagi. upiecz ich dużo wcześniej.",
   sora: "stali goście wracają po ósmą pieczątkę.",
-  "babcia-yuki": "nie marnuj składników bliskich końca. zrób special.",
-  "kiko-cat": "miau. (poduszka jest questem)",
+  "babcia-yuki": "nie marnuj składników bliskich końca. zrób promocję.",
+  "kiko-cat": "miau. (poduszka to zadanie)",
   rin: "zamawiaj wcześniej, dostawca też ma pogodę.",
 };
 export function createNpc(defId, overrides = {}) {
@@ -237,12 +237,13 @@ export function dailyNpcEvents(staff, rng, context = {}) {
   return events;
 }
 export function serializeStaff(staff) {
-  return staff.map((npc) => ({ id: npc.id, affection: npc.affection, energy: npc.energy, mood: npc.mood, level: npc.level, xp: npc.xp, station: npc.station, present: npc.present, talks: npc.talks, giftsReceived: npc.giftsReceived }));
+  return staff.map((npc) => ({ id: npc.id, affection: npc.affection, energy: npc.energy, mood: npc.mood, level: npc.level, xp: npc.xp, station: npc.station, present: npc.present, talks: npc.talks, giftsReceived: npc.giftsReceived, memory: npc.memory.slice(-40) }));
 }
 export function deserializeStaff(data) {
   if (!Array.isArray(data)) return createStaff();
   return data.map((entry) => {
     const npc = createNpc(entry.id, entry);
+    npc.memory = entry.memory ?? [];
     npc.talks = entry.talks ?? 0;
     npc.giftsReceived = entry.giftsReceived ?? 0;
     return npc;

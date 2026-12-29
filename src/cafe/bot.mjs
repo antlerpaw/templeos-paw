@@ -1,15 +1,16 @@
-import { RECIPES, getRecipe } from "./catalog.mjs";
+import { RECIPES, getRecipe, getDecoration, getSupplier } from "./catalog.mjs";
 import { availableRecipes, bestSellers, menuHealth, recommendPrice, setPrice, addSpecial, worstSellers } from "./menu.mjs";
 import { lowStock, reorderPlan, placeOrder, quoteOrder, bestSupplierFor, expiringSoon, bottleneckIngredients } from "./inventory.mjs";
 import { payExpense, financialHealth, marketingCampaign, takeLoan, repayLoan, outstandingDebt } from "./economy.mjs";
 import { availableDecorations, buyDecoration, decorStats } from "./simulation.mjs";
-import { suggestNextQuests, startQuest } from "./quests.mjs";
+import { QUEST_TEMPLATES, suggestNextQuests, startQuest } from "./quests.mjs";
+import { money } from "./render.mjs";
 import { clamp, roundMoney } from "./rng.mjs";
 export const BOT_PERSONALITIES = {
-  balanced: { name: "zrównoważona", priceAggression: 0.5, stockSafety: 12, decorBudgetRatio: 0.08, marketingRatio: 0.02, risk: 0.5 },
-  cute: { name: "cute maksymalistka", priceAggression: 0.35, stockSafety: 14, decorBudgetRatio: 0.16, marketingRatio: 0.04, risk: 0.65 },
-  profit: { name: "zyskowna", priceAggression: 0.85, stockSafety: 8, decorBudgetRatio: 0.03, marketingRatio: 0.01, risk: 0.35 },
-  cozy: { name: "przytulna", priceAggression: 0.25, stockSafety: 16, decorBudgetRatio: 0.12, marketingRatio: 0.025, risk: 0.45 },
+  balanced: { name: "równowaga", priceAggression: 0.5, stockSafety: 12, decorBudgetRatio: 0.08, marketingRatio: 0.02, risk: 0.5 },
+  cute: { name: "urok", priceAggression: 0.35, stockSafety: 14, decorBudgetRatio: 0.16, marketingRatio: 0.04, risk: 0.65 },
+  profit: { name: "zysk", priceAggression: 0.85, stockSafety: 8, decorBudgetRatio: 0.03, marketingRatio: 0.01, risk: 0.35 },
+  cozy: { name: "przytulność", priceAggression: 0.25, stockSafety: 16, decorBudgetRatio: 0.12, marketingRatio: 0.025, risk: 0.45 },
 };
 export function createBot(personality = "balanced") {
   const config = BOT_PERSONALITIES[personality];
@@ -39,19 +40,9 @@ export function analyzeCafe(state) {
   return { health, menu, low, expiring, bottlenecks, decor, avgProfit: roundMoney(avgProfit), avgServed, avgLost, issues };
 }
 export function planOrders(state, bot) {
-  const elapsed = Math.max(1, state.history.length);
-  const dailySales = {};
-  for (const [recipeId, sold] of Object.entries(state.salesByRecipe)) dailySales[recipeId] = sold / elapsed;
-  const plan = reorderPlan(state.inventory, dailySales, { days: 3, safety: bot.config.stockSafety });
-  for (const id of Object.keys(plan.plan)) plan.plan[id] = Math.min(plan.plan[id], 240);
-  if (Object.keys(state.salesByRecipe).length === 0) {
-    for (const item of lowStock(state.inventory, 18)) {
-      plan.plan[item.id] = Math.max(plan.plan[item.id] ?? 0, 25);
-    }
-  }
-  const expiringIds = new Set(expiringSoon(state.inventory, 1).map((item) => item.id));
-  for (const id of expiringIds) delete plan.plan[id];
-  return plan;
+  return reorderPlan(state.inventory, state.salesByRecipe, {
+    days: 3, safety: bot.config.stockSafety, elapsedDays: state.history.length,
+  });
 }
 export function executeOrders(state, bot, plan) {
   const actions = [];
@@ -74,18 +65,10 @@ export function executeOrders(state, bot, plan) {
     quote = quoteOrder(supplierId, items);
   }
   if (!quote.meetsMinimum) {
-    const fallback = quoteOrder("night-bakery", items);
-    if (fallback.meetsMinimum && fallback.total <= Math.max(budget, fallback.total)) {
-      const result = placeOrder(state.inventory, "night-bakery", items, state.day);
-      if (result.ok) {
-        payExpense(state.economy, "ingredients", result.quote.total, result.order.id);
-        actions.push({ type: "order", supplierId: "night-bakery", total: result.quote.total, items });
-      }
-      return actions;
-    }
-    return actions;
+    supplierId = "night-bakery";
+    quote = quoteOrder(supplierId, items);
   }
-  if (quote.total > state.economy.cash) return actions;
+  if (!quote.meetsMinimum || quote.total > budget) return actions;
   const result = placeOrder(state.inventory, supplierId, items, state.day);
   if (result.ok) {
     payExpense(state.economy, "ingredients", result.quote.total, result.order.id);
@@ -93,18 +76,23 @@ export function executeOrders(state, bot, plan) {
   }
   return actions;
 }
+export function helperPrice(state, bot, recipeId) {
+  const recipe = getRecipe(recipeId);
+  const current = state.menu.items[recipeId].price;
+  const recommended = recommendPrice(state.menu, recipeId, { festivalTag: state.quests.festival?.themeTag });
+  const blended = current + (recommended - current) * bot.config.priceAggression;
+  // Keep automatic prices close to the catalogue, in steps of 50 groszy.
+  return clamp(Math.round(blended * 2), Math.ceil(recipe.price * 0.85 * 2), Math.floor(recipe.price * 1.5 * 2)) / 2;
+}
 export function tunePrices(state, bot) {
+  // Recommendations use menu history, so calculate all of them before changing it.
+  const prices = availableRecipes(state.menu).map(({ id }) => [id, helperPrice(state, bot, id)]);
   const actions = [];
-  const festivalTag = state.quests.festival?.themeTag;
-  for (const recipe of availableRecipes(state.menu)) {
-    const current = state.menu.items[recipe.id].price;
-    const recommended = recommendPrice(state.menu, recipe.id, { festivalTag });
-    const blended = current + (recommended - current) * bot.config.priceAggression;
-    const rounded = roundMoney(blended * 2) / 2;
-    if (Math.abs(rounded - current) >= 0.5) {
-      const after = setPrice(state.menu, recipe.id, rounded);
-      actions.push({ type: "price", recipeId: recipe.id, before: current, after });
-    }
+  for (const [recipeId, price] of prices) {
+    const before = state.menu.items[recipeId].price;
+    if (price === before) continue;
+    const after = setPrice(state.menu, recipeId, price);
+    actions.push({ type: "price", recipeId, before, after });
   }
   return actions;
 }
@@ -132,8 +120,10 @@ export function chooseSpecial(state, bot) {
     addSpecial(state.menu, best.recipeId, 2, 0.08);
     return { type: "special", recipeId: best.recipeId, reason: "popular", discount: 0.08 };
   }
-  addSpecial(state.menu, "sata-cloud", 3, 0.12);
-  return { type: "special", recipeId: "sata-cloud", reason: "signature", discount: 0.12 };
+  const signature = availableRecipes(state.menu).find((recipe) => recipe.tags.includes("signature"));
+  if (!signature) return null;
+  addSpecial(state.menu, signature.id, 3, 0.12);
+  return { type: "special", recipeId: signature.id, reason: "signature", discount: 0.12 };
 }
 export function maybeBuyDecoration(state, bot, analysis) {
   const cooldown = bot.personality === "cute" ? 3 : 5;
@@ -150,7 +140,7 @@ export function maybeBuyDecoration(state, bot, analysis) {
   return result.ok ? { type: "decoration", decorationId: chosen.id, cost: chosen.cost } : null;
 }
 export function maybeMarketing(state, bot, analysis) {
-  if (state.economy.reputation >= 82 && bot.personality === "profit") return null;
+  if (state.economy.reputation >= 82) return null;
   const spend = Math.round(state.economy.cash * bot.config.marketingRatio);
   if (spend < 25) return null;
   const channel = analysis.decor.cute >= 30 ? "jelonek-photo" : "stamp-rally";
@@ -235,16 +225,24 @@ export function comparePersonalities(results) {
     return scoreB - scoreA;
   }).map((result, index) => ({ rank: index + 1, ...result, score: Math.round(result.cash + result.reputation * 18 + result.served * 4 - result.lost * 6) }));
 }
+const issueNames = {
+  "menu-coverage": "brak składników do części dań", "low-stock": "małe zapasy",
+  expiring: "krótkie terminy ważności", "cash-low": "mało gotówki",
+  "losing-customers": "goście odchodzą", "reputation-low": "niska reputacja",
+  "not-cute-enough": "mało dekoracji", unprofitable: "straty",
+};
 export function explainDecision(decision) {
-  const lines = [`dzień ${decision.day}: bot ${decision.personality}`];
-  if (decision.issues.length) lines.push(`problemy: ${decision.issues.join(", ")}`);
+  const lines = [`dzień ${decision.day} · pomocnik — ${BOT_PERSONALITIES[decision.personality].name}`];
+  if (decision.issues.length) lines.push(decision.issues.map((id) => issueNames[id]).join(", "));
   for (const action of decision.actions) {
-    if (action.type === "order") lines.push(`zamówienie ${action.supplierId} za ${action.total}`);
-    else if (action.type === "price") lines.push(`cena ${getRecipe(action.recipeId).name}: ${action.before} -> ${action.after}`);
-    else if (action.type === "special") lines.push(`special: ${getRecipe(action.recipeId).name} (${action.reason})`);
-    else if (action.type === "decoration") lines.push(`dekoracja: ${action.decorationId}`);
-    else if (action.type === "marketing") lines.push(`marketing ${action.channel}: ${action.spend}`);
-    else lines.push(`${action.type}`);
+    if (action.type === "order") lines.push(`zamówienie — ${getSupplier(action.supplierId).name} · ${money(action.total)}`);
+    else if (action.type === "price") lines.push(`${getRecipe(action.recipeId).name} · ${money(action.before)} → ${money(action.after)}`);
+    else if (action.type === "special") lines.push(`promocja — ${getRecipe(action.recipeId).name} −${Math.round(action.discount * 100)}%`);
+    else if (action.type === "decoration") lines.push(`${getDecoration(action.decorationId).name} · ${money(action.cost)}`);
+    else if (action.type === "marketing") lines.push(`reklama · ${money(action.spend)}`);
+    else if (action.type === "loan") lines.push(`pożyczka · ${money(action.amount)}`);
+    else if (action.type === "repay") lines.push(`spłata · ${money(action.payment)}`);
+    else if (action.type === "quest-start") lines.push(`zadanie — ${QUEST_TEMPLATES.find((q) => q.id === action.questId)?.name}`);
   }
   return lines.join("\n");
 }
@@ -252,7 +250,7 @@ export function botAdvice(state, bot) {
   const analysis = analyzeCafe(state);
   const advice = [];
   if (analysis.issues.includes("menu-coverage")) advice.push("zamów składniki, bo część menu nie da się ugotować");
-  if (analysis.issues.includes("expiring")) advice.push("zrób special ze składników bliskich końca");
+  if (analysis.issues.includes("expiring")) advice.push("zrób promocję na dania ze składników bliskich końca ważności");
   if (analysis.issues.includes("losing-customers")) advice.push("kolejka jest za długa: uprość menu albo dodaj komfortowe miejsca");
   if (analysis.issues.includes("not-cute-enough")) advice.push("dokup dekorację chmurkową albo jelonka");
   if (analysis.issues.includes("cash-low")) advice.push("ogranicz wydatki i rozważ małą pożyczkę");

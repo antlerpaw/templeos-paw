@@ -68,10 +68,10 @@ test('input and history restore without executing commands', () => {
   assert.ok(!second.call(second.os.shell.lines).some(x => x.text === 'kot'));
 });
 
-test('keyboard hides button rows and terminal improves text contrast', () => {
-  assert.match(html, /body\.keyboard-open \.controls, body\.keyboard-open \[data-cmd\]\s*\{\s*display:\s*none/);
-  assert.match(hostSource, /classList\.add\("keyboard-open"\)/);
-  assert.match(hostSource, /classList\.remove\("keyboard-open"\)/);
+test('keyboard controls remain visible and terminal improves text contrast', () => {
+  assert.doesNotMatch(html, /keyboard-open[^{}]*display:\s*none/);
+  assert.match(html, /\.controls \{ order: -1; \}/);
+  assert.match(hostSource, /kbdInput\.value = terminalInput\(\)/);
   const patched = patch(readModule('templeos/shell'));
   assert.match(patched, /gfx\.rect\(8, 5, 125, 21, 1\)/);
   assert.match(patched, /"\.\.\.help\? snake\? sata\?", 7/);
@@ -86,4 +86,24 @@ test('help, echo and PawLang REPL still work', () => {
   assert.ok(call(os.shell.lines).some(line => line.text === 'zażółć'));
   submit('paw'); submit('2 + 3');
   assert.ok(call(os.shell.lines).some(line => line.text === '=> 5'));
+});
+
+
+test('Escape exits REPL and clears the saved draft; Ctrl+L clears output', () => {
+  const { os, call, store } = setup(); call(os.key, 'Enter');
+  for (const c of 'paw') call(os.key, c); call(os.key, 'Enter');
+  assert.equal(call(os.shell.mode), 'paw');
+  for (const c of 'tekst') call(os.key, c);
+  call(os.key, 'Escape');
+  assert.equal(call(os.shell.mode), 'shell');
+  assert.equal(call(os.shell.input), ''); assert.equal(store.input, '');
+  call(os.key, 'ctrl+l'); assert.equal(call(os.shell.lines).length, 0);
+  assert.match(hostSource, /event\.ctrlKey[\s\S]*sendKey\("ctrl\+l", true\)/);
+});
+
+test('restored history explains that variables do not survive reload', () => {
+  const { os, call } = setup({ history: ['let x = 1'] });
+  assert.ok(call(os.shell.lines).some(line => line.text.includes('Zmienne PawLang')));
+  assert.match(hostSource, /niezdefiniowana zmienna/);
+  assert.match(hostSource, /templeos\.shell\.mode/);
 });

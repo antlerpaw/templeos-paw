@@ -132,8 +132,29 @@ export function patchTerminalSource(source) {
     if (!source.includes(before)) throw new Error("niezgodna wersja terminala pawlang");
     source = source.replace(before, after);
   };
+  const helpStart = source.indexOf("const HELP_LINES = [");
+  const helpEnd = source.indexOf("\n]", helpStart);
+  if (helpStart < 0 || helpEnd < 0) throw new Error("brak pomocy terminala");
+  source = source.slice(0, helpStart) + `const HELP_LINES = [
+  "komendy TempleOS-paw:",
+  "help: pomoc; clear: wyczyść terminal; colors: paleta",
+  "echo <tekst>: wypisz tekst; oracle i godword: wyrocznia",
+  "holyc: informacje; ver: wersja; dir: pliki",
+  "snake: gra; doldoc: dokumentacja; sleep: drzemka; sata: przekąska",
+  "run <kod>: wykonaj kod; paw: uruchom REPL PawLang",
+  "strzałki: historia; Ctrl+L: wyczyść; Esc: wyjdź z trybu",
+  "pex i senis",
+` + source.slice(helpEnd);
   replace('  let history = []\n  let hist_idx = -1\n  let input = ""',
     '  let saved = terminal_load()\n  let history = saved.history\n  let hist_idx = -1\n  let input = saved.input\n  let draft = input');
+  replace('    // terminal (shell / paw)\n    if name == "Enter" {',
+    '    // terminal (shell / paw)\n    if name == "Escape" and mode == "paw" {\n      mode = "shell"\n      input = ""\n      draft = ""\n      hist_idx = -1\n      terminal_save(input, history)\n      push_line("Powrót do terminala.", 13)\n      return\n    }\n    if name == "Enter" {');
+  replace('  push_line("TempleOS-paw gotowy. wpisz help.", 14)',
+    '  push_line("TempleOS-paw gotowy. wpisz help.", 14)\n  if history.len > 0 { push_line("Historia została przywrócona. Zmienne PawLang nie są zachowywane po odświeżeniu.", 11) }');
+  replace('PawLang REPL: pisz kod, exit wraca. print/beep/oracle/draw dzialaja.',
+    'PawLang REPL: wpisz kod. Esc lub exit wraca do terminala. pex i senis');
+  replace('PawLang REPL. exit wraca do shella. pisz powoli...',
+    'PawLang REPL. Esc lub exit wraca do terminala.');
   replace('    hist_idx = -1\n    let echo_color', '    hist_idx = -1\n    draft = ""\n    terminal_save(input, history)\n    let echo_color');
   replace('        if hist_idx < 0 { hist_idx = history.len - 1 }',
     '        if hist_idx < 0 { draft = input; hist_idx = history.len - 1 }');
@@ -513,6 +534,7 @@ function sendKey(key, momentary = false) {
     try {
       const wasBoot = templeosMode() === "boot";
       callPaw(templeos.key, [key]);
+      syncKbdInput();
       if (wasBoot && templeosMode() === "shell") {
         termLines.length = 0;
         callPaw(templeos.draw, []);
@@ -549,10 +571,9 @@ function sendPointer(x, y, down) {
 
 // ---- klawiatura mobilna (wzorzec templeos-mobile-fix) ----
 // sam keydown na canvasie NIE otwiera klawiatury ekranowej; potrzebny
-// prawdziwy, fokusowalny #kbd-input z wartownikiem (jedna spacja),
-// dzięki czemu Backspace na androidzie widać jako deleteContentBackward
-// w beforeinput, a wklejanie i composition też działają.
-const KBD_SENTINEL = " ";
+// prawdziwy, fokusowalny #kbd-input zsynchronizowany z buforem terminala.
+// Zdarzenia beforeinput obsługują klawiaturę mobilną i wklejanie.
+const KBD_SENTINEL = "";
 let composing = false;
 let keyboardWanted = false;
 // Enter/Backspace potrafią przyjść dwa razy (keydown + beforeinput)
@@ -599,22 +620,27 @@ function mobileBeforeInputKeys(event) {
   return null; // insertCompositionText oddaje dopiero compositionend
 }
 function mobileInputFallbackKeys(value) {
-  const v = String(value ?? "");
-  if (v === KBD_SENTINEL) return [];
-  if (v.startsWith(KBD_SENTINEL)) return mobileTextToKeys(v.slice(KBD_SENTINEL.length));
-  if (v.length < KBD_SENTINEL.length) return ["Backspace"];
-  return mobileTextToKeys(v.replace(KBD_SENTINEL, ""));
+  const previous = terminalInput();
+  const next = String(value ?? "");
+  let common = 0;
+  while (common < previous.length && common < next.length && previous[common] === next[common]) common++;
+  return [...Array.from(previous.slice(common), () => "Backspace"), ...mobileTextToKeys(next.slice(common))];
+}
+function terminalInput() {
+  try { return booted && templeos?.shell ? String(callPaw(templeos.shell.input, [])) : ""; }
+  catch { return ""; }
+}
+function syncKbdInput() {
+  if (kbdInput && !composing) kbdInput.value = terminalInput();
 }
 function resetKbdInput() {
-  if (!kbdInput) return;
-  kbdInput.value = KBD_SENTINEL;
-  try { kbdInput.setSelectionRange(KBD_SENTINEL.length, KBD_SENTINEL.length); } catch { /* ok */ }
+  syncKbdInput();
+  try { kbdInput.setSelectionRange(kbdInput.value.length, kbdInput.value.length); } catch { /* ok */ }
 }
 const kbdButton = document.querySelector("[data-kbd]");
 function focusKeyboard() {
   if (!kbdInput) return;
   keyboardWanted = true;
-  document.body.classList.add("keyboard-open");
   try { kbdInput.focus({ preventScroll: true }); } catch { kbdInput.focus(); }
   resetKbdInput();
   setTimeout(() => {
@@ -623,28 +649,35 @@ function focusKeyboard() {
 }
 function blurKeyboard() {
   keyboardWanted = false;
-  document.body.classList.remove("keyboard-open");
   if (kbdInput) kbdInput.blur();
 }
 if (kbdInput) {
   if (!kbdInput.value) kbdInput.value = KBD_SENTINEL;
   kbdInput.addEventListener("focus", () => {
     keyboardWanted = true;
-    document.body.classList.add("keyboard-open");
-    if (kbdButton) kbdButton.setAttribute("aria-pressed", "true");
+      if (kbdButton) kbdButton.setAttribute("aria-pressed", "true");
     resetKbdInput();
   });
   kbdInput.addEventListener("blur", () => {
     keyboardWanted = false;
-    document.body.classList.remove("keyboard-open");
-    if (kbdButton) kbdButton.setAttribute("aria-pressed", "false");
+      if (kbdButton) kbdButton.setAttribute("aria-pressed", "false");
   });
   kbdInput.addEventListener("beforeinput", (event) => {
     if (composing || event.isComposing) return;
     const keys = mobileBeforeInputKeys(event);
     if (keys === null) return;
     event.preventDefault();
-    feedMobileKeys(keys);
+    if (keys.length && !keys.includes("Enter") && !keys.includes("Tab")) {
+      const old = terminalInput();
+      let start = kbdInput.selectionStart ?? old.length;
+      const end = kbdInput.selectionEnd ?? start;
+      let inserted = keys.join("");
+      if (keys[0] === "Backspace") {
+        inserted = "";
+        if (start === end) start = Math.max(0, start - 1);
+      }
+      feedMobileKeys(mobileInputFallbackKeys(old.slice(0, start) + inserted + old.slice(end)));
+    } else feedMobileKeys(keys);
     resetKbdInput();
   });
   kbdInput.addEventListener("input", (event) => {
@@ -676,14 +709,20 @@ if (kbdButton) {
 // ---- klawiatura fizyczna ----
 window.addEventListener("keydown", (event) => {
   unlockAudio();
+  if (event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === "l") {
+    event.preventDefault();
+    sendKey("ctrl+l", true);
+    return;
+  }
   if (event.metaKey || event.altKey || event.ctrlKey) return;
   if (event.target === kbdInput) {
     // znaki drukowalne oddaje beforeinput/input (android wysyła tu
     // "Unidentified"); z keydown bierzemy tylko klawisze specjalne
     if (["Enter", "Backspace", "Escape", "ArrowUp", "ArrowDown",
       "ArrowLeft", "ArrowRight", "Tab"].includes(event.key)) {
+      if (event.key === "Backspace") return;
       event.preventDefault();
-      if (event.key === "Enter" || event.key === "Backspace") sendSpecial(event.key);
+      if (event.key === "Enter") sendSpecial(event.key);
       else sendKey(event.key);
     }
     return;
@@ -805,11 +844,16 @@ function pawEval(code) {
     };
   } catch (err) {
     printCapture = prevCapture;
-    return {
-      value: null,
-      output: captured,
-      error: String((err && err.message) || err || "nieznany błąd pawlang"),
-    };
+    const message = String((err && err.message) || err || "");
+    const line = message.match(/line (\d+):/);
+    const undefinedName = message.match(/undefined variable '([^']+)'/);
+    const detail = undefinedName ? `niezdefiniowana zmienna „${undefinedName[1]}”`
+      : message.includes("division by zero") ? "dzielenie przez zero"
+      : "błąd składni lub wykonania; szczegóły w konsoli przeglądarki";
+    if (!undefinedName) console.error("[pawlang]", err);
+    return { value: null, output: captured,
+      error: `${detail}${line ? ` (wiersz ${line[1]})` : ""}` };
+
   }
 }
 // alias dla konsoli przeglądarki: same linie, jak dawniej
@@ -862,7 +906,10 @@ function frame(now) {
   if (now - lastStatusAt > 500) {
     lastStatusAt = now;
     const mode = templeosMode();
-    setStatus(mode ? `templeos działa · tryb: ${mode} ☁️🍩` : "templeos działa ☁️🍩");
+    const shellMode = mode === "shell" ? String(callPaw(templeos.shell.mode, [])) : mode;
+    const labels = { boot: "uruchamianie", shell: "terminal", paw: "PawLang REPL", snake: "gra snake", doldoc: "dokumentacja", desktop: "pulpit" };
+    setStatus(shellMode ? `templeos działa · tryb: ${labels[shellMode] || shellMode} ☁️🍩` : "templeos działa ☁️🍩");
+    syncKbdInput();
   }
 }
 

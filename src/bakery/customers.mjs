@@ -182,7 +182,7 @@ export function satisfactionLabel(total) {
 
 export function tipFor(customer, item, satisfaction, options = {}) {
   const price = options.price ?? item.price;
-  const base = price * 0.22 * customer.tipFactor;
+  const base = price * 0.15 * customer.tipFactor;
   const moodFactor = clamp01((satisfaction.total - 45) / 55);
   const gradeFactor = gradeMultiplier(satisfaction.grade);
   const comboFactor = options.combo ? 1 + Math.min(0.5, options.combo * 0.05) : 1;

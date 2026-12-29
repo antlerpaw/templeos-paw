@@ -226,8 +226,8 @@ export function gradeAtLeast(grade, minimum) {
 
 export function gradeMultiplier(grade) {
   switch (grade) {
-    case "S": return 1.8;
-    case "A": return 1.4;
+    case "S": return 1.35;
+    case "A": return 1.2;
     case "B": return 1.15;
     case "C": return 1.0;
     case "D": return 0.7;

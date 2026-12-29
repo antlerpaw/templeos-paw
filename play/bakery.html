@@ -38,7 +38,7 @@
 
   <section class="card">
     <canvas id="scene" width="480" height="360" aria-label="wnętrze piekarni — dotknij witryny, pieca albo gościa"></canvas>
-    <p class="hint">dotknij: witryna = obsłuż najlepszego gościa · piec = wyjmij gotowe · gość = obsłuż go</p>
+    <p class="hint">dotknij: witryna = obsłuż najlepszego gościa · piec = wyjmij gotowe · gość = obsłuż go · pex pilnuje witryny, senis drzemie przy piecu i budzi się tylko na zapach sata (pex i senis)</p>
     <div class="row">
       <button id="play" class="primary" aria-pressed="true">⏸ pauza</button>
       <button data-speed="1" aria-pressed="true">▶ ×1</button>
@@ -117,8 +117,37 @@ const REASONS = {
 let bakery = createBakery({ seed: 20261227 });
 let playing = true, speed = 1, selected = "sata-andagi", frame = 0;
 const ctx = $("scene").getContext("2d");
+let restored = false;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function say(msg) { $("log").textContent = msg; }
+const ingName = (id) => INGREDIENTS.find((i) => i.id === id)?.name ?? id;
+// Stabilne kliki: listy z przyciskami przebudowujemy tylko gdy tresc sie zmieni,
+// inaczej render co 700ms kasowal klik w dolne panele podczas kolejki gosci.
+const htmlCache = {};
+function setHTML(id, html, bind) {
+  if (htmlCache[id] === html) return;
+  htmlCache[id] = html;
+  $(id).innerHTML = html;
+  if (bind) bind();
+}
+const SAVE_KEY = "templeos-bakery-save";
+function autosave() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ bakery: bakery.serialize(), ui: { selected, playing, speed } })); } catch {}
+}
+function restoreSave(raw) {
+  const parsed = JSON.parse(raw);
+  if (parsed && parsed.bakery) {
+    bakery = Bakery.deserialize(parsed.bakery);
+    if (parsed.ui?.selected && RECIPES.some((r) => r.id === parsed.ui.selected)) selected = parsed.ui.selected;
+    if (typeof parsed.ui?.playing === "boolean") playing = parsed.ui.playing;
+    if (parsed.ui?.speed) speed = parsed.ui.speed;
+  } else {
+    bakery = Bakery.deserialize(raw);
+  }
+  for (const k of Object.keys(htmlCache)) delete htmlCache[k];
+  $("play").textContent = playing ? "⏸ pauza" : "▶ otwórz piekarnię";
+  $("play").setAttribute("aria-pressed", String(playing));
+}
 function fail(res) { say(`☁️ ${REASONS[res?.reason] ?? res?.reason ?? "nie udało się…"}`); }
 
 for (const npc of NPCS) $("npc").add(new Option(`${npc.emoji} ${npc.name} — ${npc.role}`, npc.id));
@@ -129,72 +158,76 @@ function render() {
   $("hud").innerHTML = [
     `📅 dzień ${s.day}`, `🕐 ${formatClock(s.minute)}`, `${s.weather.emoji} ${s.weather.name}`,
     s.festival ? `${s.festival.emoji} ${s.festival.name}` : null,
-    `🪙 ${Math.round(s.coins)}`, `⭐ poziom ${s.level} (${s.levelProgress.intoLevel}/${s.levelProgress.neededForNext} XP)`,
+    `🪙 ${Math.round(s.coins)}`, `⭐ poziom ${s.level} (${s.levelProgress.intoLevel}/${s.levelProgress.span ?? s.levelProgress.intoLevel + s.levelProgress.neededForNext} XP, do następnego ${s.levelProgress.neededForNext})`,
     `💗 reputacja ${Math.round(s.reputation)}`, s.combo > 1 ? `🔥 combo ×${s.combo}` : null,
     `🍩 sprzedane ${s.stats.served}`, `🏆 majątek ${Math.round(s.netWorth)}`,
   ].filter(Boolean).map((t) => `<span class="chip">${esc(t)}</span>`).join("");
 
-  $("recipes").innerHTML = RECIPES.map((r) => {
+  setHTML("recipes", RECIPES.map((r) => {
     const locked = r.level > s.level;
     const missing = Object.entries(r.ingredients).filter(([id, q]) => (s.stock[id] ?? 0) < q * Number($("qty").value));
     return `<button data-recipe="${r.id}" aria-pressed="${r.id === selected}" ${locked ? "disabled" : ""}>
-      ${r.emoji} <b>${esc(r.name)}</b><br><small>${locked ? `🔒 poziom ${r.level}` : `${r.temp}°C · ${r.minutes} min · 🪙${r.price}`}${missing.length && !locked ? " · brak: " + missing.map(([id]) => id).join(", ") : ""}</small></button>`;
-  }).join("");
-  document.querySelectorAll("[data-recipe]").forEach((btn) => btn.onclick = () => {
-    selected = btn.dataset.recipe;
-    const r = RECIPES.find((x) => x.id === selected);
-    $("temp").value = r.temp; render();
+      ${r.emoji} <b>${esc(r.name)}</b><br><small>${locked ? `🔒 poziom ${r.level}` : `${r.temp}°C · ${r.minutes} min · 🪙${r.price}`}${missing.length && !locked ? " · brak: " + missing.map(([id]) => ingName(id)).join(", ") : ""}</small></button>`;
+  }).join(""), () => {
+    document.querySelectorAll("[data-recipe]").forEach((btn) => btn.onclick = () => {
+      selected = btn.dataset.recipe;
+      const r = RECIPES.find((x) => x.id === selected);
+      $("temp").value = r.temp; autosave(); render();
+    });
   });
   const recipe = RECIPES.find((r) => r.id === selected);
   $("tempVal").textContent = `${$("temp").value}°C (ideał ${recipe.temp}°C)`;
-  $("recipeInfo").textContent = "składniki ×1: " + Object.entries(recipe.ingredients).map(([id, q]) => `${id} ${q} (masz ${s.stock[id] ?? 0})`).join(" · ");
+  $("recipeInfo").textContent = "składniki ×1: " + Object.entries(recipe.ingredients).map(([id, q]) => `${ingName(id)} ${q} (masz ${s.stock[id] ?? 0})`).join(" · ");
   $("priceVal").textContent = `×${(bakery.state.priceFactors[selected] ?? 1).toFixed(1)}`;
 
-  $("oven").innerHTML = s.oven.batches.length ? s.oven.batches.map((b) =>
+  setHTML("oven", s.oven.batches.length ? s.oven.batches.map((b) =>
     `<li><div class="row"><span>${b.emoji} ${esc(b.name)} ×${b.qty} — ${b.elapsed}/${b.idealMinutes} min, ${esc(b.label)}, prognoza ${b.projectedGrade}</span>
      <span class="bar"><i style="width:${Math.min(100, b.doneness * 100)}%"></i></span>
      <button data-finish="${b.id}">wyjmij ${b.ready ? "✨" : ""}${b.danger ? "💨" : ""}</button></div></li>`).join("")
-    : `<li>piec pusty (${s.oven.used}/${s.oven.slots} miejsc, ${Math.round(s.oven.temp)}°C)… pachnie ciszą</li>`;
-  document.querySelectorAll("[data-finish]").forEach((btn) => btn.onclick = () => finishBatch(Number(btn.dataset.finish)));
+    : `<li>piec pusty (${s.oven.used}/${s.oven.slots} miejsc, ${Math.round(s.oven.temp)}°C)… pachnie ciszą</li>`,
+    () => document.querySelectorAll("[data-finish]").forEach((btn) => btn.onclick = () => finishBatch(Number(btn.dataset.finish))));
 
-  $("customers").innerHTML = s.customers.length ? s.customers.map((c) => {
+  setHTML("customers", s.customers.length ? s.customers.map((c) => {
     const ratio = Math.max(0, c.patienceLeft / Math.max(1, c.patience));
     return `<li><div class="row"><span>${c.emoji} <b>${esc(c.name)}</b> chce ${c.order.emoji} ${esc(c.order.recipeName)} ×${c.order.qty - c.order.served} (min ${c.order.minGrade})</span>
-      <span class="bar patience"><i style="width:${ratio * 100}%"></i></span>
+      <span class="bar patience"><i style="width:${Math.round(ratio * 10) * 10}%"></i></span>
       <button data-serve="${c.id}">obsłuż</button></div></li>`;
-  }).join("") : "<li>nikogo nie ma… chmurki zaglądają przez okno ☁️</li>";
-  document.querySelectorAll("[data-serve]").forEach((btn) => btn.onclick = () => serve(btn.dataset.serve));
+  }).join("") : "<li>nikogo nie ma… chmurki zaglądają przez okno ☁️</li>",
+    () => document.querySelectorAll("[data-serve]").forEach((btn) => btn.onclick = () => serve(btn.dataset.serve)));
 
   const grouped = {};
   for (const item of s.counter) (grouped[`${item.emoji} ${item.name} [${item.grade}]`] ??= []).push(item);
-  $("counter").innerHTML = Object.keys(grouped).length
+  setHTML("counter", Object.keys(grouped).length
     ? Object.entries(grouped).map(([k, v]) => `<li>${esc(k)} ×${v.length} — 🪙${v[0].price}, świeżość ${Math.round(v[0].freshness * 100)}%</li>`).join("")
-    : "<li>witryna pusta… upiecz sata andagi 🍩</li>";
+    : "<li>witryna pusta… upiecz sata andagi 🍩</li>");
 
-  $("quests").innerHTML = s.quests.map((q) =>
-    `<li>${q.emoji} ${esc(q.name)}: ${Math.min(q.progress, q.target)}/${q.target} ${q.claimed ? "✅ odebrane" : q.done ? `<button data-claim="${q.id}">odbierz 🪙${q.rewardCoins}</button>` : ""}</li>`).join("");
-  document.querySelectorAll("[data-claim]").forEach((btn) => btn.onclick = () => {
-    const res = bakery.claimQuest(btn.dataset.claim);
-    res.ok ? say(`🐾 quest odebrany: +${res.rewardCoins} 🪙`) : fail(res); render();
+  setHTML("quests", s.quests.map((q) =>
+    `<li>${q.emoji} ${esc(q.name)}: ${Math.min(q.progress, q.target)}/${q.target} ${q.claimed ? "✅ odebrane" : q.done ? `<button data-claim="${q.id}">odbierz 🪙${q.rewardCoins}</button>` : ""}</li>`).join(""), () => {
+    document.querySelectorAll("[data-claim]").forEach((btn) => btn.onclick = () => {
+      const res = bakery.claimQuest(btn.dataset.claim);
+      res.ok ? say(`🐾 quest odebrany: +${res.rewardCoins} 🪙`) : fail(res); autosave(); render();
+    });
   });
   $("stamps").textContent = `pieczątki: ${s.stamps.total} (wartość ${s.stamps.value}) — ` +
     Object.entries(s.stamps.counts).filter(([, n]) => n > 0).map(([k, n]) => `${k}×${n}`).join(" · ");
 
-  $("shop").innerHTML = INGREDIENTS.map((ing) =>
-    `<button data-buy="${ing.id}" title="kup 5">${ing.emoji} ${esc(ing.name)}: ${s.stock[ing.id] ?? 0} <small>(🪙${ing.cost}/szt)</small></button>`).join("");
-  document.querySelectorAll("[data-buy]").forEach((btn) => btn.onclick = () => {
-    const res = bakery.buy(btn.dataset.buy, 5);
-    res.ok ? say(`🛒 kupiono ${btn.dataset.buy} ×${res.qty} za ${res.total} 🪙`) : fail(res); render();
+  setHTML("shop", INGREDIENTS.map((ing) =>
+    `<button data-buy="${ing.id}" title="kup 5">${ing.emoji} ${esc(ing.name)}: ${s.stock[ing.id] ?? 0} <small>(🪙${ing.cost}/szt)</small></button>`).join(""), () => {
+    document.querySelectorAll("[data-buy]").forEach((btn) => btn.onclick = () => {
+      const res = bakery.buy(btn.dataset.buy, 5);
+      res.ok ? say(`🛒 kupiono ${ingName(btn.dataset.buy)} ×${res.qty} za ${res.total} 🪙`) : fail(res); autosave(); render();
+    });
   });
 
-  $("upgrades").innerHTML = UPGRADES.map((u) => {
+  setHTML("upgrades", UPGRADES.map((u) => {
     const lvl = s.quests && bakery.state.upgrades[u.id] ? bakery.state.upgrades[u.id] : 0;
     return `<li>${u.emoji} <b>${esc(u.name)}</b> poz. ${lvl}/${u.maxLevel} — ${esc(u.desc)}
       ${lvl < u.maxLevel ? `<button data-upgrade="${u.id}">kup 🪙${u.cost}</button>` : "✅ max"}</li>`;
-  }).join("");
-  document.querySelectorAll("[data-upgrade]").forEach((btn) => btn.onclick = () => {
-    const res = bakery.buyUpgrade(btn.dataset.upgrade);
-    res.ok ? say(`✨ ${res.upgrade.name} poziom ${res.level}!`) : fail(res); render();
+  }).join(""), () => {
+    document.querySelectorAll("[data-upgrade]").forEach((btn) => btn.onclick = () => {
+      const res = bakery.buyUpgrade(btn.dataset.upgrade);
+      res.ok ? say(`✨ ${res.upgrade.name} poziom ${res.level}!`) : fail(res); autosave(); render();
+    });
   });
 
   $("events").innerHTML = bakery.state.events.slice(-8).reverse()
@@ -204,7 +237,7 @@ function render() {
 function finishBatch(id) {
   const res = bakery.finish(id);
   res.ok ? say(`🧺 wyjęto! ocena ${res.quality.grade} (${res.quality.score}) — ${res.quality.label}`) : fail(res);
-  render();
+  autosave(); render();
 }
 function serve(id) {
   const res = bakery.serve(id);
@@ -213,12 +246,13 @@ function serve(id) {
   render();
 }
 
-setInterval(() => { frame += 1; if (playing) { bakery.tick(speed); } render(); }, 700);
+setInterval(() => { frame += 1; if (playing) { bakery.tick(speed); if (frame % 5 === 0) autosave(); } render(); }, 700);
 
 $("play").onclick = () => {
   playing = !playing;
   $("play").textContent = playing ? "⏸ pauza" : "▶ otwórz piekarnię";
   $("play").setAttribute("aria-pressed", String(playing));
+  autosave();
 };
 document.querySelectorAll("[data-speed]").forEach((btn) => btn.onclick = () => {
   speed = Number(btn.dataset.speed); playing = true;
@@ -246,9 +280,16 @@ $("bot").onclick = () => {
   const a=res?.action??{}; say(`🤖 bot mofu: ${a.type??"?"}${a.recipeId?` ${a.recipeId}`:""}${a.note?` (${a.note})`:""}${advice ? ` · rada: ${advice}` : ""}`); render();
 };
 $("endday").onclick = () => {
+  const s = bakery.snapshot();
+  const risks = [];
+  if (s.oven.batches.length) risks.push(`${s.oven.batches.length} partii w piecu przepadnie`);
+  if (s.counter.length) risks.push(`${s.counter.length} wypieków na witrynie się zestarzeje/zepsuje`);
+  if (s.customers.length) risks.push(`${s.customers.length} gości wyjdzie bez obsługi`);
+  if (risks.length && !confirm(`🌙 Koniec dnia? ${risks.join("; ")}. Ocena dnia może spaść. Kontynuować?`)) return;
   const res = bakery.endDay();
-  say(`🌙 dzień ${res.summary.day} skończony: ocena ${res.summary.rating}, zarobione ${res.summary.earned} 🪙, czynsz ${res.summary.rent} 🪙. nowy dzień pachnie ${res.weather.name}`);
-  render();
+  const m = res.summary;
+  say(`🌙 dzień ${m.day} skończony: ocena ${m.rating} (obsłużeni ${m.served}, zarobione ${m.earned} 🪙, czynsz ${m.rent} 🪙${m.abandonedBatches ? `, porzucone partie ${m.abandonedBatches}` : ""}${m.counterSpoiled ? `, zepsute na witrynie ${m.counterSpoiled}` : ""}${m.leftAtClose ? `, goście bez obsługi ${m.leftAtClose}` : ""}). nowy dzień pachnie ${res.weather.name}`);
+  autosave(); render();
 };
 $("priceDown").onclick = () => { bakery.setPrice(selected, (bakery.state.priceFactors[selected] ?? 1) - 0.1); render(); };
 $("priceUp").onclick = () => { bakery.setPrice(selected, (bakery.state.priceFactors[selected] ?? 1) + 0.1); render(); };
@@ -257,15 +298,15 @@ $("talk").onclick = () => {
   $("talkOut").textContent = res.ok ? `${res.npc?.emoji ?? ""} ${res.line}${res.hint ? ` · 💡 ${res.hint}` : ""}` : "…cisza";
   render();
 };
-$("save").onclick = () => { localStorage.setItem("templeos-bakery-save", bakery.serialize()); say("💾 zapisano piekarnię w chmurce przeglądarki"); };
+$("save").onclick = () => { autosave(); say("💾 zapisano piekarnię (z przepisem i pauzą) w chmurce przeglądarki"); };
 $("load").onclick = () => {
-  const raw = localStorage.getItem("templeos-bakery-save");
+  const raw = localStorage.getItem(SAVE_KEY);
   if (!raw) return say("📂 nie ma zapisu…");
-  try { bakery = Bakery.deserialize(raw); say(`📂 wczytano: dzień ${bakery.state.day}, ${formatClock(bakery.state.minute)}`); }
+  try { restoreSave(raw); say(`📂 wczytano: dzień ${bakery.state.day}, ${formatClock(bakery.state.minute)}, przepis ${selected}, ${playing ? "otwarte" : "pauza"}`); }
   catch (e) { say(`📂 zapis uszkodzony: ${e.message}`); }
   render();
 };
-$("reset").onclick = () => { bakery = createBakery({ seed: Date.now() % 100000 }); say("🌱 nowa piekarnia, świeża mąka"); render(); };
+$("reset").onclick = () => { bakery = createBakery({ seed: Date.now() % 100000 }); for (const k of Object.keys(htmlCache)) delete htmlCache[k]; autosave(); say("🌱 nowa piekarnia, świeża mąka"); render(); };
 
 $("scene").addEventListener("pointerdown", (ev) => {
   const rect = $("scene").getBoundingClientRect();
@@ -287,8 +328,12 @@ addEventListener("keydown", (ev) => {
   else if (ev.key === "ArrowLeft") { $("temp").value = Number($("temp").value) - 5; render(); }
 });
 
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) { restoreSave(raw); restored = true; }
+} catch {}
 render();
-say("☁️ piekarnia otwarta… upiecz sata andagi i poczekaj na gości 🍩");
+say(restored ? `☁️ wczytano autosave: dzień ${bakery.state.day}, ${formatClock(bakery.state.minute)} — pex i senis pilnowali piekarni` : "☁️ piekarnia otwarta… upiecz sata andagi i poczekaj na gości 🍩");
 </script>
 </body>
 </html>

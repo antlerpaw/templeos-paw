@@ -233,6 +233,7 @@ export function levelProgress(state) {
     xp: state.xp ?? 0,
     intoLevel: (state.xp ?? 0) - currentFloor,
     neededForNext: nextFloor - (state.xp ?? 0),
+    span,
     ratio: clamp(((state.xp ?? 0) - currentFloor) / span, 0, 1),
   };
 }

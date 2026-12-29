@@ -105,18 +105,20 @@ export function canvasCommands(state, options = {}) {
     commands.push({ op: "text", x: px, y: py - 86 * scale, text: "♪ ♪ ♪", size: 22, fill: accentColor, align: "center" });
   }
   if (state.pet.illnessId) {
-    commands.push({ op: "text", x: px + 70, y: py - 60, text: "💤 sick", size: 18, fill: "#555555", align: "left" });
+    commands.push({ op: "text", x: px + 70, y: py - 60, text: "💤 chory", size: 18, fill: time.isNight ? "#fff8ec" : "#555555", align: "left" });
   }
-  commands.push({ op: "text", x: 18, y: 30, text: `${state.pet.name} · ${formName(state)}`, size: 20, fill: "#22303c", align: "left" });
-  commands.push({ op: "text", x: 18, y: 56, text: `Day ${state.day} ${time.clock} ${weather.symbol} ${weather.name}`, size: 15, fill: "#22303c", align: "left" });
+  const ink = time.isNight ? "#fff8ec" : "#22303c";
+  commands.push({ op: "text", x: 18, y: 30, text: `${state.pet.name} · ${formName(state)}`, size: 20, fill: ink, align: "left" });
+  commands.push({ op: "text", x: 18, y: 56, text: `dzień ${state.day} ${time.clock} ${weather.symbol} ${weather.name}`, size: 15, fill: ink, align: "left" });
   const needKeys = ["hunger", "energy", "hygiene", "fun", "health"];
+  const needPl = { hunger: "sytość", energy: "energia", hygiene: "czystość", fun: "zabawa", health: "zdrowie" };
   needKeys.forEach((key, i) => {
     const y = height - 74 + i * 14;
-    commands.push({ op: "text", x: 14, y: y + 4, text: key, size: 11, fill: "#22303c", align: "left" });
+    commands.push({ op: "text", x: 14, y: y + 4, text: needPl[key], size: 11, fill: "#22303c", align: "left" });
     commands.push({ op: "rect", x: 76, y, w: 110, h: 8, fill: "#e5e5e5" });
     commands.push({ op: "rect", x: 76, y, w: 110 * clamp(state.pet.needs[key], 0, 100) / 100, h: 8, fill: accentColor });
   });
-  commands.push({ op: "text", x: width - 16, y: height - 16, text: `coins ${state.coins} · stamps ${state.stamps.length}`, size: 14, fill: "#22303c", align: "right" });
+  commands.push({ op: "text", x: width - 16, y: height - 16, text: `monety ${state.coins} · pieczątki ${state.stamps.length}`, size: 14, fill: "#22303c", align: "right" });
   return commands;
 }
 export function applyCanvasCommands(ctx, commands) {

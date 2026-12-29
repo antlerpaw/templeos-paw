@@ -23,7 +23,7 @@
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
   .tile{background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px;font-size:14px;display:grid;gap:6px}
   .tile b{font-size:15px}.muted{opacity:.7;font-size:13px}
-  #toast{position:sticky;bottom:10px;background:#5b4636;color:#fff8ec;border-radius:14px;padding:12px 16px;text-align:center;font-weight:700;min-height:48px}
+  #toast{position:static;background:#5b4636;color:#fff8ec;border-radius:14px;padding:12px 16px;text-align:center;font-weight:700;min-height:48px}
   #log{max-height:180px;overflow:auto;font-size:14px;display:grid;gap:4px}
   pre{overflow:auto;background:#2b2440;color:#ffeef5;border-radius:14px;padding:12px;font-size:12px;line-height:1.35}
   .cloudgrid{display:grid;gap:2px;font-size:clamp(18px,5vw,26px);text-align:center;background:linear-gradient(180deg,#dff3ff,#fff6ec);border-radius:14px;padding:8px}
@@ -35,7 +35,7 @@
 <body>
 <header>
   <h1>☁️ sata pet 🍩</h1>
-  <div class="sub">prawdziwy silnik <code>src/pet</code> w przeglądarce · karm, głaszcz, graj, zbieraj pieczątki (´꒳`)</div>
+  <div class="sub">prawdziwy silnik <code>src/pet</code> w przeglądarce · karm, głaszcz, graj, zbieraj pieczątki · pex i senis głaszczą zwierzaka na werandzie (´꒳`)</div>
 </header>
 <main>
   <section class="card">
@@ -55,7 +55,7 @@
       <button class="mint" id="btn-heal" hidden>💊 lecz</button>
       <button class="gold" id="btn-festival" hidden>🎪 festiwal dziś!</button>
     </div>
-    <div class="muted" id="illness-note"></div>
+    <div class="muted" id="illness-note"></div><div class="muted" id="festival-note"></div>
   </section>
 
   <section class="card"><h2>🍳 przepisy (silnik sprawdza składniki)</h2><div class="grid" id="recipes"></div></section>
@@ -165,6 +165,7 @@ function render() {
   $("illness-note").textContent = snap.illness ? `🤒 choroba: ${snap.illness} — lecz albo odpoczywaj…` : "";
   const fest = pet.todaysFestivals(state);
   $("btn-festival").hidden = fest.length === 0;
+  $("festival-note").textContent = fest.length ? "" : "🎪 dziś bez festiwalu — wróci w swój dzień, zwierzak nie gubi go po cichu";
   if (fest.length) $("btn-festival").textContent = `🎪 ${fest[0].name} (wpis ${fest[0].entryFee}🪙)`;
   $("btn-festival").onclick = () => { const r = act({ type: "festival", args: { festivalId: fest[0].id } }); if (r) toast(`🎪 festiwal! nagroda ${r.prize ?? ""}🪙`); };
 
@@ -208,7 +209,7 @@ function render() {
   $("quests").innerHTML = pet.listQuests(state).map((q) =>
     `<div class="tile"><b>${q.claimed && !q.repeatable ? "印 " : ""}${esc(q.name)}</b>
      <span class="muted">${esc(q.description)}<br>${q.progress}/${q.target} · nagroda ${q.rewardCoins}🪙</span>
-     <button data-quest="${q.id}" ${q.complete ? "" : "disabled"}>${q.complete ? "odbierz pieczątkę 印" : "jeszcze nie…"}</button></div>`).join("");
+     <button data-quest="${q.id}" ${q.complete && !(q.claimed && !q.repeatable) ? "" : "disabled"}>${q.claimed && !q.repeatable ? "odebrane ✓" : q.complete ? "odbierz pieczątkę" : "jeszcze nie…"}</button></div>`).join("");
   document.querySelectorAll("[data-quest]").forEach((b) => b.onclick = () => {
     const r = act({ type: "claimQuest", args: { questId: b.dataset.quest } });
     if (r) { burst("印"); toast(`印 nowa pieczątka: ${r.stamp}`); }
@@ -333,6 +334,7 @@ function startRhythm() {
   $("mini").innerHTML = `<p class="muted">♪ stukaj w tory, gdy nutka „spada” — ${chart.notes.length} nutek, ${chart.config.bpm} bpm. klawisze <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></p>
     <div class="row" style="justify-content:center">${[0, 1, 2].map((lane) =>
       `<button class="big sym" data-lane="${lane}">${["◀", "●", "▶"][lane]}</button>`).join("")}</div>
+    <div id="rhythm-lanes" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;font-size:26px;min-height:38px"><span>·</span><span>·</span><span>·</span></div>
     <p id="rhythm-next" style="text-align:center;font-size:22px">♪ …</p>`;
   const tap = (lane) => { hits.push({ time: Math.round(performance.now() - t0), lane }); };
   document.querySelectorAll("[data-lane]").forEach((b) => b.onclick = () => tap(Number(b.dataset.lane)));
@@ -343,6 +345,9 @@ function startRhythm() {
     const next = chart.notes.find((n) => n.time >= now - 150);
     const el = $("rhythm-next");
     if (el) el.textContent = next ? `♪ następna: tor ${next.lane + 1} za ${Math.max(0, Math.round(next.time - now))}ms` : "♪ koniec…";
+    const lanes = $("rhythm-lanes");
+    if (lanes) { const upcoming = chart.notes.filter((n) => n.time >= now - 150).slice(0, 3);
+      lanes.innerHTML = [0,1,2].map((lane) => `<span>${upcoming.some((n) => n.lane === lane) ? "♪" : "·"}</span>`).join(""); }
     if (now > chart.durationMs + 600) {
       rhythmTap = null;
       const j = pet.judgeRhythm(chart, hits);

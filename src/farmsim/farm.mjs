@@ -12,6 +12,7 @@ import { Rng, clamp, round2 } from "./rng.mjs";
 
 export const SAVE_VERSION = 1;
 export const DAYS_PER_SEASON = 28;
+const STOCK_ORDER = ["srebrna", "zlota", "chmurkowa"];
 
 function makeTile(x, y, width, height) {
   let type = "grass";
@@ -56,7 +57,7 @@ export class Farm {
     this.height = clamp(options.height ?? 10, 4, 40);
     this.money = options.money ?? 600;
     this.maxEnergy = options.maxEnergy ?? 120;
-    this.energy = options.energy ?? this.maxEnergy;
+    this.energy = clamp(options.energy ?? this.maxEnergy, 0, this.maxEnergy);
     this.year = options.year ?? 1;
     this.seasonIndex = Math.max(0, SEASON_ORDER.indexOf(options.season ?? "spring"));
     this.day = clamp(options.day ?? 1, 1, DAYS_PER_SEASON);
@@ -202,7 +203,7 @@ export class Farm {
     const stock = this.qualityStock[itemId];
     if (stock) {
       let left = quantity;
-      for (const quality of ["zwykla", "srebrna", "zlota", "chmurkowa"]) {
+      for (const quality of STOCK_ORDER) {
         if (!left) break;
         const take = Math.min(left, stock[quality] ?? 0);
         if (take) {
@@ -249,32 +250,37 @@ export class Farm {
     if (!CROP_BY_ID[cropId]) return { ok: false, reason: `nieznana uprawa ${cropId}` };
     return this.buyItem(`seed:${cropId}`, quantity);
   }
-  sellItem(itemId, quantity = 1) {
-    if (this.countItem(itemId) < quantity) return { ok: false, reason: `brak ${itemId} do sprzedaży` };
+  saleQuote(itemId, quantity = 1) {
+    if (!Number.isInteger(quantity) || quantity < 1 || this.countItem(itemId) < quantity) {
+      return { ok: false, reason: "brak takiej liczby sztuk do sprzedaży" };
+    }
+    const basePrice = this.sellPrice(itemId);
+    const baseTotal = basePrice * quantity;
+    const lines = [];
     let total = 0;
     let left = quantity;
-    const stock = { ...(this.qualityStock[itemId] ?? {}) };
-    const qualityQty = Object.values(stock).reduce((a, b) => a + b, 0);
-    const plainQty = Math.min(left, Math.max(0, quantity - qualityQty));
-    if (plainQty > 0) {
-      total += this.sellPrice(itemId, "zwykla") * plainQty;
-      left -= plainQty;
-    }
-    for (const quality of ["srebrna", "zlota", "chmurkowa"]) {
+    // removeItem consumes graded stock first. Ordinary items are implicit.
+    for (const quality of [...STOCK_ORDER, "zwykla"]) {
+      const count = quality === "zwykla" ? left : Math.min(left, this.qualityStock[itemId]?.[quality] ?? 0);
+      if (!count) continue;
+      const unitPrice = this.sellPrice(itemId, quality);
+      lines.push({ quality, count, unitPrice, bonus: unitPrice - basePrice });
+      total += count * unitPrice;
+      left -= count;
       if (!left) break;
-      const take = Math.min(left, stock[quality] ?? 0);
-      if (take > 0) {
-        total += this.sellPrice(itemId, quality) * take;
-        left -= take;
-      }
     }
-    if (left > 0) total += this.sellPrice(itemId, "zwykla") * left;
+    return { ok: true, itemId, quantity, basePrice, baseTotal, lines, qualityBonus: total - baseTotal, total };
+  }
+  sellItem(itemId, quantity = 1) {
+    const quote = this.saleQuote(itemId, quantity);
+    if (!quote.ok) return quote;
+    const { total } = quote;
     this.removeItem(itemId, quantity);
     this.money += total;
     this.stats.earned += total;
     this.stats.soldItems += quantity;
     if (this.market[itemId]) this.market[itemId].soldRecently += quantity;
-    return { ok: true, itemId, quantity, total, money: this.money };
+    return { ...quote, money: this.money };
   }
   sellAll(except = []) {
     const keep = new Set(except);
@@ -289,7 +295,8 @@ export class Farm {
         sold.push(result);
       }
     }
-    return { ok: true, total, sold, money: this.money };
+    const baseTotal = sold.reduce((sum, sale) => sum + sale.baseTotal, 0);
+    return { ok: true, total, sold, baseTotal, qualityBonus: total - baseTotal, money: this.money };
   }
   canTill(tile) {
     return Boolean(tile && (tile.type === "grass" || tile.type === "soil") && !tile.crop && !tile.buildingId);
@@ -327,9 +334,12 @@ export class Farm {
     if (!crop.seasons.includes(this.season) && !greenhouse) {
       return { ok: false, reason: `${crop.name} nie rośnie w sezonie ${this.seasonDef.name}` };
     }
+    if (this.energy < 1) return this.spendEnergy(1, "sianie");
+    let seedCost = 0;
     if (this.countItem(`seed:${cropId}`) < 1) {
       const bought = this.buySeed(cropId, 1);
-      if (!bought.ok) return { ok: false, reason: `brak nasion i monet: ${cropId}` };
+      if (!bought.ok) return { ok: false, reason: `brak nasion i monet: ${crop.name}` };
+      seedCost = bought.total;
     }
     const paid = this.spendEnergy(1, "sianie");
     if (!paid.ok) return paid;
@@ -347,7 +357,7 @@ export class Farm {
       regrowCount: 0,
     };
     this.stats.planted += 1;
-    return { ok: true, tile, crop };
+    return { ok: true, tile, crop, seedCost };
   }
   water(x, y) {
     const tile = this.tileAt(x, y);
@@ -722,7 +732,7 @@ export class Farm {
       state.daysLeft -= 1;
       if (state.daysLeft < 0) {
         state.status = "expired";
-        events.push(`quest wygasł: ${QUEST_BY_ID[questId].title}`);
+        events.push(`wygasło zadanie: ${QUEST_BY_ID[questId].title}`);
       }
     }
   }
@@ -753,7 +763,7 @@ export class Farm {
     this.hour = 7;
     const festival = this.festivalToday;
     const lampBonus = this.buildings.lampPost ? 10 : 0;
-    this.energy = clamp(this.maxEnergy + this.weatherDef.energyDelta + (festival?.energyBonus ?? 0) + lampBonus, 40, this.maxEnergy + 30);
+    this.energy = clamp(this.maxEnergy + this.weatherDef.energyDelta + (festival?.energyBonus ?? 0) + lampBonus, Math.min(40, this.maxEnergy), this.maxEnergy);
     this.talkedToday = {};
     this.giftedToday = {};
     if (festival) {
@@ -781,7 +791,7 @@ export class Farm {
     for (const ingredient of recipe.ingredients) {
       const needed = ingredient.quantity * quantity;
       if (this.countItem(ingredient.itemId) < needed) {
-        return { ok: false, reason: `brak składnika ${ingredient.itemId} (${needed})` };
+        return { ok: false, reason: `brak składnika — ${itemInfo(ingredient.itemId).name} (${needed})` };
       }
     }
     const paid = this.spendEnergy(3 * quantity, "gotowanie");
@@ -926,7 +936,7 @@ export class Farm {
   }
   farmValue() {
     let value = this.money;
-    for (const { itemId, quantity } of this.inventoryList()) value += this.sellPrice(itemId) * quantity;
+    for (const { itemId, quantity } of this.inventoryList()) value += this.saleQuote(itemId, quantity).total;
     for (const animal of this.animals) if (!animal.guest) value += SPECIES_BY_ID[animal.speciesId].buyPrice;
     for (const [buildingId, level] of Object.entries(this.buildings)) value += BUILDING_BY_ID[buildingId].cost * level;
     return value;
@@ -984,6 +994,9 @@ export class Farm {
       market: this.market,
       stats: this.stats,
       clouds: this.clouds,
+      log: this.log,
+      talkedToday: this.talkedToday,
+      giftedToday: this.giftedToday,
     });
   }
   static load(json) {
@@ -991,8 +1004,8 @@ export class Farm {
     if (!data || data.version !== SAVE_VERSION) throw new Error(`nieobsługiwana wersja zapisu: ${data?.version}`);
     const farm = new Farm({ seed: data.seed, width: data.width, height: data.height, money: data.money });
     farm.rng = Rng.restore(data.rng);
-    farm.energy = data.energy;
-    farm.maxEnergy = data.maxEnergy;
+    farm.maxEnergy = data.maxEnergy ?? farm.maxEnergy;
+    farm.energy = clamp(data.energy ?? farm.maxEnergy, 0, farm.maxEnergy);
     farm.year = data.year;
     farm.seasonIndex = data.seasonIndex;
     farm.day = data.day;
@@ -1013,8 +1026,9 @@ export class Farm {
     farm.market = data.market ?? farm.market;
     farm.stats = { ...farm.stats, ...(data.stats ?? {}) };
     farm.clouds = data.clouds ?? farm.clouds;
-    farm.log = [];
-    farm.note("farma wczytana z albumu pieczątek");
+    farm.log = data.log ?? [];
+    farm.talkedToday = data.talkedToday ?? {};
+    farm.giftedToday = data.giftedToday ?? {};
     return farm;
   }
 }

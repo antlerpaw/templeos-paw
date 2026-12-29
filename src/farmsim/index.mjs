@@ -12,6 +12,7 @@ export * from "./data-recipes.mjs";
 export * from "./farm.mjs";
 export * from "./render.mjs";
 export * from "./bot.mjs";
+export * from "./storage.mjs";
 import { Farm, createFarm } from "./farm.mjs";
 import { renderAscii, canvasCommands } from "./render.mjs";
 import { botPlaySeason } from "./bot.mjs";

@@ -20,7 +20,7 @@ button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
 canvas{width:100%;height:auto;aspect-ratio:4/3;display:block;background:#cfefff;border:4px solid #4a2c3a;
 border-radius:20px;box-shadow:6px 6px 0 #4a2c3a;touch-action:none}
 #hud{font-weight:800;font-size:18px;margin:10px;min-height:26px}
-.ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.ctl{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
 .ctl button{font-size:20px;padding:14px 4px}
 .ctl #act{background:#ffe066}
 .hint{line-height:1.6;max-width:640px;margin:12px auto}
@@ -37,17 +37,25 @@ border-radius:20px;box-shadow:6px 6px 0 #4a2c3a;touch-action:none}
 <button id="left" aria-label="lewo">◀</button>
 <button id="right" aria-label="prawo">▶</button>
 <button id="up" aria-label="góra">▲</button>
-<button id="act">● start</button>
+<button id="down" aria-label="dół">▼</button>
+<button id="act">● akcja</button>
 </div>
+<div class="ctl"><button id="pause">⏸ pauza</button><button id="sound" aria-pressed="false">🔇 dźwięk: wył.</button></div>
 <p class="hint" id="hint"></p>
+<p>pex i senis zapraszają do wspólnej zabawy w chmurach ☁️</p>
 </div>
 <script>
 "use strict";
 const cv=document.getElementById("cv"),x=cv.getContext("2d"),hud=document.getElementById("hud"),hint=document.getElementById("hint");
-const W=480,H=360;let game="snake",score=0,msg="",t=0,keys={},S={};
+const W=480,H=360;let game="snake",score=0,msg="",t=0,keys={},S={},paused=false,soundOn=false,audioCtx,lastSaved="";
+const scoreKey=g=>"mini-gierki-score-"+g;
+function loadScore(g){try{return Math.max(0,Number(localStorage.getItem(scoreKey(g)))||0)}catch{return 0}}
+function saveScore(){const value=scoreKey(game)+":"+score;if(value===lastSaved)return;try{localStorage.setItem(scoreKey(game),String(score));lastSaved=value}catch{}}
+function beep(){if(!soundOn)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),gain=audioCtx.createGain();o.frequency.value=440;gain.gain.value=.04;o.connect(gain);gain.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.06)}catch{}}
+function togglePause(){paused=!paused;keys={};document.getElementById("pause").textContent=paused?"▶ wznów":"⏸ pauza";draw()}
 const GAMES={snake:["🐍 snake","strzałki / swipe / przyciski. jabłko +10, sata andagi +50 🍩"],
 platformer:["☁️ platformer","◀ ▶ ruch, ▲ skok. zbieraj sata andagi na chmurach"],
-rhythm:["🎵 rytm","nutka spada do linii: naciśnij ● dokładnie w kółku. ◀ ▶ zmienia tor"],
+rhythm:["🎵 rytm","◀ ▶ wybierz tor; gdy nutka dotrze do kółka, naciśnij ● lub Enter. Dotknięcie toru też uderza nutę"],
 fishing:["🎣 łowienie","● zarzuć, potem ● gdy znacznik jest w zielonym polu"],
 cooking:["🍩 gotowanie","klikaj składniki na ekranie w kolejności zamówienia"],
 pet:["🐾 zwierzak","◀ nakarm sata, ▶ pogłaszcz, ▲ zabawa, ● drzemka. dbaj o paski"],
@@ -60,7 +68,7 @@ const tabs=document.getElementById("tabs");
 for(const k in GAMES){const b=document.createElement("button");b.textContent=GAMES[k][0];b.dataset.g=k;
 b.onclick=()=>start(k);tabs.appendChild(b)}
 function rnd(a,b){return a+Math.random()*(b-a)}function ri(a,b){return Math.floor(rnd(a,b+1))}
-function start(g){game=g;score=0;msg="";t=0;location.hash=g;
+function start(g,reset=false){game=g;score=reset?0:loadScore(g);msg="";t=0;keys={};paused=false;document.getElementById("pause").textContent="⏸ pauza";saveScore();location.hash=g;
 document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.g===g));
 hint.textContent=GAMES[g][1]+" · pełny silnik: github.com/antlerpaw/templeos-paw/tree/main/src/"+({rhythm:"rhythm2"}[g]||g);
 if(g==="snake")S={body:[[10,9],[9,9],[8,9]],dir:[1,0],next:[1,0],food:[16,9],sata:[5,4],dead:false,step:0};
@@ -97,8 +105,9 @@ else if(p.stage===2){p.grow=Math.max(1,p.grow-45);S.water=24;msg="jeszcze kropel
 else{const sd=SEEDS[p.kind];score+=sd.pts;S.harvested++;
 msg="zebrane: "+sd.n+" "+sd.e+" +"+sd.pts+" (˶ᵔᵕᵔ˶)♡ x"+S.harvested;p.kind=-1;p.stage=0;p.grow=0}}
 function press(k){
+if(paused)return;beep();
 if(game==="snake"){const d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[k];
-if(d&&!(d[0]===-S.dir[0]&&d[1]===-S.dir[1]))S.next=d;if(k==="act"&&S.dead)start(game)}
+if(d&&!(d[0]===-S.dir[0]&&d[1]===-S.dir[1]))S.next=d;if(k==="act"&&S.dead)start(game,true)}
 else if(game==="platformer"&&k==="up"&&S.ground){S.vy=-11;S.ground=false}
 else if(game==="rhythm"){if(k==="left")S.lane=Math.max(0,S.lane-1);if(k==="right")S.lane=Math.min(3,S.lane+1);
 if(k==="act"){let best=null;for(const n of S.notes)if(n.lane===S.lane&&Math.abs(n.y-300)<42)best=n;
@@ -120,7 +129,7 @@ if(k==="down")S.sel=(S.sel+4)%12;
 if(k==="up"){S.seed=(S.seed+1)%SEEDS.length;msg="nasiono: "+SEEDS[S.seed].n+" "+SEEDS[S.seed].e}
 if(k==="act")gardenAct(S.sel)}
 }
-function tap(px,py){const r=cv.getBoundingClientRect(),cx=(px-r.left)*W/r.width,cy=(py-r.top)*H/r.height;
+function tap(px,py){if(paused)return;const r=cv.getBoundingClientRect(),cx=(px-r.left)*W/r.width,cy=(py-r.top)*H/r.height;
 if(game==="cooking"){const i=Math.floor(cx/120);if(i<0||i>3)return;
 if(i===S.order[S.at]){S.at++;score+=10;msg="dobrze!";if(S.at>=S.order.length){S.done++;score+=30;msg="zamówienie gotowe! 🍩 x"+S.done;S.order=[ri(0,3),ri(0,3),ri(0,3),ri(0,3)];S.at=0}}
 else{score=Math.max(0,score-5);msg="ojej, nie ten składnik"}}
@@ -188,12 +197,13 @@ function draw(){bg();
 if(game==="snake"){x.fillStyle="#ffffff55";for(let i=0;i<24;i++)for(let j=0;j<18;j++)if((i+j)%2)x.fillRect(i*20,j*20,20,20);
 emoji("🍎",S.food[0]*20+10,S.food[1]*20+16,20);emoji("🍩",S.sata[0]*20+10,S.sata[1]*20+16,20);
 S.body.forEach((b,i)=>{x.fillStyle=i?"#55aa55":"#2e7d32";x.beginPath();x.roundRect(b[0]*20+2,b[1]*20+2,16,16,6);x.fill()});
-emoji("👀",S.body[0][0]*20+10,S.body[0][1]*20+15,14)}
+emoji("👀",S.body[0][0]*20+10,S.body[0][1]*20+15,14);
+if(S.dead){x.fillStyle="#fffdf7";x.fillRect(60,125,360,100);txt("Koniec gry!",240,165,28,"#4a2c3a","center");txt("● lub Enter — zagraj ponownie",240,198,18,"#4a2c3a","center")}}
 if(game==="platformer"){const plats=[[0,322,480],[40,272,110],[190,222,110],[330,172,110],[120,122,110]];
 for(const p of plats){x.fillStyle="#fff";x.beginPath();x.roundRect(p[0],p[1],p[2],20,10);x.fill()}
 for(const i of S.items)if(!i.got)emoji("🍩",i.x,i.y,30);emoji("🌸",S.px,S.py+8,38)}
-if(game==="rhythm"){for(let i=0;i<4;i++){x.strokeStyle=i===S.lane?"#e7548c":"#ffffff";x.lineWidth=i===S.lane?6:3;
-x.beginPath();x.moveTo(60+i*120,20);x.lineTo(60+i*120,330);x.stroke();
+if(game==="rhythm"){txt("Wybierz tor i uderz nutę przy kółku",240,24,16,"#4a2c3a","center");for(let i=0;i<4;i++){x.strokeStyle=i===S.lane?"#e7548c":"#ffffff";x.lineWidth=i===S.lane?6:3;
+x.beginPath();x.moveTo(60+i*120,40);x.lineTo(60+i*120,330);x.stroke();
 x.beginPath();x.arc(60+i*120,300,30,0,7);x.stroke()}
 for(const n of S.notes)emoji("🎵",60+n.lane*120,n.y,36)}
 if(game==="fishing"){emoji("🎣",90,250,64);x.strokeStyle="#4a2c3a";x.beginPath();x.moveTo(120,215);x.lineTo(330,285);x.stroke();
@@ -208,17 +218,17 @@ x.strokeStyle="#4a2c3a";x.lineWidth=3;x.stroke();emoji(e,66+i*120,248,54);txt(na
 if(game==="pet"){emoji("🦌",240,238-(S.bounce?Math.sin(S.bounce)*8:0),110);emoji("🍩",150,300,40);emoji("☁️",345,285,44);
 [["jedzenie",S.food,"#ff8fbf"],["radość",S.happy,"#ffe066"],["energia",S.energy,"#7ec8e3"]].forEach((b,i)=>{
 txt(b[0],40,58+i*36,17);x.fillStyle="#fff";x.fillRect(140,42+i*36,260,20);x.fillStyle=b[2];x.fillRect(140,42+i*36,2.6*b[1],20)})}
-if(game==="school"){emoji("🏫",240,86,72);for(const i of S.items)emoji(i.bad?"🌧️":"🌸",i.x,i.y,34);
+if(game==="school"){emoji("🏫",240,86,72);txt("Łap 🌸, omijaj 🌧️",240,120,17,"#4a2c3a","center");for(const i of S.items)emoji(i.bad?"🌧️":"🌸",i.x,i.y,34);
 emoji("🎒",S.px,322,52);txt("życia "+"💗".repeat(Math.max(0,S.lives)),16,34,19)}
 if(game==="train"){for(let l=0;l<3;l++){const y=150+l*72;x.strokeStyle="#8a6d5a";x.lineWidth=5;
 x.beginPath();x.moveTo(0,y+22);x.lineTo(W,y+22);x.stroke();
 for(let i=0;i<12;i++){x.beginPath();x.moveTo(i*44-(t*2%44),y+14);x.lineTo(i*44-(t*2%44),y+30);x.stroke()}}
-for(const i of S.items)emoji(i.bad?"⛈️":"🧑",i.x,150+i.lane*72,38);
+for(const i of S.items)if(i.lane!==S.lane||i.x>112)emoji(i.bad?"⛈️":"🧑",i.x,150+i.lane*72,38);
 emoji("🚃",66,158+S.lane*72,58);txt("życia "+"💗".repeat(Math.max(0,S.lives)),16,34,19)}
-if(game==="bakery"){x.fillStyle="#fffdf7";x.beginPath();x.roundRect(120,34,240,86,18);x.fill();
+if(game==="bakery"){x.fillStyle="#fffdf7";x.beginPath();x.roundRect(120,68,240,86,18);x.fill();
 x.strokeStyle="#4a2c3a";x.lineWidth=3;x.stroke();
-x.fillStyle="#ff8fbf";x.beginPath();x.roundRect(104,20,272,34,16);x.fill();x.stroke();
-txt("🌸 piekarnia chmurka",240,44,19,"#fff","center");emoji("🔥",168,92,34);emoji("🍩",240,94,38);emoji("🦌",316,94,36);
+x.fillStyle="#ff8fbf";x.beginPath();x.roundRect(104,54,272,34,16);x.fill();x.stroke();
+txt("🌸 piekarnia chmurka",240,78,19,"#fff","center");emoji("🔥",168,126,34);emoji("🍩",240,128,38);emoji("🦌",316,128,36);
 for(const i of S.items)emoji(i.kind==="sata"?"🍩":i.kind==="stamp"?"🌸":"🌧️",i.x,i.y,36);
 if(S.boost>0){x.strokeStyle="#e7548c";x.lineWidth=4;x.beginPath();x.arc(S.px,312,58,0,7);x.stroke()}
 emoji("🧺",S.px,326,S.boost>0?72:58);emoji("☁️",S.px-52,300,30);
@@ -260,14 +270,17 @@ txt(cur.stage===0?"● posadź "+SEEDS[S.seed].n+" "+SEEDS[S.seed].e:
 cur.stage===1?"● podlej 💧":cur.stage===2?"rośnie... ● kropelka 💧":
 "● zbierz "+SEEDS[cur.kind].n+" "+SEEDS[cur.kind].e+" +"+SEEDS[cur.kind].pts,
 240,352,18,"#7a2e5a","center")}
+if(paused){x.fillStyle="#fffdf7";x.fillRect(120,145,240,70);txt("Pauza",240,188,28,"#4a2c3a","center")}
 hud.textContent=GAMES[game][0]+" · wynik "+score+(msg?" · "+msg:"");
 }
-function loop(){update();draw();requestAnimationFrame(loop)}
+function loop(){if(!paused)update();saveScore();draw();requestAnimationFrame(loop)}
 const bind=(id,k)=>{const b=document.getElementById(id);
 b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true;press(k)});
 b.addEventListener("pointerup",()=>keys[k]=false);b.addEventListener("pointerleave",()=>keys[k]=false)};
-bind("left","left");bind("right","right");bind("up","up");bind("act","act");
-addEventListener("keydown",e=>{const m={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",a:"left",d:"right",w:"up",s:"down"," ":"act",Enter:"act"};
+bind("left","left");bind("right","right");bind("up","up");bind("down","down");bind("act","act");
+document.getElementById("pause").onclick=togglePause;
+document.getElementById("sound").onclick=()=>{soundOn=!soundOn;const b=document.getElementById("sound");b.textContent=soundOn?"🔊 dźwięk: wł.":"🔇 dźwięk: wył.";b.setAttribute("aria-pressed",String(soundOn));beep()};
+addEventListener("keydown",e=>{if((e.key===" "||e.key.toLowerCase()==="p")&&!e.repeat){e.preventDefault();togglePause();return}if(e.key===" "||e.key.toLowerCase()==="p")return;const m={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",a:"left",d:"right",w:"up",s:"down",Enter:"act"};
 if(m[e.key]){e.preventDefault();keys[m[e.key]]=true;press(m[e.key])}});
 addEventListener("keyup",e=>{const m={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",a:"left",d:"right",w:"up",s:"down"};
 if(m[e.key])keys[m[e.key]]=false});

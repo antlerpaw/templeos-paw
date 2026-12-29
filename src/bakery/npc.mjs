@@ -1,6 +1,6 @@
 // npc.mjs - postacie, rozmowy, pamiec gosci i bot piekarz (planowanie produkcji).
 import { NPC_BY_ID, NPCS, RECIPE_BY_ID, recipesForLevel } from "./catalog.mjs";
-import { queueSummary } from "./customers.mjs";
+import { itemAcceptable, queueSummary } from "./customers.mjs";
 import { maxBakeable, recipeProfitability, shoppingListFor, stockQty } from "./economy.mjs";
 import { idealBakePlan } from "./oven.mjs";
 import { clamp, round2 } from "./util.mjs";
@@ -211,9 +211,9 @@ export function botNextAction(state) {
   const queue = queueSummary(state.customers ?? []);
   const counter = state.counter ?? [];
   for (const customer of state.customers ?? []) {
-    const item = counter.find((i) => i.recipeId === customer.order.recipeId);
+    const item = counter.find((i) => itemAcceptable(customer, i));
     if (item) {
-      return { type: "serve", customerId: customer.id, recipeId: item.recipeId, note: "seruj z witryny" };
+      return { type: "serve", customerId: customer.id, recipeId: item.recipeId, note: "podaj z witryny" };
     }
   }
   const readyBatch = (state.oven?.batches ?? []).find((batch) => batch.doneness >= 0.92 && batch.doneness <= 1.12);

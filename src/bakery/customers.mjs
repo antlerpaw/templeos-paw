@@ -8,7 +8,7 @@ import {
   recipesForLevel,
 } from "./catalog.mjs";
 import { effectiveItemGrade, effectiveItemScore } from "./oven.mjs";
-import { clamp, clamp01, gradeAtLeast, gradeMultiplier, gradeRank, round2 } from "./util.mjs";
+import { clamp, clamp01, gradeAtLeast, gradeRank, round2 } from "./util.mjs";
 
 let fallbackId = 1;
 
@@ -182,11 +182,11 @@ export function satisfactionLabel(total) {
 
 export function tipFor(customer, item, satisfaction, options = {}) {
   const price = options.price ?? item.price;
-  const base = price * 0.15 * customer.tipFactor;
+  // Quality already affects satisfaction. Don't compound grade and price bonuses again.
+  const base = Math.min(price, RECIPE_BY_ID[item.recipeId]?.price ?? price) * 0.15 * customer.tipFactor;
   const moodFactor = clamp01((satisfaction.total - 45) / 55);
-  const gradeFactor = gradeMultiplier(satisfaction.grade);
   const comboFactor = options.combo ? 1 + Math.min(0.5, options.combo * 0.05) : 1;
-  const tip = base * moodFactor * gradeFactor * comboFactor;
+  const tip = base * moodFactor * comboFactor;
   return Math.max(0, Math.round(tip));
 }
 

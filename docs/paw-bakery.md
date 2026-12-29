@@ -29,6 +29,17 @@ zatrzymuje dzień naprawdę: start nie biegnie pod stołem, reputacja
 nie spada w ciszy, a combo czeka cierpliwie jak ciasto pod ściereczką.
 Świeżość maleje z czasem, bo tak działa czas, nawet w lore.
 
+O 21:00 pex i senis zatrzymują zegar. Przed zamknięciem pex pokazuje
+ocenę dnia, czynsz i liczbę gości w kolejce. Możesz jeszcze wrócić
+do obsługi. Jeśli zamkniesz piekarnię, goście pójdą do domu, a rano
+senis odda ci piec z każdą partią dokładnie w tej samej minucie
+pieczenia. Wypieki w witrynie zachowają cenę i świeżość przez noc.
+
+Na karteczce przy kasie pex zapisuje cenę jednej sztuki. W dzień
+sata andagi przy ustawieniu ×1,1 wypiek klasy S kosztuje 28 monet
+po zaokrągleniu (14 × 1,35 × (1,1 + 0,4)). Napiwek liczy się osobno.
+Każda sztuka od razu trafia do utargu, nawet gdy gość czeka na drugą.
+
 pex i senis dzielą ostatni tost z każdego dnia. pex bierze chrupiącą
 skórkę, senis bierze miękki środek, a okruchy dostaje kurka Parasolka,
 która mieszka za piekarnią i płaci szczęściem. Gość, który dostaje

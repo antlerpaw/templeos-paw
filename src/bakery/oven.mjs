@@ -198,11 +198,9 @@ export function makeBakedItem(batch, quality, index = 0, options = {}) {
 }
 
 export function suggestedPrice(recipe, grade, options = {}) {
-  let price = recipe.price * gradeMultiplier(grade);
-  if (options.festivalTag && recipe.tags.includes(options.festivalTag)) {
-    price *= 1 + (options.festivalBonus ?? 0);
-  }
-  if (options.priceFactor) price *= options.priceFactor;
+  // Both markups use the same graded unit price. The festival never scales the markup.
+  const festival = options.festivalTag && recipe.tags.includes(options.festivalTag) ? options.festivalBonus ?? 0 : 0;
+  const price = recipe.price * gradeMultiplier(grade) * ((options.priceFactor ?? 1) + festival);
   return Math.max(1, Math.round(price));
 }
 
@@ -287,7 +285,8 @@ export function ageItems(items, minutes) {
   for (const item of items) {
     item.ageMinutes = (item.ageMinutes ?? 0) + minutes;
     const decay = minutes / 360;
-    item.freshness = round2(clamp01((item.freshness ?? 1) - decay));
+    // A one-minute tick is smaller than 0.01. Round only for display.
+    item.freshness = clamp01((item.freshness ?? 1) - decay);
     if (item.freshness <= 0.05) spoiled.push(item);
     else kept.push(item);
   }

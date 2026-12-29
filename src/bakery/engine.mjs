@@ -1,11 +1,12 @@
 // engine.mjs - glowny silnik piekarni: stan, akcje, tick, replay hash-chain, save z checksum.
 // Wszystkie mutacje ida przez publiczne metody i trafiaja do replay logu,
 // dzieki czemu cala rozgrywke da sie odtworzyc z seeda + listy akcji.
-import { ARCHETYPE_BY_ID, RECIPE_BY_ID, WEATHERS } from "./catalog.mjs";
+import { ARCHETYPE_BY_ID, INGREDIENT_BY_ID, RECIPE_BY_ID, WEATHERS } from "./catalog.mjs";
 import {
   arrivalChancePerMinute,
   bestItemForOrder,
   createCustomer,
+  itemAcceptable,
   patienceRatio,
   reputationForLeaving,
   serveOne,
@@ -39,6 +40,7 @@ import {
   ovenTick,
   setOvenTemp,
   startBatch,
+  suggestedPrice,
 } from "./oven.mjs";
 import {
   adjustReputation,
@@ -241,12 +243,10 @@ export class Bakery {
 
   // --- akcje gracza (kazda udana trafia do replay) ---
   buy(ingredientId, qty = 1) {
-    const before = this.state.coins;
     const result = buyIngredients(this.state, ingredientId, qty);
     if (!result.ok) return result;
     this.record("buy", { ingredientId, qty: result.qty });
-    this.pushEvent("buy", `kupiono ${ingredientId} x${result.qty} za ${result.total} 🪙`);
-    void before;
+    this.pushEvent("buy", `kupiono ${INGREDIENT_BY_ID[ingredientId].name} ×${result.qty} za ${result.total} 🪙`);
     return result;
   }
 
@@ -288,6 +288,18 @@ export class Bakery {
     return { ok: true, batch: deepClone(started.batch), recipe };
   }
 
+  priceOptions(recipeId) {
+    return {
+      festivalTag: this.state.festival?.tag,
+      festivalBonus: this.state.festival?.priceBonus ?? 0,
+      priceFactor: this.state.priceFactors[recipeId] ?? 1,
+    };
+  }
+
+  unitPrice(recipeId, grade) {
+    return suggestedPrice(RECIPE_BY_ID[recipeId], grade, this.priceOptions(recipeId));
+  }
+
   finish(batchId) {
     const batch = this.state.oven.batches.find((b) => b.id === batchId);
     if (!batch) return { ok: false, reason: "brak-partii" };
@@ -299,9 +311,7 @@ export class Bakery {
       tick: this.state.tick,
       tempToleranceBonus: upgradeEffect(this.state, "tempTolerance"),
       sataBonus: upgradeEffect(this.state, "sataBonus"),
-      festivalTag: this.state.festival?.tag,
-      festivalBonus: this.state.festival?.priceBonus ?? 0,
-      priceFactor: this.state.priceFactors[batch.recipeId] ?? 1,
+      ...this.priceOptions(batch.recipeId),
     });
     if (!result.ok) return result;
     for (const item of result.items) this.state.counter.push(item);
@@ -359,6 +369,8 @@ export class Bakery {
     });
     this.state.counter = this.state.counter.filter((i) => i.uid !== item.uid);
     this.state.coins = round2(this.state.coins + result.total);
+    this.state.dayStats.earned = round2(this.state.dayStats.earned + result.total);
+    this.state.stats.earned = round2(this.state.stats.earned + result.total);
     recordLedger(this.state, "serve", result.total, `${customer.order.recipeId} ${result.satisfaction.grade}`);
     adjustReputation(this.state, result.reputationDelta);
     const xp = gainXp(this.state, result.xp, { xpBonus: upgradeEffect(this.state, "xpBonus") });
@@ -378,8 +390,6 @@ export class Bakery {
       this.state.customers = this.state.customers.filter((c) => c.id !== customer.id);
       this.state.stats.served += 1;
       this.state.dayStats.served += 1;
-      this.state.dayStats.earned = round2(this.state.dayStats.earned + result.total);
-      this.state.stats.earned = round2(this.state.stats.earned + result.total);
       this.state.combo += 1;
       this.state.comboTimer = 12;
       this.state.bestCombo = Math.max(this.state.bestCombo, this.state.combo);
@@ -402,7 +412,7 @@ export class Bakery {
     const sorted = sortQueueForServing(this.state.customers);
     for (const customer of sorted) {
       const item = bestItemForOrder(customer, this.state.counter);
-      if (item) return this.serve(customer.id);
+      if (itemAcceptable(customer, item)) return this.serve(customer.id, { itemUid: item.uid });
     }
     return { ok: false, reason: "nikt-nie-czeka-na-to-co-mamy" };
   }
@@ -565,39 +575,42 @@ export class Bakery {
     return customer;
   }
 
+  previewEndDay() {
+    const s = this.state;
+    return {
+      day: s.day,
+      rent: dailyRent(s.day, s.reputation),
+      rating: dayRating(s.dayStats),
+      served: s.dayStats.served,
+      earned: s.dayStats.earned,
+      leftAtClose: s.customers.length,
+      batchesKept: s.oven.batches.length,
+      counterKept: s.counter.length,
+    };
+  }
+
   endDay() {
+    const preview = this.previewEndDay();
     this.record("end-day", {});
     const s = this.state;
-    const rent = dailyRent(s.day, s.reputation);
+    const { rent } = preview;
     s.coins = round2(s.coins - rent);
     recordLedger(s, "rent", -rent, `dzien ${s.day}`);
     const ledgerSummary = closeDayLedger(s);
     const expired = expireStock(s.inventory, s.day + 1);
-    const counterBefore = s.counter.length;
-    const aged = ageItems(s.counter, 600);
-    s.counter = aged.kept;
-    s.stats.wasted += aged.spoiled.length;
-    const abandonedBatches = s.oven.batches.length;
-    s.oven.batches = [];
-    s.oven.temp = 24;
-    s.oven.targetTemp = 24;
-    const leftAtClose = s.customers.length;
+    // No simulation time passes overnight. Resume active batches at the same heat.
+    if (!s.oven.batches.length) s.oven.temp = s.oven.targetTemp = RECIPE_BY_ID["sata-andagi"].temp;
     s.customers = [];
     s.combo = 0;
+    s.comboTimer = 0;
     const summary = {
-      day: s.day,
-      rent,
+      ...preview,
       ledger: ledgerSummary,
       expiredUnits: expired.units,
       expiredValue: expired.value,
-      counterSpoiled: aged.spoiled.length,
-      counterKept: s.counter.length,
-      counterBefore,
-      abandonedBatches,
-      leftAtClose,
-      served: s.dayStats.served,
-      earned: s.dayStats.earned,
-      rating: dayRating(s.dayStats),
+      counterSpoiled: 0,
+      counterBefore: preview.counterKept,
+      abandonedBatches: 0,
     };
     s.day += 1;
     s.minute = 8 * 60;

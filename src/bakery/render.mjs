@@ -25,7 +25,7 @@ export const CANVAS_H = 360;
 export function hudLine(state) {
   const festival = state.festival ? ` ${state.festival.emoji}` : "";
   return (
-    `☁️ ${state.name} · dzien ${state.day} ${formatClock(state.minute)} · ` +
+    `☁️ ${state.name} · dzień ${state.day} ${formatClock(state.minute)} · ` +
     `${formatCoins(state.coins)} · rep ${Math.round(state.reputation)} ${hearts(state.reputation / 100)} · ` +
     `poz ${state.level}${festival}`
   );
@@ -199,12 +199,17 @@ export function canvasCommands(state, options = {}) {
   drawCounter(cmds, state, width, height);
   drawQueue(cmds, state, width, height);
   drawHud(cmds, state, width);
-  if (state.festival) {
+  const banner = [
+    state.festival && `${state.festival.emoji} ${state.festival.name}`,
+    state.combo >= 2 && `seria ×${state.combo} ⚡`,
+  ].filter(Boolean).join(" · ");
+  if (banner) {
     cmds.push({
       op: "text",
-      text: `${state.festival.emoji} ${state.festival.name}`,
+      text: banner,
       x: width / 2,
-      y: 58,
+      y: 115,
+      maxWidth: width - 100,
       size: 17,
       color: PALETTE.plum,
       align: "center",
@@ -223,6 +228,7 @@ function drawBakeryHouse(cmds, state, width, height) {
   cmds.push({
     op: "text",
     text: `🌸 ${state.name}`,
+    maxWidth: houseW - 12,
     x: width / 2,
     y: houseY + 2,
     size: 19,
@@ -244,7 +250,7 @@ function drawOven(cmds, state, width, height) {
   const x = width / 2 + 38;
   const y = 128;
   cmds.push({ op: "roundRect", x, y, w: 132, h: 96, r: 16, fill: "#ffe9d6", stroke: PALETTE.ink, lineWidth: 3 });
-  cmds.push({ op: "text", text: `🔥 ${Math.round(state.oven.temp)}C`, x: x + 66, y: y + 24, size: 17, color: PALETTE.ink, align: "center" });
+  cmds.push({ op: "text", text: `🔥 ${Math.round(state.oven.temp)}°C`, x: x + 66, y: y + 24, size: 17, color: PALETTE.ink, align: "center" });
   if (!state.oven.batches.length) {
     cmds.push({ op: "text", text: "piec pusty", x: x + 66, y: y + 56, size: 15, color: PALETTE.plum, align: "center" });
     cmds.push({ op: "emoji", text: "🍩", x: x + 66, y: y + 84, size: 26 });
@@ -276,10 +282,15 @@ function drawCounter(cmds, state, width, height) {
   void height;
 }
 
+function queuePositions(state, width) {
+  const guests = state.customers;
+  const step = (width - 32) / Math.max(1, guests.length);
+  return guests.map((customer, i) => ({ customer, cx: 16 + (i + 0.5) * step }));
+}
+
 function drawQueue(cmds, state, width, height) {
   const baseY = height - 58;
-  state.customers.slice(0, 7).forEach((customer, i) => {
-    const cx = 52 + i * ((width - 90) / Math.max(1, Math.min(7, state.customers.length)));
+  queuePositions(state, width).forEach(({ customer, cx }, i) => {
     const bob = Math.sin((state.tick + i * 7) / 6) * 3;
     cmds.push({ op: "emoji", text: customer.emoji, x: cx, y: baseY + bob, size: 36 });
     const recipe = RECIPE_BY_ID[customer.order.recipeId];
@@ -295,31 +306,21 @@ function drawQueue(cmds, state, width, height) {
     });
   });
   if (!state.customers.length) {
-    cmds.push({ op: "text", text: "cisza... chmurki plyna ☁️", x: width / 2, y: baseY, size: 16, color: PALETTE.plum, align: "center" });
+    cmds.push({ op: "text", text: "cisza… chmurki płyną ☁️", x: width / 2, y: baseY, size: 16, color: PALETTE.plum, align: "center" });
   }
 }
 
 function drawHud(cmds, state, width) {
   cmds.push({
     op: "text",
-    text: hudLine(state),
+    text: `dzień ${state.day} · ${formatClock(state.minute)} · ${formatCoins(state.coins)} · 💗 ${Math.round(state.reputation)} · poz. ${state.level}`,
+    maxWidth: width - 24,
     x: width / 2,
     y: 26,
     size: 16,
     color: PALETTE.ink,
     align: "center",
   });
-  if (state.combo >= 2) {
-    cmds.push({
-      op: "text",
-      text: `combo x${state.combo} ⚡`,
-      x: width - 62,
-      y: 52,
-      size: 16,
-      color: PALETTE.deepPink,
-      align: "center",
-    });
-  }
 }
 
 export function applyCanvasCommands(ctx, commands) {
@@ -356,7 +357,8 @@ export function applyCanvasCommands(ctx, commands) {
       ctx.fillStyle = cmd.color;
       ctx.font = `800 ${cmd.size}px system-ui`;
       ctx.textAlign = cmd.align ?? "left";
-      ctx.fillText(cmd.text, cmd.x, cmd.y);
+      if (cmd.maxWidth) ctx.fillText(cmd.text, cmd.x, cmd.y, cmd.maxWidth);
+      else ctx.fillText(cmd.text, cmd.x, cmd.y);
       ctx.textAlign = "left";
     } else if (cmd.op === "bar") {
       ctx.fillStyle = "#ffffff";
@@ -378,8 +380,7 @@ export function hitBoxes(state, options = {}) {
   const boxes = [];
   boxes.push({ id: "counter", x: width / 2 - 172, y: 128, w: 188, h: 96 });
   boxes.push({ id: "oven", x: width / 2 + 38, y: 128, w: 132, h: 96 });
-  state.customers.slice(0, 7).forEach((customer, i) => {
-    const cx = 52 + i * ((width - 90) / Math.max(1, Math.min(7, state.customers.length)));
+  queuePositions(state, width).forEach(({ customer, cx }) => {
     boxes.push({ id: `customer:${customer.id}`, x: cx - 26, y: height - 104, w: 52, h: 64 });
   });
   return boxes;

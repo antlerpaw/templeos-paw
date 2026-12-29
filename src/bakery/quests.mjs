@@ -203,9 +203,11 @@ export function xpForLevel(level) {
   return total;
 }
 
+const MAX_LEVEL = 12;
+
 export function levelForXp(xp) {
   let level = 1;
-  while (xp >= xpForLevel(level + 1) && level < 12) level += 1;
+  while (level < MAX_LEVEL && xp >= xpForLevel(level + 1)) level += 1;
   return level;
 }
 
@@ -225,16 +227,22 @@ export function gainXp(state, amount, options = {}) {
 }
 
 export function levelProgress(state) {
+  const xp = state.xp ?? 0;
+  if (state.level >= MAX_LEVEL) {
+    return { level: state.level, xp, maxed: true, intoLevel: 0, neededForNext: 0, span: 0, ratio: 1 };
+  }
   const currentFloor = xpForLevel(state.level);
   const nextFloor = xpForLevel(state.level + 1);
-  const span = Math.max(1, nextFloor - currentFloor);
+  const span = nextFloor - currentFloor;
+  const intoLevel = clamp(xp - currentFloor, 0, span);
   return {
     level: state.level,
-    xp: state.xp ?? 0,
-    intoLevel: (state.xp ?? 0) - currentFloor,
-    neededForNext: nextFloor - (state.xp ?? 0),
+    xp,
+    maxed: false,
+    intoLevel,
+    neededForNext: span - intoLevel,
     span,
-    ratio: clamp(((state.xp ?? 0) - currentFloor) / span, 0, 1),
+    ratio: intoLevel / span,
   };
 }
 

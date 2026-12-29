@@ -18,6 +18,7 @@
   button:active{transform:translateY(2px)} button.primary{background:var(--peach);color:#fff;border-color:#d98a3d;font-weight:700}
   button[aria-pressed="true"]{background:var(--sky);border-color:#7fb3d5;font-weight:700}
   button:disabled{opacity:.45;cursor:default}
+  .card,.grid>*{min-width:0;overflow-wrap:anywhere} select{max-width:100%}
   .recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
   .recipes button{border-radius:16px;text-align:left;line-height:1.35}
   .recipes button[aria-pressed="true"]{background:var(--pink);border-color:#e79ab2}
@@ -38,7 +39,7 @@
 
   <section class="card">
     <canvas id="scene" width="480" height="360" aria-label="wnętrze piekarni — dotknij witryny, pieca albo gościa"></canvas>
-    <p class="hint">dotknij: witryna = obsłuż najlepszego gościa · piec = wyjmij gotowe · gość = obsłuż go · pex pilnuje witryny, senis drzemie przy piecu i budzi się tylko na zapach sata (pex i senis)</p>
+    <p class="hint">dotknij: witryna = obsłuż najlepszego gościa · piec = wyjmij gotowe · gość = obsłuż go. Po zamknięciu pex i senis zatrzymują zegar. Rano wypieki w piecu i na witrynie czekają w tym samym stanie.</p>
     <div class="row">
       <button id="play" class="primary" aria-pressed="true">⏸ pauza</button>
       <button data-speed="1" aria-pressed="true">▶ ×1</button>
@@ -56,13 +57,13 @@
     <div class="row" style="margin-top:10px">
       <label>ile <select id="qty"><option>1</option><option selected>3</option><option>5</option><option>8</option></select></label>
       <label for="temp">temperatura <b id="tempVal"></b></label>
-      <input id="temp" type="range" min="110" max="240" step="5" value="170">
+      <input id="temp" type="range" min="110" max="240" step="1" value="170">
       <button id="bake" class="primary">🍩 do pieca!</button>
       <button id="finish">🧺 wyjmij gotowe</button>
     </div>
     <div class="row">
-      <span>cena wybranego przepisu:</span>
-      <button id="priceDown">−10%</button><b id="priceVal"></b><button id="priceUp">+10%</button>
+      <span>cena nowych wypieków:</span>
+      <button id="priceDown">−0,1</button><b id="priceVal"></b><button id="priceUp">+0,1</button>
       <span class="hint" id="recipeInfo"></span>
     </div>
     <ul id="oven"></ul>
@@ -88,7 +89,9 @@
     <section class="card">
       <h2>✨ ulepszenia</h2><ul id="upgrades"></ul>
       <h2>💾 zapis</h2>
-      <div class="row"><button id="save">zapisz</button><button id="load">wczytaj</button><button id="reset">🌱 nowa piekarnia</button></div>
+      <p class="hint">Po odświeżeniu wracasz do ostatniej chwili gry. Zapis ręczny jest osobny.</p>
+      <p id="saveError" role="alert" hidden></p>
+      <div class="row"><button id="save">zapisz ręcznie</button><button id="load">wczytaj zapis</button><button id="reset">🌱 nowa piekarnia</button></div>
     </section>
   </div>
 
@@ -98,9 +101,11 @@
 
 <script type="module">
 import {
-  createBakery, Bakery, RECIPES, INGREDIENTS, UPGRADES, NPCS,
+  createBakery, RECIPES, INGREDIENTS, UPGRADES, NPCS, CLOSE_MINUTE,
+  effectiveItemGrade, ingredientPrice, upgradeCost, upgradeEffect, stampAlbumSummary,
   canvasCommands, applyCanvasCommands, hitBoxes, hitTest, formatClock, CANVAS_W, CANVAS_H,
 } from "../src/bakery/index.mjs";
+import { loadSession, saveSession } from "../src/bakery/session.mjs";
 
 const $ = (id) => document.getElementById(id);
 const REASONS = {
@@ -110,6 +115,7 @@ const REASONS = {
   "nieznany-przepis": "nie znam tego przepisu…",
   "witryna-pelna": "witryna pełna! sprzedaj coś najpierw 🪟",
   "brak-wypieku": "nie ma na witrynie tego, czego chce gość… upiecz to!",
+  "za-niska-jakosc": "wypiek nie spełnia minimalnej oceny gościa",
   "brak-goscia": "gość już poszedł…",
   "nikt-nie-czeka-na-to-co-mamy": "nikt nie czeka na to, co mamy na witrynie",
   "brak-monet": "brakuje monet… sprzedaj więcej sata 🪙",
@@ -117,12 +123,11 @@ const REASONS = {
 let bakery = createBakery({ seed: 20261227 });
 let playing = true, speed = 1, selected = "sata-andagi", frame = 0;
 const ctx = $("scene").getContext("2d");
-let restored = false;
+let autosaveBlocked = false;
+let unsavedTicks = 0;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function say(msg) { $("log").textContent = msg; }
 const ingName = (id) => INGREDIENTS.find((i) => i.id === id)?.name ?? id;
-// Stabilne kliki: listy z przyciskami przebudowujemy tylko gdy tresc sie zmieni,
-// inaczej render co 700ms kasowal klik w dolne panele podczas kolejki gosci.
 const htmlCache = {};
 function setHTML(id, html, bind) {
   if (htmlCache[id] === html) return;
@@ -130,23 +135,82 @@ function setHTML(id, html, bind) {
   $(id).innerHTML = html;
   if (bind) bind();
 }
-const SAVE_KEY = "templeos-bakery-save";
-function autosave() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ bakery: bakery.serialize(), ui: { selected, playing, speed } })); } catch {}
-}
-function restoreSave(raw) {
-  const parsed = JSON.parse(raw);
-  if (parsed && parsed.bakery) {
-    bakery = Bakery.deserialize(parsed.bakery);
-    if (parsed.ui?.selected && RECIPES.some((r) => r.id === parsed.ui.selected)) selected = parsed.ui.selected;
-    if (typeof parsed.ui?.playing === "boolean") playing = parsed.ui.playing;
-    if (parsed.ui?.speed) speed = parsed.ui.speed;
-  } else {
-    bakery = Bakery.deserialize(raw);
+// Keep buttons attached across ticks, including when another guest arrives or leaves.
+function syncRows(id, items, action, emptyText, describe, click) {
+  const list = $(id);
+  if (!items.length) {
+    if (list.textContent !== emptyText) list.textContent = emptyText;
+    return;
   }
-  for (const k of Object.keys(htmlCache)) delete htmlCache[k];
-  $("play").textContent = playing ? "⏸ pauza" : "▶ otwórz piekarnię";
-  $("play").setAttribute("aria-pressed", String(playing));
+  if (!list.firstElementChild) list.textContent = "";
+  const rows = new Map([...list.children].map((row) => [row.dataset.id, row]));
+  for (const item of items) {
+    const key = String(item.id);
+    let row = rows.get(key);
+    if (!row) {
+      row = document.createElement("li");
+      row.dataset.id = key;
+      row.innerHTML = '<div class="row"><span></span><span class="bar"><i></i></span><button></button></div>';
+      const button = row.querySelector("button");
+      button.dataset[action] = key;
+      button.onclick = () => click(item.id);
+      if (action === "serve") row.querySelector(".bar").classList.add("patience");
+      list.append(row);
+    }
+    rows.delete(key);
+    const [label, ratio, caption] = describe(item);
+    row.querySelector("span").textContent = label;
+    row.querySelector("i").style.width = Math.max(0, Math.min(100, ratio * 100)) + "%";
+    const button = row.querySelector("button");
+    if (button.textContent !== caption) button.textContent = caption;
+  }
+  for (const row of rows.values()) row.remove();
+}
+function saveError(message) {
+  $("saveError").textContent = message;
+  $("saveError").hidden = !message;
+  if (message) say(message);
+}
+function save(manual) {
+  try {
+    const ui = { selected, playing, speed, qty: Number($("qty").value), temp: Number($("temp").value) };
+    saveSession(localStorage, { bakery, ui }, manual);
+    if (!autosaveBlocked) saveError("");
+    return true;
+  } catch {
+    saveError("⚠️ Nie udało się zapisać gry. Sprawdź miejsce i ustawienia przeglądarki.");
+    return false;
+  }
+}
+function autosave() {
+  if (!autosaveBlocked && save(false)) unsavedTicks = 0;
+}
+function update() {
+  if (!bakery.isOpen()) playing = false;
+  autosave();
+  render();
+}
+function restoreSave(manual) {
+  try {
+    const session = loadSession(localStorage, manual);
+    if (!session) return false;
+    bakery = session.bakery;
+    ({ selected, playing, speed } = session.ui);
+    if (!bakery.isOpen()) playing = false;
+    $("qty").value = session.ui.qty;
+    $("temp").value = session.ui.temp;
+    autosaveBlocked = false;
+    saveError("");
+    return true;
+  } catch {
+    if (!manual) {
+      autosaveBlocked = true;
+      playing = false;
+    }
+    saveError(manual ? "⚠️ Nie udało się wczytać zapisu." :
+      "⚠️ Nie można odczytać zapisu. Autozapis wstrzymany. Wczytaj zapis ręczny lub rozpocznij nową grę.");
+    return false;
+  }
 }
 function fail(res) { say(`☁️ ${REASONS[res?.reason] ?? res?.reason ?? "nie udało się…"}`); }
 
@@ -154,79 +218,85 @@ for (const npc of NPCS) $("npc").add(new Option(`${npc.emoji} ${npc.name} — ${
 
 function render() {
   const s = bakery.snapshot();
+  $("play").disabled = !bakery.isOpen();
+  $("play").textContent = playing ? "⏸ pauza" : "▶ otwórz piekarnię";
+  $("play").setAttribute("aria-pressed", String(playing));
+  document.querySelectorAll("[data-speed]").forEach((btn) => {
+    btn.disabled = !bakery.isOpen();
+    btn.setAttribute("aria-pressed", String(Number(btn.dataset.speed) === speed));
+  });
   applyCanvasCommands(ctx, canvasCommands(bakery.state, { t: frame }));
   $("hud").innerHTML = [
     `📅 dzień ${s.day}`, `🕐 ${formatClock(s.minute)}`, `${s.weather.emoji} ${s.weather.name}`,
+    !bakery.isOpen() ? "🌙 zamknięte · zakończ dzień" : null,
     s.festival ? `${s.festival.emoji} ${s.festival.name}` : null,
-    `🪙 ${Math.round(s.coins)}`, `⭐ poziom ${s.level} (${s.levelProgress.intoLevel}/${s.levelProgress.span ?? s.levelProgress.intoLevel + s.levelProgress.neededForNext} XP, do następnego ${s.levelProgress.neededForNext})`,
+    `🪙 ${s.coins}`, s.levelProgress.maxed ? `⭐ poziom ${s.level} (maks. · ${s.xp} XP)` :
+      `⭐ poziom ${s.level} (${s.levelProgress.intoLevel}/${s.levelProgress.span} XP, do następnego ${s.levelProgress.neededForNext})`,
     `💗 reputacja ${Math.round(s.reputation)}`, s.combo > 1 ? `🔥 combo ×${s.combo}` : null,
-    `🍩 sprzedane ${s.stats.served}`, `🏆 majątek ${Math.round(s.netWorth)}`,
+    `🍩 zamówienia ${s.stats.served}`, `🏆 majątek ${Math.round(s.netWorth)}`,
   ].filter(Boolean).map((t) => `<span class="chip">${esc(t)}</span>`).join("");
 
   setHTML("recipes", RECIPES.map((r) => {
     const locked = r.level > s.level;
     const missing = Object.entries(r.ingredients).filter(([id, q]) => (s.stock[id] ?? 0) < q * Number($("qty").value));
     return `<button data-recipe="${r.id}" aria-pressed="${r.id === selected}" ${locked ? "disabled" : ""}>
-      ${r.emoji} <b>${esc(r.name)}</b><br><small>${locked ? `🔒 poziom ${r.level}` : `${r.temp}°C · ${r.minutes} min · 🪙${r.price}`}${missing.length && !locked ? " · brak: " + missing.map(([id]) => ingName(id)).join(", ") : ""}</small></button>`;
+      ${r.emoji} <b>${esc(r.name)}</b><br><small>${locked ? `🔒 poziom ${r.level}` : `${r.temp}°C · ${r.minutes} min · baza 🪙${r.price}`}${missing.length && !locked ? " · brak: " + missing.map(([id]) => ingName(id)).join(", ") : ""}</small></button>`;
   }).join(""), () => {
     document.querySelectorAll("[data-recipe]").forEach((btn) => btn.onclick = () => {
       selected = btn.dataset.recipe;
       const r = RECIPES.find((x) => x.id === selected);
-      $("temp").value = r.temp; autosave(); render();
+      $("temp").value = r.temp; update();
     });
   });
   const recipe = RECIPES.find((r) => r.id === selected);
   $("tempVal").textContent = `${$("temp").value}°C (ideał ${recipe.temp}°C)`;
   $("recipeInfo").textContent = "składniki ×1: " + Object.entries(recipe.ingredients).map(([id, q]) => `${ingName(id)} ${q} (masz ${s.stock[id] ?? 0})`).join(" · ");
-  $("priceVal").textContent = `×${(bakery.state.priceFactors[selected] ?? 1).toFixed(1)}`;
+  $("priceVal").textContent = `×${(bakery.state.priceFactors[selected] ?? 1).toFixed(1)} · ocena S dziś 🪙${bakery.unitPrice(selected, "S")}/szt.`;
 
-  setHTML("oven", s.oven.batches.length ? s.oven.batches.map((b) =>
-    `<li><div class="row"><span>${b.emoji} ${esc(b.name)} ×${b.qty} — ${b.elapsed}/${b.idealMinutes} min, ${esc(b.label)}, prognoza ${b.projectedGrade}</span>
-     <span class="bar"><i style="width:${Math.min(100, b.doneness * 100)}%"></i></span>
-     <button data-finish="${b.id}">wyjmij ${b.ready ? "✨" : ""}${b.danger ? "💨" : ""}</button></div></li>`).join("")
-    : `<li>piec pusty (${s.oven.used}/${s.oven.slots} miejsc, ${Math.round(s.oven.temp)}°C)… pachnie ciszą</li>`,
-    () => document.querySelectorAll("[data-finish]").forEach((btn) => btn.onclick = () => finishBatch(Number(btn.dataset.finish))));
-
-  setHTML("customers", s.customers.length ? s.customers.map((c) => {
-    const ratio = Math.max(0, c.patienceLeft / Math.max(1, c.patience));
-    return `<li><div class="row"><span>${c.emoji} <b>${esc(c.name)}</b> chce ${c.order.emoji} ${esc(c.order.recipeName)} ×${c.order.qty - c.order.served} (min ${c.order.minGrade})</span>
-      <span class="bar patience"><i style="width:${Math.round(ratio * 10) * 10}%"></i></span>
-      <button data-serve="${c.id}">obsłuż</button></div></li>`;
-  }).join("") : "<li>nikogo nie ma… chmurki zaglądają przez okno ☁️</li>",
-    () => document.querySelectorAll("[data-serve]").forEach((btn) => btn.onclick = () => serve(btn.dataset.serve)));
+  syncRows("oven", s.oven.batches, "finish",
+    `piec pusty (${s.oven.used}/${s.oven.slots} miejsc, ${Math.round(s.oven.temp)}°C)… pachnie ciszą`,
+    (b) => [`${b.emoji} ${b.name} ×${b.qty} — ${b.elapsed}/${b.idealMinutes} min, ${b.label}, prognoza ${b.projectedGrade}`,
+      b.doneness, `wyjmij${b.ready ? " ✨" : ""}${b.danger ? " 💨" : ""}`], finishBatch);
+  syncRows("customers", s.customers, "serve", "nikogo nie ma… chmurki zaglądają przez okno ☁️",
+    (c) => [`${c.emoji} ${c.name} chce ${c.order.emoji} ${c.order.recipeName} ×${c.order.qty - c.order.served} (min. ${c.order.minGrade})`,
+      c.patienceLeft / Math.max(1, c.patience), "obsłuż"], serve);
 
   const grouped = {};
-  for (const item of s.counter) (grouped[`${item.emoji} ${item.name} [${item.grade}]`] ??= []).push(item);
+  for (const item of s.counter) {
+    const key = `${item.emoji} ${item.name} [${effectiveItemGrade(item)}] · 🪙${item.price}/szt.`;
+    (grouped[key] ??= []).push(item);
+  }
   setHTML("counter", Object.keys(grouped).length
-    ? Object.entries(grouped).map(([k, v]) => `<li>${esc(k)} ×${v.length} — 🪙${v[0].price}, świeżość ${Math.round(v[0].freshness * 100)}%</li>`).join("")
+    ? Object.entries(grouped).map(([k, v]) => `<li>${esc(k)} ×${v.length} — świeżość ${Math.round(v[0].freshness * 100)}%</li>`).join("")
     : "<li>witryna pusta… upiecz sata andagi 🍩</li>");
 
   setHTML("quests", s.quests.map((q) =>
     `<li>${q.emoji} ${esc(q.name)}: ${Math.min(q.progress, q.target)}/${q.target} ${q.claimed ? "✅ odebrane" : q.done ? `<button data-claim="${q.id}">odbierz 🪙${q.rewardCoins}</button>` : ""}</li>`).join(""), () => {
     document.querySelectorAll("[data-claim]").forEach((btn) => btn.onclick = () => {
       const res = bakery.claimQuest(btn.dataset.claim);
-      res.ok ? say(`🐾 quest odebrany: +${res.rewardCoins} 🪙`) : fail(res); autosave(); render();
+      res.ok ? say(`🐾 quest odebrany: +${res.rewardCoins} 🪙`) : fail(res); update();
     });
   });
   $("stamps").textContent = `pieczątki: ${s.stamps.total} (wartość ${s.stamps.value}) — ` +
-    Object.entries(s.stamps.counts).filter(([, n]) => n > 0).map(([k, n]) => `${k}×${n}`).join(" · ");
+    stampAlbumSummary(s.stamps).filter((stamp) => stamp.count > 0).map((stamp) => `${stamp.name} ×${stamp.count}`).join(" · ");
 
+  const gardenDiscount = upgradeEffect(bakery.state, "sakuraDiscount");
   setHTML("shop", INGREDIENTS.map((ing) =>
-    `<button data-buy="${ing.id}" title="kup 5">${ing.emoji} ${esc(ing.name)}: ${s.stock[ing.id] ?? 0} <small>(🪙${ing.cost}/szt)</small></button>`).join(""), () => {
+    `<button data-buy="${ing.id}" title="kup 5">${ing.emoji} ${esc(ing.name)}: ${s.stock[ing.id] ?? 0} <small>(🪙${ingredientPrice(ing.id, { day: s.day, gardenDiscount, bulkQty: 5 })}/szt)</small></button>`).join(""), () => {
     document.querySelectorAll("[data-buy]").forEach((btn) => btn.onclick = () => {
       const res = bakery.buy(btn.dataset.buy, 5);
-      res.ok ? say(`🛒 kupiono ${ingName(btn.dataset.buy)} ×${res.qty} za ${res.total} 🪙`) : fail(res); autosave(); render();
+      res.ok ? say(`🛒 kupiono ${ingName(btn.dataset.buy)} ×${res.qty} za ${res.total} 🪙`) : fail(res); update();
     });
   });
 
   setHTML("upgrades", UPGRADES.map((u) => {
-    const lvl = s.quests && bakery.state.upgrades[u.id] ? bakery.state.upgrades[u.id] : 0;
+    const lvl = bakery.state.upgrades[u.id] ?? 0;
     return `<li>${u.emoji} <b>${esc(u.name)}</b> poz. ${lvl}/${u.maxLevel} — ${esc(u.desc)}
-      ${lvl < u.maxLevel ? `<button data-upgrade="${u.id}">kup 🪙${u.cost}</button>` : "✅ max"}</li>`;
+      ${lvl < u.maxLevel ? `<button data-upgrade="${u.id}">kup 🪙${upgradeCost(bakery.state, u.id)}</button>` : "✅ max"}</li>`;
   }).join(""), () => {
     document.querySelectorAll("[data-upgrade]").forEach((btn) => btn.onclick = () => {
       const res = bakery.buyUpgrade(btn.dataset.upgrade);
-      res.ok ? say(`✨ ${res.upgrade.name} poziom ${res.level}!`) : fail(res); autosave(); render();
+      res.ok ? say(`✨ ${res.upgrade.name} poziom ${res.level}!`) : fail(res); update();
     });
   });
 
@@ -237,76 +307,118 @@ function render() {
 function finishBatch(id) {
   const res = bakery.finish(id);
   res.ok ? say(`🧺 wyjęto! ocena ${res.quality.grade} (${res.quality.score}) — ${res.quality.label}`) : fail(res);
-  autosave(); render();
+  update();
 }
 function serve(id) {
   const res = bakery.serve(id);
   if (res.ok) say(`${res.customer.emoji} ${res.customer.name}: ${res.satisfaction.label} +${res.total} 🪙${res.complete ? " (zamówienie kompletne!)" : ""}`);
   else fail(res);
-  render();
+  update();
 }
 
-setInterval(() => { frame += 1; if (playing) { bakery.tick(speed); if (frame % 5 === 0) autosave(); } render(); }, 700);
+setInterval(() => {
+  if (playing) {
+    frame += 1;
+    bakery.tick(Math.min(speed, CLOSE_MINUTE - bakery.state.minute));
+    unsavedTicks += 1;
+    if (!bakery.isOpen()) {
+      playing = false;
+      say("🌙 Zamknięte. Dokończ obsługę lub zakończ dzień, żeby wrócili goście.");
+    }
+    if (!playing || unsavedTicks >= 5) autosave();
+    render();
+  }
+}, 700);
+addEventListener("pagehide", () => { if (unsavedTicks) autosave(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && unsavedTicks) autosave();
+});
 
 $("play").onclick = () => {
   playing = !playing;
-  $("play").textContent = playing ? "⏸ pauza" : "▶ otwórz piekarnię";
-  $("play").setAttribute("aria-pressed", String(playing));
-  autosave();
+  update();
 };
 document.querySelectorAll("[data-speed]").forEach((btn) => btn.onclick = () => {
-  speed = Number(btn.dataset.speed); playing = true;
-  document.querySelectorAll("[data-speed]").forEach((x) => x.setAttribute("aria-pressed", String(x === btn)));
-  $("play").textContent = "⏸ pauza"; render();
+  speed = Number(btn.dataset.speed);
+  playing = true;
+  update();
 });
-$("step").onclick = () => { bakery.tick(1); render(); };
-$("temp").oninput = render;
-$("qty").onchange = render;
+$("step").onclick = () => { bakery.tick(1); update(); };
+$("temp").oninput = update;
+$("qty").onchange = update;
 $("bake").onclick = () => {
   const res = bakery.bake(selected, Number($("qty").value), { temp: Number($("temp").value) });
   res.ok ? say(`🔥 ${res.recipe.emoji} ${res.recipe.name} ×${res.batch.qty} w piecu (${$("temp").value}°C)… czekamy powoli`) : fail(res);
-  render();
+  update();
 };
 $("finish").onclick = () => {
-  const done = bakery.finishReady();
-  say(done.length ? `🧺 wyjęto ${done.length} partii: ${done.map((d) => d.quality?.grade ?? "?").join(", ")}` : "🧺 nic jeszcze nie jest idealne… poczekaj chwilkę");
-  render();
+  const results = bakery.finishReady();
+  const done = results.filter((r) => r.ok);
+  if (done.length !== results.length) fail(results.find((r) => !r.ok));
+  else say(done.length ? `🧺 wyjęto ${done.length} partii: ${done.map((d) => d.quality.grade).join(", ")}` : "🧺 nic jeszcze nie jest idealne… poczekaj chwilkę");
+  update();
 };
-$("serveBest").onclick = () => { const r = bakery.serveBest(); r.ok ? say(`💁 ${r.customer.name}: ${r.satisfaction.label} +${r.total} 🪙`) : fail(r); render(); };
-$("serveAll").onclick = () => { const rs = bakery.serveAll(); say(rs.length ? `🎉 obsłużono ${rs.length} razy, +${rs.reduce((a, r) => a + r.total, 0)} 🪙` : "🎉 nie ma kogo obsłużyć tym, co mamy"); render(); };
+$("serveBest").onclick = () => {
+  const r = bakery.serveBest();
+  r.ok ? say(`💁 ${r.customer.name}: ${r.satisfaction.label} +${r.total} 🪙`) : fail(r);
+  update();
+};
+$("serveAll").onclick = () => {
+  const rs = bakery.serveAll();
+  say(rs.length ? `🎉 sprzedane sztuki: ${rs.length}, +${rs.reduce((a, r) => a + r.total, 0)} 🪙` : "🎉 nie ma kogo obsłużyć tym, co mamy");
+  update();
+};
 $("bot").onclick = () => {
-  const advice = bakery.botPlan().advice?.[0];
-  const res = bakery.botStep();
-  const a=res?.action??{}; say(`🤖 bot mofu: ${a.type??"?"}${a.recipeId?` ${a.recipeId}`:""}${a.note?` (${a.note})`:""}${advice ? ` · rada: ${advice}` : ""}`); render();
+  const advice = bakery.botPlan().advice[0];
+  const { action, result } = bakery.botStep();
+  const name = RECIPES.find((r) => r.id === action.recipeId)?.name;
+  const verb = { serve: "obsługa", bake: "pieczenie", buy: "zakupy", "finish-batch": "wyjmowanie", wait: "czekanie" };
+  if (result.ok) say(`🤖 bot mofu · ${verb[action.type]} ${name ?? ""} · ${action.note} · 💡 ${advice}`);
+  else fail(result);
+  update();
 };
 $("endday").onclick = () => {
-  const s = bakery.snapshot();
-  const risks = [];
-  if (s.oven.batches.length) risks.push(`${s.oven.batches.length} partii w piecu przepadnie`);
-  if (s.counter.length) risks.push(`${s.counter.length} wypieków na witrynie się zestarzeje/zepsuje`);
-  if (s.customers.length) risks.push(`${s.customers.length} gości wyjdzie bez obsługi`);
-  if (risks.length && !confirm(`🌙 Koniec dnia? ${risks.join("; ")}. Ocena dnia może spaść. Kontynuować?`)) return;
-  const res = bakery.endDay();
-  const m = res.summary;
-  say(`🌙 dzień ${m.day} skończony: ocena ${m.rating} (obsłużeni ${m.served}, zarobione ${m.earned} 🪙, czynsz ${m.rent} 🪙${m.abandonedBatches ? `, porzucone partie ${m.abandonedBatches}` : ""}${m.counterSpoiled ? `, zepsute na witrynie ${m.counterSpoiled}` : ""}${m.leftAtClose ? `, goście bez obsługi ${m.leftAtClose}` : ""}). nowy dzień pachnie ${res.weather.name}`);
-  autosave(); render();
+  const p = bakery.previewEndDay();
+  const message = [
+    `🌙 Koniec dnia? Ocena: ${p.rating}. Czynsz: ${p.rent} 🪙.`,
+    `Obsłużeni: ${p.served}. Zarobki: ${p.earned} 🪙. Goście, którzy wyjdą bez obsługi: ${p.leftAtClose}.`,
+    `Do jutra zostają partie w piecu (${p.batchesKept}) i wypieki na witrynie (${p.counterKept}).`,
+  ];
+  if (!confirm(message.join("\n"))) return;
+  const { summary: m } = bakery.endDay();
+  say(`🌙 dzień ${m.day} · ocena ${m.rating} · zarobki ${m.earned} 🪙 · czynsz ${m.rent} 🪙 · zachowane partie: ${m.batchesKept}, wypieki: ${m.counterKept}`);
+  update();
 };
-$("priceDown").onclick = () => { bakery.setPrice(selected, (bakery.state.priceFactors[selected] ?? 1) - 0.1); render(); };
-$("priceUp").onclick = () => { bakery.setPrice(selected, (bakery.state.priceFactors[selected] ?? 1) + 0.1); render(); };
+$("priceDown").onclick = () => { bakery.setPrice(selected, (bakery.state.priceFactors[selected] ?? 1) - 0.1); update(); };
+$("priceUp").onclick = () => { bakery.setPrice(selected, (bakery.state.priceFactors[selected] ?? 1) + 0.1); update(); };
 $("talk").onclick = () => {
   const res = bakery.talk($("npc").value);
   $("talkOut").textContent = res.ok ? `${res.npc?.emoji ?? ""} ${res.line}${res.hint ? ` · 💡 ${res.hint}` : ""}` : "…cisza";
-  render();
+  update();
 };
-$("save").onclick = () => { autosave(); say("💾 zapisano piekarnię (z przepisem i pauzą) w chmurce przeglądarki"); };
+$("save").onclick = () => {
+  if (save(true)) say("💾 zapisano ręcznie w tej przeglądarce");
+};
 $("load").onclick = () => {
-  const raw = localStorage.getItem(SAVE_KEY);
-  if (!raw) return say("📂 nie ma zapisu…");
-  try { restoreSave(raw); say(`📂 wczytano: dzień ${bakery.state.day}, ${formatClock(bakery.state.minute)}, przepis ${selected}, ${playing ? "otwarte" : "pauza"}`); }
-  catch (e) { say(`📂 zapis uszkodzony: ${e.message}`); }
-  render();
+  if (!restoreSave(true)) {
+    if ($("saveError").hidden) say("📂 nie ma zapisu…");
+    return;
+  }
+  say(`📂 wczytano: dzień ${bakery.state.day}, ${formatClock(bakery.state.minute)}, ${playing ? "otwarte" : "pauza"}`);
+  update();
 };
-$("reset").onclick = () => { bakery = createBakery({ seed: Date.now() % 100000 }); for (const k of Object.keys(htmlCache)) delete htmlCache[k]; autosave(); say("🌱 nowa piekarnia, świeża mąka"); render(); };
+$("reset").onclick = () => {
+  if (!confirm("Zacząć od nowa i zastąpić autozapis? Zapis ręczny pozostanie.")) return;
+  bakery = createBakery({ seed: Date.now() % 100000 });
+  selected = "sata-andagi";
+  $("qty").value = 3;
+  $("temp").value = 170;
+  speed = 1;
+  playing = true;
+  autosaveBlocked = false;
+  say("🌱 nowa piekarnia, świeża mąka");
+  update();
+};
 
 $("scene").addEventListener("pointerdown", (ev) => {
   const rect = $("scene").getBoundingClientRect();
@@ -324,16 +436,15 @@ addEventListener("keydown", (ev) => {
   else if (ev.key === "b") $("bake").click();
   else if (ev.key === "f") $("finish").click();
   else if (ev.key === "s") $("serveBest").click();
-  else if (ev.key === "ArrowRight") { $("temp").value = Number($("temp").value) + 5; render(); }
-  else if (ev.key === "ArrowLeft") { $("temp").value = Number($("temp").value) - 5; render(); }
+  else if (ev.key === "ArrowRight") { $("temp").value = Number($("temp").value) + 5; update(); }
+  else if (ev.key === "ArrowLeft") { $("temp").value = Number($("temp").value) - 5; update(); }
 });
 
-try {
-  const raw = localStorage.getItem(SAVE_KEY);
-  if (raw) { restoreSave(raw); restored = true; }
-} catch {}
+const restored = restoreSave(false);
 render();
-say(restored ? `☁️ wczytano autosave: dzień ${bakery.state.day}, ${formatClock(bakery.state.minute)} — pex i senis pilnowali piekarni` : "☁️ piekarnia otwarta… upiecz sata andagi i poczekaj na gości 🍩");
+if (!autosaveBlocked) {
+  say(restored ? `☁️ wczytano autosave: dzień ${bakery.state.day}, ${formatClock(bakery.state.minute)} — pex i senis pilnowali piekarni` : "☁️ piekarnia otwarta… upiecz sata andagi i poczekaj na gości 🍩");
+}
 </script>
 </body>
 </html>

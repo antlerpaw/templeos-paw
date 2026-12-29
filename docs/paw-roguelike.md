@@ -52,3 +52,28 @@ cellular/rooms, A*/Dijkstra, perks, sklepy, affixy przedmiotów.
 Znana luka oryginału zachowana 1:1: secret door może odciąć jedyne
 przejście (`dungeonStats` liczy łączność przez secret, `tryMove`
 traktuje je jak ścianę) — dla niektórych seedów exit bywa nieosiągalny.
+
+## Lore: loch, który śni
+
+Loch pod paw-roguelike nie jest dziurą w ziemi, tylko snem, który
+zapomniał się obudzić. Każde piętro to głębsza warstwa tego samego
+snu: schody w dół nie prowadzą niżej, tylko dalej od poranka, a
+schody w górę pachną herbatą i deszczem, który jeszcze nie spadł.
+Kto schodzi, nie zbiera złota — zbiera dowody, że sen da się
+przejść na własnych łapach i wrócić z niego żywym, z kieszenią
+pełną sata andagi i mapą, na której ktoś dopisał ołówkiem:
+„tu spałam, tu nie śpij".
+
+pex i senis schodzą zawsze razem, bo tak działa ich umowa starsza
+niż loch. pex niesie mapę i liczy tury jak paciorki: szczur,
+goblin, mikstura, drzwi, które udają ścianę. senis niesie
+drzemkę — tę jedną, zapasową, zawiniętą w koc — i wyciąga ją
+tylko wtedy, gdy sen robi się za głośny: lawa syczy, dziennik
+krzyczy cudzym językiem, a minimapa znika pod krawędzią świata.
+Śmierć w lochu nie jest końcem. Śmierć to przebudzenie w połowie
+zdania: ekran snu, oddech, tura pierwsza i ta sama mapa, tylko
+pex dopisuje na marginesie nową uwagę, a senis udaje, że wcale
+nie płakał. Pod schodami, tam gdzie zaczyna się każdy sen,
+pex i senis pilnują sata andagi — nie skarbu, tylko śniadania
+na potem. Bo loch można przegrać sto razy, ale śniadanie po
+przebudzeniu musi czekać zawsze.

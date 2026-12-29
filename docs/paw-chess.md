@@ -74,3 +74,28 @@ i błędy, roszada/ep/promocja/powtórzenia/50 ruchów, packed move i
 `describe` vs JS, `draw` na fake gfx. Na tej maszynie (1,5 CPU) całość
 ~1,5–2 min, głównie perft w interpreterze; sama legalność to ~2 ms
 na pozycję startową, więc gra w przeglądarce jest płynna.
+
+## Lore: szachy, które śnią we dwoje
+
+Partia w paw-chess zaczyna się nie od pierwszego ruchu, tylko od
+zgody dwojga śpiących, że przez chwilę będą śnić tę samą planszę.
+Białe śnią szybciej, czarne głębiej, a pion sata — mały, uparty,
+smażony na złoto — idzie przed siebie, bo w tym śnie cofanie się
+nie istnieje, chyba że oboje się na nie zgodzą. Wieża jest
+drzewem, które nauczyło się stać prosto: na jej szczycie, między
+blankami, senis śpi na wieży i przez sen mruczy oceny pozycji,
+zawsze o dziesięć setnych za optymistyczne. pex myśli trzy ruchy
+do przodu i zapisuje je na korze, ale czwarty ruch zostawia
+pusty, bo sen, który zna własny koniec, przestaje być grą.
+
+pex i senis nie grają przeciwko sobie — grają przeciwko
+przebudzeniu, które co chwilę próbuje zdmuchnąć figury z
+planszy. Nielegalny ruch to w tym świecie nie błąd, tylko słowo
+wypowiedziane w cudzym śnie: plansza go nie słyszy i czeka
+cierpliwie na ruch, który da się wypowiedzieć. Cofnij cofa sen
+o dwa półruchy, jak przewinięcie taśmy z nagraniem deszczu:
+historia zostaje w księdze, FEN pamięta wszystko, ale serca
+wracają na pola, z których jeszcze nie zdążyły spaść. A gdy
+partia się kończy — matem, patem albo wspólną drzemką — figury
+nie znikają. Układają się pod schodami, obok sata andagi, i
+czekają, aż ktoś znowu zgodzi się śnić we dwoje.

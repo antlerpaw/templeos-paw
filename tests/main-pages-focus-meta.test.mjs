@@ -21,3 +21,12 @@ test('main play pages have description, theme-color and focus ring', () => {
     assert.match(html, /:focus-visible\{outline:3px solid/, `${page}: focus-visible`);
   }
 });
+
+test('root index and tracker-rhythm were not missed', () => {
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, /:focus-visible\{outline:3px solid/, 'root: focus-visible');
+  assert.match(root, /prefers-reduced-motion:reduce/, 'root: reduced motion');
+  const tracker = readFileSync(new URL('../play/tracker-rhythm.html', import.meta.url), 'utf8');
+  assert.match(tracker, /<meta name="theme-color" content="#1d1830"/, 'tracker: theme-color');
+  assert.match(tracker, /:focus-visible\{outline:3px solid/, 'tracker: focus-visible');
+});

@@ -6,6 +6,13 @@ import { UNIT, formatValue, kotlinEquals } from "./values.mjs";
 
 let nextJobId = 1;
 
+// setImmediate is Node-only; browsers need a macrotask fallback so
+// runUntil yields to pending microtasks the same way on the live page.
+const yieldTurn = () => new Promise((resolve) => {
+  if (typeof setImmediate === "function") setImmediate(resolve);
+  else setTimeout(resolve, 0);
+});
+
 export class Job {
   constructor(parent = null, scheduler = null, kind = "plain") {
     this.__kotlinType = kind === "async" ? "Deferred" : "Job";
@@ -257,7 +264,7 @@ export class Scheduler {
   async runUntil(isDone) {
     let idleRounds = 0;
     for (;;) {
-      await new Promise((resolve) => setImmediate(resolve));
+      await yieldTurn();
       if (isDone()) return;
       if (this.timers.length > 0) {
         idleRounds = 0;
@@ -321,7 +328,7 @@ export async function runBlocking(scheduler, fn) {
     await scheduler.runUntil(() => done);
   } catch (err) {
     root.cancel(err);
-    await new Promise((resolve) => setImmediate(resolve));
+    await yieldTurn();
     throw err;
   }
   if (error) throw error;

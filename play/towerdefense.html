@@ -652,6 +652,8 @@ function draw() {
   ctx.font = `bold ${Math.max(11, c * 0.42)}px sans-serif`;
   for (const t of particles.texts) {
     ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+    ctx.strokeStyle = "rgba(255,248,236,.92)"; ctx.lineWidth = 3; ctx.lineJoin = "round";
+    ctx.strokeText(t.text, t.x * c, t.y * c);
     ctx.fillStyle = "#c96f2e"; ctx.fillText(t.text, t.x * c, t.y * c);
   }
   ctx.globalAlpha = 1;

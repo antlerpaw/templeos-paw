@@ -75,6 +75,7 @@ export function trackRenderCommands(race, camera, time = race.time) {
   const commands = [];
   commands.push({ type: "rect", layer: "background", x: 0, y: 0, width: camera.width, height: camera.height, fill: theme.sky, alpha: 1 });
   commands.push({ type: "rect", layer: "background", x: 0, y: camera.height * 0.55, width: camera.width, height: camera.height * 0.45, fill: theme.ground, alpha: 0.55 });
+  const placedSataLabels = [];
   for (const deco of track.decorations) {
     if (!isVisible(camera, deco, 160)) continue;
     const bob = Math.sin(time * deco.bobSpeed + deco.phase) * 1.4;
@@ -87,7 +88,12 @@ export function trackRenderCommands(race, camera, time = race.time) {
       commands.push(circleCommand(camera, pos, 4.6 * deco.scale, "#ffb84d", "decorations", { stroke: "#e8590c", lineWidth: 2 }));
       commands.push(circleCommand(camera, pos, 1.8 * deco.scale, "#fff4d6", "decorations"));
       const s = worldToScreen(camera, pos);
-      commands.push({ type: "text", layer: "decorations", x: s.x, y: s.y - 16 * deco.scale, text: "sata", fontSize: 11, fill: "#a61e4d", align: "center", alpha: 0.9 });
+      const labelY = s.y - 16 * deco.scale;
+      // etykiety sata nie nachodza na siebie: bliska druga znika, stragan zostaje
+      if (!placedSataLabels.some((q) => Math.abs(q.x - s.x) < 38 && Math.abs(q.y - labelY) < 16)) {
+        placedSataLabels.push({ x: s.x, y: labelY });
+        commands.push({ type: "text", layer: "decorations", x: s.x, y: labelY, text: "sata", fontSize: 11, fill: "#a61e4d", align: "center", alpha: 0.95, weight: "bold", halo: "rgba(255,248,236,.9)" });
+      }
     } else if (deco.kind === "balloon" || deco.kind === "lantern" || deco.kind === "moon-lamp") {
       commands.push(circleCommand(camera, pos, 3.4 * deco.scale, theme.accent, "decorations", { alpha: 0.95 }));
       const s = worldToScreen(camera, pos);
@@ -269,7 +275,10 @@ export function minimapCommands(race, options = {}) {
       stroke: isPlayer ? "#212529" : "#ffffff", lineWidth: isPlayer ? 2.4 : 1.4, alpha: 1,
     });
     if (isPlayer) {
-      commands.push({ type: "text", layer: "minimap", x: x + p.x * size, y: y + p.y * size - 10, text: "you", fontSize: 10, fill: "#212529", align: "center", alpha: 0.9 });
+      const dotX = x + p.x * size, dotY = y + p.y * size;
+      // "you" zawsze w ramce minimapy: przy gorze pod kropka, x przyciete do srodka
+      const labelY = dotY - 10 < y + 12 ? dotY + 20 : dotY - 10;
+      commands.push({ type: "text", layer: "minimap", x: clamp(dotX, x + 16, x + size - 16), y: clamp(labelY, y + 12, y + size - 6), text: "you", fontSize: 10, fill: "#212529", align: "center", alpha: 1, weight: "bold", halo: "rgba(255,255,255,.9)" });
     }
   }
   if (race.ghostPlayer) {
@@ -419,6 +428,7 @@ export function applyRenderCommands(ctx, commands) {
     } else if (cmd.type === "text") {
       ctx.font = `${cmd.weight || "normal"} ${cmd.fontSize || 14}px system-ui, sans-serif`;
       ctx.textAlign = cmd.align || "left";
+      if (cmd.halo && ctx.strokeText) { ctx.strokeStyle = cmd.halo; ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeText(cmd.text, cmd.x, cmd.y); }
       ctx.fillStyle = cmd.fill || "#212529";
       ctx.fillText(cmd.text, cmd.x, cmd.y);
     } else if (cmd.type === "star") {

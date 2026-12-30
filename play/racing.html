@@ -34,7 +34,7 @@
   }
   button:hover,select:hover,label.chk:hover{background:#fff}
   button:active{transform:translateY(1px)}
-  button.primary{background:linear-gradient(180deg,#ffb7d5,var(--pink));color:#fff;font-weight:700}
+  button.primary{background:linear-gradient(180deg,#ffb7d5,var(--pink));color:#4a1030;font-weight:700}
   label.chk{display:inline-flex;gap:6px;align-items:center}
   .stage{position:relative;max-width:1080px;margin:0 auto;border-radius:22px;overflow:hidden;
     box-shadow:var(--shadow);border:4px solid rgba(255,255,255,.85);background:#aee7ff}
@@ -56,11 +56,11 @@
   .cluster{display:flex;gap:10px;align-items:flex-end}
   .cluster.col{flex-direction:column;align-items:center}
   .tbtn{pointer-events:auto;width:clamp(52px,11vw,72px);height:clamp(52px,11vw,72px);border-radius:50%;
-    border:2px solid rgba(255,255,255,.9);background:rgba(255,255,255,.55);color:var(--ink);
+    border:2px solid rgba(91,74,104,.55);background:rgba(255,255,255,.85);color:#3d2f4d;
     font-size:clamp(18px,3.4vw,26px);font-weight:800;display:flex;align-items:center;justify-content:center;
     user-select:none;-webkit-user-select:none;touch-action:none;box-shadow:0 4px 14px rgba(91,74,104,.25)}
   .tbtn.on{background:rgba(255,183,213,.92);transform:scale(.94)}
-  .tbtn.gas{width:clamp(66px,15vw,92px);height:clamp(66px,15vw,92px);background:rgba(184,241,204,.7)}
+  .tbtn.gas{width:clamp(66px,15vw,92px);height:clamp(66px,15vw,92px);background:rgba(150,230,180,.88)}
   .tbtn small{font-size:10px;display:block;font-weight:700}
   @media (hover:hover) and (pointer:fine){ .touch{opacity:.35} .touch:hover{opacity:1} }
   footer{max-width:1080px;margin:10px auto 0;font-size:13px;opacity:.8;text-align:center;line-height:1.7}
@@ -87,7 +87,7 @@
     </select>
     <label class="chk"><input type="checkbox" id="autogas"> auto-gaz</label>
     <button id="pause" type="button">⏸ pauza</button>
-    <button id="restart" type="button">↻ nowy wyścig</button>
+    <button id="restart" type="button">nowy wyścig</button>
   </div>
 </header>
 
@@ -101,7 +101,7 @@
     <ol id="banner-results"></ol>
     <div class="row">
       <button id="banner-next" class="primary" type="button">następny tor →</button>
-      <button id="banner-retry" type="button">jeszcze raz ↻</button>
+      <button id="banner-retry" type="button">jeszcze raz</button>
       <button id="banner-watch" type="button">oglądaj dalej 👀</button>
     </div>
   </div></div>

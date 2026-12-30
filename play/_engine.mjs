@@ -219,11 +219,19 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
   ctx.fillText(`${emoji} ${title}`, 320, 230);
   ctx.font = "18px system-ui"; ctx.fillText("kliknij demo, a silnik narysuje / policzy coś tu", 320, 266);
 
+  let canvasDrawn = true; // tytul startowy
+  for (const m of ["fillRect","fillText","strokeText","fill","stroke","drawImage","putImageData"]) {
+    const orig = ctx[m]?.bind(ctx);
+    if (orig) ctx[m] = (...a) => { canvasDrawn = true; return orig(...a); };
+  }
   const canvasBlank = () => {
+    if (!canvasDrawn) return true;
     try {
       const d = ctx.getImageData(0, 0, 640, 480).data;
       for (let i = 0; i < d.length; i += 64) {
-        if (!(d[i] === 255 && d[i+1] === 246 && d[i+2] === 223)) return false;
+        // tolerancja: niektore przegladarki szumia getImageData (ochrona przed fingerprintem),
+        // wiec dokladny kolor tla nigdy nie wraca i canvas zostawal pusty
+        if (Math.abs(d[i]-255) > 12 || Math.abs(d[i+1]-246) > 12 || Math.abs(d[i+2]-223) > 12) return false;
       }
       return true;
     } catch { return false; }
@@ -233,7 +241,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
     input: () => document.getElementById("inp")?.value ?? "",
     log: (...a) => { out.textContent += (out.textContent && !out.textContent.startsWith("wybierz") ? "\n" : "") + a.map((x) => typeof x === "string" ? x : fmt(x)).join(" "); out.scrollTop = out.scrollHeight; },
     show: (v) => { out.textContent = typeof v === "string" ? v : fmt(v); },
-    clear: () => { out.textContent = ""; document.getElementById("extra").innerHTML = ""; ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480); },
+    clear: () => { out.textContent = ""; document.getElementById("extra").innerHTML = ""; ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480); canvasDrawn = false; },
     table: (rows) => {
       const extra = document.getElementById("extra");
       if (!rows?.length) { ui.log("brak wierszy"); return; }

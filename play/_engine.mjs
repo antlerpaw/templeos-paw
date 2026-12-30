@@ -182,6 +182,8 @@ function fmt(v) {
   } catch { return String(v); }
 }
 
+const escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
 export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], input = null, source = "" }) {
   const style = document.createElement("style"); style.textContent = CSS; document.head.appendChild(style);
   document.title = `${title} ${emoji} templeos-paw`;
@@ -226,12 +228,12 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       const extra = document.getElementById("extra");
       if (!rows?.length) { extra.innerHTML = ""; return; }
       const keys = Object.keys(rows[0]);
-      extra.innerHTML = `<table><tr>${keys.map((k) => `<th>${k}</th>`).join("")}</tr>${rows.map((r) => `<tr>${keys.map((k) => `<td>${String(r[k] ?? "")}</td>`).join("")}</tr>`).join("")}</table>`;
+      extra.innerHTML = `<table><tr>${keys.map((k) => `<th>${escHtml(k)}</th>`).join("")}</tr>${rows.map((r) => `<tr>${keys.map((k) => `<td>${escHtml(r[k])}</td>`).join("")}</tr>`).join("")}</table>`;
     },
     bars: (items) => {
       const max = Math.max(...items.map((i) => Math.abs(i.value)), 1e-9);
       document.getElementById("extra").innerHTML = items.map((i) =>
-        `<div class="bar-row"><span>${i.label}</span><span class="bar"><i style="width:${Math.min(100, Math.abs(i.value) / max * 100)}%"></i></span><b>${typeof i.value === "number" ? i.value.toPrecision(4) : i.value}</b></div>`).join("");
+        `<div class="bar-row"><span>${escHtml(i.label)}</span><span class="bar"><i style="width:${Math.min(100, Math.abs(i.value) / max * 100)}%"></i></span><b>${escHtml(typeof i.value === "number" ? i.value.toPrecision(4) : i.value)}</b></div>`).join("");
     },
     beep: async (samples, sampleRate = 44100) => {
       const AC = window.AudioContext || window.webkitAudioContext;

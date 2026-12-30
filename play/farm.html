@@ -55,7 +55,7 @@
     <section class="card">
       <canvas id="cv" width="528" height="504" aria-label="plansza farmy"></canvas>
       <div class="tools" id="tools"></div>
-      <p class="msg" id="msg">wybierz narzędzie i stuknij pole… ☁️</p>
+      <p class="msg" id="msg" aria-live="polite">wybierz narzędzie i stuknij pole… ☁️</p>
       <h2>🌱 nasiona na ten sezon</h2>
       <div class="crops" id="crops"></div>
       <p class="hint" id="tileInfo">podpowiedź: narzędzie „mądre łapki” samo kopie → sieje → podlewa → zbiera gotowe. staw = wędkowanie 🎣, drzewo/skała = sprzątanie (drewno!).</p>
@@ -98,7 +98,7 @@
       </section>
       <section class="card">
         <h2>📖 kronika chmur</h2>
-        <div class="log" id="log"></div>
+        <div class="log" id="log" aria-live="polite"></div>
         <div class="row" style="margin-top:8px">
           <button class="small" id="saveBtn">💾 zapisz</button>
           <button class="small" id="loadBtn">📂 wczytaj</button>

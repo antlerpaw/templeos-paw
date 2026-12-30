@@ -74,3 +74,18 @@ test('main play pages have one h1 and a main landmark', () => {
     assert.match(html, /<main[\s>]/, `${page}: main landmark`);
   }
 });
+
+test('logs, messages and toasts announce politely (HUDs stay quiet)', () => {
+  const live = {
+    city: ['msg', 'log'], cooking: ['log'], farm: ['msg', 'log'],
+    fishing: ['log'], garden: ['log'], ml16: ['log'], 'paw-garden': ['log'],
+    pet: ['log'], school: ['log'], platformer: ['toast'], racing: ['toast'],
+    desktop: ['status'],
+  };
+  for (const [page, ids] of Object.entries(live)) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    for (const id of ids) {
+      assert.match(html, new RegExp(`id="${id}" aria-live="polite"`), `${page}#${id}: aria-live`);
+    }
+  }
+});

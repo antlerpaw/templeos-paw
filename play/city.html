@@ -56,7 +56,7 @@
     <section class="card">
       <canvas id="cv" width="680" height="680" aria-label="plansza miasta"></canvas>
       <div class="tools" id="tools"></div>
-      <p class="msg" id="msg">zacznij od: 🌬️ turbina + 💧 wieża ciśnień + 🛣️ drogi + 🏠 strefa mieszkalna… albo stuknij 🤖</p>
+      <p class="msg" id="msg" aria-live="polite">zacznij od: 🌬️ turbina + 💧 wieża ciśnień + 🛣️ drogi + 🏠 strefa mieszkalna… albo stuknij 🤖</p>
       <h2>🏗️ budynki (stuknij, potem stuknij mapę)</h2>
       <div class="buildings" id="buildings"></div>
       <p class="hint" id="tileInfo">domy/sklepy/fabryki rosną same na strefach R/C/I przy drodze, z prądem i wodą. 🍩 piekarnia sata andagi = szczęście mieszkańców!</p>
@@ -96,7 +96,7 @@
       </section>
       <section class="card">
         <h2>📖 kronika miasteczka</h2>
-        <div class="log" id="log"></div>
+        <div class="log" id="log" aria-live="polite"></div>
         <div class="row" style="margin-top:8px">
           <button class="small" id="saveBtn">💾 zapisz</button>
           <button class="small" id="loadBtn">📂 wczytaj</button>

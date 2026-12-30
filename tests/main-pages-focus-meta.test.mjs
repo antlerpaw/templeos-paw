@@ -42,3 +42,13 @@ test('shared engine shell has focus ring and labelled controls', () => {
   assert.match(shell, /id="filter"[^>]*aria-label=/, 'shell: filter label');
   assert.match(shell, /id="args"[^>]*aria-label=/, 'shell: args label');
 });
+
+test('command and file inputs have spoken labels, not just placeholders', () => {
+  for (const page of ['garden', 'paw-garden']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /id="cmd"[^>]*aria-label=/, `${page}: cmd label`);
+    assert.match(html, /id="cmdgo" aria-label=/, `${page}: cmdgo label`);
+  }
+  const tracker = readFileSync(new URL('../play/tracker-rhythm.html', import.meta.url), 'utf8');
+  assert.match(tracker, /id="file" type="file" aria-label=/, 'tracker: file label');
+});

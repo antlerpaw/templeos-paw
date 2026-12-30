@@ -123,8 +123,8 @@ export class HeadlessCanvas {
     this.commands.push({ op: "clear", color });
     return this;
   }
-  rect(x, y, w, h, color) {
-    this.commands.push({ op: "rect", x, y, w, h, color });
+  rect(x, y, w, h, color, r = 0) {
+    this.commands.push({ op: "rect", x, y, w, h, color, r });
     return this;
   }
   circle(x, y, r, color) {
@@ -201,7 +201,13 @@ export class HeadlessCanvas {
         ctx.fillRect(0, 0, this.width, this.height);
       } else if (cmd.op === "rect") {
         ctx.fillStyle = cmd.color;
-        ctx.fillRect(cmd.x, cmd.y, cmd.w, cmd.h);
+        if (cmd.r && typeof ctx.roundRect === "function") {
+          ctx.beginPath();
+          ctx.roundRect(cmd.x, cmd.y, cmd.w, cmd.h, cmd.r);
+          ctx.fill();
+        } else {
+          ctx.fillRect(cmd.x, cmd.y, cmd.w, cmd.h);
+        }
       } else if (cmd.op === "circle") {
         ctx.fillStyle = cmd.color;
         ctx.beginPath();
@@ -245,8 +251,15 @@ export function drawSchoolScene(state, width = 640, height = 400) {
   c.deer(500, 300, 1.1);
   c.circle(410, 315, 16, "#ffd9e8");
   c.text("☺", 410, 322, "#b23a6d", 20, "center");
-  c.text(state.calendarLabel ?? "", 20, 28, "#33415c", 16);
-  c.text("coins " + (state.wallet?.coins ?? 0) + "c", 20, 52, "#33415c", 14);
+  const dayText = state.calendarLabel ?? "";
+  const coinsText = "coins " + (state.wallet?.coins ?? 0) + "c";
+  // Biała chmurka przy (90, 55) siedzi dokładnie pod napisem coins (20, 52)
+  // i napis ginie na niej. Miękka półprzezroczysta kartka pod HUD-em, jak
+  // w pet: szerokość z dłuższej linii, przycięta do ramki.
+  const chipW = Math.min(width - 24, Math.max(dayText.length * 9, coinsText.length * 7.5) + 24);
+  c.rect(12, 8, chipW, 52, "rgba(255,248,236,0.82)", 14);
+  c.text(dayText, 20, 28, "#33415c", 16);
+  c.text(coinsText, 20, 52, "#33415c", 14);
   c.progressBar(20, height - 34, 180, (state.player?.energy ?? 50) / 100, "#8fd6a8");
   c.progressBar(220, height - 34, 180, (state.festival?.readiness ?? 0) / 100, "#f2a7c3");
   c.text("energy", 20, height - 40, "#33415c", 11);

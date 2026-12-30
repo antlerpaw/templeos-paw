@@ -66,3 +66,11 @@ test('symbol-only buttons and bare selects have spoken labels', () => {
   assert.match(cafe, /data-act="available"[^>]*aria-label=/, 'cafe: available label');
   assert.match(cafe, /class="piece"[^>]*aria-label=/, 'cafe: piece label');
 });
+
+test('main play pages have one h1 and a main landmark', () => {
+  for (const page of PAGES) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, `${page}: one h1`);
+    assert.match(html, /<main[\s>]/, `${page}: main landmark`);
+  }
+});

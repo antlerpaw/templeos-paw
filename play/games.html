@@ -29,6 +29,7 @@ border-radius:20px;box-shadow:6px 6px 0 #4a2c3a;touch-action:none}
 </style>
 </head>
 <body>
+<main>
 <h1>mini gierki ☁️🍩</h1>
 <div><a href="../">← strona główna</a> · <a href="./?state=snake">snake wasm</a> · <a href="./">terminal</a> · <a href="desktop.html">desktop</a></div>
 <nav class="tabs" id="tabs" aria-label="wybierz gierkę"></nav>
@@ -291,5 +292,6 @@ cv.addEventListener("pointerup",e=>{const dx=e.clientX-tx,dy=e.clientY-ty;
 if(Math.hypot(dx,dy)>36)press(Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up"));else tap(e.clientX,e.clientY)});
 const first=(location.hash||"#snake").slice(1);start(GAMES[first]?first:"snake");loop();
 </script>
+</main>
 </body>
 </html>

@@ -91,7 +91,7 @@ export function mathGame(rng, d) {
   return base("math", d, prompt, answer, makeChoices(rng, answer, d), "careful arithmetic, one step at a time");
 }
 export function memoryGame(rng, d) {
-  const symbols = ["☁", "★", "♡", "✿", "●", "✎", "◎", "☂"];
+  const symbols = ["☁", "★", "♡", "✿", "●", "♪", "◎", "☂"];
   const len = 3 + d;
   const sequence = Array.from({ length: len }, () => rng.pick(symbols));
   const answer = sequence.join("");

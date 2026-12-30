@@ -2058,7 +2058,7 @@ export const CUSTOMER_ARCHETYPES = [
     patienceFactor: 1.7,
     tipFactor: 0.9,
     likes: ["drink", "soft"],
-    face: "✎",
+    face: "( ..)φ",
     basePatience: 408,
   },
   {

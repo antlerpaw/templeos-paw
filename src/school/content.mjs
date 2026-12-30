@@ -55,7 +55,7 @@ export const STAMP_DEFS = [
   { id: "kind-heart", name: "Kind Heart", icon: "♥", hint: "Reach 3 close friends" },
   { id: "festival-hero", name: "Festival Hero", icon: "✿", hint: "Help the festival reach 80" },
   { id: "saver", name: "Pocket Saver", icon: "◎", hint: "Hold 1000 coins at once" },
-  { id: "club-regular", name: "Club Regular", icon: "✎", hint: "Attend club 8 times" },
+  { id: "club-regular", name: "Club Regular", icon: "♪", hint: "Attend club 8 times" },
   { id: "perfect-week", name: "Perfect Week", icon: "✦", hint: "No missed homework for a week" },
 ];
 export const QUEST_TEMPLATES = [

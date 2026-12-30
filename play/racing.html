@@ -29,13 +29,14 @@
   .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
   select,button,label.chk{
     font:inherit;font-size:14px;color:var(--ink);background:var(--card);
-    border:2px solid #fff;border-radius:999px;padding:7px 14px;cursor:pointer;
+    border:2px solid #fff;border-radius:999px;padding:7px 14px;cursor:pointer;min-height:44px;min-width:44px;
     box-shadow:0 3px 10px rgba(139,90,140,.18);
   }
   button:hover,select:hover,label.chk:hover{background:#fff}
   button:active{transform:translateY(1px)}
   button.primary{background:linear-gradient(180deg,#ffb7d5,var(--pink));color:#4a1030;font-weight:700}
   label.chk{display:inline-flex;gap:6px;align-items:center}
+  label.chk input{width:24px;height:24px;flex:none}
   .stage{position:relative;max-width:1080px;margin:0 auto;border-radius:22px;overflow:hidden;
     box-shadow:var(--shadow);border:4px solid rgba(255,255,255,.85);background:#aee7ff}
   canvas{display:block;width:100%;aspect-ratio:16/9;touch-action:none}

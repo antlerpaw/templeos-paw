@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (page) => readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+
+test('net17: buttons, select and text input are at least 44px tall for phone touch', () => {
+  const html = read('net17');
+  assert.match(html, /button\{[^}]*min-height:44px;min-width:44px\}/);
+  assert.match(html, /select,input\[type=text\]\{[^}]*min-height:44px\}/);
+});
+
+test('racing: toolbar select, buttons and checkbox label are at least 44px for phone touch', () => {
+  const html = read('racing');
+  assert.match(html, /select,button,label\.chk\{[^}]*min-height:44px;min-width:44px;/);
+  assert.match(html, /label\.chk input\{width:24px;height:24px/);
+});

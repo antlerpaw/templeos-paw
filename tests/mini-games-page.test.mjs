@@ -35,3 +35,7 @@ test('pause, sound, saved score and lore are available', () => {
   assert.match(page, /localStorage\.setItem\(scoreKey\(game\),String\(score\)\)/);
   assert.match(page, /pex i senis/);
 });
+
+test('active tab label stays readable on pink', () => {
+  assert.match(page, /\.tabs button\.on\{background:#ff8fbf;color:#4a2c3a\}/);
+});

@@ -139,7 +139,11 @@ export function canvasCommands(network, options = {}) {
   for (const station of network.stations.values()) {
     const p = toPx(station);
     commands.push({ type: "circle", x: p.x, y: p.y, r: 9 + station.cuteness * 0.5, fill: PALETTE.station, stroke: PALETTE.text });
-    commands.push({ type: "text", x: p.x + 12, y: p.y + 4, text: station.name, fill: PALETTE.text, font: "13px sans-serif" });
+    // Label flips to the left of the dot near the right edge (Sleepy Harbor
+    // was cut off); ~7.5px per char at 13px is a safe width estimate.
+    const labelW = station.name.length * 7.5;
+    const flip = p.x + 12 + labelW > width - 4;
+    commands.push({ type: "text", x: flip ? p.x - 12 : p.x + 12, y: clamp(p.y + 4, 14, height - 6), text: station.name, fill: PALETTE.text, font: "13px sans-serif", align: flip ? "right" : "left" });
     if (station.amenities.includes("andagi-stall")) {
       commands.push({ type: "circle", x: p.x - 12, y: p.y - 12, r: 5, fill: "#e8a04c", stroke: "#9c6644", label: "sata andagi" });
     }
@@ -205,6 +209,7 @@ export function applyCanvasCommands(ctx, commands) {
     } else if (command.type === "text") {
       ctx.fillStyle = command.fill;
       ctx.font = command.font;
+      ctx.textAlign = command.align || "left";
       ctx.fillText(command.text, command.x, command.y);
     }
     ctx.restore?.();

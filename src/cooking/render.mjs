@@ -178,13 +178,19 @@ export function canvasCommands(state, width = 960, height = 540) {
     const y = height - 285;
     commands.push({ op: 'circle', x, y, r: 26, colour: progress.inPerfectWindow ? '#ffd166' : '#f4c7a1' });
     commands.push({ op: 'arc', x, y, r: 32, start: -Math.PI / 2, end: -Math.PI / 2 + clamp(progress.doneness, 0, 1.3) / 1.3 * Math.PI * 2, colour: '#7fb069', width: 5 });
-    commands.push({ op: 'text', x, y: y + 52, text: recipe(job.recipeId).name, size: 11, colour: '#5a4632', align: 'center' });
+    // Ta sama nazwa co zamówienie gościa rysuje się tu drugi raz pod paskiem
+    // cierpliwości; bez zawijania długie nazwy zlewały się z sąsiadami.
+    wrapLabel(recipe(job.recipeId).name).forEach((line, lineIndex) => {
+      commands.push({ op: 'text', x, y: y + 48 + lineIndex * 12, text: line, size: 10, colour: '#5a4632', align: 'center' });
+    });
   });
   state.customers.forEach((customer, index) => {
     const x = 110 + index * 118;
     const y = 205;
     commands.push({ op: 'circle', x, y, r: 30, colour: customer.archetypeId === 'deer_guest' ? '#d9a066' : '#ffe0ec' });
-    commands.push({ op: 'text', x, y: y + 6, text: customer.face, size: 18, colour: '#5a4632', align: 'center' });
+    // Szerokie twarze, np. kocia (=^･ω･^=), wystawały poza kółko gościa.
+    const faceSize = customer.face.length > 6 ? 13 : customer.face.length > 4 ? 15 : 18;
+    commands.push({ op: 'text', x, y: y + 6, text: customer.face, size: faceSize, colour: '#5a4632', align: 'center' });
     commands.push({ op: 'text', x, y: y + 50, text: customer.name, size: 13, colour: '#5a4632', align: 'center' });
     wrapLabel(customer.orderName).forEach((line, lineIndex) => {
       commands.push({ op: 'text', x, y: y + 64 + lineIndex * 12, text: line, size: 10, colour: '#8a6d4f', align: 'center' });
@@ -197,7 +203,9 @@ export function canvasCommands(state, width = 960, height = 540) {
     const y = height - 300;
     commands.push({ op: 'circle', x, y, r: 24, colour: '#ffffff' });
     commands.push({ op: 'circle', x, y, r: 15, colour: dish.grade === 'S' ? '#ffd166' : '#f4c7a1' });
-    commands.push({ op: 'text', x, y: y + 44, text: `${dish.name} (${dish.grade})`, size: 10, colour: '#5a4632', align: 'center' });
+    wrapLabel(`${dish.name} (${dish.grade})`).forEach((line, lineIndex) => {
+      commands.push({ op: 'text', x, y: y + 40 + lineIndex * 11, text: line, size: 9, colour: '#5a4632', align: 'center' });
+    });
   });
   commands.push({ op: 'text', x: width - 80, y: 84, text: STAMP_SHAPES.cloud, size: 20, colour: '#ffffff', align: 'right' });
   return commands;

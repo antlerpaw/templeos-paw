@@ -329,4 +329,12 @@ test('order labels wrap so long dish names do not overlap neighbours', () => {
   const texts = canvasCommands(state).filter((c) => c.op === 'text').map((c) => c.text);
   assert.ok(!texts.includes('kulki ośmiornicowe bez ośmiornicy'));
   for (const line of wrapped) assert.ok(texts.includes(line), line);
+  // Etykiety gotujących się i gotowych dań też się zawijają, a szeroka
+  // twarz kota mieści się w kółku gościa dzięki mniejszej czcionce.
+  state.dishes.push({ id: 'd1', recipeId: 'takoyaki_like', name: 'kulki ośmiornicowe bez ośmiornicy', grade: 'S', freshness: 1 });
+  state.customers[0].face = '(=^･ω･^=)';
+  const cmds = canvasCommands(state).filter((c) => c.op === 'text');
+  assert.ok(!cmds.some((c) => c.text.includes('bez ośmiornicy (S)') && c.text.length > 18));
+  assert.ok(cmds.some((c) => c.text === 'bez ośmiornicy (S)'));
+  assert.equal(cmds.find((c) => c.text === '(=^･ω･^=)').size, 13);
 });

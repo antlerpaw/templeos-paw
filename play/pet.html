@@ -286,7 +286,7 @@ function startCloud() {
   let move = 0;
   $("mini").innerHTML = `<div class="cloudgrid" id="cloud-grid"></div>
     <div class="row" style="margin-top:8px;justify-content:center">
-      <button class="big" id="cloud-left">◀</button><button class="big" id="cloud-right">▶</button>
+      <button class="big" id="cloud-left" aria-label="chmurka w lewo">◀</button><button class="big" id="cloud-right" aria-label="chmurka w prawo">▶</button>
       <span class="muted">łap ☁ i ★, unikaj 🌧 · strzałki też działają</span></div>`;
   const draw = () => {
     const cells = [];

@@ -52,3 +52,17 @@ test('command and file inputs have spoken labels, not just placeholders', () => 
   const tracker = readFileSync(new URL('../play/tracker-rhythm.html', import.meta.url), 'utf8');
   assert.match(tracker, /id="file" type="file" aria-label=/, 'tracker: file label');
 });
+
+test('symbol-only buttons and bare selects have spoken labels', () => {
+  const bakery = readFileSync(new URL('../play/bakery.html', import.meta.url), 'utf8');
+  assert.match(bakery, /id="npc" aria-label=/, 'bakery: npc label');
+  const pet = readFileSync(new URL('../play/pet.html', import.meta.url), 'utf8');
+  assert.match(pet, /id="cloud-left" aria-label=/, 'pet: cloud-left label');
+  assert.match(pet, /id="cloud-right" aria-label=/, 'pet: cloud-right label');
+  const pawlang = readFileSync(new URL('../play/pawlang.html', import.meta.url), 'utf8');
+  assert.match(pawlang, /data-key="Backspace" aria-label=/, 'pawlang: backspace label');
+  const cafe = readFileSync(new URL('../play/cafe.html', import.meta.url), 'utf8');
+  assert.match(cafe, /data-act="featured"[^>]*aria-label=/, 'cafe: featured label');
+  assert.match(cafe, /data-act="available"[^>]*aria-label=/, 'cafe: available label');
+  assert.match(cafe, /class="piece"[^>]*aria-label=/, 'cafe: piece label');
+});

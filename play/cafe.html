@@ -21,6 +21,7 @@
   .chip{background:var(--card); border:2px solid var(--line); border-radius:999px;
     padding:6px 12px; font-size:14px; font-weight:600; box-shadow:0 2px 0 var(--line)}
   .chip b,.report b{color:#b53763}
+  .chip b{margin-left:.3em}
   .opening{display:grid; grid-template-columns:minmax(0,2fr) minmax(295px,1fr); align-items:center; gap:14px; margin:12px 0}
   .controls{min-width:0}
   .controls label{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
@@ -72,8 +73,8 @@
   .report{font-size:14.5px; line-height:1.6}
 
   .pos{color:var(--good); font-weight:800} .neg{color:var(--bad); font-weight:800}
-  #toast{pointer-events:none; position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(calc(100% + 32px));
-    background:var(--ink); color:#fff; padding:12px 18px; border-radius:999px; font-weight:700;
+  #toast{pointer-events:none; position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%) translateY(calc(100% + 32px));
+    background:var(--ink); color:#fff; padding:12px 18px; border-radius:20px; font-weight:700; line-height:1.35;
     transition:transform .25s; z-index:9; width:max-content; max-width:92vw; overflow-wrap:anywhere; text-align:center; box-shadow:0 8px 24px rgba(0,0,0,.25)}
   #toast.show{transform:translateX(-50%) translateY(0)}
   .kbd{font-size:12px; color:var(--muted)}

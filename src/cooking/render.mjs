@@ -6,6 +6,23 @@ import { menuReport, inventoryReport } from './economy.mjs';
 import { stampAlbumPage, questReport } from './progression.mjs';
 import { clamp, formatClock } from './util.mjs';
 
+// Długie nazwy dań (np. „kulki ośmiornicowe bez ośmiornicy”, 33 znaki) nie
+// mieszczą się w 118px między gośćmi na canvasie i etykiety zamówień
+// nakładały się na sąsiadów. Zawijamy nazwę w co najwyżej dwie linie
+// po słowach, możliwie równo, żeby każda zmieściła się w swoim stoliku.
+export function wrapLabel(text, maxChars = 18) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  if (words.join(' ').length <= maxChars) return [words.join(' ')];
+  let best = null;
+  for (let i = 1; i < words.length; i++) {
+    const first = words.slice(0, i).join(' ');
+    const second = words.slice(i).join(' ');
+    const longest = Math.max(first.length, second.length);
+    if (!best || longest < best.longest) best = { lines: [first, second], longest };
+  }
+  return best ? best.lines : [words.join(' ')];
+}
+
 export function progressBar(ratio, width = 16, filled = '█', empty = '░') {
   const count = Math.round(clamp(ratio, 0, 1) * width);
   return filled.repeat(count) + empty.repeat(width - count);
@@ -168,10 +185,12 @@ export function canvasCommands(state, width = 960, height = 540) {
     const y = 205;
     commands.push({ op: 'circle', x, y, r: 30, colour: customer.archetypeId === 'deer_guest' ? '#d9a066' : '#ffe0ec' });
     commands.push({ op: 'text', x, y: y + 6, text: customer.face, size: 18, colour: '#5a4632', align: 'center' });
-    commands.push({ op: 'text', x, y: y + 52, text: customer.name, size: 13, colour: '#5a4632', align: 'center' });
-    commands.push({ op: 'text', x, y: y + 70, text: customer.orderName, size: 11, colour: '#8a6d4f', align: 'center' });
-    commands.push({ op: 'fillRect', x: x - 38, y: y + 80, w: 76, h: 8, colour: '#e8dcc3' });
-    commands.push({ op: 'fillRect', x: x - 38, y: y + 80, w: 76 * patienceRatio(customer), h: 8, colour: patienceRatio(customer) > 0.3 ? '#7fb069' : '#ef476f' });
+    commands.push({ op: 'text', x, y: y + 50, text: customer.name, size: 13, colour: '#5a4632', align: 'center' });
+    wrapLabel(customer.orderName).forEach((line, lineIndex) => {
+      commands.push({ op: 'text', x, y: y + 64 + lineIndex * 12, text: line, size: 10, colour: '#8a6d4f', align: 'center' });
+    });
+    commands.push({ op: 'fillRect', x: x - 38, y: y + 82, w: 76, h: 8, colour: '#e8dcc3' });
+    commands.push({ op: 'fillRect', x: x - 38, y: y + 82, w: 76 * patienceRatio(customer), h: 8, colour: patienceRatio(customer) > 0.3 ? '#7fb069' : '#ef476f' });
   });
   state.dishes.forEach((dish, index) => {
     const x = width - 110 - index * 84;

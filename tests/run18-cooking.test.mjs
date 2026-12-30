@@ -9,7 +9,7 @@ import {
   buyUpgrade, upgradeCost, questReport, claimQuest, startFestival, stampAlbumPage,
   simulateBot, compareBots, serializeGame, deserializeGame, encodeSaveBase64, decodeSaveBase64,
   serializeReplay, verifyReplay, replayGame, stateChecksum,
-  renderScene, renderHud, renderMenu, renderStampAlbum, canvasCommands, drawCanvasCommands, progressBar,
+  renderScene, renderHud, renderMenu, renderStampAlbum, canvasCommands, drawCanvasCommands, progressBar, wrapLabel,
   recipeIngredientCost, flavourProfile, createRng, checksum,
   forecastDemand, optimizePrice, bottleneckReport, prepPlan, dailyReport, breakEvenAnalysis,
   applyAfternoonEvent, maybeTriggerEvent, deerFriendship, AFTERNOON_EVENTS,
@@ -313,4 +313,20 @@ test('end of day announces unsold dishes before clearing the shelf', () => {
   assert.equal(state.dishes.length, 0);
   assert.match(events.find((event) => event.type === 'day_dishes_discarded').message, /koniec dnia.*dania.*znikają/);
   assert.ok(state.log.some((entry) => entry.type === 'day_dishes_discarded'));
+});
+
+test('order labels wrap so long dish names do not overlap neighbours', () => {
+  assert.deepEqual(wrapLabel('sata andagi'), ['sata andagi']);
+  const wrapped = wrapLabel('kulki ośmiornicowe bez ośmiornicy');
+  assert.equal(wrapped.join(' '), 'kulki ośmiornicowe bez ośmiornicy');
+  assert.equal(wrapped.length, 2);
+  for (const line of wrapped) assert.ok(line.length <= 18, line);
+  for (const r of RECIPES) {
+    for (const line of wrapLabel(r.name)) assert.ok(line.length <= 18, `${r.id}: ${line}`);
+  }
+  const state = createGame(37);
+  applyAction(state, { type: 'spawn', archetypeId: 'deer_guest', recipeId: 'takoyaki_like' });
+  const texts = canvasCommands(state).filter((c) => c.op === 'text').map((c) => c.text);
+  assert.ok(!texts.includes('kulki ośmiornicowe bez ośmiornicy'));
+  for (const line of wrapped) assert.ok(texts.includes(line), line);
 });

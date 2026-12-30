@@ -68,7 +68,7 @@ mount({ title:"irc: serwer i klienci", emoji:"💬", desc:"serwer irc z kanałam
  draw(ui,["linia irc","parser","wiadomość"],[[0,1],[1,2]]);
  ui.log("sparsowane:",JSON.stringify(msg));
  ui.log("formatowanie z powrotem:",e.formatMessage(msg));
- ui.log("casemapping rfc1459: osaka[] =",e.casemap("Osaka, zdrajczyni DAO, która ustawiła profilowe AI[]"),"| nicki równe:",e.nickEqual("Osaka, zdrajczyni DAO, która ustawiła profilowe AI","osaka"));
+ ui.log("casemapping rfc1459: osaka[] =",e.casemap("Osaka[]"),"| nicki równe:",e.nickEqual("Osaka","osaka"));
  ui.log("numeric 001 to",e.numericName(1),"a RPL_WELCOME to kod",e.numericCode("RPL_WELCOME"));
  try{ e.parseMessage(""); }catch(err){ ui.log("pusta linia odrzucona:",err.message); }
 }},

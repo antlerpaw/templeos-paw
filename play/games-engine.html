@@ -69,7 +69,7 @@ mount({ title:"games · zestaw gier", emoji:"🎮",
    return {rozmowa:talked.ok,quest:game.quests.sataForElder.state,sata:game.itemCount("sata"),zloto:game.gold};
  }},
 {label:"▶ snake: mecz botów + rollback",run:(e,ui)=>{
-   const lobby=new e.SnakeLobby({hostName:"Osaka, zdrajczyni DAO, która ustawiła profilowe AI",maxPlayers:4,seed:314});
+   const lobby=new e.SnakeLobby({hostName:"Osaka",maxPlayers:4,seed:314});
    lobby.configure({maxFrames:90,respawnFrames:20,wrapWalls:true,latencyFrames:4,inputDelay:2});
    lobby.fillBots(4);
    const match=lobby.createMatch();

@@ -114,7 +114,7 @@ mount({ title:"ml6: generowanie audio", emoji:"🎵", desc:"audiogen: vq-vae zam
     {label:"▶ jingle sata andagi: mel i fala", run:async(e,ui)=>{
       const w = e.sataAndagiJingle({sampleRate:8000});
       const spec = e.melSpectrogram(w, {sampleRate:8000, fftSize:256, hop:128, nMels:24});
-      ttl(ui.ctx, "sata andagi ♪ ulubiona melodia Osaki, zdrajczyni DAO, która ustawiła profilowe AI");
+      ttl(ui.ctx, "sata andagi ♪ ulubiona melodia Osaki");
       wave(ui.ctx, w, {y:60, h:130, title:"fala jingle (synteza silnika)"});
       const mel = Array.from(spec.logMel[0], (_,c)=>spec.logMel.map(r=>r[c])).reverse();
       heat(ui.ctx, mel, {x:70, y:245, w:500, h:180, title:"log-mel: nuty widać jak schodki"});

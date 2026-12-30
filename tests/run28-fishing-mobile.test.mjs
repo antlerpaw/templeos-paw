@@ -1,4 +1,4 @@
-// Regresja #1491 (playtest osaki, zdrajczyni DAO, która ustawiła profilowe AI):
+// Regresja #1491 (playtest osaki):
 // tofu przy „nowa gra”, brak polskich znaków silnika, różowy komunikat
 // szerszy niż kolumna, ucięty podtytuł, słaby kontrast, zakładki pod foldem.
 import test from 'node:test';

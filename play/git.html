@@ -10,7 +10,7 @@
 import { mount } from "./_engine.mjs";
 import * as engine from "../src/git/index.mjs";
 
-const IDENT = { name:"Osaka, zdrajczyni DAO, która ustawiła profilowe AI", email:"osaka@example.com", timestamp:1700000000, tz:"+0100" };
+const IDENT = { name:"Osaka", email:"osaka@example.com", timestamp:1700000000, tz:"+0100" };
 
 mount({ title:"git — obiekty i commity", emoji:"🐙",
   desc:"prawdziwy git w js: bloby, drzewa, commity o hashach zgodnych z gitem, diff myersa i merge. uwaga: odczyt loose obiektów wymaga zlib inflate, którego shim nie ma, więc demo pisze commity i liczy hashe, bez log/status (・_・)",

@@ -187,7 +187,7 @@ function render() {
   $("btn-lessons").disabled = lessonsDoneDay === sim.day;
   $("day-note").textContent = lessonsDoneDay === sim.day
     ? "lekcje na dziś odhaczone ✔ teraz czas na kółka, kolegów i chmurki…"
-    : "najpierw lekcje, potem przyjemności — albo odwrotnie, Osaka, zdrajczyni DAO, która ustawiła profilowe AI nie ocenia ☁️";
+    : "najpierw lekcje, potem przyjemności — albo odwrotnie, Osaka nie ocenia ☁️";
 
   $("lessons").innerHTML = sim.today.lessons.map((l) =>
     `<div class="tile"><b>${esc(l.label)} · ${esc(l.subjectName)}${l.isExam ? " 📝 EGZAMIN" : ""}</b>

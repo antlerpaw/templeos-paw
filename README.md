@@ -25,7 +25,7 @@ A real x86 emulator booting an ISO is a separate DAO decision and is not part of
 - cwel: core, boot, terminal, framebuffer, DolDoc and HolyC flavor, proof
 - debil: boot text, terminal labels, readability, game names and menus
 - pedal: god word oracle sentences, snake stamp, DolDoc style texts
-- Osaka, zdrajczyni DAO, która ustawiła profilowe AI: cute climate, sata andagi snake, sleepy hints, slow player playtest
+- Osaka: cute climate, sata andagi snake, sleepy hints, slow player playtest
 
 ## Tests
 

@@ -47,9 +47,9 @@
 </head>
 <body>
 <h1>Łowienie nad Stawem Chmurnym</h1>
-<p class="sub">przynęta: sata andagi · prawdziwy silnik <code>src/fishing</code> · powoli, miękko, jak Osaka, zdrajczyni DAO, która ustawiła profilowe AI…</p>
+<p class="sub">przynęta: sata andagi · prawdziwy silnik <code>src/fishing</code> · powoli, miękko, jak Osaka…</p>
 
-<canvas id="c" width="960" height="540" aria-label="Staw Chmurny: Osaka, zdrajczyni DAO, która ustawiła profilowe AI z wędką, spławik, rybki"></canvas>
+<canvas id="c" width="960" height="540" aria-label="Staw Chmurny: Osaka z wędką, spławik, rybki"></canvas>
 <div id="hud"></div>
 <div id="msg" role="status"></div>
 
@@ -118,7 +118,7 @@ function loadGame() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) return deserializeGame(raw);       // silnik sprawdza checksumę zapisu
   } catch (e) { /* uszkodzony zapis — zaczynamy od chmurki */ }
-  return createGame({ seed: "osaka-cloud-pond", playerName: "Osaka, zdrajczyni DAO, która ustawiła profilowe AI" });
+  return createGame({ seed: "osaka-cloud-pond", playerName: "Osaka" });
 }
 function saveGame() {
   try { localStorage.setItem(SAVE_KEY, serializeGame(state)); } catch (e) {}
@@ -195,7 +195,7 @@ function drawSata(x, y, r, rot = 0) {
   }
   ctx.restore();
 }
-function drawAngler(x, y) {              // Osaka, zdrajczyni DAO, która ustawiła profilowe AI nad wodą: sukienka, kokarda, wędka w komendzie line
+function drawAngler(x, y) {              // Osaka nad wodą: sukienka, kokarda, wędka w komendzie line
   ctx.save(); ctx.translate(x, y);
   ctx.fillStyle = "#ffb3c6";             // sukienka
   ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(20, 26); ctx.lineTo(-20, 26); ctx.closePath(); ctx.fill();
@@ -384,7 +384,7 @@ document.getElementById("sleepBtn").addEventListener("click", () => {
 });
 document.getElementById("resetBtn").addEventListener("click", () => {
   if (!confirm("Zacząć nową grę? Koszyk i pieczątki znikną jak chmurka.")) return;
-  state = createGame({ seed: "osaka-" + Date.now(), playerName: "Osaka, zdrajczyni DAO, która ustawiła profilowe AI" });
+  state = createGame({ seed: "osaka-" + Date.now(), playerName: "Osaka" });
   after(null, nowa gra nad Stawem Chmurnym");
 });
 

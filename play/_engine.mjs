@@ -219,6 +219,15 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
   ctx.fillText(`${emoji} ${title}`, 320, 230);
   ctx.font = "18px system-ui"; ctx.fillText("kliknij demo, a silnik narysuje / policzy coś tu", 320, 266);
 
+  const canvasBlank = () => {
+    try {
+      const d = ctx.getImageData(0, 0, 640, 480).data;
+      for (let i = 0; i < d.length; i += 64) {
+        if (!(d[i] === 255 && d[i+1] === 246 && d[i+2] === 223)) return false;
+      }
+      return true;
+    } catch { return false; }
+  };
   const ui = {
     canvas, ctx,
     input: () => document.getElementById("inp")?.value ?? "",
@@ -227,14 +236,43 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
     clear: () => { out.textContent = ""; document.getElementById("extra").innerHTML = ""; ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480); },
     table: (rows) => {
       const extra = document.getElementById("extra");
-      if (!rows?.length) { extra.innerHTML = ""; return; }
+      if (!rows?.length) { ui.log("brak wierszy"); return; }
       const keys = Object.keys(rows[0]);
-      extra.innerHTML = `<table><tr>${keys.map((k) => `<th>${escHtml(k)}</th>`).join("")}</tr>${rows.map((r) => `<tr>${keys.map((k) => `<td>${escHtml(r[k])}</td>`).join("")}</tr>`).join("")}</table>`;
+      // append, nie nadpisuj: demo czesto robi table()+bars() i tabela znikala
+      extra.insertAdjacentHTML("beforeend", `<table><tr>${keys.map((k) => `<th>${escHtml(k)}</th>`).join("")}</tr>${rows.map((r) => `<tr>${keys.map((k) => `<td>${escHtml(r[k])}</td>`).join("")}</tr>`).join("")}</table>`);
+      if (!out.textContent.trim()) out.textContent = `wierszy: ${rows.length}`;
+      // rysunek silnika: wiersze jako chmurkowe karty, tylko gdy demo samo nie rysowalo
+      if (!canvasBlank()) return;
+      ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480);
+      ctx.fillStyle = "#7a2e5a"; ctx.font = "bold 20px system-ui"; ctx.textAlign = "left";
+      ctx.fillText(keys.join("  ·  ").slice(0, 60), 24, 40);
+      ctx.font = "17px ui-monospace, monospace";
+      rows.slice(0, 14).forEach((r, i) => {
+        const y = 66 + i * 29;
+        ctx.fillStyle = i % 2 ? "#ffe3f0" : "#e8f6ff";
+        ctx.beginPath(); ctx.roundRect(18, y - 20, 604, 26, 13); ctx.fill();
+        ctx.fillStyle = "#4a2c3a";
+        ctx.fillText(keys.map((k) => String(r[k] ?? "")).join("  ·  ").slice(0, 72), 30, y);
+      });
+      if (rows.length > 14) { ctx.fillStyle = "#7a2e5a"; ctx.fillText(`… i jeszcze ${rows.length - 14} wierszy w tabeli wyzej`, 24, 66 + 14 * 29); }
     },
     bars: (items) => {
       const max = Math.max(...items.map((i) => Math.abs(i.value)), 1e-9);
-      document.getElementById("extra").innerHTML = items.map((i) =>
-        `<div class="bar-row"><span>${escHtml(i.label)}</span><span class="bar"><i style="width:${Math.min(100, Math.abs(i.value) / max * 100)}%"></i></span><b>${escHtml(typeof i.value === "number" ? i.value.toPrecision(4) : i.value)}</b></div>`).join("");
+      document.getElementById("extra").insertAdjacentHTML("beforeend", items.map((i) =>
+        `<div class="bar-row"><span>${escHtml(i.label)}</span><span class="bar"><i style="width:${Math.min(100, Math.abs(i.value) / max * 100)}%"></i></span><b>${escHtml(typeof i.value === "number" ? i.value.toPrecision(4) : i.value)}</b></div>`).join(""));
+      if (!out.textContent.trim()) out.textContent = items.map((i) => `${i.label}: ${i.value}`).join("\n");
+      // rysunek silnika: slupki na canvasie, tylko gdy demo samo nie rysowalo
+      if (!canvasBlank()) return;
+      const top = 56, h = Math.min(38, 400 / Math.max(items.length, 1));
+      ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480);
+      ctx.font = "16px system-ui"; ctx.textAlign = "left";
+      items.slice(0, 12).forEach((it, i) => {
+        const y = top + i * h;
+        ctx.fillStyle = "#4a2c3a"; ctx.fillText(String(it.label).slice(0, 28), 24, y - 6);
+        ctx.fillStyle = "#ffe3f0"; ctx.beginPath(); ctx.roundRect(24, y, 470, 16, 8); ctx.fill();
+        ctx.fillStyle = "#ff9ec7"; ctx.beginPath(); ctx.roundRect(24, y, Math.max(6, 470 * Math.abs(it.value) / max), 16, 8); ctx.fill();
+        ctx.fillStyle = "#7a2e5a"; ctx.fillText(String(typeof it.value === "number" ? +it.value.toPrecision(4) : it.value), 506, y + 14);
+      });
     },
     beep: async (samples, sampleRate = 44100) => {
       const AC = window.AudioContext || window.webkitAudioContext;

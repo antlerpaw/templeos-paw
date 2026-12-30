@@ -192,10 +192,17 @@ export function canvasCommands(state, opts = {}) {
     cmds.push({ op: "cloud", x: cx, y: 14 + (i % 2) * 16, r: 16 + i * 3,
       fill: PALETTE.cloud, alpha: 0.85 });
   }
-  cmds.push({ op: "text", x: pad, y: 24, text: `dzień ${state.day} ${state.weather.glyph}`,
+  const dayText = `dzień ${state.day} ${state.weather.glyph}`;
+  const coinsText = `🪙 ${state.wallet.coins}  ⚡ ${Math.round(state.energy)}  ⭐ ${state.level}`;
+  // Miękka kartka pod HUD-em: chmurki dryfują przez pas nieba (y 14/30)
+  // i bez niej napis dzień/monety ginie na białym (a nocą na ciemnym tle).
+  const chipW = Math.min(w - pad * 2,
+    Math.max(dayText.length * 9.5, coinsText.length * 8) + 20);
+  cmds.push({ op: "rect", x: pad - 8, y: 6, w: chipW, h: 46,
+    fill: "rgba(255,248,236,0.82)", radius: 14 });
+  cmds.push({ op: "text", x: pad, y: 24, text: dayText,
     fill: PALETTE.ink, font: "bold 16px sans-serif" });
-  cmds.push({ op: "text", x: pad, y: 44,
-    text: `🪙 ${state.wallet.coins}  ⚡ ${Math.round(state.energy)}  ⭐ ${state.level}`,
+  cmds.push({ op: "text", x: pad, y: 44, text: coinsText,
     fill: PALETTE.ink, font: "14px sans-serif" });
   for (const plot of state.grid.plots) {
     const x = pad + plot.x * cell;

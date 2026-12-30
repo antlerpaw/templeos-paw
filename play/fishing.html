@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Łowienie nad Stawem Chmurnym — sata andagi</title>
-<meta name="description" content="Łowienie nad Stawem Chmurnym — sata andagi — otwórz w przeglądarce, także na telefonie ☁️">
+<title>Łowienie nad Stawem Chmurnym - sata andagi</title>
+<meta name="description" content="Łowienie nad Stawem Chmurnym - sata andagi - otwórz w przeglądarce, także na telefonie">
 <meta name="theme-color" content="#ffb7d5">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -72,7 +72,7 @@
 <div id="log" aria-live="polite" aria-label="dziennik nad wodą"></div>
 
 <p class="hint">
-  jak łowić: <b>przytrzymaj</b> „rzuć wędkę” — moc rośnie, a znacznik celności płynie;
+  jak łowić: <b>przytrzymaj</b> „rzuć wędkę” - moc rośnie, a znacznik celności płynie;
   puść, gdy znacznik jest przy znaczniku sata andagi (idealny rzut silnika to timing 0.72, moc ok. 0.65).
   potem patrz na spławik… gdy zniknie: <b>ZACINAJ!</b> szybko.
   w walce: zwijaj, gdy napięcie niskie; oddaj żyłkę, gdy czerwone; prowadź wędkę przeciwnie do ryby.<br>
@@ -124,7 +124,7 @@ function loadGame() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) return deserializeGame(raw);       // silnik sprawdza checksumę zapisu
-  } catch (e) { /* uszkodzony zapis — zaczynamy od chmurki */ }
+  } catch (e) { /* uszkodzony zapis - zaczynamy od chmurki */ }
   return createGame({ seed: "osaka-cloud-pond", playerName: "Osaka" });
 }
 function saveGame() {
@@ -147,14 +147,14 @@ function doCast(power, timing) {
       busy: "najpierw dokończ to łowienie…" }[result.reason] || result.reason;
     return after(result, why);
   }
-  return after(result, `rzut! ${describeCast(result.cast)} — teraz patrz na spławik…`);
+  return after(result, `rzut! ${describeCast(result.cast)} - teraz patrz na spławik…`);
 }
 function doHook() {
   const reaction = state.phase === "bite" ? Math.max(0, state.tick - (state.biteStartedTick ?? state.tick)) : 0;
   const result = hookFish(state, reaction);
   if (!result.ok) return after(result, "jeszcze nie… spławik tylko drga (´･ω･`)");
   return after(result, result.hooked
-    ? `zaciête! ${result.hook.label} — walka z rybką!`
+    ? `zaciête! ${result.hook.label} - walka z rybką!`
     : `haczyk nie trzyma (${result.hook.label})… rybka odpłynęła`);
 }
 function doFight(move) {
@@ -177,7 +177,7 @@ function engineTick() {
   const result = waitTick(state);
   if (result.event === "bite") {
     biteFlashUntil = performance.now() + 900;
-    say(`BRANIE! ${result.fishHint.size}, ${result.fishHint.mood} rybka — ZACINAJ!`);
+    say(`BRANIE! ${result.fishHint.size}, ${result.fishHint.mood} rybka - ZACINAJ!`);
     try { navigator.vibrate?.(120); } catch (e) {}
   } else if (result.event === "nibble") say("spławik drga… tylko próbuje");
   else if (result.event === "no-fish") say("nic nie bierze; woda tylko mruga. rzuć jeszcze raz");
@@ -294,7 +294,7 @@ function drawOverlay(now) {
     ctx.fillStyle = "#40513f"; ctx.fillText("moc", x, y - 12);
     ctx.fillStyle = "#e8f3ec"; ctx.fillRect(x, y - 6, w, 14);
     ctx.fillStyle = "#2a9d8f"; ctx.fillRect(x, y - 6, w * power, 14);
-    ctx.fillStyle = "#40513f"; ctx.fillText("celność — puść przy znaczniku sata andagi", x, y + 24);
+    ctx.fillStyle = "#40513f"; ctx.fillText("celność - puść przy znaczniku sata andagi", x, y + 24);
     ctx.fillStyle = "#e8f3ec"; ctx.fillRect(x, y + 30, w, 14);
     ctx.fillStyle = "#ff9eb5"; ctx.fillRect(x + w * 0.635, y + 30, w * 0.17, 14);  // strefa great/perfect
     drawSata(x + w * 0.72, y + 37, 11);                                           // timing 0.72 silnika
@@ -366,7 +366,7 @@ function renderSelectors() {
   }
   if (!baitSel.options.length) {
     const o = document.createElement("option");
-    o.value = ""; o.textContent = "brak przynęty — sklep dół"; baitSel.appendChild(o);
+    o.value = ""; o.textContent = "brak przynęty - sklep dół"; baitSel.appendChild(o);
   }
   spotSel.innerHTML = "";
   for (const spot of lake.spots) {
@@ -487,7 +487,7 @@ function renderPanel() {
       }
       panelEl.appendChild(itemRow(
         `${item.kind === "bait" ? "przynęta" : item.kind === "rod" ? "wędka" : "żyłka"} <b>${item.name}</b>` +
-        ` — ${item.price} monet${item.detail ? ` · ${item.detail}` : ""} · masz ${item.owned}` +
+        ` - ${item.price} monet${item.detail ? ` · ${item.detail}` : ""} · masz ${item.owned}` +
         `${item.index < 0.9 ? " · okazja!" : ""}`, buttons));
     }
   } else if (tab === "jeziora") {
@@ -495,7 +495,7 @@ function renderPanel() {
     for (const lake of LAKES) {
       const here = lake.id === state.locationId;
       panelEl.appendChild(itemRow(
-        `${here ? "tu:" : ""} <b>${lake.name}</b> — ${lake.blurb}` +
+        `${here ? "tu:" : ""} <b>${lake.name}</b> - ${lake.blurb}` +
         `<br><small>miejsca: ${lake.spots.map(s => s.name).join(", ")}${here ? "" : ` · podróż ${lake.fee} monet`}</small>`,
         [smallButton(here ? "jesteś tutaj" : "idź tam", busy || here || state.coins < lake.fee, () => {
           const r = travel(state, lake.id);

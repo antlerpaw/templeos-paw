@@ -260,7 +260,7 @@ function render() {
     act({ type: "buy", itemId: b.dataset.buy, qty: 1 }, "🛒 kupione"));
   $("inventory").innerHTML = Object.entries(sim.wallet.inventory).filter(([, n]) => n > 0).map(([id, n]) =>
     `<span class="pill">${esc(S.shopById(id)?.name ?? id)} ×${n}
-     <button data-use="${id}" style="min-height:32px;padding:2px 10px">użyj/zjedz</button></span>`).join("")
+     <button data-use="${id}" style="min-height:44px;padding:8px 14px">użyj/zjedz</button></span>`).join("")
     || "<span class='muted'>pusto… tylko zeszyt i marzenia</span>";
   document.querySelectorAll("[data-use]").forEach((b) => b.onclick = () =>
     act({ type: "use", itemId: b.dataset.use }, "✨ użyte"));

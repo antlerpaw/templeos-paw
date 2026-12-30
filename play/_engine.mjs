@@ -135,6 +135,7 @@ export { PawBuffer };
 const CSS = `
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:3px solid #b51e63;outline-offset:2px}
+.skip{position:absolute;left:12px;top:-60px;z-index:99;background:#fff;color:#b51e63;font-weight:800;padding:12px 16px;border:3px solid #b51e63;border-radius:999px;transition:top .15s}.skip:focus{top:12px}
 body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji";color:#4a2c3a;background:linear-gradient(#bfe7ff 0 30%,#ffe3f0 68%,#fff6df);min-height:100dvh}
 header,main,footer{width:min(980px,100%);margin:auto;padding:14px}
 header{text-align:center;padding-top:24px}
@@ -190,11 +191,12 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
   document.title = `${title} ${emoji} templeos-paw`;
   const names = Object.keys(engine).sort();
   document.body.innerHTML = `
+    <a class="skip" href="#main">przejdź do treści</a>
     <header><a class="back" href="../index.html">← templeos-paw</a>
       <h1>${emoji} ${title}</h1>
       <div class="tag">${desc}<br><span class="small">prawdziwy silnik z <code>${source}</code> · ${names.length} eksportów · działa w przeglądarce, także na telefonie (´꒳)♡</span></div>
     </header>
-    <main>
+    <main id="main" tabindex="-1">
       <section class="panel"><h2>▶ spróbuj silnika</h2>
         ${input ? `<label for="inp">${input.label}</label><textarea id="inp">${input.value ?? ""}</textarea>` : ""}
         <div class="controls" id="demos"></div>

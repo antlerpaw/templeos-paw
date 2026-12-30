@@ -48,10 +48,13 @@ form.cmdline button{background:#ff8fbf;color:#fff}
 code{background:#ffe3f0;border-radius:6px;padding:1px 5px}
 @media(min-width:760px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
   :focus-visible{outline:3px solid #e75480;outline-offset:2px}
+.skip{position:absolute;left:12px;top:-60px;z-index:99;background:#fff;color:#b51e63;font-weight:800;padding:12px 16px;border:3px solid #b51e63;border-radius:999px;transition:top .15s}.skip:focus{top:12px}
 </style>
 </head>
 <body>
-<main>
+<a class="skip" href="#main">przejdź do treści</a>
+
+<main id="main" tabindex="-1">
 <h1>db16 cache ☁️🍩</h1>
 <p class="sub">prawdziwy silnik cache (Redis-like) z <code>src/db16/</code>, cały w twojej przeglądarce.
 <a href="../">← strona główna</a> · <a href="games.html">mini gierki</a></p>

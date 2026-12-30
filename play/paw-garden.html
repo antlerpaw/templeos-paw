@@ -48,10 +48,13 @@ padding:9px 13px;box-shadow:3px 3px 0 #4a2c3a;cursor:pointer}
 .hint{line-height:1.6;text-align:center;max-width:640px;margin:14px auto}
 #booterr{display:none;background:#fff;border:3px solid #c22b4a;border-radius:16px;padding:14px;margin:12px auto;max-width:640px;line-height:1.6}
   :focus-visible{outline:3px solid #e75480;outline-offset:2px}
+.skip{position:absolute;left:12px;top:-60px;z-index:99;background:#fff;color:#b51e63;font-weight:800;padding:12px 16px;border:3px solid #b51e63;border-radius:999px;transition:top .15s}.skip:focus{top:12px}
 </style>
 </head>
 <body>
-<main>
+<a class="skip" href="#main">przejdź do treści</a>
+
+<main id="main" tabindex="-1">
 <div class="wrap">
 <h1>🌻 ogród sata andagi ☁️🍩</h1>
 <p class="sub">rdzeń gry przepisany do <b>PawLang</b> (<code>pawlang/games/garden.paw</code>) —

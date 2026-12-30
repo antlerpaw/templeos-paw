@@ -66,14 +66,17 @@
     #status { display: none; }
   }
   :focus-visible{outline:3px solid #e75480;outline-offset:2px}
+.skip{position:absolute;left:12px;top:-60px;z-index:99;background:#fff;color:#b51e63;font-weight:800;padding:12px 16px;border:3px solid #b51e63;border-radius:999px;transition:top .15s}.skip:focus{top:12px}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">przejdź do treści</a>
+
 <header>
   <h1>roguelike ☁️🍩</h1>
   <p class="tagline">rdzeń templeos-paw roguelike przepisany do pawlang · 640×480 · 16 kolorów</p>
 </header>
-<main>
+<main id="main" tabindex="-1">
   <canvas id="screen" width="640" height="480"
     aria-label="ekran roguelike uruchomionego z pawlang"></canvas>
   <p id="status" role="status">budzę Osakę w lochu… ☁️</p>

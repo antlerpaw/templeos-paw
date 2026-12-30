@@ -89,3 +89,17 @@ test('logs, messages and toasts announce politely (HUDs stay quiet)', () => {
     }
   }
 });
+
+test('skip link jumps keyboard users past the header to main', () => {
+  for (const page of PAGES) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /<a class="skip" href="#main">/, `${page}: skip link`);
+    assert.match(html, /<main id="main" tabindex="-1">/, `${page}: main target`);
+    assert.match(html, /\.skip:focus\{top:12px\}/, `${page}: skip visible on focus`);
+  }
+  for (const rel of ['../index.html', '../play/tracker-rhythm.html', '../play/_engine.mjs']) {
+    const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
+    assert.match(src, /class="skip" href="#main"/, `${rel}: skip link`);
+    assert.match(src, /<main id="main" tabindex="-1">/, `${rel}: main target`);
+  }
+});

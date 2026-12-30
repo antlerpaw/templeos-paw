@@ -134,6 +134,7 @@ export { PawBuffer };
 
 const CSS = `
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid #b51e63;outline-offset:2px}
 body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji";color:#4a2c3a;background:linear-gradient(#bfe7ff 0 30%,#ffe3f0 68%,#fff6df);min-height:100dvh}
 header,main,footer{width:min(980px,100%);margin:auto;padding:14px}
 header{text-align:center;padding-top:24px}
@@ -198,14 +199,14 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
         ${input ? `<label for="inp">${input.label}</label><textarea id="inp">${input.value ?? ""}</textarea>` : ""}
         <div class="controls" id="demos"></div>
         <div id="extra"></div>
-        <h2 style="margin-top:14px">wynik</h2><div id="out">wybierz demo powyżej… powoli, powoli ☁️</div>
+        <h2 style="margin-top:14px">wynik</h2><div id="out" aria-live="polite">wybierz demo powyżej… powoli, powoli ☁️</div>
         <h2 style="margin-top:14px">rysunek silnika</h2>
-        <canvas id="cv" width="640" height="480"></canvas>
+        <canvas id="cv" width="640" height="480" role="img" aria-label="rysunek silnika ${title}"></canvas>
       </section>
       <section class="panel"><h2>🔍 eksporty silnika (${names.length})</h2>
         <p class="small">kliknij funkcję/klasę, podaj argumenty jako JSON (np. <code>[1,2]</code> albo <code>["tekst"]</code>), a wywoła się prawdziwy kod z src/. klasy tworzone przez <code>new</code>.</p>
-        <input type="text" id="filter" placeholder="szukaj eksportu…">
-        <div class="controls"><input type="text" id="args" placeholder='argumenty JSON, np. []' value="[]"></div>
+        <input type="text" id="filter" placeholder="szukaj eksportu…" aria-label="szukaj eksportu">
+        <div class="controls"><input type="text" id="args" placeholder='argumenty JSON, np. []' value="[]" aria-label="argumenty JSON"></div>
         <div class="exports" id="exports"></div>
       </section>
     </main>

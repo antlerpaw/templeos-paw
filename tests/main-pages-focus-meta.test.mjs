@@ -30,3 +30,15 @@ test('root index and tracker-rhythm were not missed', () => {
   assert.match(tracker, /<meta name="theme-color" content="#1d1830"/, 'tracker: theme-color');
   assert.match(tracker, /:focus-visible\{outline:3px solid/, 'tracker: focus-visible');
 });
+
+test('shared engine shell has focus ring and labelled controls', () => {
+  // 173 engine pages render through play/_engine.mjs mount(); the shell
+  // itself must carry the focus ring, canvas label and input labels,
+  // because the per-page HTML has none of them.
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /:focus-visible\{outline:3px solid/, 'shell: focus-visible');
+  assert.match(shell, /<canvas id="cv"[^>]*role="img"[^>]*aria-label=/, 'shell: canvas label');
+  assert.match(shell, /id="out" aria-live="polite"/, 'shell: live result');
+  assert.match(shell, /id="filter"[^>]*aria-label=/, 'shell: filter label');
+  assert.match(shell, /id="args"[^>]*aria-label=/, 'shell: args label');
+});

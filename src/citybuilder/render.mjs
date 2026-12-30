@@ -164,9 +164,14 @@ export function renderCommands(city, options = {}) {
       });
     }
   }
+  const hudText = `${city.name} · pop ${city.population} · funds ${Math.round(city.funds)} · 🍩`;
+  // Ciemna kartka pod HUD-em: biały napis leżał wprost na kafelkach
+  // i ginął na jasnych (plaża, strefy, utility); kartka trzyma kontrast.
+  const chipW = Math.min(city.grid.width * tileSize - 8, hudText.length * 7.5 + 16);
+  commands.push({ op: "rect", x: 4, y: 10, w: chipW, h: 22, color: "rgba(27,42,30,0.78)" });
   commands.push({
     op: "text", x: 8, y: 16, align: "left", baseline: "top",
-    text: `${city.name} · pop ${city.population} · funds ${Math.round(city.funds)} · 🍩`,
+    text: hudText,
     font: "bold 13px sans-serif", color: "#ffffff",
   });
   return commands;

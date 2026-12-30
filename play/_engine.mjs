@@ -197,9 +197,10 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       <section class="panel"><h2>▶ spróbuj silnika</h2>
         ${input ? `<label for="inp">${input.label}</label><textarea id="inp">${input.value ?? ""}</textarea>` : ""}
         <div class="controls" id="demos"></div>
-        <canvas id="cv" width="640" height="480"></canvas>
         <div id="extra"></div>
         <h2 style="margin-top:14px">wynik</h2><div id="out">wybierz demo powyżej… powoli, powoli ☁️</div>
+        <h2 style="margin-top:14px">rysunek silnika</h2>
+        <canvas id="cv" width="640" height="480"></canvas>
       </section>
       <section class="panel"><h2>🔍 eksporty silnika (${names.length})</h2>
         <p class="small">kliknij funkcję/klasę, podaj argumenty jako JSON (np. <code>[1,2]</code> albo <code>["tekst"]</code>), a wywoła się prawdziwy kod z src/. klasy tworzone przez <code>new</code>.</p>

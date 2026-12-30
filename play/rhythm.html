@@ -105,7 +105,7 @@ function loadProgress() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) return PlayerProgress.fromJSON(raw);
   } catch (e) { /* prywatny tryb itp. — gramy bez zapisu */ }
-  return new PlayerProgress({ playerName: "Osaka, zdrajczyni DAO, która ustawiła profilowe AI" });
+  return new PlayerProgress({ playerName: "Osaka" });
 }
 function saveProgress() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress.toJSON())); } catch (e) {}
@@ -152,6 +152,7 @@ function drawCommands(commands) {
       ctx.fillStyle = c.fill || "#5b4a3f";
       ctx.font = `700 ${c.fontSize || 24}px ui-rounded, system-ui, sans-serif`;
       ctx.textAlign = c.align || "left"; ctx.textBaseline = "middle";
+      if (c.layer === "hud") { ctx.strokeStyle = "#5b4a3f"; ctx.lineWidth = Math.max(3, (c.fontSize || 24) / 7); ctx.lineJoin = "round"; ctx.strokeText(c.text, c.x, c.y); }
       ctx.fillText(c.text, c.x, c.y);
     }
     ctx.restore();

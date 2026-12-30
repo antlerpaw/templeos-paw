@@ -179,11 +179,18 @@ export function canvasCommands(farm, options = {}) {
       color: species.color,
     });
   }
+  const seasonText = `${farm.seasonDef.name} dzień ${farm.day} — ${farm.weatherDef.name}`;
+  const moneyText = `monety ${farm.money}  energia ${farm.energy}  pieczątki ${farm.stamps.length}`;
+  // Miękka kartka pod HUD-em: chmurki dryfują przez pas nieba, a nocą
+  // ciemny napis ginie na ciemnym niebie; kartka trzyma kontrast zawsze.
+  const chipW = Math.min(widthPx - 8,
+    Math.max(seasonText.length * 8, moneyText.length * 7.5) + 16);
+  commands.push({ op: "rect", x: 4, y: 4, w: chipW, h: 38, color: "rgba(255,248,236,0.82)" });
   commands.push({
     op: "text",
     x: 8,
     y: 16,
-    text: `${farm.seasonDef.name} dzień ${farm.day} — ${farm.weatherDef.name}`,
+    text: seasonText,
     color: "#334155",
     font: "14px sans-serif",
   });
@@ -191,7 +198,7 @@ export function canvasCommands(farm, options = {}) {
     op: "text",
     x: 8,
     y: 34,
-    text: `monety ${farm.money}  energia ${farm.energy}  pieczątki ${farm.stamps.length}`,
+    text: moneyText,
     color: "#334155",
     font: "13px sans-serif",
   });

@@ -121,6 +121,8 @@ export function renderCanvasCommands(state, width = 640, height = 360) {
     commands.push({ op: 'stamina-bar', x: 24, y: height - 56, w: 240, h: 10,
       ratio: state.fight.stamina / state.fight.maxStamina, label: 'siły ryby' });
   }
+  commands.push({ op: 'rect', x: 10, y: 6, w: Math.min(310, width - 20), h: 50,
+    fill: 'rgba(255,248,236,.88)' });
   commands.push({ op: 'text', x: 18, y: 24,
     text: `${env.clock} ${env.weatherLabel}, ${env.seasonLabel}`, fill: '#1f2937' });
   commands.push({ op: 'text', x: 18, y: 44,

@@ -338,3 +338,18 @@ test('order labels wrap so long dish names do not overlap neighbours', () => {
   assert.ok(cmds.some((c) => c.text === 'bez ośmiornicy (S)'));
   assert.equal(cmds.find((c) => c.text === '(=^･ω･^=)').size, 13);
 });
+
+test('save round-trips after an ingredient is used up and deleted from inventory', () => {
+  const state = createGame(42);
+  // Economy deletes inventory keys at zero; the save validator must not
+  // then reject the game's own autosave as corrupt on reload.
+  delete state.inventory.milk;
+  delete state.inventory.soda;
+  const loaded = deserializeGame(serializeGame(state));
+  assert.equal(loaded.inventory.milk, undefined);
+  assert.equal(loaded.day, state.day);
+  // A numeric map with a non-numeric entry is still rejected.
+  const tampered = createGame(42);
+  tampered.inventory.milk = 'dużo';
+  assert.throws(() => deserializeGame(serializeGame(tampered)), /nieprawidłowa liczba/);
+});

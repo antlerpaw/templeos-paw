@@ -48,6 +48,16 @@ export function validateStateShape(state) {
       requireCondition(Array.isArray(value), 'bad_state', `nieprawidłowa tablica: ${path}`);
     } else if (typeof expected === 'object') {
       requireCondition(typeof value === 'object' && !Array.isArray(value), 'bad_state', `nieprawidłowy obiekt: ${path}`);
+      const expectedValues = Object.values(expected);
+      if (expectedValues.length && expectedValues.every((v) => typeof v === 'number')) {
+        // Numeric maps (inventory, market multipliers): keys come and go
+        // during play — an ingredient used up is deleted from inventory,
+        // so requiring every template key would reject our own saves.
+        for (const [key, entry] of Object.entries(value)) {
+          requireCondition(typeof entry === 'number' && Number.isFinite(entry), 'bad_state', `nieprawidłowa liczba: ${path}.${key}`);
+        }
+        return;
+      }
       for (const key of Object.keys(expected)) check(value[key], expected[key], `${path}.${key}`);
     } else {
       requireCondition(typeof value === typeof expected && (typeof value !== 'number' || Number.isFinite(value)), 'bad_state', `nieprawidłowe pole: ${path}`);

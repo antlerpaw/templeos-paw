@@ -134,7 +134,7 @@ export { PawBuffer };
 
 const CSS = `
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif;color:#4a2c3a;background:linear-gradient(#bfe7ff 0 30%,#ffe3f0 68%,#fff6df);min-height:100dvh}
+body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji";color:#4a2c3a;background:linear-gradient(#bfe7ff 0 30%,#ffe3f0 68%,#fff6df);min-height:100dvh}
 header,main,footer{width:min(980px,100%);margin:auto;padding:14px}
 header{text-align:center;padding-top:24px}
 h1{margin:6px 0;font-size:clamp(28px,7vw,48px);color:#7a2e5a;text-shadow:3px 3px 0 #fff}

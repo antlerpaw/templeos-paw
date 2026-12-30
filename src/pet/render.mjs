@@ -108,8 +108,15 @@ export function canvasCommands(state, options = {}) {
     commands.push({ op: "text", x: px + 70, y: py - 60, text: "💤 chory", size: 18, fill: time.isNight ? "#fff8ec" : "#555555", align: "left" });
   }
   const ink = time.isNight ? "#fff8ec" : "#22303c";
-  commands.push({ op: "text", x: 18, y: 30, text: `${state.pet.name} · ${formName(state)}`, size: 20, fill: ink, align: "left" });
-  commands.push({ op: "text", x: 18, y: 56, text: `dzień ${state.day} ${time.clock} ${weather.symbol} ${weather.name}`, size: 15, fill: ink, align: "left" });
+  const titleText = `${state.pet.name} · ${formName(state)}`;
+  const dayText = `dzień ${state.day} ${time.clock} ${weather.symbol} ${weather.name}`;
+  // Chmury płyną przez górę ekranu dokładnie pod HUD-em; bez kartki napis
+  // z dniem i godziną ginie na białych chmurkach. Miękka półprzezroczysta
+  // kartka pod tekstem (szerokość z dłuższej linii, przycięta do ramki).
+  const chipW = Math.min(width - 20, Math.max(titleText.length * 11, dayText.length * 8.5) + 24);
+  commands.push({ op: "rect", x: 10, y: 8, w: chipW, h: 56, r: 14, fill: time.isNight ? "rgba(29,36,64,0.55)" : "rgba(255,248,236,0.8)" });
+  commands.push({ op: "text", x: 18, y: 30, text: titleText, size: 20, fill: ink, align: "left" });
+  commands.push({ op: "text", x: 18, y: 56, text: dayText, size: 15, fill: ink, align: "left" });
   const needKeys = ["hunger", "energy", "hygiene", "fun", "health"];
   const needPl = { hunger: "sytość", energy: "energia", hygiene: "czystość", fun: "zabawa", health: "zdrowie" };
   needKeys.forEach((key, i) => {
@@ -125,7 +132,13 @@ export function applyCanvasCommands(ctx, commands) {
   for (const command of commands) {
     if (command.op === "rect") {
       ctx.fillStyle = command.fill;
-      ctx.fillRect(command.x, command.y, command.w, command.h);
+      if (command.r && typeof ctx.roundRect === "function") {
+        ctx.beginPath();
+        ctx.roundRect(command.x, command.y, command.w, command.h, command.r);
+        ctx.fill();
+      } else {
+        ctx.fillRect(command.x, command.y, command.w, command.h);
+      }
     } else if (command.op === "circle") {
       ctx.fillStyle = command.fill;
       ctx.beginPath();

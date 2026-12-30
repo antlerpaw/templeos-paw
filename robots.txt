@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://antlerpaw.github.io/templeos-paw/sitemap.xml

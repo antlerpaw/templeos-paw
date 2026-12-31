@@ -71,6 +71,10 @@ test('input and history restore without executing commands', () => {
 test('keyboard controls remain visible and terminal improves text contrast', () => {
   assert.doesNotMatch(html, /keyboard-open[^{}]*display:\s*none/);
   assert.match(html, /\.controls \{ order: -1; \}/);
+  // niskie okno: kontrolki mieszczą się bez przewijania, cele dotyku >= 44px
+  assert.match(html, /@media \(max-height: 900px\) \{[\s\S]*\.dpad \{ grid-template-columns: repeat\(3, 44px\)/);
+  assert.match(html, /@media \(max-height: 900px\) \{[\s\S]*\.pad \{ display: grid;/);
+  assert.match(html, /@media \(max-height: 900px\) \{[\s\S]*button \{ min-height: 44px; min-width: 44px;/);
   assert.match(hostSource, /kbdInput\.value = terminalInput\(\)/);
   const patched = patch(readModule('templeos/shell'));
   assert.match(patched, /gfx\.rect\(8, 5, 125, 21, 1\)/);

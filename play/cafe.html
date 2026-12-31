@@ -352,8 +352,8 @@ function renderMenu() {
       <button class="small sky" data-act="price" data-id="${r.id}" data-pct="-0.05" aria-label="obniż cenę: ${esc(r.name)} o 5 procent" ${locked ? 'disabled' : ''}>−5%</button>
       <span class="price">${money(price)}</span>
       <button class="small sky" data-act="price" data-id="${r.id}" data-pct="0.05" aria-label="podnieś cenę: ${esc(r.name)} o 5 procent" ${locked ? 'disabled' : ''}>+5%</button>
-      <button class="small ${item.featured ? 'on' : ''}" data-act="featured" data-id="${r.id}" ${locked ? 'disabled' : ''} title="polecane" aria-label="przełącz polecane">★</button>
-      <button class="small ${item.available ? 'on' : ''}" data-act="available" data-id="${r.id}" ${locked ? 'disabled' : ''} title="dostępne dziś" aria-label="przełącz dostępne dziś">${item.available ? '👁️' : '🙈'}</button>
+      <button class="small ${item.featured ? 'on' : ''}" data-act="featured" data-id="${r.id}" aria-pressed="${item.featured}" ${locked ? 'disabled' : ''} title="polecane" aria-label="polecane: ${esc(r.name)}">★</button>
+      <button class="small ${item.available ? 'on' : ''}" data-act="available" data-id="${r.id}" aria-pressed="${item.available}" ${locked ? 'disabled' : ''} title="dostępne dziś" aria-label="dostępne dziś: ${esc(r.name)}">${item.available ? '👁️' : '🙈'}</button>
     </div>`;
   }).join('');
 }

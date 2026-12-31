@@ -231,4 +231,7 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   const daw15 = readFileSync(new URL('../play/daw15.html', import.meta.url), 'utf8');
   assert.match(daw15, /setAttribute\('aria-pressed', String\(pedal \|\| state\.sustain\)\)/, 'daw15: demo pedal pressed follows pedal');
   assert.match(daw15, /setAttribute\('aria-pressed', String\(state\.sustain\)\)/, 'daw15: stopDemo pressed follows sustain');
+  const cafe = readFileSync(new URL('../play/cafe.html', import.meta.url), 'utf8');
+  assert.match(cafe, /data-act="featured" data-id="\$\{r\.id\}" aria-pressed="\$\{item\.featured\}"[^>]*aria-label="polecane: \$\{esc\(r\.name\)\}"/, 'cafe: featured pressed and named per dish');
+  assert.match(cafe, /data-act="available" data-id="\$\{r\.id\}" aria-pressed="\$\{item\.available\}"[^>]*aria-label="dostępne dziś: \$\{esc\(r\.name\)\}"/, 'cafe: available pressed and named per dish');
 });

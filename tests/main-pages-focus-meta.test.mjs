@@ -550,3 +550,17 @@ test('taps do not flash grey on phones (tap-highlight transparent)', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: tap-highlight');
 });
+
+test('rapid taps on controls do not double-tap-zoom the page (touch-action manipulation)', () => {
+  // Fast tapping buttons/links/fields on a phone could trigger
+  // double-tap zoom mid-game; manipulation keeps pan+pinch but drops
+  // that. Canvas/hold-pad rules use class/id selectors, so their
+  // touch-action:none still wins over this element rule.
+  const rule = /button,a,input,select,textarea\{touch-action:manipulation\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: touch-action manipulation`);
+  }
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: touch-action manipulation');
+});

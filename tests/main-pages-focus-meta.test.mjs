@@ -537,3 +537,16 @@ test('game pages do not rubber-band or pull-to-refresh mid-play (overscroll none
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: overscroll-behavior');
 });
+
+test('taps do not flash grey on phones (tap-highlight transparent)', () => {
+  // Mobile Safari/Chrome paint a grey box over tapped buttons/links;
+  // most hand pages already turned it off in their * rule, seven
+  // (bakery/compiler17/desktop/pet/school/train/slow-cloud) had not.
+  const rule = /-webkit-tap-highlight-color:\s*transparent/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: tap-highlight`);
+  }
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: tap-highlight');
+});

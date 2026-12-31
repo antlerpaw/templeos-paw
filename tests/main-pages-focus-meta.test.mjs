@@ -509,3 +509,18 @@ test('form controls use 16px so phones do not auto-zoom on focus', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /textarea,input\[type=text\],input\[type=number\]\{[^}]*font:16px/, 'shell: text inputs 16px');
 });
+
+test('phones do not inflate text on rotation (text-size-adjust 100%)', () => {
+  // Without this, mobile Safari/Chrome auto-inflate text in landscape
+  // and the carefully sized HUDs/pills reflow mid-game. 100% (not none)
+  // keeps the layout as authored while still honouring user zoom.
+  const rule = /html\{-webkit-text-size-adjust:100%;text-size-adjust:100%\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: text-size-adjust`);
+  }
+  for (const rel of ['../index.html', '../404.html', '../sz.html', '../play/_engine.mjs']) {
+    const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
+    assert.match(src, rule, `${rel}: text-size-adjust`);
+  }
+});

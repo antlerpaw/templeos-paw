@@ -70,8 +70,8 @@
 <div id="results"></div>
 
 <div class="row">
-  <button class="ui" id="pauseBtn" type="button">⏸ pauza (P)</button>
-  <button class="ui" id="muteBtn" type="button">🔊 muzyczka</button>
+  <button class="ui" id="pauseBtn" type="button" aria-pressed="false">⏸ pauza (P)</button>
+  <button class="ui" id="muteBtn" type="button" aria-pressed="false">🔊 muzyczka</button>
   <button class="ui" id="menuBtn" type="button">☁️ menu etapów</button>
   <label>motyw <select class="ui" id="themeSel">
     <option value="cloudAfternoon">chmurne popołudnie</option>
@@ -206,7 +206,7 @@ function renderStageButtons() {
   }
 }
 function showMenu() {
-  screen = "menu"; game = null; stage = null; stopSong();
+  screen = "menu"; game = null; stage = null; stopSong(); setPausePressed(false);
   resultsEl.style.display = "none"; padsEl.innerHTML = "";
   msgEl.textContent = "wybierz etap… albo najpierw popatrz na chmurki (´･ω･`)";
   renderStageButtons();
@@ -222,6 +222,7 @@ function buildPads(lanes) {
     b.style.background = PAD_COLORS[lane % PAD_COLORS.length];
     b.innerHTML = `🍩<small>${(LANE_KEYS[lanes][lane] || "").toUpperCase()}</small>`;
     b.setAttribute("aria-label", `tor ${lane + 1}`);
+    b.setAttribute("aria-pressed", "false");
     b.addEventListener("pointerdown", (ev) => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); padDown(lane, ev); });
     b.addEventListener("pointermove", (ev) => padMove(lane, ev));
     b.addEventListener("pointerup", (ev) => padUp(lane, ev));
@@ -231,8 +232,13 @@ function buildPads(lanes) {
 }
 function markPads() {
   for (const b of padsEl.children) {
-    b.classList.toggle("held", !!game?.heldLanes.has(Number(b.dataset.lane)));
+    const held = !!game?.heldLanes.has(Number(b.dataset.lane));
+    b.classList.toggle("held", held);
+    b.setAttribute("aria-pressed", String(held));
   }
+}
+function setPausePressed(on) {
+  document.getElementById("pauseBtn").setAttribute("aria-pressed", String(on));
 }
 function startStage(st) {
   stage = st; recorded = false; lastResults = null;
@@ -249,7 +255,7 @@ function startStage(st) {
   });
   game.on("fever", () => { msgEl.textContent = "✨ FEVER! sata andagi świecą ✨"; });
   buildPads(chart.lanes);
-  screen = "playing"; pausedAtPerf = null; pausedTotalMs = 0;
+  screen = "playing"; pausedAtPerf = null; pausedTotalMs = 0; setPausePressed(false);
   startPerf = performance.now(); lastFramePerf = startPerf;
   game.start(0);
   startSong(st);
@@ -386,14 +392,14 @@ window.addEventListener("keyup", (ev) => {
 function togglePause() {
   if (!game || screen !== "playing") return;
   if (game.phase === GamePhase.PLAYING) {
-    game.pause(songTime());
+    game.pause(songTime()); setPausePressed(true);
     pausedAtPerf = performance.now();
     audioCtx?.suspend();
     msgEl.textContent = "pauza… chmurki czekają ☁️";
   } else if (game.phase === GamePhase.PAUSED) {
     pausedTotalMs += performance.now() - pausedAtPerf;
     pausedAtPerf = null;
-    game.resume(songTime());
+    game.resume(songTime()); setPausePressed(false);
     audioCtx?.resume();
     msgEl.textContent = "dalej, powoli…";
   }
@@ -402,6 +408,7 @@ document.getElementById("pauseBtn").addEventListener("click", togglePause);
 document.getElementById("menuBtn").addEventListener("click", showMenu);
 document.getElementById("muteBtn").addEventListener("click", (ev) => {
   muted = !muted;
+  ev.target.setAttribute("aria-pressed", String(muted));
   ev.target.textContent = muted ? "🔇 cisza" : "🔊 muzyczka";
   if (muted) stopSong();
   else if (screen === "playing" && stage) msgEl.textContent = "muzyczka wróci od następnego etapu ♪";
@@ -409,7 +416,7 @@ document.getElementById("muteBtn").addEventListener("click", (ev) => {
 
 // ---------- koniec etapu: results() + PlayerProgress.recordResult ----------
 function finishStage() {
-  screen = "results";
+  screen = "results"; setPausePressed(false);
   lastResults = game.results();
   stopSong();
   let extra = "";

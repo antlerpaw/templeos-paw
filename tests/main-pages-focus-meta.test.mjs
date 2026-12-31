@@ -265,4 +265,11 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   assert.match(micro, /if \(btn\) setHeldVisual\(btn, down\)/, 'micro: keyboard press announced');
   assert.match(micro, /id="pause" aria-pressed="false"/, 'micro: pause starts unpressed');
   assert.match(micro, /\$\("pause"\)\.setAttribute\("aria-pressed", String\(paused\)\)/, 'micro: pause pressed follows paused');
+  const rhythm = readFileSync(new URL('../play/rhythm.html', import.meta.url), 'utf8');
+  assert.match(rhythm, /id="pauseBtn" type="button" aria-pressed="false"/, 'rhythm: pause starts unpressed');
+  assert.match(rhythm, /id="muteBtn" type="button" aria-pressed="false"/, 'rhythm: mute starts unpressed');
+  assert.match(rhythm, /setPausePressed\(true\)/, 'rhythm: pause pressed when paused');
+  assert.match(rhythm, /game\.resume\(songTime\(\)\); setPausePressed\(false\)/, 'rhythm: pause unpressed on resume');
+  assert.match(rhythm, /ev\.target\.setAttribute\("aria-pressed", String\(muted\)\)/, 'rhythm: mute pressed follows muted');
+  assert.match(rhythm, /b\.setAttribute\("aria-pressed", String\(held\)\)/, 'rhythm: lane pad pressed follows held lane');
 });

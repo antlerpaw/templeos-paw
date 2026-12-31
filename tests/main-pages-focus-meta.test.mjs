@@ -371,3 +371,17 @@ test('back-to-home pill is a real phone tap target', () => {
     }
   }
 });
+
+test('garden autobuy checkbox and ml16 seed input are phone-sized', () => {
+  // cad15 and racing already size their checkboxes (28px/24px) inside a
+  // 44px+ label pill; garden and paw-garden left the autobuy checkbox at
+  // the browser default (~13px) with no accent colour, and ml16's seed
+  // input was about 37px tall. Same floors as the rest of the site.
+  for (const page of ['garden', 'paw-garden']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /label\.check\{[^}]*min-height:48px/, `${page}: check pill height`);
+    assert.match(html, /label\.check input\{width:28px;height:28px/, `${page}: checkbox size`);
+  }
+  const ml16 = readFileSync(new URL('../play/ml16.html', import.meta.url), 'utf8');
+  assert.match(ml16, /input \{ font:inherit; min-height:44px;/, 'ml16: seed input height');
+});

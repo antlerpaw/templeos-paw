@@ -425,3 +425,26 @@ test('seed fields do not fight the phone keyboard either', () => {
     assert.match(field, /enterkeyhint="go"/, `${page} #${id}: go key`);
   }
 });
+
+test('remaining number, code and message fields suit the phone keyboard', () => {
+  // Last fields from the input audit: cafe order quantity and ml16 seed
+  // are numbers, compiler17 is a code editor, net17 sends a message.
+  // Name fields (pet-name, player-name) still keep normal capitalisation.
+  const cafe = readFileSync(new URL('../play/cafe.html', import.meta.url), 'utf8');
+  const qty = cafe.match(/<input[^>]*id="order-qty"[^>]*>/)?.[0] ?? '';
+  assert.match(qty, /inputmode="numeric"/, 'cafe #order-qty: numeric keypad');
+  assert.match(qty, /autocomplete="off"/, 'cafe #order-qty: no autocomplete');
+  const ml16 = readFileSync(new URL('../play/ml16.html', import.meta.url), 'utf8');
+  const seed = ml16.match(/<input[^>]*id="seedInput"[^>]*>/)?.[0] ?? '';
+  assert.match(seed, /inputmode="numeric"/, 'ml16 #seedInput: numeric keypad');
+  assert.match(seed, /enterkeyhint="go"/, 'ml16 #seedInput: go key');
+  const compiler = readFileSync(new URL('../play/compiler17.html', import.meta.url), 'utf8');
+  const code = compiler.match(/<textarea[^>]*id="code"[^>]*>/)?.[0] ?? '';
+  assert.match(code, /autocapitalize="none"/, 'compiler17 #code: no autocapitalise');
+  assert.match(code, /autocorrect="off"/, 'compiler17 #code: no autocorrect');
+  assert.match(code, /autocomplete="off"/, 'compiler17 #code: no autocomplete');
+  const net = readFileSync(new URL('../play/net17.html', import.meta.url), 'utf8');
+  const msg = net.match(/<input[^>]*id="msgInput"[^>]*>/)?.[0] ?? '';
+  assert.match(msg, /autocomplete="off"/, 'net17 #msgInput: no autocomplete');
+  assert.match(msg, /enterkeyhint="send"/, 'net17 #msgInput: send key');
+});

@@ -87,10 +87,10 @@ routing Muskinguma → kanał trapezowy Manninga. wszystko liczy prawdziwy silni
 <h2>scenariusze 🌦️</h2>
 <p class="hint">przyciski ustawiają suwaki, a potem możesz je dalej przesuwać palcem.</p>
 <div class="row" id="presets">
-<button data-preset="laka">🌿 łąka, lekki deszcz</button>
-<button data-preset="miasto">🏙️ miasto, burza</button>
-<button data-preset="ulewa">⛈️ ulewa / powódź</button>
-<button data-preset="las">🌲 las, sucho</button>
+<button data-preset="laka" aria-pressed="false">🌿 łąka, lekki deszcz</button>
+<button data-preset="miasto" aria-pressed="false">🏙️ miasto, burza</button>
+<button data-preset="ulewa" aria-pressed="false">⛈️ ulewa / powódź</button>
+<button data-preset="las" aria-pressed="false">🌲 las, sucho</button>
 </div>
 </section>
 
@@ -104,7 +104,7 @@ routing Muskinguma → kanał trapezowy Manninga. wszystko liczy prawdziwy silni
 </div>
 <div class="row" style="margin-top:10px" role="group" aria-label="wilgotność początkowa AMC">
 <b>AMC (wilgotność gleby):</b>
-<button data-amc="1">I · sucho</button><button data-amc="2" class="on">II · normalnie</button><button data-amc="3">III · mokro</button>
+<button data-amc="1" aria-pressed="false">I · sucho</button><button data-amc="2" class="on" aria-pressed="true">II · normalnie</button><button data-amc="3" aria-pressed="false">III · mokro</button>
 <span id="cnEff" style="font-weight:800;color:var(--blue)"></span>
 </div>
 <div class="grid" id="slidersA"></div>
@@ -133,8 +133,8 @@ routing Muskinguma → kanał trapezowy Manninga. wszystko liczy prawdziwy silni
 <div class="grid" id="slidersB"></div>
 <p class="hint" id="muskWarn"></p>
 <div class="row" role="group" aria-label="widok kanału" style="margin-top:6px">
-<button data-view="section" class="on">przekrój kanału</button>
-<button data-view="rating">krzywa Q(y) Manninga</button>
+<button data-view="section" class="on" aria-pressed="true">przekrój kanału</button>
+<button data-view="rating" aria-pressed="false">krzywa Q(y) Manninga</button>
 </div>
 <canvas id="channel" width="920" height="520" aria-label="wykres kanału" style="margin-top:10px"></canvas>
 <div class="legend" id="channelLegend"></div>
@@ -239,7 +239,7 @@ const PRESETS = {
 };
 function setAmc(n) {
   amc = n;
-  document.querySelectorAll('[data-amc]').forEach(b => b.classList.toggle('on', Number(b.dataset.amc) === n));
+  document.querySelectorAll('[data-amc]').forEach(b => { const on = Number(b.dataset.amc) === n; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
 }
 function applyPreset(name) {
   const p = PRESETS[name]; if (!p) return;
@@ -247,7 +247,7 @@ function applyPreset(name) {
   if (p.idf !== undefined) idfSel.value = p.idf;
   $('#routing').checked = !!p.routing;
   setAmc(p.amc ?? 2);
-  document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('on', b.dataset.preset === name));
+  document.querySelectorAll('[data-preset]').forEach(b => { const on = b.dataset.preset === name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   schedule();
 }
 function saveHash() {
@@ -267,7 +267,7 @@ function loadHash() {
 }
 function setView(name) {
   view = name === 'rating' ? 'rating' : 'section';
-  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  document.querySelectorAll('[data-view]').forEach(b => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
 }
 
 /* ---------- formatowanie ---------- */
@@ -544,7 +544,7 @@ function schedule() {
   });
 }
 for (const id in inputs) inputs[id].el.addEventListener('input', () => {
-  document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('on'));
+  document.querySelectorAll('[data-preset]').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
   schedule();
 });
 idfSel.addEventListener('change', schedule);

@@ -209,4 +209,12 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   }
   const garden = readFileSync(new URL('../play/garden.html', import.meta.url), 'utf8');
   assert.match(garden, /b\.setAttribute\("aria-pressed", String\(tab === t\)\)/, 'garden: tab pressed follows tab');
+  const cad15 = readFileSync(new URL('../play/cad15.html', import.meta.url), 'utf8');
+  assert.match(cad15, /data-amc="2" class="on" aria-pressed="true"/, 'cad15: amc II starts pressed');
+  assert.match(cad15, /data-view="section" class="on" aria-pressed="true"/, 'cad15: section view starts pressed');
+  assert.equal((cad15.match(/data-preset="\w+" aria-pressed="false"/g) || []).length, 4, 'cad15: presets start unpressed');
+  for (const sel of ['data-amc', 'data-preset', 'data-view']) {
+    assert.match(cad15, new RegExp(`querySelectorAll\\('\\[${sel}\\]'\\)\\.forEach\\(b => \\{ const on =[^}]*b\\.setAttribute\\('aria-pressed', String\\(on\\)\\)`), `cad15: ${sel} pressed follows on`);
+  }
+  assert.match(cad15, /b\.classList\.remove\('on'\); b\.setAttribute\('aria-pressed', 'false'\)/, 'cad15: editing inputs unpresses presets');
 });

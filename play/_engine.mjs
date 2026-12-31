@@ -199,7 +199,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
     </header>
     <main id="main" tabindex="-1">
       <section class="panel"><h2>▶ spróbuj silnika</h2>
-        ${input ? `<label for="inp">${input.label}</label><textarea id="inp">${input.value ?? ""}</textarea>` : ""}
+        ${input ? `<label for="inp">${input.label}</label><textarea id="inp" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">${input.value ?? ""}</textarea>` : ""}
         <div class="controls" id="demos"></div>
         <div id="extra"></div>
         <h2 style="margin-top:14px">wynik</h2><div id="out" aria-live="polite">wybierz demo powyżej… powoli, powoli ☁️</div>
@@ -208,8 +208,8 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       </section>
       <section class="panel"><h2>🔍 eksporty silnika (${names.length})</h2>
         <p class="small">kliknij funkcję/klasę, podaj argumenty jako JSON (np. <code>[1,2]</code> albo <code>["tekst"]</code>), a wywoła się prawdziwy kod z src/. klasy tworzone przez <code>new</code>.</p>
-        <input type="text" id="filter" placeholder="szukaj eksportu…" aria-label="szukaj eksportu">
-        <div class="controls"><input type="text" id="args" placeholder='argumenty JSON, np. []' value="[]" aria-label="argumenty JSON"></div>
+        <input type="text" id="filter" placeholder="szukaj eksportu…" aria-label="szukaj eksportu" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+        <div class="controls"><input type="text" id="args" placeholder='argumenty JSON, np. []' value="[]" aria-label="argumenty JSON" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></div>
         <div class="exports" id="exports"></div>
       </section>
     </main>

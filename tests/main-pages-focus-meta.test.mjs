@@ -385,3 +385,23 @@ test('garden autobuy checkbox and ml16 seed input are phone-sized', () => {
   const ml16 = readFileSync(new URL('../play/ml16.html', import.meta.url), 'utf8');
   assert.match(ml16, /input \{ font:inherit; min-height:44px;/, 'ml16: seed input height');
 });
+
+test('code and command fields do not fight the phone keyboard', () => {
+  // pawlang/desktop/index command fields already opt out of autocorrect
+  // and autocapitalise; the shared engine shell (input textarea, export
+  // filter, JSON args on ~170 pages) and the garden command fields did
+  // not, so a phone could capitalise a command or "fix" JSON keys.
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  for (const id of ['inp', 'filter', 'args']) {
+    const field = shell.match(new RegExp(`<(?:textarea|input)[^>]*id="${id}"[^>]*>`))?.[0] ?? '';
+    assert.match(field, /autocapitalize="none"/, `engine #${id}: no autocapitalise`);
+    assert.match(field, /autocorrect="off"/, `engine #${id}: no autocorrect`);
+    assert.match(field, /spellcheck="false"/, `engine #${id}: no spellcheck`);
+  }
+  for (const page of ['garden', 'paw-garden']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    const field = html.match(/<input id="cmd"[^>]*>/)?.[0] ?? '';
+    assert.match(field, /autocapitalize="none"/, `${page} #cmd: no autocapitalise`);
+    assert.match(field, /enterkeyhint="go"/, `${page} #cmd: go key`);
+  }
+});

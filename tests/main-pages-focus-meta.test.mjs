@@ -1008,3 +1008,8 @@ test('roguelike inventory buttons name their item (aria-label)', () => {
   const roguelike = readFileSync(new URL('../play/roguelike.html', import.meta.url), 'utf8');
   assert.match(roguelike, /if \(!b\.disabled\) b\.setAttribute\("aria-label", `\$\{b\.textContent\}: \$\{describeItem\(item\)\}`\)/);
 });
+
+test('compiler17 example buttons say they load and run (aria-label)', () => {
+  const compiler17 = readFileSync(new URL('../play/compiler17.html', import.meta.url), 'utf8');
+  assert.match(compiler17, /button\.setAttribute\("aria-label", `przykład: \$\{name\}, wczytaj i uruchom`\)/);
+});

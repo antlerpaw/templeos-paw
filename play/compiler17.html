@@ -357,6 +357,7 @@ const examplesEl = document.getElementById("examples");
 for (const [name, source] of EXAMPLES) {
   const button = document.createElement("button"); button.type = "button";
   button.textContent = name;
+  button.setAttribute("aria-label", `przykład: ${name}, wczytaj i uruchom`);
   button.addEventListener("click", () => {
     codeEl.value = source;
     run();

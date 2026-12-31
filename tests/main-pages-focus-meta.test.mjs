@@ -971,3 +971,24 @@ test('typing caret is pink, page colours still win', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: pink caret');
 });
+
+test('engine pages resize under the phone keyboard too', () => {
+  // The hand-page sweep above only saw text fields written in the
+  // page HTML, so the 173 engine pages were missed: their filter
+  // and args fields come from the _engine.mjs shell, but the
+  // viewport meta lives in each page file. Without
+  // interactive-widget=resizes-content the phone keyboard overlaid
+  // those pages and could cover the field being typed in.
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /id="filter"[^>]*>/, 'shell: filter field exists');
+  assert.match(shell, /id="args"[^>]*>/, 'shell: args field exists');
+  const play = readdirSync(new URL('../play/', import.meta.url)).filter((f) => f.endsWith('.html'));
+  let engine = 0;
+  for (const file of play) {
+    const html = readFileSync(new URL(`../play/${file}`, import.meta.url), 'utf8');
+    if (!html.includes('_engine')) continue;
+    engine += 1;
+    assert.match(html, /name="viewport" content="[^"]*interactive-widget=resizes-content"/, `${file}: interactive-widget`);
+  }
+  assert.ok(engine >= 173, `engine pages scanned: ${engine}`);
+});

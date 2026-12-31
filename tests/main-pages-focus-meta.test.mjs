@@ -620,3 +620,20 @@ test('scrollbars are pink, not default grey', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: scrollbar colour');
 });
+
+test('placeholder hints are readable pink, not faint default grey', () => {
+  // Seed/command fields on cafe, cooking, db16, garden and paw-garden
+  // plus the engine shell filter/args showed the browser default
+  // placeholder (grey, reduced opacity); pawlang already set the
+  // readable pink below, so the rest now match it.
+  const rule = /::placeholder\s*\{[^}]*color:\s*#8a4a6a;[^}]*opacity:\s*1/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    if (/placeholder=/.test(html)) {
+      assert.match(html, rule, `${page}: placeholder colour`);
+    }
+  }
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /placeholder=/, 'shell: has placeholders');
+  assert.match(shell, rule, 'shell: placeholder colour');
+});

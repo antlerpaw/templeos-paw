@@ -149,6 +149,7 @@ h1,h2,h3{text-wrap:balance}
 p,li{text-wrap:pretty;hyphens:auto}
 html{scrollbar-gutter:stable}
 a{text-underline-offset:.18em;text-decoration-thickness:.08em}
+textarea,pre,code{tab-size:2}
 @media print{body{background:#fff!important;color:#000}button,input,select,textarea,.skip,nav[aria-label="powrót"],nav.toc{display:none!important}canvas{max-width:100%;height:auto}a{color:#000}}
 ::placeholder{color:#8a4a6a;opacity:1}
 .skip{position:absolute;left:12px;top:-60px;z-index:99;background:#fff;color:#b51e63;font-weight:800;padding:12px 16px;border:3px solid #b51e63;border-radius:999px;transition:top .15s}.skip:focus{top:12px}

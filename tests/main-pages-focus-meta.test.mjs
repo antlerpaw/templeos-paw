@@ -828,3 +828,19 @@ test('link underlines clear Polish descenders', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /a\{text-underline-offset:\.18em;text-decoration-thickness:\.08em\}/, 'shell: underline offset');
 });
+
+test('tab-indented code stays narrow on a phone', () => {
+  // No page set tab-size: pasted PawLang / code with tab indentation
+  // rendered at the browser default of 8 columns, so one indent level
+  // ate a quarter of a narrow phone screen and lines wrapped into
+  // mush. tab-size:2 keeps nesting readable (older browsers ignore
+  // it); the engine shell covers engine pages.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /textarea,pre,code\{tab-size:2\}/, `${page}: tab-size`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, /textarea,pre,code\{tab-size:2\}/, 'root: tab-size');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /textarea,pre,code\{tab-size:2\}/, 'shell: tab-size');
+});

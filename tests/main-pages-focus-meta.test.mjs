@@ -203,6 +203,9 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   assert.match(plat, /id="pause"[^>]*aria-pressed="false"/, 'platformer: pause starts unpressed');
   assert.match(plat, /\$\("pause"\)\.setAttribute\("aria-pressed", String\(game\.state === GameState\.Paused\)\)/, 'platformer: pause pressed follows paused state');
   assert.match(plat, /\$\("pause"\)\.setAttribute\("aria-pressed", "false"\)/, 'platformer: new level resets pause pressed');
+  const desktop = readFileSync(new URL('../play/desktop.html', import.meta.url), 'utf8');
+  assert.match(desktop, /id="btn-mute"[^>]*aria-pressed="false"/, 'desktop: mute starts unpressed');
+  assert.match(desktop, /muteButton\.setAttribute\('aria-pressed', String\(muted\)\)/, 'desktop: mute pressed follows muted');
   const rogue = readFileSync(new URL('../play/roguelike.html', import.meta.url), 'utf8');
   assert.match(rogue, /id="btn-shoot" aria-pressed="false"/, 'roguelike: shoot starts unpressed');
   assert.match(rogue, /\$\("btn-shoot"\)\.setAttribute\("aria-pressed", String\(shootArmed\)\)/, 'roguelike: shoot pressed follows shootArmed');

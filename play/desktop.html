@@ -146,7 +146,7 @@
   <span class="spacer"></span>
   <button id="btn-kbd" type="button" aria-pressed="false"
     aria-label="show or hide the on-screen keyboard">&#9000; keyboard</button>
-  <button id="btn-mute" type="button">Mute</button>
+  <button id="btn-mute" type="button" aria-pressed="false">Mute</button>
   <button id="btn-reset" type="button">Reset disk</button>
   <button id="btn-full" type="button">Fullscreen</button>
 </header>
@@ -320,6 +320,7 @@
   muteButton.addEventListener('click', () => {
     const muted = os.beeper.setMuted(!os.beeper.muted);
     muteButton.textContent = muted ? 'Unmute' : 'Mute';
+    muteButton.setAttribute('aria-pressed', String(muted));
     refocus();
   });
 

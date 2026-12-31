@@ -346,6 +346,12 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       btn.className = isClass ? "cls" : typeof v === "function" ? "" : "val";
       btn.textContent = `${name}${typeof v === "function" ? "()" : ""}`;
       btn.title = typeof v;
+      // klik od razu wywoluje/tworzy/pokazuje, wiec nazwa ma to mowic wprost
+      btn.setAttribute("aria-label", isClass
+        ? `eksport ${name}, klasa, utwórz przez new z argumentami JSON`
+        : typeof v === "function"
+          ? `eksport ${name}, funkcja, wywołaj z argumentami JSON`
+          : `eksport ${name}, wartość typu ${typeof v}, pokaż wartość`);
       btn.onclick = async () => {
         ui.clear();
         try {

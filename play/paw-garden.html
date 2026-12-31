@@ -248,10 +248,11 @@ function renderSeeds() {
     box.appendChild(d);
   }
 }
-function row(html, btn, fn) {
+function row(html, btn, fn, ariaName) {
   const d = document.createElement("div"); d.className = "item";
   d.innerHTML = `<span>${html}</span>`;
   if (btn) { const b = document.createElement("button"); b.type = "button"; b.textContent = btn;
+    if (ariaName) b.setAttribute("aria-label", `${btn}: ${ariaName}`);
     b.onclick = fn; d.appendChild(b); }
   return d;
 }
@@ -263,23 +264,23 @@ function renderPanels() {
     const sellable = e.id.startsWith("crop:") || e.id.startsWith("dish:");
     inv.appendChild(row(`${e.id} ×${e.qty} <small>(~${e.price}🪙/szt)</small>`,
       sellable ? "sprzedaj 1" : null,
-      () => report(cvCall(garden.dispatch, { type: "sell", item_id: e.id, qty: 1 }))));
+      () => report(cvCall(garden.dispatch, { type: "sell", item_id: e.id, qty: 1 })), e.id));
   }
   const shop = $("shop"); shop.innerHTML = "";
   for (const e of cvCall(garden.shop)) {
     shop.appendChild(row(`${e.id} ×${e.qty} — ${e.price}🪙`, "kup 1",
-      () => report(cvCall(garden.dispatch, { type: "buy", item_id: e.id, qty: 1 }))));
+      () => report(cvCall(garden.dispatch, { type: "buy", item_id: e.id, qty: 1 })), e.id));
   }
   const rec = $("recipes"); rec.innerHTML = "";
   for (const r of cvCall(garden.recipes)) {
     const needs = Object.entries(r.ing).map(([id, q]) => `${id} ×${q}`).join(", ");
     rec.appendChild(row(`${r.glyph} <b>${r.name}</b> <small>${needs} → ×${r.servings}</small>`,
-      "gotuj", () => report(cvCall(garden.cook, r.id))));
+      "gotuj", () => report(cvCall(garden.cook, r.id)), r.name));
   }
   const fr = $("friends"); fr.innerHTML = "";
   for (const n of cvCall(garden.friends)) {
     fr.appendChild(row(`${n.glyph} <b>${n.name}</b> <small>${n.role} · ♥ ${n.points}</small>`,
-      "rozmawiaj", () => report(cvCall(garden.talk, n.id))));
+      "rozmawiaj", () => report(cvCall(garden.talk, n.id)), n.name));
   }
 }
 const ACTIONS = [

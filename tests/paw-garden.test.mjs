@@ -192,3 +192,17 @@ test("page is a visible browser host wired to garden.paw + interpreter", () => {
   assert.match(html, /śpij/);
   assert.match(html, /pointerdown/);
 });
+
+test("garden pages: repeated row buttons name their row (aria-label)", () => {
+  const paw = readFileSync(new URL("../play/paw-garden.html", import.meta.url), "utf8");
+  const garden = readFileSync(new URL("../play/garden.html", import.meta.url), "utf8");
+  assert.match(paw, /function row\(html, btn, fn, ariaName\)/);
+  assert.match(garden, /function itemRow\(html, btnLabel, fn, ariaName\)/);
+  for (const page of [paw, garden])
+    assert.match(page, /if \(ariaName\) b\.setAttribute\("aria-label", `\$\{(?:btn|btnLabel)\}: \$\{ariaName\}`\)/);
+  for (const named of [/\), e\.id\)\);/, /\), r\.name\)\);/, /\), n\.name\)\);/])
+    assert.match(paw, named);
+  for (const named of [/\), e\.name\)\);/, /\), displayName\(s\.id\)\)\);/, /\), r\.name\)\);/,
+    /\), n\.name\)\);/, /\), q\.title\)\);/, /kontrakt: \$\{displayName\(c\.cropId\)\} dla \$\{c\.buyer\}/])
+    assert.match(garden, named);
+});

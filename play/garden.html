@@ -415,10 +415,11 @@ function renderTabs() {
     $("tabs").appendChild(b);
   }
 }
-function itemRow(html, btnLabel, fn) {
+function itemRow(html, btnLabel, fn, ariaName) {
   const d = document.createElement("div"); d.className = "item";
   d.innerHTML = `<span>${html}</span>`;
   if (btnLabel) { const b = document.createElement("button"); b.type = "button"; b.textContent = btnLabel;
+    if (ariaName) b.setAttribute("aria-label", `${btnLabel}: ${ariaName}`);
     b.onclick = () => { fn(); refresh(); }; d.appendChild(b); }
   return d;
 }
@@ -434,14 +435,14 @@ function renderPanel() {
       list.appendChild(itemRow(`${e.name} ×${e.qty} <small>(~${price}🪙/szt)</small>`,
         sellable ? "sprzedaj 1" : null,
         () => report(garden.do({ type: "sell", itemId: e.id, qty: 1 }),
-          (r) => `sprzedano ${e.name} za ${r.net}🪙`)));
+          (r) => `sprzedano ${e.name} za ${r.net}🪙`), e.name));
     }
   } else if (tab === "sklep") {
     if (!st.shop.length) list.textContent = "sklep zamknięty (chmury zasłoniły szyld)";
     for (const s of st.shop)
       list.appendChild(itemRow(`${displayName(s.id)} ×${s.qty} — ${s.price}🪙`, "kup 1",
         () => report(garden.do({ type: "buy", itemId: s.id, qty: 1 }),
-          () => `kupiono: ${displayName(s.id)} 🏪`)));
+          () => `kupiono: ${displayName(s.id)} 🏪`), displayName(s.id)));
   } else if (tab === "przepisy") {
     for (const r of RECIPES) {
       const check = canCook(st.inventory, r.id);
@@ -452,7 +453,7 @@ function renderPanel() {
         (check.ok ? "" : ` · brakuje: ${check.missing.map((m) => displayName(m.id)).join(", ")}`) + "</small>",
         check.ok ? "gotuj" : null,
         () => report(garden.cook(r.id),
-          (res) => `${res.glyph} ${res.recipe} ×${res.qty} (ocena ${res.grade})`)));
+          (res) => `${res.glyph} ${res.recipe} ×${res.qty} (ocena ${res.grade})`), r.name));
     }
   } else if (tab === "sąsiedzi") {
     const friends = socialSummary(st.social).friends;
@@ -461,7 +462,7 @@ function renderPanel() {
       list.appendChild(itemRow(
         `${n.glyph} <b>${n.name}</b> <small>${n.role} · ${"♥".repeat(f.hearts || 0)}${"♡".repeat(10 - (f.hearts || 0))} ${f.label || ""}</small>`,
         "rozmawiaj",
-        () => report(garden.talk(n.id), (r) => `${r.npc}: „${r.line}” (+${r.gained} ♥)`)));
+        () => report(garden.talk(n.id), (r) => `${r.npc}: „${r.line}” (+${r.gained} ♥)`), n.name));
     }
   } else if (tab === "questy") {
     const open = st.quests.filter((q) => q.status === "open" || q.status === "ready");
@@ -471,13 +472,13 @@ function renderPanel() {
         `<small>[${q.progress}/${q.qty}] do dnia ${q.dueDay} · nagroda ${q.rewardCoins}🪙</small>`,
         q.status === "ready" ? "oddaj" : null,
         () => report(garden.do({ type: "complete-quest", questId: q.id }),
-          () => "quest oddany! 🎉")));
+          () => "quest oddany! 🎉"), q.title));
     for (const c of st.contracts.filter((c) => c.status === "open"))
       list.appendChild(itemRow(`📦 kontrakt: ${c.qty}× ${displayName(c.cropId)} dla „${c.buyer}” ` +
         `<small>do dnia ${c.dueDay} · ${c.reward}🪙 · masz ${countItem(st.inventory, c.cropId)}</small>`,
         "spełnij",
         () => report(garden.do({ type: "fulfill-contract", contractId: c.id }),
-          () => "kontrakt spełniony! 📦")));
+          () => "kontrakt spełniony! 📦"), `kontrakt: ${displayName(c.cropId)} dla ${c.buyer}`));
     const up = garden.summary().upcoming;
     if (up.length) list.appendChild(itemRow(
       `🎪 festiwale: ${up.map((f) => `${f.glyph} ${f.name} (dzień ${f.onDay})`).join(" · ")}`, null));

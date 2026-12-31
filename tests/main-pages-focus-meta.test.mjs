@@ -123,6 +123,13 @@ test('skip link jumps keyboard users past the header to main', () => {
     assert.match(src, /class="skip" href="#main"/, `${rel}: skip link`);
     assert.match(src, /<main id="main" tabindex="-1">/, `${rel}: main target`);
   }
+  // slow-cloud is outside PAGES (targeted reduced motion) but its nav
+  // link still needs skipping past, and links need the focus ring too.
+  const cloud = readFileSync(new URL('../play/slow-cloud.html', import.meta.url), 'utf8');
+  assert.match(cloud, /<a class="skip" href="#main">/, 'slow-cloud: skip link');
+  assert.match(cloud, /<main id="main" tabindex="-1">/, 'slow-cloud: main target');
+  assert.match(cloud, /\.skip:focus\{top:12px\}/, 'slow-cloud: skip visible on focus');
+  assert.match(cloud, /:focus-visible\{outline:3px solid/, 'slow-cloud: focus ring covers links');
 });
 
 test('reduced motion calms transitions on hand-written pages and engine shell', () => {

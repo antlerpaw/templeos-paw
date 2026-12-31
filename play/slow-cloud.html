@@ -25,17 +25,21 @@
   .cloud{font-size:64px;display:inline-block;animation:drift 9s ease-in-out infinite alternate}
   .sata{font-size:40px}
   button{min-height:48px;min-width:48px;padding:12px 20px;border-radius:999px;border:2px solid #b07a3f;background:#fff;color:inherit;font-size:17px;cursor:pointer}
-  button:focus-visible{outline:3px solid #4a90d9;outline-offset:3px}
+  :focus-visible{outline:3px solid #4a90d9;outline-offset:3px}
+  .skip{position:absolute;left:12px;top:-60px;z-index:99;background:#fff;color:#b51e63;font-weight:800;padding:12px 16px;border:3px solid #b51e63;border-radius:999px;transition:top .15s}
+  .skip:focus{top:12px}
   @keyframes drift{from{transform:translateX(-28px)}to{transform:translateX(28px)}}
   @media (prefers-reduced-motion: reduce){
     .cloud{animation:none}
+    .skip{transition:none}
   }
   body.paused .cloud{animation-play-state:paused}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">przejdź do treści</a>
 <nav aria-label="powrót" style="padding:8px 12px 0"><a href="../index.html" style="display:inline-block;padding:6px 14px;border:2px solid #ecd9c3;border-radius:999px;background:#fffdf8;color:#b51e63;font-weight:700;text-decoration:none;font-family:system-ui,sans-serif;font-size:14px">← ☁ templeos-paw</a></nav>
-<main id="main">
+<main id="main" tabindex="-1">
   <h1>powolna chmura</h1>
   <p><span class="cloud" aria-hidden="true">☁️</span></p>
   <p class="sata" aria-hidden="true">🍩</p>

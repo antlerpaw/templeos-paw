@@ -776,3 +776,21 @@ test('headings wrap balanced, no lone word on the last line', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /h1,h2,h3\{text-wrap:balance\}/, 'shell: heading balance');
 });
+
+test('paragraphs wrap pretty and hyphenate Polish on narrow phones', () => {
+  // Headings balance, but body text still wrapped greedily: a long
+  // Polish word either left a big gap or broke mid-word with no
+  // hyphen, and the last line could hold one orphan word.
+  // text-wrap:pretty avoids the orphan and hyphens:auto uses the
+  // page lang="pl" dictionary for a proper hyphen (older browsers
+  // ignore both); the engine shell covers engine pages. Only p/li,
+  // so buttons, code and canvas labels stay untouched.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /p,li\{text-wrap:pretty;hyphens:auto\}/, `${page}: paragraph wrap`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, /p,li\{text-wrap:pretty;hyphens:auto\}/, 'root: paragraph wrap');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /p,li\{text-wrap:pretty;hyphens:auto\}/, 'shell: paragraph wrap');
+});

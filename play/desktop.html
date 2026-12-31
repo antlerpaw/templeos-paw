@@ -148,7 +148,7 @@
     aria-label="show or hide the on-screen keyboard">&#9000; keyboard</button>
   <button id="btn-mute" type="button" aria-pressed="false">Mute</button>
   <button id="btn-reset" type="button">Reset disk</button>
-  <button id="btn-full" type="button">Fullscreen</button>
+  <button id="btn-full" type="button" aria-pressed="false">Fullscreen</button>
 </header>
 <main id="main" tabindex="-1">
   <canvas id="screen" width="640" height="480" tabindex="0"
@@ -331,6 +331,12 @@
       os.beeper.uiSound('shutdown');
     }
     refocus();
+  });
+
+  // Fullscreen can also end via Esc or the browser UI, so the
+  // pressed state follows fullscreenchange, not just the click.
+  document.addEventListener('fullscreenchange', () => {
+    fullButton.setAttribute('aria-pressed', String(Boolean(document.fullscreenElement)));
   });
 
   fullButton.addEventListener('click', async () => {

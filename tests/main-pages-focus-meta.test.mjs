@@ -206,6 +206,8 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   const desktop = readFileSync(new URL('../play/desktop.html', import.meta.url), 'utf8');
   assert.match(desktop, /id="btn-mute"[^>]*aria-pressed="false"/, 'desktop: mute starts unpressed');
   assert.match(desktop, /muteButton\.setAttribute\('aria-pressed', String\(muted\)\)/, 'desktop: mute pressed follows muted');
+  assert.match(desktop, /id="btn-full"[^>]*aria-pressed="false"/, 'desktop: fullscreen starts unpressed');
+  assert.match(desktop, /addEventListener\('fullscreenchange'[\s\S]*?fullButton\.setAttribute\('aria-pressed', String\(Boolean\(document\.fullscreenElement\)\)\)/, 'desktop: fullscreen pressed follows fullscreenchange, incl. Esc exit');
   const rogue = readFileSync(new URL('../play/roguelike.html', import.meta.url), 'utf8');
   assert.match(rogue, /id="btn-shoot" aria-pressed="false"/, 'roguelike: shoot starts unpressed');
   assert.match(rogue, /\$\("btn-shoot"\)\.setAttribute\("aria-pressed", String\(shootArmed\)\)/, 'roguelike: shoot pressed follows shootArmed');

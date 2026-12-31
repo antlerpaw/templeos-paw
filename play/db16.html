@@ -305,6 +305,7 @@ for (const [label, sub, cmds] of EXAMPLES) {
   const b = document.createElement('button');
   b.type = 'button';
   b.innerHTML = `${esc(label)}<small>${esc(sub)}</small>`;
+  b.setAttribute('aria-label', `przykład: ${label} (${sub}), uruchom komendy: ${cmds.join('; ')}`);
   b.addEventListener('click', () => cmds.forEach((c) => run(c)));
   exBox.appendChild(b);
 }
@@ -354,6 +355,8 @@ function refresh() {
     b.innerHTML = `<span class="k">${esc(key)}</span>` +
       (ttl >= 0 ? `<span class="badge ttl">TTL ${Math.ceil(ttl / 1000)}s</span>` : '') +
       `<span class="badge">${esc(entry.type)}</span>`;
+    b.setAttribute('aria-label', `klucz ${key}, typ ${entry.type}` +
+      (ttl >= 0 ? `, wygasa za ${Math.ceil(ttl / 1000)} s` : '') + ', pokaż zawartość');
     b.addEventListener('click', () => {
       const cmd = (READ_FOR_TYPE[entry.type] || ((k) => `TYPE ${k}`))(key);
       input.value = cmd;

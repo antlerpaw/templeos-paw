@@ -1013,3 +1013,9 @@ test('compiler17 example buttons say they load and run (aria-label)', () => {
   const compiler17 = readFileSync(new URL('../play/compiler17.html', import.meta.url), 'utf8');
   assert.match(compiler17, /button\.setAttribute\("aria-label", `przykład: \$\{name\}, wczytaj i uruchom`\)/);
 });
+
+test('db16 example and key buttons say what a tap runs (aria-label)', () => {
+  const db16 = readFileSync(new URL('../play/db16.html', import.meta.url), 'utf8');
+  assert.match(db16, /b\.setAttribute\('aria-label', `przykład: \$\{label\} \(\${sub\}\), uruchom komendy: \$\{cmds\.join\('; '\)\}`\)/);
+  assert.match(db16, /b\.setAttribute\('aria-label', `klucz \$\{key\}, typ \$\{entry\.type\}` \+/);
+});

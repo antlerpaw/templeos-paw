@@ -878,3 +878,20 @@ test('phone keyboard resizes the page instead of covering the field', () => {
   }
   assert.ok(pages >= 16, `pages with text fields scanned: ${pages}`);
 });
+
+test('list markers are pink, not default black', () => {
+  // No page styled ::marker, so bullets/numbers on the hand pages
+  // with lists (bakery, racing, roguelike, towerdefense, train...)
+  // rendered in plain browser black against the pink pages, and
+  // any list a future page adds would too. One pink rule matches
+  // the accent-color/caret/selection pink already on every page;
+  // older browsers ignore ::marker and keep their default.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /::marker\{color:#d6336c\}/, `${page}: list marker`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, /::marker\{color:#d6336c\}/, 'root: list marker');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /::marker\{color:#d6336c\}/, 'shell: list marker');
+});

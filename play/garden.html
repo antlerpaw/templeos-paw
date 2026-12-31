@@ -238,6 +238,7 @@ function renderTools() {
     const cost = ACTION_COSTS[id];
     b.innerHTML = label + (cost ? ` <small class="cost">⚡${cost}</small>` : "");
     b.className = tool === id ? "on" : "";
+    b.setAttribute("aria-pressed", String(tool === id));
     b.onclick = () => { tool = id; renderTools(); };
     $("tools").appendChild(b);
   }
@@ -309,6 +310,9 @@ function renderSeeds() {
     const inSeason = p.seasons.includes(st.weather.season);
     const d = document.createElement("div");
     d.className = "seed" + (seed === p.id ? " on" : "") + (inSeason ? "" : " offseason");
+    d.setAttribute("role", "button"); d.tabIndex = 0;
+    d.setAttribute("aria-pressed", String(seed === p.id));
+    d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); d.click(); } };
     d.innerHTML = `<span class="g">${p.glyph}</span>${p.name}<br>` +
       `<span class="own">nasion: ${own}</span> · kup ${p.seedPrice}🪙<br>` +
       `rośnie ${p.growDays} dni · sprzedaż ${p.sellPrice}🪙<br>` +
@@ -380,6 +384,7 @@ function renderTabs() {
     b.textContent = { koszyk: "🧺 koszyk", sklep: "🏪 sklep", przepisy: "🍩 przepisy",
       sąsiedzi: "💬 sąsiedzi", questy: "📌 questy", pieczątki: "🌸 pieczątki" }[t];
     b.className = tab === t ? "on" : "";
+    b.setAttribute("aria-pressed", String(tab === t));
     b.onclick = () => { tab = t; renderTabs(); renderPanel(); };
     $("tabs").appendChild(b);
   }

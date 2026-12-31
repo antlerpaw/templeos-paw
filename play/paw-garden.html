@@ -200,6 +200,7 @@ function renderTools() {
   for (const [id, label] of TOOLS) {
     const b = document.createElement("button");
     b.textContent = label; b.className = tool === id ? "on" : "";
+    b.setAttribute("aria-pressed", String(tool === id));
     b.onclick = () => { tool = id; renderTools(); };
     $("tools").appendChild(b);
   }
@@ -211,6 +212,9 @@ function renderSeeds() {
     const inSeason = p.seasons.includes(s.season);
     const d = document.createElement("div");
     d.className = "seed" + (seed === p.id ? " on" : "") + (inSeason ? "" : " offseason");
+    d.setAttribute("role", "button"); d.tabIndex = 0;
+    d.setAttribute("aria-pressed", String(seed === p.id));
+    d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); d.click(); } };
     d.innerHTML = `<span class="g">${p.glyph}</span>${p.name}<br>nasion: ${own}` +
       ` · kup ${p.seed}🪙<br>rośnie ${p.grow} dni · sprzedaż ${p.sell}🪙`;
     d.onclick = () => { seed = p.id; if (tool === "select") tool = "plant";

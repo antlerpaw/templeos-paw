@@ -201,4 +201,12 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   const td = readFileSync(new URL('../play/towerdefense.html', import.meta.url), 'utf8');
   assert.match(td, /b\.setAttribute\("aria-pressed", String\(type === selectedType && !selectedTowerId\)\)/, 'td: palette pressed follows selection');
   assert.match(td, /if \(name === "meteor"\) b\.setAttribute\("aria-pressed", String\(meteorArmed\)\)/, 'td: meteor pressed follows meteorArmed');
+  for (const page of ['garden', 'paw-garden']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /b\.setAttribute\("aria-pressed", String\(tool === id\)\)/, `${page}: tool pressed follows tool`);
+    assert.match(html, /d\.setAttribute\("aria-pressed", String\(seed === p\.id\)\)/, `${page}: seed pressed follows seed`);
+    assert.match(html, /d\.setAttribute\("role", "button"\); d\.tabIndex = 0;/, `${page}: seed cards are focusable buttons`);
+  }
+  const garden = readFileSync(new URL('../play/garden.html', import.meta.url), 'utf8');
+  assert.match(garden, /b\.setAttribute\("aria-pressed", String\(tab === t\)\)/, 'garden: tab pressed follows tab');
 });

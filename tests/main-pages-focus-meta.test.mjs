@@ -952,3 +952,22 @@ test('rapid taps never select button text or pop the iOS callout', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: no select on controls');
 });
+
+test('typing caret is pink, page colours still win', () => {
+  // Six hand pages with inputs (bakery, cad15, city, daw15,
+  // racing, tracker-rhythm) had no caret-color at all, so the
+  // typing caret stayed default black while sister pages blink
+  // pink #e75480. One soft :where() rule everywhere fills the
+  // gap; pages with their own caret (desktop and play index
+  // yellow, pawlang and the shell deep pink) keep theirs,
+  // because any real selector beats :where().
+  const rule = /:where\(input,textarea\)\{caret-color:#e75480\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: pink caret`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, rule, 'root: pink caret');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: pink caret');
+});

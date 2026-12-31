@@ -241,6 +241,11 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   assert.match(ml16, /id="tabGrid" class="on" aria-pressed="true"/, 'ml16: grid tab starts pressed');
   assert.match(ml16, /id="tabCart" aria-pressed="false"/, 'ml16: cart tab starts unpressed');
   assert.match(ml16, /\$\("tabCart"\)\.setAttribute\("aria-pressed", "true"\).*\$\("tabGrid"\)\.setAttribute\("aria-pressed", "false"\)/, 'ml16: tab pressed swaps');
+  assert.match(ml16, /id="btnTrain" class="primary" aria-pressed="false"/, 'ml16: train starts unpressed');
+  assert.match(ml16, /id="btnPlay" aria-pressed="false"/, 'ml16: play starts unpressed');
+  assert.match(ml16, /\$\("btnTrain"\)\.setAttribute\("aria-pressed", String\(training\)\)/, 'ml16: train pressed follows training');
+  assert.match(ml16, /\$\("btnPlay"\)\.setAttribute\("aria-pressed", "true"\)/, 'ml16: play pressed when playing');
+  assert.match(ml16, /\$\("btnPlay"\)\.setAttribute\("aria-pressed", "false"\)/, 'ml16: play unpressed when stopped');
   const cityAuto = readFileSync(new URL('../play/city.html', import.meta.url), 'utf8');
   assert.match(cityAuto, /id="autoBtn" aria-pressed="false"/, 'city: auto starts unpressed');
   assert.match(cityAuto, /\$\("autoBtn"\)\.setAttribute\("aria-pressed", "true"\)/, 'city: auto pressed when running');

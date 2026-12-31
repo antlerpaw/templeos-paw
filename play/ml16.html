@@ -29,7 +29,7 @@
   button { font:inherit; border:0; border-radius:14px; padding:12px 14px; background:var(--card); color:var(--ink); cursor:pointer; min-height:48px; }
   button:active { transform:scale(.97); }
   button.primary { background:var(--accent); color:#33102a; font-weight:700; }
-  button.on { outline:2px solid var(--accent2); }
+  button.on, button[aria-pressed="true"] { outline:2px solid var(--accent2); }
   button:disabled { opacity:.45; }
   .card { background:var(--card); border-radius:18px; padding:12px; margin-bottom:10px; }
   canvas { width:100%; height:auto; display:block; border-radius:12px; background:#191230; touch-action:manipulation; }
@@ -64,8 +64,8 @@
 <div class="card">
   <canvas id="view" width="640" height="480" role="img" aria-label="środowisko uczenia ml16"></canvas>
   <div class="controls">
-    <button id="btnTrain" class="primary">▶ trenuj</button>
-    <button id="btnPlay">🎮 graj (greedy)</button>
+    <button id="btnTrain" class="primary" aria-pressed="false">▶ trenuj</button>
+    <button id="btnPlay" aria-pressed="false">🎮 graj (greedy)</button>
     <button id="btnStep">👣 krok</button>
     <button id="btnReset">↺ reset</button>
   </div>
@@ -136,6 +136,7 @@ function updateStats(evalText) {
   $("statReturn").textContent = lastReturn === null ? "–" : lastReturn.toFixed(2);
   if (evalText) $("statEval").textContent = evalText;
   $("btnTrain").textContent = training ? "⏸ stop" : "▶ trenuj";
+  $("btnTrain").setAttribute("aria-pressed", String(training));
 }
 
 // --- drawing ---
@@ -264,11 +265,13 @@ function stopPlay() {
   if (playTimer) clearInterval(playTimer);
   playTimer = null;
   $("btnPlay").textContent = "🎮 graj (greedy)";
+  $("btnPlay").setAttribute("aria-pressed", "false");
 }
 function togglePlay() {
   if (playing) { stopPlay(); return; }
   playing = true;
   $("btnPlay").textContent = "⏸ pauza";
+  $("btnPlay").setAttribute("aria-pressed", "true");
   playTimer = setInterval(stepOnce, mode === "grid" ? 220 : 33);
 }
 function evaluate() {

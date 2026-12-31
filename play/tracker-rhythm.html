@@ -134,8 +134,9 @@ textarea,pre,code{tab-size:2}
           <option value="4" selected>4 strzałki (DDR, melodia)</option>
           <option value="7">7 torów (Beatmania, melodia+perkusja)</option>
         </select></label>
-      <label>głośność <input id="volume" type="range" min="0" max="100" value="80"></label>
-      <label>przesunięcie <input id="offset" type="range" min="-200" max="200" value="0" step="5">
+      <label>głośność <input id="volume" type="range" min="0" max="100" value="80" aria-valuetext="80 procent">
+        <span id="volumeVal">80%</span></label>
+      <label>przesunięcie <input id="offset" type="range" min="-200" max="200" value="0" step="5" aria-valuetext="0 milisekund">
         <span id="offsetVal">0 ms</span></label>
     </div>
     <p class="keys">klawiatura: 4 tory = ← ↓ ↑ → albo D F J K · 7 torów = S D F spacja J K L ·
@@ -224,8 +225,12 @@ for (const id of ["difficulty", "lanes"]) $(id).addEventListener("change", () =>
   if (playing) return; // zmiana w trakcie/pauzie nie przebudowuje planszy
   finished = false; describe(); updateHud();
 });
-$("offset").addEventListener("input", () => $("offsetVal").textContent = $("offset").value + " ms");
+$("offset").addEventListener("input", () => {
+  $("offsetVal").textContent = $("offset").value + " ms";
+  $("offset").setAttribute("aria-valuetext", $("offset").value + " milisekund"); });
 $("volume").addEventListener("input", () => {
+  $("volumeVal").textContent = $("volume").value + "%";
+  $("volume").setAttribute("aria-valuetext", $("volume").value + " procent");
   if (master) master.gain.value = (+$("volume").value) / 100; });
 
 function resetScore() {

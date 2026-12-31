@@ -327,3 +327,13 @@ test("tracker-BLK #1798/#1828: fold/tofu/pasek/lead-in/trudnosc", async () => {
   for (const n of buildChart(s, { lanes: 4, difficulty: "sen" }))
     assert.ok(n.hold <= beat * 2 + 1e-9, "sen hold " + n.hold);
 });
+
+test("suwaki: widocna wartosc i aria-valuetext z jednostka", async () => {
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../play/tracker-rhythm.html", import.meta.url), "utf8");
+  assert.ok(html.includes('id="volumeVal">80%'));
+  assert.ok(html.includes('aria-valuetext="80 procent"'));
+  assert.ok(html.includes('aria-valuetext="0 milisekund"'));
+  assert.ok(html.includes('$("volume").setAttribute("aria-valuetext"'));
+  assert.ok(html.includes('$("offset").setAttribute("aria-valuetext"'));
+});

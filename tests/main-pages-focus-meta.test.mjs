@@ -591,3 +591,17 @@ test('text fields blink a pink caret, not the default black', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /caret-color:#b51e63/, 'shell: caret-color');
 });
+
+test('selected text is pink with dark ink, not default blue', () => {
+  // No page set ::selection, so highlighted text fell back to the
+  // browser blue; the engine shell covers the ~173 engine pages.
+  const rule = /::selection\{background:#f7a8c4;color:#3a1225\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: selection colour`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, rule, 'root: selection colour');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: selection colour');
+});

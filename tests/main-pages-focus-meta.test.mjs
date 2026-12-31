@@ -524,3 +524,16 @@ test('phones do not inflate text on rotation (text-size-adjust 100%)', () => {
     assert.match(src, rule, `${rel}: text-size-adjust`);
   }
 });
+
+test('game pages do not rubber-band or pull-to-refresh mid-play (overscroll none)', () => {
+  // Dragging a lane/HUD on a phone used to chain into page bounce and
+  // pull-to-refresh, losing the run. Root/404/sz are reading pages and
+  // deliberately keep pull-to-refresh, so they are not in this list.
+  const rule = /html,body\{overscroll-behavior:none\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: overscroll-behavior`);
+  }
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: overscroll-behavior');
+});

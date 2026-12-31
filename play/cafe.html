@@ -567,6 +567,7 @@ function renderFryer() {
     buttons[i].classList.toggle('turned', fryGame.batch[i].turned);
     buttons[i].style.background = piece.color;
     buttons[i].title = piece.stage;
+    buttons[i].setAttribute('aria-label', `smażony smakołyk ${i + 1}: ${piece.stage}${fryGame.batch[i].turned ? ', obrócony' : ', jeszcze nie obrócony'}, dotknij, by obrócić`);
   });
   $('fry-stages').textContent = pieces.map((p) => p.stage).join(' · ');
   $('fry-clock').textContent = `⏱️ ${secs.toFixed(0)} s · olej ${fryGame.oilTemp}°`;

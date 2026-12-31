@@ -238,7 +238,12 @@ function render() {
       btn.setAttribute("aria-label",
         squareName(sq) + (piece
           ? ", " + (piece > 0 ? "biały " : "czarny ") + PIECE_NAMES[Math.abs(piece)]
-          : ", puste") + (target ? ", legalny ruch" : ""));
+          : ", puste") + (target ? ", legalny ruch" : "")
+          + (sq === selected ? ", zaznaczone" : "")
+          + (sq === checkSq ? ", król w szachu" : "")
+          + (lastMove && (sq === lastMove.from || sq === lastMove.to) ? ", ostatni ruch" : "")
+          + (hintMove && sq === hintMove.from ? ", podpowiedź: stąd" : "")
+          + (hintMove && sq === hintMove.to ? ", podpowiedź: tutaj" : ""));
       if (file === files[0]) {
         const c = document.createElement("span");
         c.className = "coord rank"; c.textContent = String(rank + 1); btn.append(c);

@@ -151,8 +151,11 @@ let jumpPressed = false, dashPressed = false;
 function startLevel(n) {
   level = n; paused = false;
   game = interp.callValue(exports_.create_platformer, [n]);
-  document.querySelectorAll("[data-level]").forEach((b) =>
-    b.classList.toggle("current", Number(b.dataset.level) === n));
+  document.querySelectorAll("[data-level]").forEach((b) => {
+    const on = Number(b.dataset.level) === n;
+    b.classList.toggle("current", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
   const h = interp.callValue(game.hud, []);
   status.textContent = `poziom ${n + 1}: ${h.level_name} ☁️🍩`;
 }
@@ -201,7 +204,7 @@ try {
   const levelsBox = document.getElementById("levels");
   for (const s of interp.callValue(exports_.level_summaries, [])) {
     const b = document.createElement("button");
-    b.type = "button"; b.dataset.level = s.index;
+    b.type = "button"; b.dataset.level = s.index; b.setAttribute("aria-pressed", "false");
     b.textContent = `${s.index + 1}. ${s.name}`;
     b.addEventListener("click", () => startLevel(s.index));
     levelsBox.appendChild(b);

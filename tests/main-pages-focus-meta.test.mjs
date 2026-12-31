@@ -234,4 +234,11 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   const cafe = readFileSync(new URL('../play/cafe.html', import.meta.url), 'utf8');
   assert.match(cafe, /data-act="featured" data-id="\$\{r\.id\}" aria-pressed="\$\{item\.featured\}"[^>]*aria-label="polecane: \$\{esc\(r\.name\)\}"/, 'cafe: featured pressed and named per dish');
   assert.match(cafe, /data-act="available" data-id="\$\{r\.id\}" aria-pressed="\$\{item\.available\}"[^>]*aria-label="dostępne dziś: \$\{esc\(r\.name\)\}"/, 'cafe: available pressed and named per dish');
+  assert.match(cafe, /buttons\[i\]\.setAttribute\('aria-label', `smażony smakołyk/, 'cafe: fryer piece label speaks stage and turned');
+  const platformer = readFileSync(new URL('../play/paw-platformer.html', import.meta.url), 'utf8');
+  assert.match(platformer, /b\.setAttribute\("aria-pressed", "false"\);/, 'paw-platformer: level starts unpressed');
+  assert.match(platformer, /b\.classList\.toggle\("current", on\);\s*b\.setAttribute\("aria-pressed", String\(on\)\);/, 'paw-platformer: level pressed follows current');
+  const chess = readFileSync(new URL('../play/chess.html', import.meta.url), 'utf8');
+  assert.match(chess, /sq === selected \? ", zaznaczone"/, 'chess: label speaks selected square');
+  assert.match(chess, /sq === checkSq \? ", król w szachu"/, 'chess: label speaks check');
 });

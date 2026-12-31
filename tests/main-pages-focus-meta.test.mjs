@@ -303,4 +303,7 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   assert.match(trackerRhythm, /id="pause" type="button" aria-pressed="false" disabled/, 'tracker-rhythm: pause starts unpressed');
   assert.match(trackerRhythm, /\$\("pause"\)\.setAttribute\("aria-pressed", String\(paused\)\)/, 'tracker-rhythm: pause pressed follows paused');
   assert.equal((trackerRhythm.match(/setAttribute\("aria-pressed", "false"\)/g) || []).length, 2, 'tracker-rhythm: pause reset on start and stop');
+  const towerDefense = readFileSync(new URL('../play/towerdefense.html', import.meta.url), 'utf8');
+  assert.match(towerDefense, /<button type="button" data-targeting="\$\{mode\}" class="\$\{tower\.targeting === mode \? "sel" : ""\}" aria-pressed="\$\{tower\.targeting === mode\}">/, 'towerdefense: targeting pressed follows selected mode');
+  assert.match(towerDefense, /sim\.setTargeting\(tower\.id, b\.dataset\.targeting\); refreshAll\(true\);/, 'towerdefense: targeting rerenders after change');
 });

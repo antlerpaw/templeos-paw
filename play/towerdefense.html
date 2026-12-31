@@ -487,7 +487,7 @@ function renderSelected(tower) {
   }
   html += `</div><p class="muted small" style="margin:8px 0 4px">celowanie:</p><div class="targeting">`;
   for (const mode of TARGETING_MODES) {
-    html += `<button data-targeting="${mode}" class="${tower.targeting === mode ? "sel" : ""}">${mode}</button>`;
+    html += `<button type="button" data-targeting="${mode}" class="${tower.targeting === mode ? "sel" : ""}" aria-pressed="${tower.targeting === mode}">${mode}</button>`;
   }
   html += `</div><div class="row" style="margin-top:8px">` +
     `<button data-sell="1">💸 sprzedaj za 🪙${sellValue(tower, sim.cfg.sellRefundRate)}</button></div>`;

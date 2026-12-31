@@ -895,3 +895,22 @@ test('list markers are pink, not default black', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /::marker\{color:#d6336c\}/, 'shell: list marker');
 });
+
+test('buttons answer a mouse hover, touch stays still', () => {
+  // 317 buttons across the hand pages, but only compiler17,
+  // platformer and racing styled :hover, so on a desktop the
+  // rest gave no sign they were clickable until pressed. A
+  // gentle lift with a pink shadow, only where hover is real
+  // and the pointer is fine, so a tap on a phone never leaves
+  // a stuck hover; :where() lets each page's own button style
+  // (and the :active press) win, disabled buttons stay put.
+  const rule = /@media\(hover:hover\) and \(pointer:fine\)\{:where\(button:not\(:disabled\)\):hover\{transform:translateY\(-1px\);box-shadow:0 2px 0 rgba\(214,51,108,\.35\)\}\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: button hover`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, rule, 'root: button hover');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: button hover');
+});

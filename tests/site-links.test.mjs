@@ -47,6 +47,26 @@ test('no play page is orphaned from every other page', () => {
   assert.deepEqual(orphans, []);
 });
 
+test('anchor links land on an id, unless the target reads location.hash', () => {
+  const broken = [];
+  for (const page of allPages) {
+    for (const [, href] of read(page).matchAll(/href="([^"]*#[^"]+)"/g)) {
+      if (/^(https?:|mailto:|data:|javascript:)/.test(href)) continue;
+      const [path, frag] = href.split('#');
+      if (!frag || frag.startsWith('/')) continue;
+      const target = path
+        ? normalize(join(dirname(page), decodeURIComponent(path.split('?')[0])))
+        : page;
+      if (!existsSync(join(ROOT, target))) continue; // covered above
+      const targetHtml = read(target);
+      if (targetHtml.includes('location.hash')) continue; // JS-routed, e.g. games.html#snake
+      const ids = new Set([...targetHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+      if (!ids.has(decodeURIComponent(frag))) broken.push(`${page} -> ${href}`);
+    }
+  }
+  assert.deepEqual(broken, []);
+});
+
 test('label and aria references point at existing ids', () => {
   const dangling = [];
   for (const page of allPages) {

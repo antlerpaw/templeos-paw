@@ -45,6 +45,7 @@
   .top-links { margin: 6px 0 10px; font-size: 17px; }
   main { width: min(96vw, 760px); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; }
   .screen-wrap {
+    scroll-margin-top: 12px;
     position: relative;
     width: min(100%, calc((100dvh - 395px) * 4 / 3));
     min-width: min(100%, 300px);
@@ -200,7 +201,7 @@ textarea,pre,code{tab-size:2}
       </nav>
     </div>
 
-    <div class="screen-wrap">
+    <div class="screen-wrap" id="templeos">
       <canvas id="screen" width="640" height="480"
         role="img" aria-label="ekran templeos-paw uruchomionego z pawlang"></canvas>
       <label class="kbd-label" for="kbd-input">⌨ wpisz komendę ☁️</label>

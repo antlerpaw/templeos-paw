@@ -844,3 +844,19 @@ test('tab-indented code stays narrow on a phone', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /textarea,pre,code\{tab-size:2\}/, 'shell: tab-size');
 });
+
+test('native controls are pink, not default browser blue', () => {
+  // Only a few pages set accent-color, so checkboxes/ranges/progress
+  // elsewhere rendered in the browser's default blue, clashing with
+  // the pink pages and hard to spot as "on" at a glance on a phone.
+  // :where() keeps specificity at zero, so pages with their own
+  // accent-color (bakery, cad15, daw15...) keep theirs.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /:where\(input\[type=checkbox\],input\[type=radio\],input\[type=range\],progress\)\{accent-color:#d6336c\}/, `${page}: accent-color`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, /accent-color:#d6336c/, 'root: accent-color');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /accent-color:#d6336c/, 'shell: accent-color');
+});

@@ -56,6 +56,8 @@ test('command and file inputs have spoken labels, not just placeholders', () => 
 test('symbol-only buttons and bare selects have spoken labels', () => {
   const bakery = readFileSync(new URL('../play/bakery.html', import.meta.url), 'utf8');
   assert.match(bakery, /id="npc" aria-label=/, 'bakery: npc label');
+  assert.match(bakery, /id="priceDown" aria-label="obniż cenę/, 'bakery: priceDown label');
+  assert.match(bakery, /id="priceUp" aria-label="podnieś cenę/, 'bakery: priceUp label');
   const pet = readFileSync(new URL('../play/pet.html', import.meta.url), 'utf8');
   assert.match(pet, /id="cloud-left" aria-label=/, 'pet: cloud-left label');
   assert.match(pet, /id="cloud-right" aria-label=/, 'pet: cloud-right label');
@@ -67,8 +69,12 @@ test('symbol-only buttons and bare selects have spoken labels', () => {
   assert.match(cafe, /data-act="featured"[^>]*aria-label=/, 'cafe: featured label');
   assert.match(cafe, /data-act="available"[^>]*aria-label=/, 'cafe: available label');
   assert.match(cafe, /class="piece"[^>]*aria-label=/, 'cafe: piece label');
+  assert.match(cafe, /data-pct="-0\.05" aria-label="obniż cenę: \$\{esc\(r\.name\)\}/, 'cafe: price down names dish');
+  assert.match(cafe, /data-pct="0\.05" aria-label="podnieś cenę: \$\{esc\(r\.name\)\}/, 'cafe: price up names dish');
   const cooking = readFileSync(new URL('../play/cooking.html', import.meta.url), 'utf8');
   assert.match(cooking, /data-act="discard"[^>]*aria-label="wyrzuć danie:/, 'cooking: discard label');
+  assert.match(cooking, /data-delta="-10" aria-label="obniż temperaturę stanowiska \$\{esc\(st\.name\)\}/, 'cooking: temp down names station');
+  assert.match(cooking, /data-delta="10" aria-label="podnieś temperaturę stanowiska \$\{esc\(st\.name\)\}/, 'cooking: temp up names station');
 });
 
 test('main play pages have one h1 and a main landmark', () => {

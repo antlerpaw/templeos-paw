@@ -212,8 +212,8 @@ function renderStationsAndJobs() {
     return `<div class="row"><div class="grow"><span class="name">${esc(st.name)}</span>
       <span class="tag">${used}/${st.slots} miejsc</span>${st.wear > .3 ? '<span class="tag gold">zużyte</span>' : ''}
       <div class="meta">temperatura ${Math.round(st.temp)}° → cel ${Math.round(st.targetTemp)}°</div></div>
-      <button class="small sky" data-act="temp" data-id="${st.id}" data-delta="-10">−10°</button>
-      <button class="small sky" data-act="temp" data-id="${st.id}" data-delta="10">+10°</button>
+      <button class="small sky" data-act="temp" data-id="${st.id}" data-delta="-10" aria-label="obniż temperaturę stanowiska ${esc(st.name)} o 10 stopni">−10°</button>
+      <button class="small sky" data-act="temp" data-id="${st.id}" data-delta="10" aria-label="podnieś temperaturę stanowiska ${esc(st.name)} o 10 stopni">+10°</button>
       ${st.wear > .05 ? `<button class="small" data-act="repair" data-id="${st.id}">🔧 napraw</button>` : ''}
     </div>`;
   }).join('');

@@ -114,7 +114,7 @@ test('logs, messages and toasts announce politely (HUDs stay quiet)', () => {
 test('skip link jumps keyboard users past the header to main', () => {
   for (const page of PAGES) {
     const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
-    assert.match(html, /<a class="skip" href="#main">/, `${page}: skip link`);
+    assert.match(html, /<a class="skip"( lang="[a-z-]+")? href="#main">/, `${page}: skip link`);
     assert.match(html, /<main id="main" tabindex="-1">/, `${page}: main target`);
     assert.match(html, /\.skip:focus\{top:12px\}/, `${page}: skip visible on focus`);
   }
@@ -991,4 +991,15 @@ test('engine pages resize under the phone keyboard too', () => {
     assert.match(html, /name="viewport" content="[^"]*interactive-widget=resizes-content"/, `${file}: interactive-widget`);
   }
   assert.ok(engine >= 173, `engine pages scanned: ${engine}`);
+});
+
+
+test('desktop: polski skip-link i powrot maja lang=pl na angielskiej stronie', () => {
+  // desktop.html is the one lang="en" page, but its skip link and
+  // back nav are Polish; without lang="pl" a screen reader reads
+  // them with English pronunciation.
+  const html = readFileSync(new URL('../play/desktop.html', import.meta.url), 'utf8');
+  assert.match(html, /<html lang="en">/, 'desktop: page lang en');
+  assert.match(html, /<a class="skip" lang="pl" href="#main">przejdź do treści<\/a>/, 'desktop: skip lang pl');
+  assert.match(html, /<nav lang="pl" aria-label="powrót"/, 'desktop: back nav lang pl');
 });

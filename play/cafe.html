@@ -118,8 +118,8 @@
 
     <div class="controls">
       <div class="bar" role="toolbar" aria-label="sterowanie dniem i zapisem">
-        <button id="btn-day" class="primary">🌅 otwórz dzień</button>
-        <button id="btn-week" class="sky">📅 +7 dni</button>
+        <button type="button" id="btn-day" class="primary">🌅 otwórz dzień</button>
+        <button type="button" id="btn-week" class="sky">📅 +7 dni</button>
       </div>
       <label>🤖 pomocnik
         <select id="bot-personality" aria-label="tryb pomocnika">
@@ -131,10 +131,10 @@
         </select></label>
       <p class="meta" id="helper-cost"></p>
       <div class="bar">
-        <button id="btn-save">💾 zapisz</button>
-        <button id="btn-load">📂 wczytaj</button>
+        <button type="button" id="btn-save">💾 zapisz</button>
+        <button type="button" id="btn-load">📂 wczytaj</button>
         <input id="seed" size="10" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-label="ziarno nowej kawiarni" placeholder="ziarno">
-        <button id="btn-new">🌱 nowa kawiarnia</button>
+        <button type="button" id="btn-new">🌱 nowa kawiarnia</button>
       </div>
       <span class="kbd">klawiatura · <b>n</b> następny dzień · <b>s</b> zapisz</span>
       <span id="save-status" role="status" class="meta"></span>
@@ -162,8 +162,8 @@
       </div>
       <div id="quote" class="meta"></div>
       <div class="bar" style="margin:8px 0">
-        <button id="btn-order" class="mint">🚚 zamów</button>
-        <button id="btn-reorder" class="sky">🧾 plan uzupełnienia</button>
+        <button type="button" id="btn-order" class="mint">🚚 zamów</button>
+        <button type="button" id="btn-reorder" class="sky">🧾 plan uzupełnienia</button>
       </div>
       <div id="reorder"></div><div id="pending"></div></section>
 
@@ -171,8 +171,8 @@
       <p class="hint">dotknij każdą sztukę mniej więcej w połowie smażenia, zdejmij wszystkie, gdy będą złote. nagroda raz dziennie.</p>
       <div id="fryer-area"><div class="empty">patelnia zimna... olej czeka (´・ω・`)</div></div>
       <div class="bar" style="margin:8px 0">
-        <button id="btn-fry-start" class="primary">🔥 rozgrzej olej</button>
-        <button id="btn-fry-finish" class="mint" disabled>🍩 zdejmij wszystkie</button>
+        <button type="button" id="btn-fry-start" class="primary">🔥 rozgrzej olej</button>
+        <button type="button" id="btn-fry-finish" class="mint" disabled>🍩 zdejmij wszystkie</button>
         <span id="fry-clock" class="meta"></span>
       </div></section>
 
@@ -349,11 +349,11 @@ function renderMenu() {
           sprzedano ${item.sold}${rating ? ` · ocena ${rating.toFixed(1)}` : ''} · marża ${Math.round(F.recipeMargin(r, price).ratio * 100)}%</div>
         <div class="meta">${item.discount ? `przed rabatem ${money(item.price)} · −${Math.round(item.discount * 100)}% · ` : ''}
           ${auto ? `🤖 cena bazowa na otwarcie <b>${money(F.helperPrice(st, bot, r.id))}</b>` : ''}</div></div>
-      <button class="small sky" data-act="price" data-id="${r.id}" data-pct="-0.05" aria-label="obniż cenę: ${esc(r.name)} o 5 procent" ${locked ? 'disabled' : ''}>−5%</button>
+      <button type="button" class="small sky" data-act="price" data-id="${r.id}" data-pct="-0.05" aria-label="obniż cenę: ${esc(r.name)} o 5 procent" ${locked ? 'disabled' : ''}>−5%</button>
       <span class="price">${money(price)}</span>
-      <button class="small sky" data-act="price" data-id="${r.id}" data-pct="0.05" aria-label="podnieś cenę: ${esc(r.name)} o 5 procent" ${locked ? 'disabled' : ''}>+5%</button>
-      <button class="small ${item.featured ? 'on' : ''}" data-act="featured" data-id="${r.id}" aria-pressed="${item.featured}" ${locked ? 'disabled' : ''} title="polecane" aria-label="polecane: ${esc(r.name)}">★</button>
-      <button class="small ${item.available ? 'on' : ''}" data-act="available" data-id="${r.id}" aria-pressed="${item.available}" ${locked ? 'disabled' : ''} title="dostępne dziś" aria-label="dostępne dziś: ${esc(r.name)}">${item.available ? '👁️' : '🙈'}</button>
+      <button type="button" class="small sky" data-act="price" data-id="${r.id}" data-pct="0.05" aria-label="podnieś cenę: ${esc(r.name)} o 5 procent" ${locked ? 'disabled' : ''}>+5%</button>
+      <button type="button" class="small ${item.featured ? 'on' : ''}" data-act="featured" data-id="${r.id}" aria-pressed="${item.featured}" ${locked ? 'disabled' : ''} title="polecane" aria-label="polecane: ${esc(r.name)}">★</button>
+      <button type="button" class="small ${item.available ? 'on' : ''}" data-act="available" data-id="${r.id}" aria-pressed="${item.available}" ${locked ? 'disabled' : ''} title="dostępne dziś" aria-label="dostępne dziś: ${esc(r.name)}">${item.available ? '👁️' : '🙈'}</button>
     </div>`;
   }).join('');
 }
@@ -399,8 +399,8 @@ function renderStaff() {
       <div class="grow"><span class="name">${esc(n.role)}</span><span class="tag">${money(n.wage)} / dzień</span>
         <div class="meta">stanowisko: ${esc(F.STATIONS.find((station) => station.id === n.station)?.name ?? '—')} · energia ${Math.round(n.energy)} · sympatia ${Math.round(n.affection)}</div>
         ${meter(n.affection / 100)}</div>
-      <button class="small mint" data-act="talk" data-id="${n.id}">💬 porozmawiaj</button>
-      <button class="small" data-act="gift" data-id="${n.id}">🍩 sata andagi</button>
+      <button type="button" class="small mint" data-act="talk" data-id="${n.id}">💬 porozmawiaj</button>
+      <button type="button" class="small" data-act="gift" data-id="${n.id}">🍩 sata andagi</button>
     </div>`).join('');
 }
 function renderDecorQuests() {
@@ -410,7 +410,7 @@ function renderDecorQuests() {
     F.availableDecorations(st).map((d) => `
       <div class="row"><div class="grow"><span class="name">${esc(d.name)}</span>
         <span class="tag">urok +${d.cute}</span><span class="tag">komfort +${d.comfort}</span></div>
-        <button class="small" data-act="decor" data-id="${d.id}" ${st.economy.cash < d.cost ? 'disabled' : ''}>kup · ${money(d.cost)}</button>
+        <button type="button" class="small" data-act="decor" data-id="${d.id}" ${st.economy.cash < d.cost ? 'disabled' : ''}>kup · ${money(d.cost)}</button>
       </div>`).join('');
   $('quests').innerHTML = F.questProgressView(st.quests).map((q) => `
     <div class="row"><div class="grow"><span class="name">${esc(q.name)}</span>
@@ -528,7 +528,7 @@ $('btn-reorder').onclick = () => {
   $('reorder').innerHTML = `<div class="meta" style="margin-top:6px">🧾 plan na 3 dni · ${money(quote.total)} z dostawą
     ${quote.meetsMinimum ? '' : `(minimum za towar ${money(quote.minOrder)})`}<br>
     ${entries.map(([id, q]) => `${esc(F.getIngredient(id).name)} ×${q}`).join(', ')}</div>
-    <div class="bar" style="margin:6px 0"><button id="btn-reorder-go" class="small mint">zamów cały plan u wybranego dostawcy</button></div>`;
+    <div class="bar" style="margin:6px 0"><button type="button" id="btn-reorder-go" class="small mint">zamów cały plan u wybranego dostawcy</button></div>`;
   $('btn-reorder-go').disabled = !quote.meetsMinimum || quote.total > st.economy.cash;
   $('btn-reorder-go').onclick = () => { if (placeAndPay($('supplier').value, plan.plan)) saveAndRender(); };
 };
@@ -551,7 +551,7 @@ function setFryer(game, lastBatch = null) {
       <span class="meta">${result.pieces.map((p) => `${esc(p.stage)} ${p.points} pkt`).join(' · ')}</span></div>`;
   } else if (game) {
     $('fryer-area').innerHTML = `<div class="fryer">${game.batch.map((piece) =>
-      `<button class="piece" data-piece="${piece.id}" aria-label="smażony smakołyk, dotknij">🍩</button>`).join('')}</div>
+      `<button type="button" class="piece" data-piece="${piece.id}" aria-label="smażony smakołyk, dotknij">🍩</button>`).join('')}</div>
       <div class="meta" id="fry-stages" style="text-align:center"></div>`;
     renderFryer();
     fryTimer = setInterval(renderFryer, 250);

@@ -184,16 +184,16 @@
     <textarea id="code" spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off"
       aria-label="kod PawScheme"></textarea>
     <div class="toolbar">
-      <button class="primary" id="run">▶ uruchom</button>
+      <button type="button" class="primary" id="run">▶ uruchom</button>
       <label for="mode">tryb</label>
       <select id="mode">
         <option value="eval">evaluator (CPS + call/cc)</option>
         <option value="vm">bytecode VM</option>
         <option value="diff">differential: eval vs VM</option>
       </select>
-      <button id="format">formatuj</button>
-      <button id="clear">wyczyść output</button>
-      <button id="reset">nowy interpreter</button>
+      <button type="button" id="format">formatuj</button>
+      <button type="button" id="clear">wyczyść output</button>
+      <button type="button" id="reset">nowy interpreter</button>
     </div>
   </section>
   <section class="panel">

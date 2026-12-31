@@ -54,12 +54,12 @@
     <canvas id="map" width="800" height="520" aria-label="mapa sieci kolejowej — dotknij stacji, żeby ją wybrać"></canvas>
     <p class="hint">dotknij / kliknij stację na mapie, żeby zobaczyć jej tablicę odjazdów ↓</p>
     <div class="row" role="group" aria-label="sterowanie czasem">
-      <button id="play" class="primary" aria-pressed="true">⏸ pauza</button>
-      <button data-speed="1" aria-pressed="true" aria-label="prędkość czasu ×1" title="prędkość czasu ×1">▶ ×1</button>
-      <button data-speed="4" aria-pressed="false" aria-label="prędkość czasu ×4" title="prędkość czasu ×4">⏩ ×4</button>
-      <button data-speed="16" aria-pressed="false" aria-label="prędkość czasu ×16" title="prędkość czasu ×16">🚀 ×16</button>
-      <button id="step">+1 min</button>
-      <button id="step30">+30 min</button>
+      <button type="button" id="play" class="primary" aria-pressed="true">⏸ pauza</button>
+      <button type="button" data-speed="1" aria-pressed="true" aria-label="prędkość czasu ×1" title="prędkość czasu ×1">▶ ×1</button>
+      <button type="button" data-speed="4" aria-pressed="false" aria-label="prędkość czasu ×4" title="prędkość czasu ×4">⏩ ×4</button>
+      <button type="button" data-speed="16" aria-pressed="false" aria-label="prędkość czasu ×16" title="prędkość czasu ×16">🚀 ×16</button>
+      <button type="button" id="step">+1 min</button>
+      <button type="button" id="step30">+30 min</button>
     </div>
   </section>
 
@@ -70,12 +70,12 @@
       <label>smak andagi <select id="flavor"></select></label>
     </div>
     <div class="row" style="margin-top:8px">
-      <button id="bake">🍩 upiecz 30 andagi</button>
-      <button id="feed">🦌 nakarm jelonka</button>
-      <button id="decor">🎀 postaw dekorację</button>
-      <button id="save">💾 zapisz</button>
-      <button id="load">📂 wczytaj</button>
-      <button id="reset">🌱 nowy dzień od zera</button>
+      <button type="button" id="bake">🍩 upiecz 30 andagi</button>
+      <button type="button" id="feed">🦌 nakarm jelonka</button>
+      <button type="button" id="decor">🎀 postaw dekorację</button>
+      <button type="button" id="save">💾 zapisz</button>
+      <button type="button" id="load">📂 wczytaj</button>
+      <button type="button" id="reset">🌱 nowy dzień od zera</button>
     </div>
     <p id="log" aria-live="polite"></p>
     <pre id="board"></pre>

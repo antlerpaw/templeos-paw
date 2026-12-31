@@ -115,14 +115,14 @@
       <div class="banner" id="banner">
         <div class="big" id="banner-title">koniec</div>
         <div id="banner-body" class="muted"></div>
-        <button class="primary" id="banner-again">jeszcze raz (´꒳`)</button>
+        <button type="button" class="primary" id="banner-again">jeszcze raz (´꒳`)</button>
       </div>
     </div>
     <div class="card" style="margin-top:10px">
       <div class="row">
-        <button class="primary" id="btn-wave" style="flex:2">▶ start fali</button>
-        <button id="btn-pause" aria-pressed="false">⏸ pauza</button>
-        <button id="btn-speed" aria-label="prędkość gry ×1, dotknij, by zmienić" title="prędkość gry">⏩ ×1</button>
+        <button type="button" class="primary" id="btn-wave" style="flex:2">▶ start fali</button>
+        <button type="button" id="btn-pause" aria-pressed="false">⏸ pauza</button>
+        <button type="button" id="btn-speed" aria-label="prędkość gry ×1, dotknij, by zmienić" title="prędkość gry">⏩ ×1</button>
       </div>
       <p class="toast" id="toast" role="status"></p>
       <p class="muted small" id="wave-preview"></p>
@@ -159,12 +159,12 @@
       </div>
       <p class="muted small" id="map-desc"></p>
       <div class="row">
-        <button class="mint" id="btn-new">🌱 nowa gra</button>
-        <button id="btn-save">💾 zapisz</button>
-        <button id="btn-load">📂 wczytaj</button>
+        <button type="button" class="mint" id="btn-new">🌱 nowa gra</button>
+        <button type="button" id="btn-save">💾 zapisz</button>
+        <button type="button" id="btn-load">📂 wczytaj</button>
       </div>
       <div class="row" style="margin-top:6px">
-        <button class="sky" id="btn-replay">🎞️ zweryfikuj replay</button>
+        <button type="button" class="sky" id="btn-replay">🎞️ zweryfikuj replay</button>
       </div>
       <p class="muted small" id="save-info"></p>
     </div>
@@ -482,15 +482,15 @@ function renderSelected(tower) {
     const up = nextUpgrade(tower, i);
     const branch = TOWER_TYPES[tower.type].branches[i];
     html += up
-      ? `<button data-upg="${i}" ${sim.gold < up.cost ? "disabled" : ""}>⬆ ${branch.name} ${"●".repeat(tower.branchLevels[i])}${"○".repeat(3 - tower.branchLevels[i])} — ${up.label} · 🪙${up.cost}</button>`
-      : `<button disabled>⬆ ${branch.name} ${"●".repeat(tower.branchLevels[i])}${"○".repeat(3 - tower.branchLevels[i])} — max</button>`;
+      ? `<button type="button" data-upg="${i}" ${sim.gold < up.cost ? "disabled" : ""}>⬆ ${branch.name} ${"●".repeat(tower.branchLevels[i])}${"○".repeat(3 - tower.branchLevels[i])} — ${up.label} · 🪙${up.cost}</button>`
+      : `<button type="button" disabled>⬆ ${branch.name} ${"●".repeat(tower.branchLevels[i])}${"○".repeat(3 - tower.branchLevels[i])} — max</button>`;
   }
   html += `</div><p class="muted small" style="margin:8px 0 4px">celowanie:</p><div class="targeting">`;
   for (const mode of TARGETING_MODES) {
     html += `<button type="button" data-targeting="${mode}" class="${tower.targeting === mode ? "sel" : ""}" aria-pressed="${tower.targeting === mode}">${mode}</button>`;
   }
   html += `</div><div class="row" style="margin-top:8px">` +
-    `<button data-sell="1">💸 sprzedaj za 🪙${sellValue(tower, sim.cfg.sellRefundRate)}</button></div>`;
+    `<button type="button" data-sell="1">💸 sprzedaj za 🪙${sellValue(tower, sim.cfg.sellRefundRate)}</button></div>`;
   body.innerHTML = html;
   body.querySelectorAll("[data-upg]").forEach((b) => b.onclick = () => {
     const r = sim.upgradeTower(tower.id, Number(b.dataset.upg));

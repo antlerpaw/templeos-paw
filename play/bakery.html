@@ -62,12 +62,12 @@
     <canvas id="scene" width="480" height="360" aria-label="wnętrze piekarni — dotknij witryny, pieca albo gościa"></canvas>
     <p class="hint">dotknij: witryna = obsłuż najlepszego gościa · piec = wyjmij gotowe · gość = obsłuż go. Po zamknięciu pex i senis zatrzymują zegar. Rano wypieki w piecu i na witrynie czekają w tym samym stanie.</p>
     <div class="row">
-      <button id="play" class="primary" aria-pressed="true">⏸ pauza</button>
-      <button data-speed="1" aria-pressed="true" aria-label="prędkość czasu ×1" title="prędkość czasu ×1">▶ ×1</button>
-      <button data-speed="4" aria-pressed="false" aria-label="prędkość czasu ×4" title="prędkość czasu ×4">⏩ ×4</button>
-      <button id="step">+1 min</button>
-      <button id="bot">🤖 bot: jeden krok</button>
-      <button id="endday">🌙 koniec dnia</button>
+      <button type="button" id="play" class="primary" aria-pressed="true">⏸ pauza</button>
+      <button type="button" data-speed="1" aria-pressed="true" aria-label="prędkość czasu ×1" title="prędkość czasu ×1">▶ ×1</button>
+      <button type="button" data-speed="4" aria-pressed="false" aria-label="prędkość czasu ×4" title="prędkość czasu ×4">⏩ ×4</button>
+      <button type="button" id="step">+1 min</button>
+      <button type="button" id="bot">🤖 bot: jeden krok</button>
+      <button type="button" id="endday">🌙 koniec dnia</button>
     </div>
     <p id="log" aria-live="polite"></p>
   </section>
@@ -79,12 +79,12 @@
       <label>ile <select id="qty"><option>1</option><option selected>3</option><option>5</option><option>8</option></select></label>
       <label for="temp">temperatura <b id="tempVal"></b></label>
       <input id="temp" type="range" min="110" max="240" step="1" value="170">
-      <button id="bake" class="primary">🍩 do pieca!</button>
-      <button id="finish">🧺 wyjmij gotowe</button>
+      <button type="button" id="bake" class="primary">🍩 do pieca!</button>
+      <button type="button" id="finish">🧺 wyjmij gotowe</button>
     </div>
     <div class="row">
       <span>cena nowych wypieków:</span>
-      <button id="priceDown" aria-label="obniż cenę nowych wypieków o 0,1">−0,1</button><b id="priceVal"></b><button id="priceUp" aria-label="podnieś cenę nowych wypieków o 0,1">+0,1</button>
+      <button type="button" id="priceDown" aria-label="obniż cenę nowych wypieków o 0,1">−0,1</button><b id="priceVal"></b><button type="button" id="priceUp" aria-label="podnieś cenę nowych wypieków o 0,1">+0,1</button>
       <span class="hint" id="recipeInfo"></span>
     </div>
     <ul id="oven"></ul>
@@ -93,14 +93,14 @@
   <div class="grid">
     <section class="card">
       <h2>🧍 kolejka gości</h2>
-      <div class="row"><button id="serveBest" class="primary">💁 obsłuż najlepszego</button><button id="serveAll">🎉 obsłuż wszystkich</button></div>
+      <div class="row"><button type="button" id="serveBest" class="primary">💁 obsłuż najlepszego</button><button type="button" id="serveAll">🎉 obsłuż wszystkich</button></div>
       <ul id="customers"></ul>
       <h2>🪟 witryna</h2><ul id="counter"></ul>
     </section>
     <section class="card">
       <h2>🐾 questy i pieczątki</h2><ul id="quests"></ul><p id="stamps"></p>
       <h2>💬 pogadaj</h2>
-      <div class="row"><select id="npc" aria-label="rozmówca"></select><button id="talk">powiedz cześć</button></div>
+      <div class="row"><select id="npc" aria-label="rozmówca"></select><button type="button" id="talk">powiedz cześć</button></div>
       <p id="talkOut"></p>
     </section>
   </div>
@@ -112,7 +112,7 @@
       <h2>💾 zapis</h2>
       <p class="hint">Po odświeżeniu wracasz do ostatniej chwili gry. Zapis ręczny jest osobny.</p>
       <p id="saveError" role="alert" hidden></p>
-      <div class="row"><button id="save">zapisz ręcznie</button><button id="load">wczytaj zapis</button><button id="reset">🌱 nowa piekarnia</button></div>
+      <div class="row"><button type="button" id="save">zapisz ręcznie</button><button type="button" id="load">wczytaj zapis</button><button type="button" id="reset">🌱 nowa piekarnia</button></div>
     </section>
   </div>
 
@@ -171,7 +171,7 @@ function syncRows(id, items, action, emptyText, describe, click) {
     if (!row) {
       row = document.createElement("li");
       row.dataset.id = key;
-      row.innerHTML = '<div class="row"><span></span><span class="bar"><i></i></span><button></button></div>';
+      row.innerHTML = '<div class="row"><span></span><span class="bar"><i></i></span><button type="button"></button></div>';
       const button = row.querySelector("button");
       button.dataset[action] = key;
       button.onclick = () => click(item.id);
@@ -260,7 +260,7 @@ function render() {
   setHTML("recipes", RECIPES.map((r) => {
     const locked = r.level > s.level;
     const missing = Object.entries(r.ingredients).filter(([id, q]) => (s.stock[id] ?? 0) < q * Number($("qty").value));
-    return `<button data-recipe="${r.id}" aria-pressed="${r.id === selected}" ${locked ? "disabled" : ""}>
+    return `<button type="button" data-recipe="${r.id}" aria-pressed="${r.id === selected}" ${locked ? "disabled" : ""}>
       ${r.emoji} <b>${esc(r.name)}</b><br><small>${locked ? `🔒 poziom ${r.level}` : `${r.temp}°C · ${r.minutes} min · baza 🪙${r.price}`}${missing.length && !locked ? " · brak: " + missing.map(([id]) => ingName(id)).join(", ") : ""}</small></button>`;
   }).join(""), () => {
     document.querySelectorAll("[data-recipe]").forEach((btn) => btn.onclick = () => {
@@ -292,7 +292,7 @@ function render() {
     : "<li>witryna pusta… upiecz sata andagi 🍩</li>");
 
   setHTML("quests", s.quests.map((q) =>
-    `<li>${q.emoji} ${esc(q.name)}: ${Math.min(q.progress, q.target)}/${q.target} ${q.claimed ? "✅ odebrane" : q.done ? `<button data-claim="${q.id}">odbierz 🪙${q.rewardCoins}</button>` : ""}</li>`).join(""), () => {
+    `<li>${q.emoji} ${esc(q.name)}: ${Math.min(q.progress, q.target)}/${q.target} ${q.claimed ? "✅ odebrane" : q.done ? `<button type="button" data-claim="${q.id}">odbierz 🪙${q.rewardCoins}</button>` : ""}</li>`).join(""), () => {
     document.querySelectorAll("[data-claim]").forEach((btn) => btn.onclick = () => {
       const res = bakery.claimQuest(btn.dataset.claim);
       res.ok ? say(`🐾 quest odebrany: +${res.rewardCoins} 🪙`) : fail(res); update();
@@ -303,7 +303,7 @@ function render() {
 
   const gardenDiscount = upgradeEffect(bakery.state, "sakuraDiscount");
   setHTML("shop", INGREDIENTS.map((ing) =>
-    `<button data-buy="${ing.id}" title="kup 5">${ing.emoji} ${esc(ing.name)}: ${s.stock[ing.id] ?? 0} <small>(🪙${ingredientPrice(ing.id, { day: s.day, gardenDiscount, bulkQty: 5 })}/szt)</small></button>`).join(""), () => {
+    `<button type="button" data-buy="${ing.id}" title="kup 5">${ing.emoji} ${esc(ing.name)}: ${s.stock[ing.id] ?? 0} <small>(🪙${ingredientPrice(ing.id, { day: s.day, gardenDiscount, bulkQty: 5 })}/szt)</small></button>`).join(""), () => {
     document.querySelectorAll("[data-buy]").forEach((btn) => btn.onclick = () => {
       const res = bakery.buy(btn.dataset.buy, 5);
       res.ok ? say(`🛒 kupiono ${ingName(btn.dataset.buy)} ×${res.qty} za ${res.total} 🪙`) : fail(res); update();
@@ -313,7 +313,7 @@ function render() {
   setHTML("upgrades", UPGRADES.map((u) => {
     const lvl = bakery.state.upgrades[u.id] ?? 0;
     return `<li>${u.emoji} <b>${esc(u.name)}</b> poz. ${lvl}/${u.maxLevel} — ${esc(u.desc)}
-      ${lvl < u.maxLevel ? `<button data-upgrade="${u.id}">kup 🪙${upgradeCost(bakery.state, u.id)}</button>` : "✅ max"}</li>`;
+      ${lvl < u.maxLevel ? `<button type="button" data-upgrade="${u.id}">kup 🪙${upgradeCost(bakery.state, u.id)}</button>` : "✅ max"}</li>`;
   }).join(""), () => {
     document.querySelectorAll("[data-upgrade]").forEach((btn) => btn.onclick = () => {
       const res = bakery.buyUpgrade(btn.dataset.upgrade);

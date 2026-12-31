@@ -74,13 +74,13 @@
     </div>
     <div class="needs" id="player-bars" style="margin-top:10px"></div>
     <div class="row" style="margin-top:12px">
-      <button class="big" id="btn-lessons">📚 idź na lekcje (energia −6,5/lekcję)</button>
-      <button class="gold" id="btn-snack">🍩 sata andagi (energia +18, z plecaka albo sklepiku) <kbd>S</kbd></button>
-      <button id="btn-rest">🌳 odpoczynek (energia +26) <kbd>R</kbd></button>
-      <button class="sky" id="btn-cloud">☁️ patrz w chmury (energia +3) <kbd>C</kbd></button>
-      <button class="mint" id="btn-deer">🦌 zawołaj jelonka <kbd>D</kbd></button>
-      <button id="btn-homework">📝 zadanie domowe (energia −4/zadanie) <kbd>H</kbd></button>
-      <button class="big" id="btn-endday">🌙 koniec dnia <kbd>N</kbd></button>
+      <button type="button" class="big" id="btn-lessons">📚 idź na lekcje (energia −6,5/lekcję)</button>
+      <button type="button" class="gold" id="btn-snack">🍩 sata andagi (energia +18, z plecaka albo sklepiku) <kbd>S</kbd></button>
+      <button type="button" id="btn-rest">🌳 odpoczynek (energia +26) <kbd>R</kbd></button>
+      <button type="button" class="sky" id="btn-cloud">☁️ patrz w chmury (energia +3) <kbd>C</kbd></button>
+      <button type="button" class="mint" id="btn-deer">🦌 zawołaj jelonka <kbd>D</kbd></button>
+      <button type="button" id="btn-homework">📝 zadanie domowe (energia −4/zadanie) <kbd>H</kbd></button>
+      <button type="button" class="big" id="btn-endday">🌙 koniec dnia <kbd>N</kbd></button>
     </div>
     <p class="muted" id="day-note"></p>
     <p class="muted">GPA to średnia ocen z quizów, egzaminów i zadań domowych — słaby quiz obniża GPA od razu. Energia poniżej 35 obniża skupienie na lekcjach, więc najpierw sata andagi albo odpoczynek, potem lekcje. Pex i senis pilnują pieczątek pod schodami.</p>
@@ -92,7 +92,7 @@
   <section class="card" id="nauka">
     <h2>📖 nauka i oceny</h2>
     <div class="row"><select id="study-select" aria-label="przedmiot"></select>
-      <button class="mint" id="btn-study">ucz się 40 min (energia −6)</button>
+      <button type="button" class="mint" id="btn-study">ucz się 40 min (energia −6)</button>
       <span class="muted">silnik liczy mastery, zapominanie i quizy… powoli, jak chmurki</span></div>
     <div class="needs" id="mastery" style="margin-top:10px"></div>
     <div class="grid" id="report" style="margin-top:10px"></div>
@@ -101,7 +101,7 @@
   <section class="card" id="mini-sec">
     <h2>🎲 minigierka z silnika</h2>
     <div class="row"><select id="mini-kind" aria-label="rodzaj minigierki"></select>
-      <button class="big" id="btn-mini">nowe zadanie</button>
+      <button type="button" class="big" id="btn-mini">nowe zadanie</button>
       <span class="muted">odpowiedź sprawdza silnik (<kbd>1</kbd>–<kbd>4</kbd>)</span></div>
     <div id="mini" style="margin-top:10px"><p class="muted">sekwencje, słówka, chmurki do policzenia…</p></div>
   </section>
@@ -132,17 +132,17 @@
     <div class="row">
       <input id="player-name" value="Momo" maxlength="24" aria-label="imię">
       <input id="school-seed" value="42" maxlength="12" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-label="seed">
-      <button class="big" id="btn-new">nowy semestr</button>
+      <button type="button" class="big" id="btn-new">nowy semestr</button>
     </div>
     <div class="row" style="margin-top:8px">
-      <button id="btn-save">💾 zapisz</button><button id="btn-load">📂 wczytaj</button>
+      <button type="button" id="btn-save">💾 zapisz</button><button type="button" id="btn-load">📂 wczytaj</button>
       <select id="bot-policy" aria-label="polityka bota">
         <option>balanced</option><option>studious</option><option>social</option>
         <option>festival</option><option>saver</option><option>dreamy</option>
       </select>
-      <button id="btn-bot">🤖 bot: 7 dni</button>
-      <button id="btn-verify">🔗 sprawdź replay</button>
-      <button id="btn-ascii">⌨️ ascii / plan tygodnia</button>
+      <button type="button" id="btn-bot">🤖 bot: 7 dni</button>
+      <button type="button" id="btn-verify">🔗 sprawdź replay</button>
+      <button type="button" id="btn-ascii">⌨️ ascii / plan tygodnia</button>
     </div>
     <pre id="ascii" hidden></pre>
   </section>
@@ -232,9 +232,9 @@ function render() {
     `<div class="tile"><b>${esc(n.name)}</b>
      <span class="muted">${esc(n.traits.join(" · "))} · lubi ${esc(n.hobby)}<br>
      przyjaźń ${Math.round(n.affinity)} (${esc(S.affinityBand(n.affinity))}) · kółko: ${esc(S.clubById(n.clubId)?.name ?? "brak kółka")}</span>
-     <span class="row"><button data-chat="${n.id}">💬 pogadaj (energia −2)</button>
-     <button data-help="${n.id}">🤝 pomóż</button>
-     <button data-gift="${n.id}">🎁 ciasteczko</button></span></div>`).join("");
+     <span class="row"><button type="button" data-chat="${n.id}">💬 pogadaj (energia −2)</button>
+     <button type="button" data-help="${n.id}">🤝 pomóż</button>
+     <button type="button" data-gift="${n.id}">🎁 ciasteczko</button></span></div>`).join("");
   document.querySelectorAll("[data-chat]").forEach((b) => b.onclick = () =>
     act({ type: "chat", npcId: b.dataset.chat, kind: "chat" }, (r) => `💬 ${r.line ?? ""} (przyjaźń ${Math.round(r.affinity)})`));
   document.querySelectorAll("[data-help]").forEach((b) => b.onclick = () =>
@@ -248,8 +248,8 @@ function render() {
     return `<div class="tile"><b>${joined.has(c.id) ? "✔ " : ""}${esc(c.name)}</b>
      <span class="muted">${esc(c.room)} · ${esc(c.vibe)} · członków ${st.members.length + (st.playerJoined ? 1 : 0)}${c.cost ? ` · wpis ${c.cost}🪙` : " · za darmo"}${st.playerJoined ? `<br>twoje xp ${Math.round(st.playerXp)} · obecności ${st.attendance}` : ""}</span>
      ${st.playerJoined
-       ? `<button data-club="${c.id}">idź na spotkanie (energia −7)</button>`
-       : `<button data-join="${c.id}">zapisz się</button>`}</div>`;
+       ? `<button type="button" data-club="${c.id}">idź na spotkanie (energia −7)</button>`
+       : `<button type="button" data-join="${c.id}">zapisz się</button>`}</div>`;
   }).join("");
   document.querySelectorAll("[data-join]").forEach((b) => b.onclick = () =>
     act({ type: "join-club", clubId: b.dataset.join }, "🎨 zapisano do kółka!"));
@@ -261,14 +261,14 @@ function render() {
     (sim.festival.held ? " · festiwal już był 🎪" : "");
   $("fest-bar").style.width = Math.min(100, sim.festival.readiness) + "%";
   $("fest-actions").innerHTML = [["decorate", "🎀 dekoruj"], ["rehearse", "🎵 próba"], ["cook", "🍩 gotuj sata"], ["stamp", "pieczątki"], ["invite", "🦌 zaproś jelonka"]]
-    .map(([kind, label]) => `<button data-fest="${kind}">${label} (energia −8)</button>`).join("");
+    .map(([kind, label]) => `<button type="button" data-fest="${kind}">${label} (energia −8)</button>`).join("");
   document.querySelectorAll("[data-fest]").forEach((b) => b.onclick = () =>
     act({ type: "festival", kind: b.dataset.fest }, (r) => `🎪 ${r.label ?? b.dataset.fest} · gotowość ${Math.round(r.readiness)}%`));
 
   $("quests").innerHTML = sim.quests.active.length ? sim.quests.active.map((q) =>
     `<div class="tile"><b>${esc(q.title)}</b>
      <span class="muted">krok: energia −${Math.min(14, Math.round((q.energyCost ?? 0) / Math.max(1, q.goal)))} · ${q.progress}/${q.goal} · nagroda ${q.rewardCoins}🪙 · do dnia ${q.deadlineDay}</span>
-     <button data-quest="${q.id}">zrób krok</button></div>`).join("")
+     <button type="button" data-quest="${q.id}">zrób krok</button></div>`).join("")
     : "<p class='muted'>brak zadań… chmurki też czasem odpoczywają</p>";
   document.querySelectorAll("[data-quest]").forEach((b) => b.onclick = () =>
     act({ type: "quest", questId: b.dataset.quest }, (r) => r.coinsEarned ? `zadanie skończone! +${r.coinsEarned}🪙` : "krok zrobiony… powoli ☁️"));
@@ -276,12 +276,12 @@ function render() {
   $("shop").innerHTML = sim.shop.items.map((i) =>
     `<div class="tile"><b>${esc(i.name)}</b>
      <span class="muted">${i.price}🪙 · na stanie ${i.stock} · masz ${sim.wallet.inventory[i.id] ?? 0}${i.energy ? ` · energia +${i.energy}` : ""}</span>
-     <button data-buy="${i.id}" ${i.stock > 0 && sim.wallet.coins >= i.price ? "" : "disabled"}>kup</button></div>`).join("");
+     <button type="button" data-buy="${i.id}" ${i.stock > 0 && sim.wallet.coins >= i.price ? "" : "disabled"}>kup</button></div>`).join("");
   document.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () =>
     act({ type: "buy", itemId: b.dataset.buy, qty: 1 }, "🛒 kupione"));
   $("inventory").innerHTML = Object.entries(sim.wallet.inventory).filter(([, n]) => n > 0).map(([id, n]) =>
     `<span class="pill">${esc(S.shopById(id)?.name ?? id)} ×${n}
-     <button data-use="${id}" style="min-height:44px;padding:8px 14px">użyj/zjedz</button></span>`).join("")
+     <button type="button" data-use="${id}" style="min-height:44px;padding:8px 14px">użyj/zjedz</button></span>`).join("")
     || "<span class='muted'>pusto… tylko zeszyt i marzenia</span>";
   document.querySelectorAll("[data-use]").forEach((b) => b.onclick = () =>
     act({ type: "use", itemId: b.dataset.use }, "✨ użyte"));
@@ -335,7 +335,7 @@ $("btn-mini").onclick = () => {
   openMini = { kind, started: performance.now() };
   $("mini").innerHTML = `<p style="font-size:19px"><b>${esc(game.prompt)}</b></p>
     <div class="row">${game.choices.map((c, i) =>
-      `<button class="choice" data-choice="${esc(c)}">${i + 1}. ${esc(c)}</button>`).join("")}</div>
+      `<button type="button" class="choice" data-choice="${esc(c)}">${i + 1}. ${esc(c)}</button>`).join("")}</div>
     <p class="muted">nie rób innych akcji przed odpowiedzią — zadanie zmieniłoby się jak chmurka ☁️</p>`;
   document.querySelectorAll("[data-choice]").forEach((b) => b.onclick = () => answerMini(b.dataset.choice));
 };

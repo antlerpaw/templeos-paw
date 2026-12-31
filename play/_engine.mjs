@@ -300,7 +300,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
 
   const demoBox = document.getElementById("demos");
   for (const demo of demos) {
-    const btn = document.createElement("button");
+    const btn = document.createElement("button"); btn.type = "button";
     btn.className = "act"; btn.textContent = demo.label;
     btn.onclick = async () => {
       btn.disabled = true; ui.clear();
@@ -318,7 +318,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
     for (const name of names) {
       if (filter && !name.toLowerCase().includes(filter.toLowerCase())) continue;
       const v = engine[name];
-      const btn = document.createElement("button");
+      const btn = document.createElement("button"); btn.type = "button";
       const isClass = typeof v === "function" && /^class\s/.test(Function.prototype.toString.call(v));
       btn.className = isClass ? "cls" : typeof v === "function" ? "" : "val";
       btn.textContent = `${name}${typeof v === "function" ? "()" : ""}`;

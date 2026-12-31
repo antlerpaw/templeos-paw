@@ -462,3 +462,19 @@ test('no hand-written page sets text below 12px', () => {
   const roguelike = readFileSync(new URL('../play/roguelike.html', import.meta.url), 'utf8');
   assert.match(roguelike, /\.bar\.xp\{height:16px\}/, 'roguelike: xp bar fits its label');
 });
+
+test('every static button declares its type', () => {
+  // A <button> without type defaults to submit: harmless today (only
+  // db16 has a form, and its buttons already declare submit/button),
+  // but one future <form> around a game panel would reload the page
+  // on every tap. 212 buttons on 16 pages now say type="button";
+  // the engine shell sets it on its created demo/export buttons too.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    for (const m of html.matchAll(/<button\b[^>]*>/g)) {
+      assert.match(m[0], /type="(button|submit)"/, `${page}: ${m[0]}`);
+    }
+  }
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.equal((shell.match(/btn\.type = "button"/g) ?? []).length, 2, 'shell: created buttons typed');
+});

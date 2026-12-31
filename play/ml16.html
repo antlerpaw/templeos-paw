@@ -57,17 +57,17 @@
 <div class="sub">prawdziwy silnik z <code>../src/ml16/</code> · Q-learning (GridWorld) + REINFORCE (CartPole) · zero deps</div>
 
 <div class="tabs">
-  <button id="tabGrid" class="on" aria-pressed="true">🧭 GridWorld</button>
-  <button id="tabCart" aria-pressed="false">🛒 CartPole</button>
+  <button type="button" id="tabGrid" class="on" aria-pressed="true">🧭 GridWorld</button>
+  <button type="button" id="tabCart" aria-pressed="false">🛒 CartPole</button>
 </div>
 
 <div class="card">
   <canvas id="view" width="640" height="480" role="img" aria-label="środowisko uczenia ml16"></canvas>
   <div class="controls">
-    <button id="btnTrain" class="primary" aria-pressed="false">▶ trenuj</button>
-    <button id="btnPlay" aria-pressed="false">🎮 graj (greedy)</button>
-    <button id="btnStep">👣 krok</button>
-    <button id="btnReset">↺ reset</button>
+    <button type="button" id="btnTrain" class="primary" aria-pressed="false">▶ trenuj</button>
+    <button type="button" id="btnPlay" aria-pressed="false">🎮 graj (greedy)</button>
+    <button type="button" id="btnStep">👣 krok</button>
+    <button type="button" id="btnReset">↺ reset</button>
   </div>
   <div class="stats">
     <div><b id="statEpisodes">0</b><span>epizodów treningu</span></div>
@@ -75,7 +75,7 @@
     <div><b id="statEval">–</b><span>eval greedy vs random</span></div>
   </div>
   <p><label>seed <input id="seedInput" type="number" inputmode="numeric" autocomplete="off" enterkeyhint="go" value="1" aria-label="seed"></label>
-     <button id="btnEval">📊 oceń vs random</button></p>
+     <button type="button" id="btnEval">📊 oceń vs random</button></p>
 </div>
 
 <div class="card">

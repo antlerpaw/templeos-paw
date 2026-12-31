@@ -83,14 +83,14 @@
       <section class="card">
         <h2>📅 czas płynie</h2>
         <div class="row">
-          <button id="tick1">▶️ +1 miesiąc</button>
-          <button id="tick12">⏩ +1 rok</button>
-          <button id="autoBtn" aria-pressed="false">🔁 auto: wyłączone</button>
-          <button id="botBtn">🤖 bot: zbuduj i graj miesiąc</button>
+          <button type="button" id="tick1">▶️ +1 miesiąc</button>
+          <button type="button" id="tick12">⏩ +1 rok</button>
+          <button type="button" id="autoBtn" aria-pressed="false">🔁 auto: wyłączone</button>
+          <button type="button" id="botBtn">🤖 bot: zbuduj i graj miesiąc</button>
         </div>
         <div class="row" style="margin-top:6px">
-          <button class="small" id="sataRain">🍩 deszcz sata andagi!</button>
-          <button class="small" id="repairBtn">🔧 napraw wszystko</button>
+          <button type="button" class="small" id="sataRain">🍩 deszcz sata andagi!</button>
+          <button type="button" class="small" id="repairBtn">🔧 napraw wszystko</button>
           <label class="hint">widok
             <select id="overlay">
               <option value="normal">normalny</option><option value="power">⚡ prąd</option>
@@ -116,9 +116,9 @@
         <h2>📖 kronika miasteczka</h2>
         <div class="log" id="log" aria-live="polite"></div>
         <div class="row" style="margin-top:8px">
-          <button class="small" id="saveBtn">💾 zapisz</button>
-          <button class="small" id="loadBtn">📂 wczytaj</button>
-          <button class="small" id="newBtn">🌱 nowe miasteczko</button>
+          <button type="button" class="small" id="saveBtn">💾 zapisz</button>
+          <button type="button" class="small" id="loadBtn">📂 wczytaj</button>
+          <button type="button" class="small" id="newBtn">🌱 nowe miasteczko</button>
         </div>
       </section>
     </div>
@@ -223,12 +223,12 @@ function refresh() {
   ].map((t) => `<span class="chip">${t}</span>`).join("");
 
   $("tools").innerHTML = TOOLS.map(([id, label]) =>
-    `<button data-tool="${id}" class="${tool === id ? "on" : ""}" aria-pressed="${tool === id}">${label}</button>`).join("");
+    `<button type="button" data-tool="${id}" class="${tool === id ? "on" : ""}" aria-pressed="${tool === id}">${label}</button>`).join("");
   for (const b of $("tools").querySelectorAll("button"))
     b.onclick = () => { tool = b.dataset.tool; refresh(); };
 
   $("buildings").innerHTML = placeableBuildings(city.population).map((b) =>
-    `<button data-building="${b.type}" class="${tool === "build" && buildingType === b.type ? "on" : ""}" aria-pressed="${tool === "build" && buildingType === b.type}"
+    `<button type="button" data-building="${b.type}" class="${tool === "build" && buildingType === b.type ? "on" : ""}" aria-pressed="${tool === "build" && buildingType === b.type}"
        ${b.unlocked ? "" : "disabled"} title="${b.name}${b.unlocked ? "" : ` — od ${b.unlockPop} mieszkańców`}">
        ${BUILDING_EMOJI[b.type] || "🏗️"} ${b.name} · ${b.cost}🪙${b.unlocked ? "" : ` 🔒${b.unlockPop}`}</button>`).join("");
   for (const b of $("buildings").querySelectorAll("button"))
@@ -252,7 +252,7 @@ function refresh() {
     input.onchange = () => { city.setTaxes({ [input.dataset.tax]: Number(input.value) }); say("podatki ustawione 🪙"); refresh(); };
 
   $("policyRow").innerHTML = Object.entries(POLICIES).map(([id, p]) =>
-    `<button class="small ${city.policies[id] ? "on" : ""}" data-policy="${id}" aria-pressed="${!!city.policies[id]}" title="${p.monthlyCost}🪙/mies.">${city.policies[id] ? "✅" : "⬜"} ${p.name}</button>`).join("");
+    `<button type="button" class="small ${city.policies[id] ? "on" : ""}" data-policy="${id}" aria-pressed="${!!city.policies[id]}" title="${p.monthlyCost}🪙/mies.">${city.policies[id] ? "✅" : "⬜"} ${p.name}</button>`).join("");
   for (const b of $("policyRow").querySelectorAll("[data-policy]"))
     b.onclick = () => report(city.setPolicy(b.dataset.policy, !city.policies[b.dataset.policy]), "polityka zmieniona 📜");
 

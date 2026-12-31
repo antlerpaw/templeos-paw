@@ -97,13 +97,13 @@
   <canvas class="scene" id="scene" width="960" height="540" aria-label="scena kuchni rysowana przez silnik"></canvas>
 
   <div class="bar" role="toolbar" aria-label="sterowanie czasem i zapisem">
-    <button id="btn-pause" class="primary" aria-pressed="false">⏸ pauza</button>
-    <button id="btn-speed" class="sky">prędkość ×1</button>
-    <button id="btn-bot" class="mint" aria-pressed="false" title="bot z silnika (botStep) pomaga w kuchni">🤖 pomocnik: wył.</button>
-    <button id="btn-save">💾 zapisz</button>
-    <button id="btn-load">📂 wczytaj</button>
+    <button type="button" id="btn-pause" class="primary" aria-pressed="false">⏸ pauza</button>
+    <button type="button" id="btn-speed" class="sky">prędkość ×1</button>
+    <button type="button" id="btn-bot" class="mint" aria-pressed="false" title="bot z silnika (botStep) pomaga w kuchni">🤖 pomocnik: wył.</button>
+    <button type="button" id="btn-save">💾 zapisz</button>
+    <button type="button" id="btn-load">📂 wczytaj</button>
     <input id="seed" size="8" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-label="ziarno nowej gry" placeholder="ziarno">
-    <button id="btn-new">🌱 nowa gra</button>
+    <button type="button" id="btn-new">🌱 nowa gra</button>
     <span class="kbd">klawiatura: <b>spacja</b> pauza · <b>f</b> zdejmij gotowe · <b>enter</b> podaj danie · <b>g</b> przywitaj · <b>b</b> pomocnik · <b>+/-</b> prędkość</span>
   </div>
 
@@ -200,9 +200,9 @@ function renderCustomers() {
       <div class="grow"><span class="name">${esc(c.name)}</span><span class="tag">${esc(C.moodLabel(c))}</span>
         <div class="meta">zamawia: <b>${esc(c.orderName)}</b>${c.greeted ? ' · przywitany ♡' : ''}</div>
         ${meter(p, p > .5 ? 'good' : p > .25 ? 'warn' : 'bad', `cierpliwość gościa ${c.name}`)}</div>
-      <button class="small mint" data-act="greet" data-id="${c.id}">👋 witaj</button>
-      <button class="small primary" data-act="cook-for" data-id="${c.id}">🍳 gotuj</button>
-      ${readyDish ? `<button class="small" data-act="serve" data-customer="${c.id}" data-dish="${readyDish.id}">🍩 podaj</button>` : ''}
+      <button type="button" class="small mint" data-act="greet" data-id="${c.id}">👋 witaj</button>
+      <button type="button" class="small primary" data-act="cook-for" data-id="${c.id}">🍳 gotuj</button>
+      ${readyDish ? `<button type="button" class="small" data-act="serve" data-customer="${c.id}" data-dish="${readyDish.id}">🍩 podaj</button>` : ''}
     </div>`;
   }).join('');
 }
@@ -212,9 +212,9 @@ function renderStationsAndJobs() {
     return `<div class="row"><div class="grow"><span class="name">${esc(st.name)}</span>
       <span class="tag">${used}/${st.slots} miejsc</span>${st.wear > .3 ? '<span class="tag gold">zużyte</span>' : ''}
       <div class="meta">temperatura ${Math.round(st.temp)}° → cel ${Math.round(st.targetTemp)}°</div></div>
-      <button class="small sky" data-act="temp" data-id="${st.id}" data-delta="-10" aria-label="obniż temperaturę stanowiska ${esc(st.name)} o 10 stopni">−10°</button>
-      <button class="small sky" data-act="temp" data-id="${st.id}" data-delta="10" aria-label="podnieś temperaturę stanowiska ${esc(st.name)} o 10 stopni">+10°</button>
-      ${st.wear > .05 ? `<button class="small" data-act="repair" data-id="${st.id}">🔧 napraw</button>` : ''}
+      <button type="button" class="small sky" data-act="temp" data-id="${st.id}" data-delta="-10" aria-label="obniż temperaturę stanowiska ${esc(st.name)} o 10 stopni">−10°</button>
+      <button type="button" class="small sky" data-act="temp" data-id="${st.id}" data-delta="10" aria-label="podnieś temperaturę stanowiska ${esc(st.name)} o 10 stopni">+10°</button>
+      ${st.wear > .05 ? `<button type="button" class="small" data-act="repair" data-id="${st.id}">🔧 napraw</button>` : ''}
     </div>`;
   }).join('');
   const el = $('jobs');
@@ -227,9 +227,9 @@ function renderStationsAndJobs() {
       <span class="tag">${esc(stationName(p.stationId))}</span>
       <div class="meta">${label} · ${Math.round(p.dishTemp)}°/${p.idealTemp}° · obrócono ${job.flips}×, mieszano ${job.stirred}×</div>
       ${meter(Math.min(1.25, p.doneness) / 1.25, cls, `wysmażenie: ${p.name}`)}</div>
-      <button class="small" data-act="flip" data-id="${job.id}">🔄 obróć</button>
-      <button class="small" data-act="stir" data-id="${job.id}">🥄 mieszaj</button>
-      <button class="small primary" data-act="finish" data-id="${job.id}">🍩 zdejmij</button>
+      <button type="button" class="small" data-act="flip" data-id="${job.id}">🔄 obróć</button>
+      <button type="button" class="small" data-act="stir" data-id="${job.id}">🥄 mieszaj</button>
+      <button type="button" class="small primary" data-act="finish" data-id="${job.id}">🍩 zdejmij</button>
     </div>`;
   }).join('');
 }
@@ -245,8 +245,8 @@ function renderDishes() {
       <span class="tag ${d.grade === 'S' || d.grade === 'A' ? 'gold' : ''}">ocena ${d.grade} · ${esc(d.gradeLabel)}</span>
       <div class="meta">jakość ${Math.round(d.quality * 100)}% · świeżość ${Math.round(d.freshness * 100)}%${match ? ` · czeka: ${esc(match.name)}` : ''}</div>
       ${meter(d.freshness, d.freshness > .5 ? 'good' : d.freshness > .25 ? 'warn' : 'bad', `świeżość dania ${d.name}`)}</div>
-      <button class="small primary" data-act="serve-dish" data-dish="${d.id}" ${target ? '' : 'disabled'}>🍩 podaj</button>
-      <button class="small" data-act="discard" data-id="${d.id}" aria-label="wyrzuć danie: ${esc(d.name)}" title="wyrzuć danie">🗑️</button>
+      <button type="button" class="small primary" data-act="serve-dish" data-dish="${d.id}" ${target ? '' : 'disabled'}>🍩 podaj</button>
+      <button type="button" class="small" data-act="discard" data-id="${d.id}" aria-label="wyrzuć danie: ${esc(d.name)}" title="wyrzuć danie">🗑️</button>
     </div>`;
   }).join('');
 }
@@ -260,9 +260,9 @@ function renderMenu() {
     return `<div class="row"><div class="grow"><span class="name">${esc(r.name)}</span>
       <span class="tag">${esc(stationName(r.station))}</span><span class="tag">${r.cookTime} ticków</span>
       <div class="meta">cena ${C.menuPrice(state, r.id)} monet (×${factor.toFixed(2)}) · koszt składników ${C.recipeIngredientCost(r.id)}${miss ? ` · <span style="color:var(--bad)">brakuje: ${esc(miss)}</span>` : ''}</div></div>
-      <button class="small sky" data-act="price" data-id="${r.id}" data-delta="0.9">cena −</button>
-      <button class="small sky" data-act="price" data-id="${r.id}" data-delta="1.1">cena +</button>
-      <button class="small primary" data-act="cook" data-id="${r.id}" ${miss ? 'disabled' : ''}>🍳 gotuj</button>
+      <button type="button" class="small sky" data-act="price" data-id="${r.id}" data-delta="0.9">cena −</button>
+      <button type="button" class="small sky" data-act="price" data-id="${r.id}" data-delta="1.1">cena +</button>
+      <button type="button" class="small primary" data-act="cook" data-id="${r.id}" ${miss ? 'disabled' : ''}>🍳 gotuj</button>
     </div>`;
   }).join('') + (locked ? `<div class="empty">🔒 jeszcze ${locked} przepisów czeka na wyższy poziom...</div>` : '');
 }
@@ -277,8 +277,8 @@ function renderShop() {
     return `<div class="row"><div class="grow"><span class="name">${esc(ing.name)}</span>
       <span class="tag" style="${stock === 0 ? 'color:var(--bad);border-color:var(--bad)' : ''}">magazyn ${stock}</span>
       <div class="meta">${C.ingredientPrice(state, id)} monet/szt · trwałość ${ing.shelfLifeDays} dni</div></div>
-      <button class="small mint" data-act="buy" data-id="${id}" data-qty="5" ${q5.affordable ? '' : 'disabled'}>+5 · ${q5.total}🪙</button>
-      <button class="small mint" data-act="buy" data-id="${id}" data-qty="10" ${q10.affordable ? '' : 'disabled'}>+10 · ${q10.total}🪙</button>
+      <button type="button" class="small mint" data-act="buy" data-id="${id}" data-qty="5" ${q5.affordable ? '' : 'disabled'}>+5 · ${q5.total}🪙</button>
+      <button type="button" class="small mint" data-act="buy" data-id="${id}" data-qty="10" ${q10.affordable ? '' : 'disabled'}>+10 · ${q10.total}🪙</button>
     </div>`;
   }).join('');
 }
@@ -288,7 +288,7 @@ function renderUpgradesQuests() {
       <span class="tag">poziom ${u.level}/${u.maxLevel}</span>
       <div class="meta">${esc(u.description)}</div></div>
       ${u.nextCost == null ? '<span class="tag gold">max ✨</span>'
-        : `<button class="small" data-act="upgrade" data-id="${u.id}" ${u.affordable ? '' : 'disabled'}>kup · ${u.nextCost}🪙</button>`}
+        : `<button type="button" class="small" data-act="upgrade" data-id="${u.id}" ${u.affordable ? '' : 'disabled'}>kup · ${u.nextCost}🪙</button>`}
     </div>`).join('');
   const quests = C.questReport(state).filter((q) => !q.claimed)
     .sort((a, b) => (b.done - a.done) || (b.progress / b.goal - a.progress / a.goal)).slice(0, 8);
@@ -297,7 +297,7 @@ function renderUpgradesQuests() {
       <span class="tag">${q.progress}/${q.goal}</span>
       <div class="meta">nagroda ${q.rewardCoins}🪙 + ${q.rewardStamps} pieczątek</div>
       ${meter(q.goal ? q.progress / q.goal : 0, q.done ? 'good' : '', `postęp zadania ${q.name}`)}</div>
-      ${q.done ? `<button class="small primary" data-act="claim" data-id="${q.id}">odbierz ✨</button>` : ''}
+      ${q.done ? `<button type="button" class="small primary" data-act="claim" data-id="${q.id}">odbierz ✨</button>` : ''}
     </div>`).join('') : '<div class="empty">wszystkie zadania odebrane (◕‿◕)</div>');
 }
 function renderLog() {

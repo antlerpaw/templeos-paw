@@ -82,13 +82,13 @@
       <section class="card">
         <h2>🍩 dzień na farmie</h2>
         <div class="row">
-          <button id="sleep">🌙 śpij (następny dzień)</button>
-          <button id="hour">☁️ +1 godzina</button>
-          <button id="sellAll">💰 sprzedaj plony</button>
-          <button id="craft">🍩 usmaż sata andagi</button>
-          <button id="fish">🎣 wędkuj</button>
-          <button id="mine">⛏️ kopalnia</button>
-          <button id="botDay">🤖 bot: cały dzień</button>
+          <button type="button" id="sleep">🌙 śpij (następny dzień)</button>
+          <button type="button" id="hour">☁️ +1 godzina</button>
+          <button type="button" id="sellAll">💰 sprzedaj plony</button>
+          <button type="button" id="craft">🍩 usmaż sata andagi</button>
+          <button type="button" id="fish">🎣 wędkuj</button>
+          <button type="button" id="mine">⛏️ kopalnia</button>
+          <button type="button" id="botDay">🤖 bot: cały dzień</button>
         </div>
         <p class="hint">energia</p>
         <div class="bar"><i id="energyBar" style="width:100%"></i></div>
@@ -101,8 +101,8 @@
         <h2>🐣 zwierzątka</h2>
         <div class="row" id="animalBtns"></div>
         <div class="row" style="margin-top:6px">
-          <button class="small" id="feedAll">🌾 nakarm wszystkie</button>
-          <button class="small" id="collectAll">🥚 zbierz produkty</button>
+          <button type="button" class="small" id="feedAll">🌾 nakarm wszystkie</button>
+          <button type="button" class="small" id="collectAll">🥚 zbierz produkty</button>
         </div>
         <div class="inv" id="animals" style="margin-top:8px"></div>
       </section>
@@ -110,7 +110,7 @@
         <h2>🏠 budowanie</h2>
         <div class="row">
           <select id="buildingSel" aria-label="budynek"></select>
-          <button id="buildBtn">🔨 zbuduj</button>
+          <button type="button" id="buildBtn">🔨 zbuduj</button>
         </div>
         <p class="hint" id="buildingsInfo"></p>
       </section>
@@ -118,9 +118,9 @@
         <h2>📖 kronika chmur</h2>
         <div class="log" id="log" aria-live="polite"></div>
         <div class="row" style="margin-top:8px">
-          <button class="small" id="saveBtn">💾 zapisz</button>
-          <button class="small" id="loadBtn">📂 wczytaj</button>
-          <button class="small" id="newBtn">🌱 nowa farma</button>
+          <button type="button" class="small" id="saveBtn">💾 zapisz</button>
+          <button type="button" class="small" id="loadBtn">📂 wczytaj</button>
+          <button type="button" class="small" id="newBtn">🌱 nowa farma</button>
         </div>
       </section>
     </div>
@@ -210,7 +210,7 @@ function refresh() {
   $("energyBar").style.width = Math.max(0, Math.min(100, (s.energy / s.maxEnergy) * 100)) + "%";
 
   $("tools").innerHTML = TOOLS.map(([id, label]) =>
-    `<button data-tool="${id}" class="${tool === id ? "on" : ""}" aria-pressed="${tool === id}">${label}</button>`).join("");
+    `<button type="button" data-tool="${id}" class="${tool === id ? "on" : ""}" aria-pressed="${tool === id}">${label}</button>`).join("");
   for (const b of $("tools").querySelectorAll("button"))
     b.onclick = () => { tool = b.dataset.tool; refresh(); };
 
@@ -218,7 +218,7 @@ function refresh() {
   if (!seasonCrops.some((c) => c.id === cropId)) cropId = seasonCrops[0]?.id || cropId;
   $("crops").innerHTML = seasonCrops.map((c) => {
     const seeds = farm.countItem(`seed:${c.id}`);
-    return `<button data-crop="${c.id}" class="${cropId === c.id ? "on" : ""}" aria-pressed="${cropId === c.id}" title="${c.description}">
+    return `<button type="button" data-crop="${c.id}" class="${cropId === c.id ? "on" : ""}" aria-pressed="${cropId === c.id}" title="${c.description}">
       ${CROP_EMOJI[c.id] || "🌱"} ${c.name} · ${c.growDays}d · nasion ${seeds} (${c.seedPrice}🪙)</button>`;
   }).join("");
   for (const b of $("crops").querySelectorAll("button"))
@@ -227,13 +227,13 @@ function refresh() {
   const inv = farm.inventoryList();
   $("inv").innerHTML = inv.length ? inv.map(({ itemId, quantity, info }) =>
     `<div class="it"><span>${info.name} ×${quantity}</span>
-     <span title="cena bazowa ${farm.saleQuote(itemId,1).basePrice} + bonus jakości ${farm.saleQuote(itemId,1).qualityBonus}">${farm.saleQuote(itemId,1).total}🪙 (baza ${farm.saleQuote(itemId,1).basePrice}${farm.saleQuote(itemId,1).qualityBonus?` + jakość ${farm.saleQuote(itemId,1).qualityBonus}`:""}) <button class="small" data-sell="${itemId}">sprzedaj 1</button></span></div>`).join("")
+     <span title="cena bazowa ${farm.saleQuote(itemId,1).basePrice} + bonus jakości ${farm.saleQuote(itemId,1).qualityBonus}">${farm.saleQuote(itemId,1).total}🪙 (baza ${farm.saleQuote(itemId,1).basePrice}${farm.saleQuote(itemId,1).qualityBonus?` + jakość ${farm.saleQuote(itemId,1).qualityBonus}`:""}) <button type="button" class="small" data-sell="${itemId}">sprzedaj 1</button></span></div>`).join("")
     : `<p class="hint">koszyk pusty, tylko okruchy sata andagi 🍩</p>`;
   for (const b of $("inv").querySelectorAll("[data-sell]"))
     b.onclick = () => { const r = farm.sellItem(b.dataset.sell, 1); report(r, r.ok ? `sprzedane za ${r.total}🪙 (baza ${r.baseTotal}${r.qualityBonus?` + bonus jakości ${r.qualityBonus}`:""})` : ""); };
 
   $("animalBtns").innerHTML = ANIMAL_SPECIES.filter((a) => !a.guest).map((a) =>
-    `<button class="small" data-animal="${a.id}">${ANIMAL_EMOJI[a.id] || "🐾"} ${a.name} ${a.buyPrice}🪙</button>`).join("");
+    `<button type="button" class="small" data-animal="${a.id}">${ANIMAL_EMOJI[a.id] || "🐾"} ${a.name} ${a.buyPrice}🪙</button>`).join("");
   for (const b of $("animalBtns").querySelectorAll("button"))
     b.onclick = () => {
       const r = farm.addAnimal(b.dataset.animal);
@@ -241,8 +241,8 @@ function refresh() {
     };
   $("animals").innerHTML = farm.animals.length ? farm.animals.map((a) =>
     `<div class="it"><span>${ANIMAL_EMOJI[a.speciesId] || "🐾"} ${a.name} · szczęście ${Math.round(a.happiness)}${a.productReady ? " · 💛 produkt!" : ""}${a.fedToday ? " · najedzony" : ""}</span>
-     <span><button class="small" data-pet="${a.id}">głaskaj</button>
-     <button class="small" data-collect="${a.id}">zbierz</button></span></div>`).join("")
+     <span><button type="button" class="small" data-pet="${a.id}">głaskaj</button>
+     <button type="button" class="small" data-collect="${a.id}">zbierz</button></span></div>`).join("")
     : `<p class="hint">łąka cicha… kup kurkę, znosi jajka do sata andagi 🥚 (miejsce: ${farm.animals.length}/${farm.animalCapacity()})</p>`;
   for (const b of $("animals").querySelectorAll("[data-pet]"))
     b.onclick = () => report(farm.petAnimal(Number(b.dataset.pet)), "mrr… głaskanie działa (˶ᵔᵕᵔ˶)");

@@ -103,3 +103,16 @@ test('skip link jumps keyboard users past the header to main', () => {
     assert.match(src, /<main id="main" tabindex="-1">/, `${rel}: main target`);
   }
 });
+
+test('reduced motion calms transitions on hand-written pages and engine shell', () => {
+  // CSS transitions/animations (skip link, bars, toasts, button presses)
+  // must stop for people who ask their system for less motion. The shared
+  // shell covers the ~173 engine pages; hand-written pages carry it inline.
+  const rule = /@media \(prefers-reduced-motion: reduce\)\{\*,\*::before,\*::after\{animation:none!important;transition:none!important\}\}/;
+  for (const page of [...PAGES, 'chess', 'micro', 'net17', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: reduced motion`);
+  }
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: reduced motion');
+});

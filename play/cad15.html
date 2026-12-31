@@ -241,6 +241,7 @@ function paintOutputs() {
     const { el, out, unit, step } = inputs[id];
     const dec = step < 0.01 ? 3 : step < 1 ? (String(step).split('.')[1]?.length ?? 1) : 0;
     out.textContent = Number(el.value).toFixed(dec).replace('.', ',') + (unit ? ' ' + unit : '');
+    el.setAttribute('aria-valuetext', out.textContent);
   }
 }
 

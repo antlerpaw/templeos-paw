@@ -327,3 +327,11 @@ test("demoCity produces a cute playable snapshot", () => {
   assert.ok(demo.text.includes("Sata Andagi Town"));
   assert.ok(demo.report.actions.length > 5);
 });
+
+test("suwaki podatkow: aria-valuetext w procentach i % na zywo", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../play/city.html", import.meta.url), "utf8");
+  assert.ok(html.includes('aria-valuetext="${city.taxes[key]} procent"'));
+  assert.ok(html.includes('input.setAttribute("aria-valuetext", input.value + " procent")'));
+  assert.ok(html.includes('input.nextElementSibling.textContent = input.value + "%"'));
+});

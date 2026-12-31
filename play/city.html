@@ -269,10 +269,12 @@ function refresh() {
 
   $("taxRow").innerHTML = [["residential", "🏠 podatek R", "podatek mieszkaniowy"], ["commercial", "🛍️ C", "podatek handlowy"], ["industrial", "🏭 I", "podatek przemysłowy"]]
     .map(([key, label, spoken]) => `<label class="tax">${label}
-      <input type="range" min="0" max="20" step="1" value="${city.taxes[key]}" data-tax="${key}" aria-label="${spoken} w procentach">
+      <input type="range" min="0" max="20" step="1" value="${city.taxes[key]}" data-tax="${key}" aria-label="${spoken} w procentach" aria-valuetext="${city.taxes[key]} procent">
       <span>${city.taxes[key]}%</span></label>`).join("");
-  for (const input of $("taxRow").querySelectorAll("[data-tax]"))
+  for (const input of $("taxRow").querySelectorAll("[data-tax]")) {
+    input.oninput = () => { input.setAttribute("aria-valuetext", input.value + " procent"); input.nextElementSibling.textContent = input.value + "%"; };
     input.onchange = () => { city.setTaxes({ [input.dataset.tax]: Number(input.value) }); say("podatki ustawione 🪙"); refresh(); };
+  }
 
   $("policyRow").innerHTML = Object.entries(POLICIES).map(([id, p]) =>
     `<button type="button" class="small ${city.policies[id] ? "on" : ""}" data-policy="${id}" aria-pressed="${!!city.policies[id]}" title="${p.monthlyCost}🪙/mies.">${city.policies[id] ? "✅" : "⬜"} ${p.name}</button>`).join("");

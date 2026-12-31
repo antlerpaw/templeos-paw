@@ -576,3 +576,9 @@ test('validation errors are explicit', () => {
   assert.throws(() => m.toCSV(['a'], [[1, 2]]), RangeError);
   assert.equal(m.moduleInfo().id, 'cad15');
 });
+
+test('suwaki cad15: aria-valuetext z wartoscia i jednostka', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../play/cad15.html', import.meta.url), 'utf8');
+  assert.ok(html.includes("el.setAttribute('aria-valuetext', out.textContent)"));
+});

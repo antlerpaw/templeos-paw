@@ -708,3 +708,22 @@ test('viewport-fit cover pages keep content out of the notch (safe-area insets)'
   const platformer = readFileSync(new URL('../play/platformer.html', import.meta.url), 'utf8');
   assert.match(platformer, /padding-left:calc\(clamp\(8px,2\.5vw,28px\) \+ env\(safe-area-inset-left\)\)/, 'platformer: keeps clamp left');
 });
+
+test('form controls never stick out past a phone screen (max-width 100%)', () => {
+  // A select sizes to its longest option (city building names with
+  // level and cost, tracker "7 torów (Beatmania...)") and a text input
+  // to its size attribute, so on a narrow phone the control could push
+  // past its card and make the whole page scroll sideways. Only
+  // bakery/cad15/farm capped their selects; every page with a control
+  // now caps all three, and the engine shell covers the engine pages.
+  let pages = 0;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    if (!/<(input|select|textarea)\b/.test(html)) continue;
+    pages += 1;
+    assert.match(html, /input,select,textarea\{max-width:100%\}/, `${page}: control max-width`);
+  }
+  assert.ok(pages >= 29, `pages with controls scanned: ${pages}`);
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /input,select,textarea\{max-width:100%\}/, 'shell: control max-width');
+});

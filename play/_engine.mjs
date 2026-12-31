@@ -143,6 +143,7 @@ html{scrollbar-color:#e75480 #ffe3f0}
 @media (forced-colors:active){:focus-visible{outline-color:Highlight}button,input,select,textarea{border:1px solid ButtonText}}
 @media (prefers-contrast:more){:focus-visible{outline-width:4px}button,input,select,textarea{border:2px solid currentColor}}
 body{box-sizing:border-box;padding-top:env(safe-area-inset-top);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left)}
+input,select,textarea{max-width:100%}
 ::placeholder{color:#8a4a6a;opacity:1}
 .skip{position:absolute;left:12px;top:-60px;z-index:99;background:#fff;color:#b51e63;font-weight:800;padding:12px 16px;border:3px solid #b51e63;border-radius:999px;transition:top .15s}.skip:focus{top:12px}
 body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji";color:#4a2c3a;background:linear-gradient(#bfe7ff 0 30%,#ffe3f0 68%,#fff6df);min-height:100dvh}

@@ -192,6 +192,8 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   // .on/.armed/.sel only change colour; a screen reader needs
   // aria-pressed mirroring the same boolean.
   const cooking = readFileSync(new URL('../play/cooking.html', import.meta.url), 'utf8');
+  assert.match(cooking, /id="btn-pause"[^>]*aria-pressed="false"/, 'cooking: pause starts unpressed');
+  assert.match(cooking, /\$\('btn-pause'\)\.setAttribute\('aria-pressed', String\(paused\)\)/, 'cooking: pause pressed follows paused');
   assert.match(cooking, /id="btn-bot"[^>]*aria-pressed="false"/, 'cooking: bot starts unpressed');
   assert.match(cooking, /\$\('btn-bot'\)\.setAttribute\('aria-pressed', String\(botOn\)\)/, 'cooking: bot pressed follows botOn');
   const rogue = readFileSync(new URL('../play/roguelike.html', import.meta.url), 'utf8');

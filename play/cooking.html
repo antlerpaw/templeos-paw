@@ -97,7 +97,7 @@
   <canvas class="scene" id="scene" width="960" height="540" aria-label="scena kuchni rysowana przez silnik"></canvas>
 
   <div class="bar" role="toolbar" aria-label="sterowanie czasem i zapisem">
-    <button id="btn-pause" class="primary">⏸ pauza</button>
+    <button id="btn-pause" class="primary" aria-pressed="false">⏸ pauza</button>
     <button id="btn-speed" class="sky">prędkość ×1</button>
     <button id="btn-bot" class="mint" aria-pressed="false" title="bot z silnika (botStep) pomaga w kuchni">🤖 pomocnik: wył.</button>
     <button id="btn-save">💾 zapisz</button>
@@ -312,6 +312,7 @@ function render() {
   renderHud(); renderCustomers(); renderStationsAndJobs(); renderDishes();
   renderMenu(); renderShop(); renderUpgradesQuests(); renderLog(); drawScene();
   $('btn-pause').textContent = paused ? '▶ graj' : '⏸ pauza';
+  $('btn-pause').setAttribute('aria-pressed', String(paused));
   $('btn-speed').textContent = `prędkość ×${speed}`;
   $('btn-bot').textContent = botOn ? '🤖 pomocnik: wł.' : '🤖 pomocnik: wył.';
   $('btn-bot').classList.toggle('on', botOn);

@@ -761,3 +761,18 @@ test('long unbroken words wrap instead of pushing the page sideways', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /body\{overflow-wrap:break-word\}/, 'shell: overflow-wrap');
 });
+
+test('headings wrap balanced, no lone word on the last line', () => {
+  // No hand page balanced its headings: on a narrow phone a long
+  // title wrapped greedily and often left one short word alone on
+  // the last line. text-wrap:balance evens the lines out (older
+  // browsers just ignore it); the engine shell covers engine pages.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /h1,h2,h3\{text-wrap:balance\}/, `${page}: heading balance`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, /h1,h2,h3\{text-wrap:balance\}/, 'root: heading balance');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /h1,h2,h3\{text-wrap:balance\}/, 'shell: heading balance');
+});

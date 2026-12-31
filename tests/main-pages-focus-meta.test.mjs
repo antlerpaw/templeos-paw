@@ -811,3 +811,20 @@ test('scrollbar appearing does not shift the page sideways', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /html\{scrollbar-gutter:stable\}/, 'shell: scrollbar gutter');
 });
+
+test('link underlines clear Polish descenders', () => {
+  // No page offset its link underlines: the default underline sits
+  // right through the tails of Polish ą/ę and g/j/p/y, so a link
+  // like "wróć do ogrodu" read as struck through on a small phone.
+  // A small em offset drops the line below the descenders and a
+  // matching thickness keeps it visible at that distance (older
+  // browsers ignore both); the engine shell covers engine pages.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /a\{text-underline-offset:\.18em;text-decoration-thickness:\.08em\}/, `${page}: underline offset`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, /a\{text-underline-offset:\.18em;text-decoration-thickness:\.08em\}/, 'root: underline offset');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /a\{text-underline-offset:\.18em;text-decoration-thickness:\.08em\}/, 'shell: underline offset');
+});

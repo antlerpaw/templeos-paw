@@ -155,10 +155,13 @@ test('every page declares its colour scheme so auto-dark cannot mangle it', asyn
     const want = dark.has(file) ? 'only dark' : 'only light';
     assert.match(html, new RegExp(`<meta name="color-scheme" content="${want}">`), `${file}: color-scheme ${want}`);
   }
-  for (const rel of ['../index.html', '../sz.html', '../404.html']) {
+  for (const rel of ['../index.html', '../404.html']) {
     const html = readFileSync(new URL(rel, import.meta.url), 'utf8');
     assert.match(html, /<meta name="color-scheme" content="only light">/, `${rel}: color-scheme`);
   }
+  // sz.html paints itself dark (#0d1117), so it must declare dark too.
+  const sz = readFileSync(new URL('../sz.html', import.meta.url), 'utf8');
+  assert.match(sz, /<meta name="color-scheme" content="only dark">/, 'sz: color-scheme');
 });
 
 test('symbol-only speed and backspace buttons have spoken names', () => {
@@ -326,4 +329,17 @@ test('desktop canvas focus ring beats its own outline:none', () => {
   // full-bleed canvas does not clip it.
   const desktop = readFileSync(new URL('../play/desktop.html', import.meta.url), 'utf8');
   assert.match(desktop, /#screen:focus-visible \{ outline: 3px solid #e75480; outline-offset: -3px; \}/, 'desktop: canvas focus ring');
+});
+
+test('sz page has skip link, main landmark and labelled navs', () => {
+  // sz.html was the one root page with no focus ring, no main and two
+  // unlabelled navs, and a pink theme-color over a dark body.
+  const sz = readFileSync(new URL('../sz.html', import.meta.url), 'utf8');
+  assert.match(sz, /<a class="skip" href="#main">/, 'sz: skip link');
+  assert.match(sz, /<main id="main" tabindex="-1">/, 'sz: main target');
+  assert.match(sz, /\.skip:focus\{top:12px\}/, 'sz: skip visible on focus');
+  assert.match(sz, /:focus-visible\{outline:3px solid/, 'sz: focus ring');
+  assert.match(sz, /<nav aria-label="sz: linki górne">/, 'sz: top nav label');
+  assert.match(sz, /<nav aria-label="sz: gierki">/, 'sz: games nav label');
+  assert.match(sz, /<meta name="theme-color" content="#0d1117">/, 'sz: theme matches dark body');
 });

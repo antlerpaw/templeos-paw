@@ -727,3 +727,19 @@ test('form controls never stick out past a phone screen (max-width 100%)', () =>
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /input,select,textarea\{max-width:100%\}/, 'shell: control max-width');
 });
+
+test('printing drops controls and gradient, keeps the page readable', () => {
+  // No page had a print style: printing (or saving as PDF) kept every
+  // button, input, skip link and back pill, plus the body gradient
+  // when background graphics were on. Print now hides the interactive
+  // chrome, forces white/black, and keeps canvas inside the sheet.
+  const rule = /@media print\{body\{background:#fff!important;color:#000\}button,input,select,textarea,\.skip,nav\[aria-label="powrót"\],nav\.toc\{display:none!important\}canvas\{max-width:100%;height:auto\}a\{color:#000\}\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: print style`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, rule, 'root: print style');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: print style');
+});

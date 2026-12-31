@@ -72,6 +72,7 @@
 body{box-sizing:border-box;padding-top:calc(12px + env(safe-area-inset-top));padding-right:calc(12px + env(safe-area-inset-right));padding-bottom:calc(12px + env(safe-area-inset-bottom));padding-left:calc(12px + env(safe-area-inset-left))}
 .skip{position:absolute;left:12px;top:-60px;z-index:99;background:#fff;color:#b51e63;font-weight:800;padding:12px 16px;border:3px solid #b51e63;border-radius:999px;transition:top .15s}.skip:focus{top:12px}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{body{background:#fff!important;color:#000}button,input,select,textarea,.skip,nav[aria-label="powrót"],nav.toc{display:none!important}canvas{max-width:100%;height:auto}a{color:#000}}
 </style>
 </head>
 <body>

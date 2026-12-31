@@ -29,7 +29,7 @@
     background: linear-gradient(#bfe7ff, #ffe3f0 70%, #fff6df);
     padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); }
   h1 { margin: 4px 0 2px; font-size: clamp(24px, 6vw, 40px); color: #7a2e5a; text-shadow: 2px 2px 0 #fff; }
-  .tagline { margin: 0 0 8px; font-weight: 700; color: #8a4a6a; }
+  .tagline { margin: 0 0 8px; font-weight: 700; color: #71364f; }
   main { width: min(96vw, 720px); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
   canvas#screen { width: min(100%, calc((100dvh - 330px) * 4 / 3)); min-width: min(100%, 300px);
     height: auto; aspect-ratio: 4 / 3; display: block; background: #55ffff;
@@ -47,6 +47,12 @@
     border-radius: 20px; padding: 16px; text-align: left; white-space: pre-wrap; word-break: break-word; }
   #error.show { display: block; }
   .hint { line-height: 1.6; max-width: 640px; font-weight: 600; }
+  @media (max-width: 560px) {
+    body { overflow-x: clip; }
+    main { width: 100%; min-width: 0; }
+    canvas#screen { width: min(100%, calc((100dvh - 330px) * 4 / 3)); min-width: 0; }
+    .row { max-width: 100%; }
+  }
   @media (orientation: landscape) and (max-height: 600px) {
     header, .hint { display: none; }
     canvas#screen { width: min(100%, calc((100dvh - 170px) * 4 / 3)); }
@@ -91,10 +97,10 @@ textarea,pre,code{tab-size:2}
     <button type="button" data-hold="right" aria-label="prawo">▶</button>
     <button type="button" data-hold="up" aria-label="góra / drabina">▲</button>
     <button type="button" data-hold="down" aria-label="dół">▼</button>
-    <button type="button" data-hold="jump">skok 🍩</button>
-    <button type="button" data-hold="dash">dash 💨</button>
-    <button type="button" id="pause" aria-pressed="false">pauza</button>
-    <button type="button" id="restart">od nowa</button>
+    <button type="button" data-hold="jump" aria-label="skok">skok 🍩</button>
+    <button type="button" data-hold="dash" aria-label="dash">dash 💨</button>
+    <button type="button" id="pause" aria-pressed="false" aria-label="pauza">pauza</button>
+    <button type="button" id="restart" aria-label="zacznij poziom od nowa">od nowa</button>
   </div>
   <section id="error" role="alert"></section>
   <p class="hint">

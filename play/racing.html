@@ -109,7 +109,7 @@
       <option value="5">5 okr.</option>
     </select>
     <label class="chk"><input type="checkbox" id="autogas"> auto-gaz</label>
-    <button id="pause" type="button">⏸ pauza</button>
+    <button id="pause" type="button" aria-pressed="false">⏸ pauza</button>
     <button id="restart" type="button">nowy wyścig</button>
   </div>
 </header>
@@ -177,6 +177,7 @@ function start(trackId) {
     seed: "osaka-" + Date.now().toString(36),
   });
   paused = false; bannerShown = false;
+  $("pause").setAttribute("aria-pressed", String(paused));
   $("banner").style.display = "none";
   const t = tracks.find((x) => x.id === $("track").value);
   toast(`☁️ ${t ? t.name : ""} — przygotuj się…`);
@@ -233,6 +234,7 @@ function applyInput() {
 function togglePause() {
   if (!game || bannerShown) return;
   paused = !paused;
+  $("pause").setAttribute("aria-pressed", String(paused));
   toast(paused ? "⏸ pauza — herbatka 🍵 (P = wznów)" : "▶ jedziemy dalej!");
 }
 function nextTrack() {

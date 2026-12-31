@@ -196,6 +196,9 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   assert.match(cooking, /\$\('btn-pause'\)\.setAttribute\('aria-pressed', String\(paused\)\)/, 'cooking: pause pressed follows paused');
   assert.match(cooking, /id="btn-bot"[^>]*aria-pressed="false"/, 'cooking: bot starts unpressed');
   assert.match(cooking, /\$\('btn-bot'\)\.setAttribute\('aria-pressed', String\(botOn\)\)/, 'cooking: bot pressed follows botOn');
+  const racing = readFileSync(new URL('../play/racing.html', import.meta.url), 'utf8');
+  assert.match(racing, /id="pause"[^>]*aria-pressed="false"/, 'racing: pause starts unpressed');
+  assert.equal((racing.match(/\$\("pause"\)\.setAttribute\("aria-pressed", String\(paused\)\)/g) || []).length, 2, 'racing: pause pressed follows paused in toggle and new race');
   const rogue = readFileSync(new URL('../play/roguelike.html', import.meta.url), 'utf8');
   assert.match(rogue, /id="btn-shoot" aria-pressed="false"/, 'roguelike: shoot starts unpressed');
   assert.match(rogue, /\$\("btn-shoot"\)\.setAttribute\("aria-pressed", String\(shootArmed\)\)/, 'roguelike: shoot pressed follows shootArmed');

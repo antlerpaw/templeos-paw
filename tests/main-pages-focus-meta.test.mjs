@@ -284,6 +284,9 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   assert.match(micro, /if \(btn\) setHeldVisual\(btn, down\)/, 'micro: keyboard press announced');
   assert.match(micro, /id="pause" aria-pressed="false"/, 'micro: pause starts unpressed');
   assert.match(micro, /\$\("pause"\)\.setAttribute\("aria-pressed", String\(paused\)\)/, 'micro: pause pressed follows paused');
+  assert.match(micro, /id="sound" aria-pressed="false"/, 'micro: sound starts unpressed');
+  assert.match(micro, /audioCtx\.state === "running"/, 'micro: sound pressed follows running audio');
+  assert.match(micro, /addEventListener\("statechange", syncSoundButton\)/, 'micro: sound resyncs when browser suspends audio');
   const rhythm = readFileSync(new URL('../play/rhythm.html', import.meta.url), 'utf8');
   assert.match(rhythm, /id="pauseBtn" type="button" aria-pressed="false"/, 'rhythm: pause starts unpressed');
   assert.match(rhythm, /id="muteBtn" type="button" aria-pressed="false"/, 'rhythm: mute starts unpressed');

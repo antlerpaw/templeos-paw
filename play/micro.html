@@ -53,6 +53,7 @@ button:active,button.held{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2
 .toolbar button,.toolbar select{font:inherit;font-weight:700;padding:9px 16px;min-height:44px;min-width:44px;border:3px solid #4a2c3a;
 border-radius:999px;background:#fff;box-shadow:3px 3px 0 #4a2c3a;color:#4a2c3a}
 .toolbar button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
+.toolbar button[aria-pressed="true"]{background:#ffd6e8;transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
 .note{background:#ffffffd9;border:3px dashed #e7548c;border-radius:20px;padding:14px 16px;line-height:1.65;
 margin:18px auto 0;max-width:620px;text-align:left;font-size:15px}
 .note a{color:#b51e63;font-weight:700}
@@ -104,7 +105,7 @@ kbd{background:#fff;border:2px solid #4a2c3a;border-radius:6px;padding:0 6px;fon
   <div class="toolbar">
     <button type="button" id="pause" aria-pressed="false">⏸ pauza</button>
     <button type="button" id="reset">↺ reset</button>
-    <button type="button" id="sound">🔊 włącz dźwięk</button>
+    <button type="button" id="sound" aria-pressed="false">🔊 włącz dźwięk</button>
     <label>program
       <select id="program" aria-label="wybierz program">
         <option value="demo" selected>demo (sprite)</option>
@@ -205,6 +206,11 @@ function updateHud(force = false) {
 // --- dźwięk: dopiero po geście użytkownika, próbki prosto z układu audio silnika ---
 let audioCtx = null;
 let audioNode = null;
+function syncSoundButton() {
+  const on = !!audioCtx && audioCtx.state === "running";
+  $("sound").setAttribute("aria-pressed", String(on));
+  $("sound").textContent = on ? "🔊 dźwięk włączony" : "🔊 włącz dźwięk";
+}
 $("sound").addEventListener("click", async () => {
   try {
     if (!audioCtx) {
@@ -218,9 +224,10 @@ $("sound").addEventListener("click", async () => {
         }
       };
       audioNode.connect(audioCtx.destination);
+      audioCtx.addEventListener("statechange", syncSoundButton);
     }
     if (audioCtx.state === "suspended") await audioCtx.resume();
-    $("sound").textContent = "🔊 dźwięk włączony";
+    syncSoundButton();
   } catch (err) {
     showError(err);
   }

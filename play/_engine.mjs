@@ -151,7 +151,7 @@ a.back{color:#b51e63;font-weight:800;text-decoration:none}
 button.act,select{font:inherit;font-weight:800;color:#4a2c3a;background:#ffd9ea;border:3px solid #4a2c3a;border-radius:999px;padding:9px 15px;box-shadow:3px 3px 0 #4a2c3a;cursor:pointer;min-height:48px}
 button.act:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a2c3a}
 button.act:disabled{opacity:.5}
-textarea,input[type=text],input[type=number]{width:100%;font:16px ui-monospace,monospace;border:3px solid #4a2c3a;border-radius:14px;padding:10px;background:#fff;color:#4a2c3a}
+textarea,input[type=text],input[type=number]{caret-color:#b51e63;width:100%;font:16px ui-monospace,monospace;border:3px solid #4a2c3a;border-radius:14px;padding:10px;background:#fff;color:#4a2c3a}
 textarea{min-height:84px;resize:vertical}
 label{font-weight:800;display:block;margin:8px 0 4px}
 #out,#log{white-space:pre-wrap;word-break:break-word;font:14px/1.55 ui-monospace,monospace;background:#2b1a26;color:#ffe3f0;border-radius:14px;padding:12px;min-height:90px;max-height:46dvh;overflow:auto}

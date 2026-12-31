@@ -576,3 +576,18 @@ test('native sliders and checkboxes wear the page pink, not browser blue', () =>
     }
   }
 });
+
+test('text fields blink a pink caret, not the default black', () => {
+  // Seed/name/command fields on 13 hand pages plus the engine shell
+  // had no caret-color, so the text cursor stayed default black on
+  // pink pages; pawlang/desktop/index already set theirs.
+  const textish = /<textarea[\s>]|<input(?![^>]*type="(?:checkbox|radio|range|file|button|submit|hidden|color)")[^>]*>/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    if (textish.test(html)) {
+      assert.match(html, /caret-color:/, `${page}: caret-color for text field`);
+    }
+  }
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /caret-color:#b51e63/, 'shell: caret-color');
+});

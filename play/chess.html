@@ -135,7 +135,7 @@ legalne ruchy, roszada, bicie w przelocie, promocja, księga otwarć i AI przeci
 <div class="controls">
 <button class="act" id="newGame" type="button">↻ nowa gra</button>
 <button class="act" id="undo" type="button">↩ cofnij</button>
-<button class="act" id="flip" type="button">⇅ obróć planszę</button>
+<button class="act" id="flip" type="button" aria-pressed="false">⇅ obróć planszę</button>
 <button class="act" id="hint" type="button">💡 podpowiedź</button>
 </div>
 <div class="small" id="engineInfo">silnik: Chess + Engine z src/chess (alpha-beta, księga otwarć). zero zależności, wszystko lokalnie.</div>
@@ -212,6 +212,7 @@ function capturedAndMaterial() {
 }
 
 function render() {
+  $("flip").setAttribute("aria-pressed", String(flipped));
   const pos = chess.board();
   const status = chess.status();
   const legalTargets = new Map(legalFrom.map((m) => [m.to, m]));

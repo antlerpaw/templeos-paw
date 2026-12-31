@@ -265,6 +265,8 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   const chess = readFileSync(new URL('../play/chess.html', import.meta.url), 'utf8');
   assert.match(chess, /sq === selected \? ", zaznaczone"/, 'chess: label speaks selected square');
   assert.match(chess, /sq === checkSq \? ", król w szachu"/, 'chess: label speaks check');
+  assert.match(chess, /id="flip" type="button" aria-pressed="false"/, 'chess: flip starts unpressed');
+  assert.match(chess, /\$\("flip"\)\.setAttribute\("aria-pressed", String\(flipped\)\)/, 'chess: flip pressed follows flipped in render');
   const cookingSel = readFileSync(new URL('../play/cooking.html', import.meta.url), 'utf8');
   assert.match(cookingSel, /data-select-customer="\$\{c\.id\}" role="button" tabindex="0" aria-pressed="\$\{selectedCustomer === c\.id\}"/, 'cooking: customer row pressed follows selection');
   assert.match(cookingSel, /aria-label="wybierz gościa: \$\{esc\(c\.name\)\}, zamawia \$\{esc\(c\.orderName\)\}"/, 'cooking: customer row named with order');

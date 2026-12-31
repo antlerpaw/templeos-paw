@@ -6,11 +6,13 @@ import { readFileSync } from 'node:fs';
 // keyboard users need a visible focus ring, phones a theme colour,
 // and link previews a description.
 const PAGES = [
-  'bakery', 'cad15', 'cafe', 'city', 'compiler17', 'cooking', 'daw15',
-  'db16', 'desktop', 'farm', 'fishing', 'games', 'garden', 'index',
-  'ml16', 'paw-chess', 'paw-garden', 'paw-platformer', 'paw-roguelike',
-  'pawlang', 'pet', 'platformer', 'racing', 'rhythm', 'roguelike',
-  'school', 'towerdefense', 'train',
+  'bakery', 'cad15', 'cafe', 'chess', 'city', 'compiler17', 'cooking',
+  'daw15', 'db16', 'desktop', 'farm', 'fishing', 'games', 'garden',
+  'index', 'micro', 'ml16', 'net17', 'paw-chess', 'paw-garden',
+  'paw-platformer', 'paw-roguelike', 'pawlang', 'pet', 'platformer',
+  'racing', 'rhythm', 'roguelike', 'school', 'towerdefense', 'train',
+  // slow-cloud stays out: it stops only its own cloud drift under
+  // reduced motion instead of the blanket animation kill below.
 ];
 
 test('main play pages have description, theme-color and focus ring', () => {
@@ -128,7 +130,7 @@ test('reduced motion calms transitions on hand-written pages and engine shell', 
   // must stop for people who ask their system for less motion. The shared
   // shell covers the ~173 engine pages; hand-written pages carry it inline.
   const rule = /@media \(prefers-reduced-motion: reduce\)\{\*,\*::before,\*::after\{animation:none!important;transition:none!important\}\}/;
-  for (const page of [...PAGES, 'chess', 'micro', 'net17', 'tracker-rhythm']) {
+  for (const page of [...PAGES, 'tracker-rhythm']) {
     const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
     assert.match(html, rule, `${page}: reduced motion`);
   }

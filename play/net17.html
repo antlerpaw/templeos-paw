@@ -56,12 +56,15 @@ margin:18px auto 0;max-width:720px;text-align:left;font-size:15px}
 #error{display:none;background:#ffe1e1;border:3px solid #b51e63;border-radius:16px;padding:12px 14px;
 margin:14px auto 0;max-width:720px;line-height:1.55;text-align:left;font-size:14px;word-break:break-word}
 h2{margin:6px 0 0;color:#7a2e5a;font-size:20px}
+:focus-visible{outline:3px solid #e75480;outline-offset:2px}
+.skip{position:absolute;left:12px;top:-60px;z-index:99;background:#fff;color:#b51e63;font-weight:800;padding:12px 16px;border:3px solid #b51e63;border-radius:999px;transition:top .15s}.skip:focus{top:12px}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">przejdź do treści</a>
 <nav aria-label="powrót" style="padding:8px 12px 0"><a href="../index.html" style="display:inline-block;padding:6px 14px;border:2px solid #ecd9c3;border-radius:999px;background:#fffdf8;color:#b51e63;font-weight:700;text-decoration:none;font-family:system-ui,sans-serif;font-size:14px">← ☁ templeos-paw</a></nav>
-<main>
+<main id="main" tabindex="-1">
 <h1>net17 webrtc2 ☁️</h1>
 <p class="tag">prawdziwy silnik z <b>src/net17</b> w przeglądarce (´꒳`)♡<br>
 sdp • ice/stun/turn • dtls • srtp • rtp/rtcp • jitter • congestion • simulcast • sctp</p>

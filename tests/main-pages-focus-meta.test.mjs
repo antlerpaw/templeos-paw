@@ -448,3 +448,17 @@ test('remaining number, code and message fields suit the phone keyboard', () => 
   assert.match(msg, /autocomplete="off"/, 'net17 #msgInput: no autocomplete');
   assert.match(msg, /enterkeyhint="send"/, 'net17 #msgInput: send key');
 });
+
+test('no hand-written page sets text below 12px', () => {
+  // Secondary labels (chess coordinates, black-key names, touch-button
+  // hints, bar values, cooldowns) sat at 10-11px, hard to read on a
+  // phone; the roguelike xp bar was even 10px tall around its label.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    for (const m of html.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)) {
+      assert.ok(Number(m[1]) >= 12, `${page}: font-size ${m[1]}px below 12px`);
+    }
+  }
+  const roguelike = readFileSync(new URL('../play/roguelike.html', import.meta.url), 'utf8');
+  assert.match(roguelike, /\.bar\.xp\{height:16px\}/, 'roguelike: xp bar fits its label');
+});

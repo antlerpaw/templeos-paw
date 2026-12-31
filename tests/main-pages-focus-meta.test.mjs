@@ -650,3 +650,19 @@ test('details summary is a 44px tap target, not a bare text line', () => {
     }
   }
 });
+
+test('forced-colors mode keeps focus and controls visible', () => {
+  // Windows high contrast strips page backgrounds, so pink buttons
+  // and fields lose their fill and the pink focus ring can vanish
+  // against the forced background. Highlight/ButtonText are the
+  // system colours that mode actually paints with.
+  const rule = /@media \(forced-colors:active\)\{:focus-visible\{outline-color:Highlight\}button,input,select,textarea\{border:1px solid ButtonText\}\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: forced-colors`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, rule, 'root: forced-colors');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: forced-colors');
+});

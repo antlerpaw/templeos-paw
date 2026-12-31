@@ -199,7 +199,7 @@ const TOOLS = [["smart","✨ mądry tap"],["select","👆 wybierz"],["till","⛏
 function renderTools() {
   $("tools").innerHTML = "";
   for (const [id, label] of TOOLS) {
-    const b = document.createElement("button");
+    const b = document.createElement("button"); b.type = "button";
     b.textContent = label; b.className = tool === id ? "on" : "";
     b.setAttribute("aria-pressed", String(tool === id));
     b.onclick = () => { tool = id; renderTools(); };
@@ -226,7 +226,7 @@ function renderSeeds() {
 function row(html, btn, fn) {
   const d = document.createElement("div"); d.className = "item";
   d.innerHTML = `<span>${html}</span>`;
-  if (btn) { const b = document.createElement("button"); b.textContent = btn;
+  if (btn) { const b = document.createElement("button"); b.type = "button"; b.textContent = btn;
     b.onclick = fn; d.appendChild(b); }
   return d;
 }
@@ -269,7 +269,7 @@ const ACTIONS = [
 function renderActions() {
   $("actions").innerHTML = "";
   for (const [label, fn, cls] of ACTIONS) {
-    const b = document.createElement("button");
+    const b = document.createElement("button"); b.type = "button";
     b.textContent = label; if (cls) b.className = cls;
     b.onclick = () => report(fn());
     $("actions").appendChild(b);

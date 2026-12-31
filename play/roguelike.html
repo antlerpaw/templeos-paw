@@ -333,7 +333,7 @@ const DIRS = [
   [-1,1,"↙"],[0,1,"↓"],[1,1,"↘"],
 ];
 for (const [dx, dy, label] of DIRS) {
-  const b = document.createElement("button");
+  const b = document.createElement("button"); b.type = "button";
   b.textContent = label;
   b.setAttribute("aria-label", dx === 0 && dy === 0 ? "czekaj" : `ruch ${dx},${dy}`);
   if (dx === 0 && dy === 0) b.className = "center";
@@ -490,7 +490,7 @@ function refreshAll(force = false) {
     $("spells").innerHTML = "";
     spells.forEach((id, i) => {
       const def = SPELL_DEFS[id];
-      const b = document.createElement("button");
+      const b = document.createElement("button"); b.type = "button";
       b.className = armedSpell === id ? "armed" : "";
       b.setAttribute("aria-pressed", String(armedSpell === id));
       b.disabled = p.mp < def.mp;
@@ -514,7 +514,7 @@ function refreshAll(force = false) {
       row.innerHTML = `<span>${ITEM_ICON(item)}</span><span class="nm">` +
         `<span class="rarity-${item.rarity || "common"}">${describeItem(item)}</span>` +
         `${slot ? ` <span class="muted">(${slot})</span>` : ""}</span>`;
-      const b = document.createElement("button");
+      const b = document.createElement("button"); b.type = "button";
       if (slot) { b.textContent = "zdejmij"; b.onclick = () => doAction({ type: "unequip", slot }); }
       else if (item.slot) { b.textContent = "załóż"; b.onclick = () => doAction({ type: "equip", itemId: item.id }); }
       else if (usable) { b.textContent = "użyj"; b.onclick = () => doAction({ type: "useItem", itemId: item.id }); }

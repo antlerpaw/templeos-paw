@@ -440,10 +440,10 @@ function finishStage() {
     (r.fullCombo ? "\nFULL COMBO! 🎀" : "") + extra;
   resultsEl.style.display = "block";
   const row = document.createElement("div"); row.className = "row";
-  const again = document.createElement("button");
+  const again = document.createElement("button"); again.type = "button";
   again.className = "ui primary"; again.textContent = "↻ jeszcze raz";
   again.addEventListener("click", () => startStage(stage));
-  const menu = document.createElement("button");
+  const menu = document.createElement("button"); menu.type = "button";
   menu.className = "ui"; menu.textContent = "☁️ menu etapów";
   menu.addEventListener("click", showMenu);
   row.append(again, menu); resultsEl.appendChild(row);

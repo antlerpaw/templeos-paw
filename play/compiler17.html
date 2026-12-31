@@ -330,7 +330,7 @@ function run() {
 
 const examplesEl = document.getElementById("examples");
 for (const [name, source] of EXAMPLES) {
-  const button = document.createElement("button");
+  const button = document.createElement("button"); button.type = "button";
   button.textContent = name;
   button.addEventListener("click", () => {
     codeEl.value = source;

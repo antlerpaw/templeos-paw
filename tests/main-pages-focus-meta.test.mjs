@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 // Main hand-written play pages (the ones that used to lack a description):
 // keyboard users need a visible focus ring, phones a theme colour,
@@ -477,4 +477,17 @@ test('every static button declares its type', () => {
   }
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.equal((shell.match(/btn\.type = "button"/g) ?? []).length, 2, 'shell: created buttons typed');
+  // Same for buttons built in code on every play page: the type must be
+  // set on the creation line or the very next line, before any append.
+  const playDir = new URL('../play/', import.meta.url);
+  let created = 0;
+  for (const file of readdirSync(playDir).filter((f) => f.endsWith('.html') || f === '_engine.mjs')) {
+    const src = readFileSync(new URL(file, playDir), 'utf8');
+    for (const m of src.matchAll(/(?:const|let|var)\s+(\w+)\s*=\s*document\.createElement\(["']button["']\);([^\n]*\n?[^\n]*)/g)) {
+      created += 1;
+      assert.match(m[2], new RegExp(`^\\s*${m[1]}\\.type = ["']button["'];|^ ${m[1]}\\.type = ["']button["'];`),
+        `${file}: created button ${m[1]} typed`);
+    }
+  }
+  assert.ok(created >= 29, `created buttons scanned: ${created}`);
 });

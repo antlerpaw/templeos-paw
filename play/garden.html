@@ -235,7 +235,7 @@ const TOOLS = [
 function renderTools() {
   $("tools").innerHTML = "";
   for (const [id, label] of TOOLS) {
-    const b = document.createElement("button");
+    const b = document.createElement("button"); b.type = "button";
     const cost = ACTION_COSTS[id];
     b.innerHTML = label + (cost ? ` <small class="cost">⚡${cost}</small>` : "");
     b.className = tool === id ? "on" : "";
@@ -267,7 +267,7 @@ const ACTIONS = [
 function renderActions() {
   $("actions").innerHTML = "";
   for (const [label, fn, describe, cls] of ACTIONS) {
-    const b = document.createElement("button");
+    const b = document.createElement("button"); b.type = "button";
     b.textContent = label; if (cls) b.className = cls;
     b.onclick = () => {
       const r = fn();
@@ -381,7 +381,7 @@ const TABS = ["koszyk", "sklep", "przepisy", "sąsiedzi", "questy", "pieczątki"
 function renderTabs() {
   $("tabs").innerHTML = "";
   for (const t of TABS) {
-    const b = document.createElement("button");
+    const b = document.createElement("button"); b.type = "button";
     b.textContent = { koszyk: "🧺 koszyk", sklep: "🏪 sklep", przepisy: "🍩 przepisy",
       sąsiedzi: "💬 sąsiedzi", questy: "📌 questy", pieczątki: "🌸 pieczątki" }[t];
     b.className = tab === t ? "on" : "";
@@ -393,7 +393,7 @@ function renderTabs() {
 function itemRow(html, btnLabel, fn) {
   const d = document.createElement("div"); d.className = "item";
   d.innerHTML = `<span>${html}</span>`;
-  if (btnLabel) { const b = document.createElement("button"); b.textContent = btnLabel;
+  if (btnLabel) { const b = document.createElement("button"); b.type = "button"; b.textContent = btnLabel;
     b.onclick = () => { fn(); refresh(); }; d.appendChild(b); }
   return d;
 }
@@ -473,7 +473,7 @@ function renderInspector() {
   $("inspector").textContent = renderPlotInspector(garden.state, sel.x, sel.y);
   const box = $("plotbtns"); box.innerHTML = "";
   for (const [id, label] of TOOLS.slice(2)) {
-    const b = document.createElement("button"); b.textContent = label;
+    const b = document.createElement("button"); b.type = "button"; b.textContent = label;
     b.onclick = () => { const keep = tool; tool = id; plotAction(sel.x, sel.y); tool = keep; renderTools(); };
     box.appendChild(b);
   }

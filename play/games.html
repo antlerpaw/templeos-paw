@@ -85,7 +85,7 @@ bakery:["🍩 piekarnia","◀ ▶ koszyk (tap/swipe też), łap sata andagi 🍩
 cafe:["☕ kawiarnia","klikaj napoje i ciasta w kolejności zamówienia gościa. ◀ ▶ ▲ wybierz, ● podaj. uważaj na cierpliwość!"],
 garden:["🌻 ogród","◀ ▶ grządka, ▲ nasiono, ● posadź / podlej / zbierz. tap na grządkę albo nasiono też działa. sata andagi rośnie powoli, ale +50 🍩"]};
 const tabs=document.getElementById("tabs");
-for(const k in GAMES){const b=document.createElement("button");b.textContent=GAMES[k][0];b.dataset.g=k;
+for(const k in GAMES){const b = document.createElement("button"); b.type = "button";b.textContent=GAMES[k][0];b.dataset.g=k;
 b.setAttribute("aria-pressed","false");b.onclick=()=>start(k);tabs.appendChild(b)}
 function rnd(a,b){return a+Math.random()*(b-a)}function ri(a,b){return Math.floor(rnd(a,b+1))}
 function start(g,reset=false){game=g;score=reset?0:loadScore(g);msg="";t=0;keys={};paused=false;const pb=document.getElementById("pause");pb.textContent="⏸ pauza";pb.setAttribute("aria-pressed","false");saveScore();location.hash=g;

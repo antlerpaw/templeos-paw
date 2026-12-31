@@ -263,7 +263,7 @@ function log(msg) {
 const towerKeys = Object.keys(TOWER_TYPES);
 towerKeys.forEach((type, i) => {
   const def = TOWER_TYPES[type], art = TOWER_ART[type];
-  const b = document.createElement("button");
+  const b = document.createElement("button"); b.type = "button";
   b.className = "tower-btn"; b.dataset.type = type;
   b.title = `${def.name} — ${def.description}`;
   b.innerHTML = `<span class="g">${art.emoji}</span><span>${art.name}</span><span class="cost">🪙${def.cost} · ${i + 1}</span>`;
@@ -271,7 +271,7 @@ towerKeys.forEach((type, i) => {
   $("palette").appendChild(b);
 });
 for (const name of Object.keys(ABILITY_DEFS)) {
-  const b = document.createElement("button");
+  const b = document.createElement("button"); b.type = "button";
   b.dataset.ability = name;
   b.onclick = () => castAbility(name);
   $("abilities").appendChild(b);

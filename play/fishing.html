@@ -451,9 +451,11 @@ function itemRow(html, buttons) {
   for (const b of buttons) div.appendChild(b);
   return div;
 }
-function smallButton(label, disabled, onClick) {
+function smallButton(label, disabled, onClick, ariaLabel) {
   const b = document.createElement("button");
   b.type = "button"; b.textContent = label; b.disabled = !!disabled;
+  // Row buttons repeat ("sprzedaj", "kup", "idź tam"…); name the row too.
+  if (ariaLabel) b.setAttribute("aria-label", ariaLabel);
   b.addEventListener("click", onClick);
   return b;
 }
@@ -476,11 +478,11 @@ function renderPanel() {
         [smallButton("sprzedaj", busy, () => {
            const r = sellFish(state, fish.uid);
            after(r, r.ok ? `sprzedana za ${r.price} monet ` : "nie udało się…");
-         }),
+         }, `sprzedaj: ${fish.name}`),
          smallButton("wypuść", busy, () => {
            const r = releaseFromBag(state, fish.uid);
            after(r, r.ok ? `${fish.name} wraca do chmur pod wodą ` : "nie ma jej w koszyku");
-         })]));
+         }, `wypuść: ${fish.name}`)]));
     }
     if (state.bag.length) {
       panelEl.appendChild(itemRow("<b>wszystkie rybki naraz</b>",
@@ -508,20 +510,20 @@ function renderPanel() {
         buttons.push(smallButton(`kup ×5 (${item.price * 5})`, state.coins < item.price * 5, () => {
           const r = buyItem(state, "bait", item.id, 5);
           after(r, r.ok ? `kupione: ${item.name} ×5` : "za mało monet…");
-        }));
+        }, `kup ×5: ${item.name}`));
         if (item.owned > 0) buttons.push(smallButton(equipped ? "założona" : "załóż", busy || equipped, () => {
           after(equipBait(state, item.id), `przynęta: ${item.name}`);
-        }));
+        }, `załóż przynętę: ${item.name}`));
       } else if (item.owned) {
         buttons.push(smallButton(equipped ? "założona" : "załóż", busy || equipped, () => {
           const r = item.kind === "rod" ? equipRod(state, item.id) : equipLine(state, item.id);
           after(r, r.ok ? `założone: ${item.name}` : "nie udało się…");
-        }));
+        }, `załóż: ${item.name}`));
       } else {
         buttons.push(smallButton(`kup (${item.price})`, state.coins < item.price, () => {
           const r = buyItem(state, item.kind, item.id);
           after(r, r.ok ? `kupione: ${item.name}` : "za mało monet… połów jeszcze trochę");
-        }));
+        }, `kup: ${item.name}`));
       }
       panelEl.appendChild(itemRow(
         `${item.kind === "bait" ? "przynęta" : item.kind === "rod" ? "wędka" : "żyłka"} <b>${item.name}</b>` +
@@ -538,7 +540,7 @@ function renderPanel() {
         [smallButton(here ? "jesteś tutaj" : "idź tam", busy || here || state.coins < lake.fee, () => {
           const r = travel(state, lake.id);
           after(r, r.ok ? `przychodzisz: ${lake.name} (${r.spot.name})` : "nie udało się tam dojść…");
-        })]));
+        }, here ? `jesteś tutaj: ${lake.name}` : `idź tam: ${lake.name}`)]));
     }
   } else if (tab === "album") {
     const progress = collectionProgress(state);
@@ -553,7 +555,7 @@ function renderPanel() {
           ? [smallButton("przyjmij", false, () => {
               const r = acceptQuest(state, q.id);
               after(r, r.ok ? `quest przyjęty: ${q.title}` : "nie można…");
-            })]
+            }, `przyjmij quest: ${q.title}`)]
           : []));
     }
     panelEl.innerHTML += `<h2>ludzie</h2><pre>${renderNpcs(state)}</pre>`;
@@ -562,7 +564,7 @@ function renderPanel() {
         [smallButton("porozmawiaj", busy, () => {
           const r = applyAction(state, { type: "talk", npcId: npc.id });
           after(r, r.ok ? `${npc.name}: „${r.line}”` : "nie ma czasu…");
-        })]));
+        }, `porozmawiaj: ${npc.name}`)]));
     }
   }
 }

@@ -30,3 +30,14 @@ test('fishing engine: Polish diacritics in visible strings (pex i senis)', () =>
   assert.match(F.stateSummary(s).environment, /dzień 1/);
   assert.doesNotMatch(F.renderHud(s), /\b(wedka|przyneta|splawik|napiecie)\b/);
 });
+
+test('fishing page: repeated row buttons name their row (aria-label)', () => {
+  assert.match(page, /function smallButton\(label, disabled, onClick, ariaLabel\)/);
+  assert.match(page, /if \(ariaLabel\) b\.setAttribute\("aria-label", ariaLabel\)/);
+  for (const named of [
+    /`sprzedaj: \$\{fish\.name\}`/, /`wypuść: \$\{fish\.name\}`/,
+    /`kup: \$\{item\.name\}`/, /`załóż: \$\{item\.name\}`/,
+    /`idź tam: \$\{lake\.name\}`/, /`przyjmij quest: \$\{q\.title\}`/,
+    /`porozmawiaj: \$\{npc\.name\}`/,
+  ]) assert.match(page, named);
+});

@@ -794,3 +794,20 @@ test('paragraphs wrap pretty and hyphenate Polish on narrow phones', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /p,li\{text-wrap:pretty;hyphens:auto\}/, 'shell: paragraph wrap');
 });
+
+test('scrollbar appearing does not shift the page sideways', () => {
+  // No page reserved the scrollbar gutter: when a log, toast or
+  // result list grew the page past one screen, the classic desktop
+  // scrollbar appeared and shoved centred content ~15px left, then
+  // back when it shrank. scrollbar-gutter:stable reserves the space
+  // up front (overlay-scrollbar phones are unaffected, older
+  // browsers ignore it); the engine shell covers engine pages.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /html\{scrollbar-gutter:stable\}/, `${page}: scrollbar gutter`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, /html\{scrollbar-gutter:stable\}/, 'root: scrollbar gutter');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /html\{scrollbar-gutter:stable\}/, 'shell: scrollbar gutter');
+});

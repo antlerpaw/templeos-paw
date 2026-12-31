@@ -491,3 +491,21 @@ test('every static button declares its type', () => {
   }
   assert.ok(created >= 29, `created buttons scanned: ${created}`);
 });
+
+test('form controls use 16px so phones do not auto-zoom on focus', () => {
+  // iOS Safari zooms the whole page when a focused input/select/
+  // textarea computes below 16px; most hand pages inherited a smaller
+  // size (platformer/racing selects even said 14px). One late rule on
+  // every hand page with controls pins 16px; the engine shell already
+  // sets font:16px on its text inputs and inherits 16px for select.
+  let pages = 0;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    if (!/<(input|select|textarea)\b/.test(html)) continue;
+    pages += 1;
+    assert.match(html, /input,select,textarea\{font-size:16px\}/, `${page}: control font 16px`);
+  }
+  assert.ok(pages >= 29, `pages with controls scanned: ${pages}`);
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /textarea,input\[type=text\],input\[type=number\]\{[^}]*font:16px/, 'shell: text inputs 16px');
+});

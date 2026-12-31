@@ -564,3 +564,15 @@ test('rapid taps on controls do not double-tap-zoom the page (touch-action manip
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: touch-action manipulation');
 });
+
+test('native sliders and checkboxes wear the page pink, not browser blue', () => {
+  // Every hand page with a checkbox/range already set accent-color
+  // except bakery (temperature slider) and racing (auto-gas checkbox),
+  // which showed the default blue on a pink page.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    if (/type="(?:checkbox|radio|range)"/.test(html)) {
+      assert.match(html, /accent-color:/, `${page}: accent-color for native control`);
+    }
+  }
+});

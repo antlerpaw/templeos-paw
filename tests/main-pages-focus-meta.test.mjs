@@ -118,3 +118,19 @@ test('reduced motion calms transitions on hand-written pages and engine shell', 
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: reduced motion');
 });
+
+test('every page declares its colour scheme so auto-dark cannot mangle it', async () => {
+  const { readdirSync } = await import('node:fs');
+  const dark = new Set(['desktop.html', 'index.html', 'ml16.html', 'tracker-rhythm.html']);
+  const play = readdirSync(new URL('../play/', import.meta.url)).filter((f) => f.endsWith('.html'));
+  assert.ok(play.length > 200, 'play pages found');
+  for (const file of play) {
+    const html = readFileSync(new URL(`../play/${file}`, import.meta.url), 'utf8');
+    const want = dark.has(file) ? 'only dark' : 'only light';
+    assert.match(html, new RegExp(`<meta name="color-scheme" content="${want}">`), `${file}: color-scheme ${want}`);
+  }
+  for (const rel of ['../index.html', '../sz.html', '../404.html']) {
+    const html = readFileSync(new URL(rel, import.meta.url), 'utf8');
+    assert.match(html, /<meta name="color-scheme" content="only light">/, `${rel}: color-scheme`);
+  }
+});

@@ -272,4 +272,8 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   assert.match(rhythm, /game\.resume\(songTime\(\)\); setPausePressed\(false\)/, 'rhythm: pause unpressed on resume');
   assert.match(rhythm, /ev\.target\.setAttribute\("aria-pressed", String\(muted\)\)/, 'rhythm: mute pressed follows muted');
   assert.match(rhythm, /b\.setAttribute\("aria-pressed", String\(held\)\)/, 'rhythm: lane pad pressed follows held lane');
+  const trackerRhythm = readFileSync(new URL('../play/tracker-rhythm.html', import.meta.url), 'utf8');
+  assert.match(trackerRhythm, /id="pause" type="button" aria-pressed="false" disabled/, 'tracker-rhythm: pause starts unpressed');
+  assert.match(trackerRhythm, /\$\("pause"\)\.setAttribute\("aria-pressed", String\(paused\)\)/, 'tracker-rhythm: pause pressed follows paused');
+  assert.equal((trackerRhythm.match(/setAttribute\("aria-pressed", "false"\)/g) || []).length, 2, 'tracker-rhythm: pause reset on start and stop');
 });

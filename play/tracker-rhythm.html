@@ -70,7 +70,7 @@
 
   <div id="controls"><div class="row">
 <button id="start" class="primary" type="button">start</button>
-<button id="pause" type="button" disabled>pauza</button>
+<button id="pause" type="button" aria-pressed="false" disabled>pauza</button>
 <button id="restart" type="button" disabled>od nowa</button>
   </div></div>
   <div id="hud">
@@ -260,7 +260,7 @@ async function startGame() {
   playing = true; paused = false;
   $("difficulty").disabled = true; $("lanes").disabled = true;
   $("pause").disabled = false; $("restart").disabled = false;
-  $("pause").textContent = "pauza";
+  $("pause").textContent = "pauza"; $("pause").setAttribute("aria-pressed", "false");
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(frame);
 }
@@ -268,6 +268,7 @@ function stopGame() {
   $("difficulty").disabled = false; $("lanes").disabled = false;
   if (player) player.stop();
   player = null; playing = false; paused = false;
+  $("pause").setAttribute("aria-pressed", "false");
   cancelAnimationFrame(raf);
 }
 $("start").addEventListener("click", startGame);
@@ -277,6 +278,7 @@ $("pause").addEventListener("click", async () => {
   if (!audio || !playing) return;
   if (paused) { await audio.resume(); paused = false; $("pause").textContent = "pauza"; }
   else { await audio.suspend(); paused = true; $("pause").textContent = "dalej"; }
+  $("pause").setAttribute("aria-pressed", String(paused));
 });
 
 const songTime = () => audio ? audio.currentTime - startAt + offsetSec() : -approach();

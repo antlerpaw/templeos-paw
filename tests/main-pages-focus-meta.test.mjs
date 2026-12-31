@@ -860,3 +860,21 @@ test('native controls are pink, not default browser blue', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /accent-color:#d6336c/, 'shell: accent-color');
 });
+
+test('phone keyboard resizes the page instead of covering the field', () => {
+  // Only the three terminal pages (desktop/index/pawlang) declared
+  // interactive-widget=resizes-content, so on the other hand pages
+  // with a seed/name/command field the on-screen keyboard overlaid
+  // the layout viewport and could cover the field being typed in,
+  // with 100dvh staying full height underneath it. Pages without a
+  // text field do not need it (no keyboard ever opens there).
+  const textish = /<textarea[\s>]|<input(?![^>]*type="(?:checkbox|radio|range|file|button|submit|hidden|color)")[^>]*>/;
+  let pages = 0;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    if (!textish.test(html)) continue;
+    pages += 1;
+    assert.match(html, /name="viewport" content="[^"]*interactive-widget=resizes-content"/, `${page}: interactive-widget`);
+  }
+  assert.ok(pages >= 16, `pages with text fields scanned: ${pages}`);
+});

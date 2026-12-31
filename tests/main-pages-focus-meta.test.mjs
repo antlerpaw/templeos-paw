@@ -358,3 +358,16 @@ test('hand-written pages size to the dynamic viewport, not 100vh', () => {
     assert.match(html, /min-height:\s*100dvh/, `${page}: 100dvh`);
   }
 });
+
+test('back-to-home pill is a real phone tap target', () => {
+  // The shared "← templeos-paw" pill had 6px vertical padding at 14px
+  // font: about 37px tall, under the 44px tap-target floor, on 24
+  // hand-written pages. 12px padding puts it over the floor.
+  for (const page of [...PAGES, 'slow-cloud']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.doesNotMatch(html, /padding:6px 14px/, `${page}: no small back pill`);
+    if (html.includes('aria-label="powrót"')) {
+      assert.match(html, /padding:12px 16px/, `${page}: back pill tap target`);
+    }
+  }
+});

@@ -334,7 +334,7 @@ function startMemory() {
   $("mini").innerHTML = `<p style="font-size:30px;text-align:center">${s.sequence.join(" ")}</p><p class="muted" style="text-align:center">zapamiętaj pieczątki… znikają za chwilę 印</p>`;
   setTimeout(() => {
     $("mini").innerHTML = `<p class="muted">powtórz z pamięci (<span id="mem-progress">0</span>/${s.sequence.length})</p>
-      <div class="row">${s.symbols.map((sym) => `<button class="sym" data-sym="${sym}">${sym}</button>`).join("")}</div>`;
+      <div class="row">${s.symbols.map((sym) => `<button class="sym" data-sym="${sym}" aria-label="pieczątka ${sym}">${sym}</button>`).join("")}</div>`;
     document.querySelectorAll("[data-sym]").forEach((b) => b.onclick = () => {
       const r = pet.answerMemory(s, b.dataset.sym);
       $("mem-progress").textContent = r.progress;
@@ -354,7 +354,7 @@ function startRhythm() {
   const t0 = performance.now() + 600;
   $("mini").innerHTML = `<p class="muted">♪ stukaj w tory, gdy nutka „spada” — ${chart.notes.length} nutek, ${chart.config.bpm} bpm. klawisze <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></p>
     <div class="row" style="justify-content:center">${[0, 1, 2].map((lane) =>
-      `<button class="big sym" data-lane="${lane}">${["◀", "●", "▶"][lane]}</button>`).join("")}</div>
+      `<button class="big sym" data-lane="${lane}" aria-label="tor rytmu ${["lewy", "środkowy", "prawy"][lane]}, klawisz ${lane + 1}">${["◀", "●", "▶"][lane]}</button>`).join("")}</div>
     <div id="rhythm-lanes" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;font-size:26px;min-height:38px"><span>·</span><span>·</span><span>·</span></div>
     <p id="rhythm-next" style="text-align:center;font-size:22px">♪ …</p>`;
   const tap = (lane) => { hits.push({ time: Math.round(performance.now() - t0), lane }); };

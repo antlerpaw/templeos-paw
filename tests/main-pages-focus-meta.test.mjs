@@ -59,6 +59,8 @@ test('symbol-only buttons and bare selects have spoken labels', () => {
   const pet = readFileSync(new URL('../play/pet.html', import.meta.url), 'utf8');
   assert.match(pet, /id="cloud-left" aria-label=/, 'pet: cloud-left label');
   assert.match(pet, /id="cloud-right" aria-label=/, 'pet: cloud-right label');
+  assert.match(pet, /data-sym="\$\{sym\}" aria-label="pieczątka \$\{sym\}"/, 'pet: memory stamp label');
+  assert.match(pet, /data-lane="\$\{lane\}" aria-label="tor rytmu /, 'pet: rhythm lane label');
   const pawlang = readFileSync(new URL('../play/pawlang.html', import.meta.url), 'utf8');
   assert.match(pawlang, /data-key="Backspace" aria-label=/, 'pawlang: backspace label');
   const cafe = readFileSync(new URL('../play/cafe.html', import.meta.url), 'utf8');

@@ -318,3 +318,12 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   assert.match(towerDefense, /<button type="button" data-targeting="\$\{mode\}" class="\$\{tower\.targeting === mode \? "sel" : ""\}" aria-pressed="\$\{tower\.targeting === mode\}">/, 'towerdefense: targeting pressed follows selected mode');
   assert.match(towerDefense, /sim\.setTargeting\(tower\.id, b\.dataset\.targeting\); refreshAll\(true\);/, 'towerdefense: targeting rerenders after change');
 });
+
+test('desktop canvas focus ring beats its own outline:none', () => {
+  // #screen { outline: none } has ID specificity and silently killed
+  // the generic :focus-visible ring, so tabbing onto the desktop
+  // canvas showed nothing. The dedicated rule must stay, inset so the
+  // full-bleed canvas does not clip it.
+  const desktop = readFileSync(new URL('../play/desktop.html', import.meta.url), 'utf8');
+  assert.match(desktop, /#screen:focus-visible \{ outline: 3px solid #e75480; outline-offset: -3px; \}/, 'desktop: canvas focus ring');
+});

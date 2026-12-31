@@ -120,6 +120,11 @@
     cursor: none;
     outline: none;
   }
+  /* #screen outline:none above outranks the plain :focus-visible ring
+     (ID specificity), so keyboard focus on the desktop canvas was
+     invisible. Ring inside the edge: the canvas fills main, an outer
+     offset would be clipped. */
+  #screen:focus-visible { outline: 3px solid #e75480; outline-offset: -3px; }
   footer {
     flex: 0 0 auto;
     padding: 5px 12px;

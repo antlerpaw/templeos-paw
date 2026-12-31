@@ -65,6 +65,8 @@ test('symbol-only buttons and bare selects have spoken labels', () => {
   assert.match(cafe, /data-act="featured"[^>]*aria-label=/, 'cafe: featured label');
   assert.match(cafe, /data-act="available"[^>]*aria-label=/, 'cafe: available label');
   assert.match(cafe, /class="piece"[^>]*aria-label=/, 'cafe: piece label');
+  const cooking = readFileSync(new URL('../play/cooking.html', import.meta.url), 'utf8');
+  assert.match(cooking, /data-act="discard"[^>]*aria-label="wyrzuć danie:/, 'cooking: discard label');
 });
 
 test('main play pages have one h1 and a main landmark', () => {

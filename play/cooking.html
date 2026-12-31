@@ -245,7 +245,7 @@ function renderDishes() {
       <div class="meta">jakość ${Math.round(d.quality * 100)}% · świeżość ${Math.round(d.freshness * 100)}%${match ? ` · czeka: ${esc(match.name)}` : ''}</div>
       ${meter(d.freshness, d.freshness > .5 ? 'good' : d.freshness > .25 ? 'warn' : 'bad')}</div>
       <button class="small primary" data-act="serve-dish" data-dish="${d.id}" ${target ? '' : 'disabled'}>🍩 podaj</button>
-      <button class="small" data-act="discard" data-id="${d.id}">🗑️</button>
+      <button class="small" data-act="discard" data-id="${d.id}" aria-label="wyrzuć danie: ${esc(d.name)}" title="wyrzuć danie">🗑️</button>
     </div>`;
   }).join('');
 }

@@ -112,9 +112,10 @@ do <b>AudioBuffer</b>, a WebAudio je odtwarza. nic headless, wszystko tu, w prze
       <option value="32000">ładniejsza · 32000 Hz</option>
     </select>
     <label for="volRange">głośność</label>
-    <input id="volRange" type="range" min="0" max="100" value="80" aria-label="głośność">
+    <input id="volRange" type="range" min="0" max="100" value="80" aria-label="głośność" aria-valuetext="80 procent">
+    <span id="volVal">80%</span>
     <label for="velRange">siła uderzenia</label>
-    <input id="velRange" type="range" min="30" max="127" value="88" aria-label="siła uderzenia">
+    <input id="velRange" type="range" min="30" max="127" value="88" aria-label="siła uderzenia" aria-valuetext="88 na 127">
     <span id="velVal">88</span>
   </div>
   <div id="presetInfo"></div>
@@ -360,6 +361,8 @@ function ensureAudio() {
   return ctx;
 }
 $('volRange').addEventListener('input', () => {
+  $('volVal').textContent = $('volRange').value + '%';
+  $('volRange').setAttribute('aria-valuetext', $('volRange').value + ' procent');
   if (master) master.gain.setTargetAtTime(($('volRange').value / 100) * 0.85, ctx.currentTime, 0.03);
 });
 
@@ -717,6 +720,7 @@ $('spanSel').addEventListener('change', () => {
 $('velRange').addEventListener('input', () => {
   state.baseVelocity = Number($('velRange').value);
   $('velVal').textContent = String(state.baseVelocity);
+  $('velRange').setAttribute('aria-valuetext', state.baseVelocity + ' na 127');
 });
 $('velRange').addEventListener('change', queuePrerender);
 

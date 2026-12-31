@@ -857,3 +857,13 @@ test('tuning table from engine honours preset temperament', () => {
   assert.ok(Math.abs(a4.freq - 415.3) < 3);
   assert.equal(engine.keyboardLayout().length, 88);
 });
+
+test('suwaki fortepianu: widoczna wartosc i aria-valuetext z jednostka', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../play/daw15.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="volVal">80%'));
+  assert.ok(html.includes('aria-valuetext="80 procent"'));
+  assert.ok(html.includes('aria-valuetext="88 na 127"'));
+  assert.ok(html.includes("$('volRange').setAttribute('aria-valuetext'"));
+  assert.ok(html.includes("$('velRange').setAttribute('aria-valuetext'"));
+});

@@ -19,3 +19,13 @@ test('desktop: header buttons are at least 44x44 for phone touch', () => {
   const html = read('desktop');
   assert.match(html, /header button \{[^}]*min-height: 44px; min-width: 44px;/);
 });
+
+test('platformer: touch buttons are keyboard-focusable and space/enter holds them', () => {
+  const html = read('platformer');
+  const tbtns = html.match(/<div class="tbtn[^"]*" data-k="[^"]+" role="button"[^>]*>/g) ?? [];
+  assert.equal(tbtns.length, 6);
+  for (const b of tbtns) assert.match(b, /tabindex="0"/);
+  assert.match(html, /btn\.addEventListener\("keydown"/);
+  assert.match(html, /pointers\.add\("kbd"\)/);
+  assert.match(html, /btn\.addEventListener\("blur"/);
+});

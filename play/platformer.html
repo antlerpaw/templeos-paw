@@ -134,14 +134,14 @@
   </div></div>
   <div class="touch" aria-hidden="false">
     <div class="cluster">
-      <div class="tbtn" data-k="left" role="button" aria-label="w lewo">◀</div>
-      <div class="tbtn" data-k="right" role="button" aria-label="w prawo">▶</div>
-      <div class="tbtn" data-k="down" role="button" aria-label="w dół">▼</div>
+      <div class="tbtn" data-k="left" role="button" tabindex="0" aria-label="w lewo">◀</div>
+      <div class="tbtn" data-k="right" role="button" tabindex="0" aria-label="w prawo">▶</div>
+      <div class="tbtn" data-k="down" role="button" tabindex="0" aria-label="w dół">▼</div>
     </div>
     <div class="cluster">
-      <div class="tbtn" data-k="up" role="button" aria-label="drabina w górę">▲</div>
-      <div class="tbtn" data-k="dash" role="button" aria-label="dash"><span>💨<small>dash</small></span></div>
-      <div class="tbtn big" data-k="jump" role="button" aria-label="skok"><span>⤒<small>skok</small></span></div>
+      <div class="tbtn" data-k="up" role="button" tabindex="0" aria-label="drabina w górę">▲</div>
+      <div class="tbtn" data-k="dash" role="button" tabindex="0" aria-label="dash"><span>💨<small>dash</small></span></div>
+      <div class="tbtn big" data-k="jump" role="button" tabindex="0" aria-label="skok"><span>⤒<small>skok</small></span></div>
     </div>
   </div>
 </div>
@@ -225,6 +225,19 @@ for (const btn of document.querySelectorAll(".tbtn")) {
   btn.addEventListener("pointercancel", release);
   btn.addEventListener("pointerleave", release);
   btn.addEventListener("contextmenu", (e) => e.preventDefault());
+  // role=button musi działać też z klawiatury/czytnika: spacja/enter trzyma
+  // przycisk jak palec (ten sam zbiór pointers), blur puszcza, żeby nie utknął.
+  btn.addEventListener("keydown", (e) => {
+    if (e.code !== "Space" && e.code !== "Enter") return;
+    e.preventDefault(); e.stopPropagation();
+    if (!e.repeat) { pointers.add("kbd"); sync(); }
+  });
+  btn.addEventListener("keyup", (e) => {
+    if (e.code !== "Space" && e.code !== "Enter") return;
+    e.preventDefault(); e.stopPropagation();
+    pointers.delete("kbd"); sync();
+  });
+  btn.addEventListener("blur", () => { pointers.delete("kbd"); sync(); });
 }
 function inputForStep() {
   const input = { ...held, jumpPressed: pendingJump, dashPressed: pendingDash };

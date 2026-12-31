@@ -130,17 +130,17 @@
   </div></div>
   <div class="touch">
     <div class="cluster">
-      <div class="tbtn" data-k="left" role="button" aria-label="skręt w lewo">◀</div>
-      <div class="tbtn" data-k="right" role="button" aria-label="skręt w prawo">▶</div>
+      <div class="tbtn" data-k="left" role="button" tabindex="0" aria-label="skręt w lewo">◀</div>
+      <div class="tbtn" data-k="right" role="button" tabindex="0" aria-label="skręt w prawo">▶</div>
     </div>
     <div class="cluster">
       <div class="cluster col">
-        <div class="tbtn" data-k="item" role="button" aria-label="użyj przedmiotu"><span>🎁<small>item</small></span></div>
-        <div class="tbtn" data-k="drift" role="button" aria-label="drift"><span>🌀<small>drift</small></span></div>
+        <div class="tbtn" data-k="item" role="button" tabindex="0" aria-label="użyj przedmiotu"><span>🎁<small>item</small></span></div>
+        <div class="tbtn" data-k="drift" role="button" tabindex="0" aria-label="drift"><span>🌀<small>drift</small></span></div>
       </div>
       <div class="cluster col">
-        <div class="tbtn gas" data-k="gas" role="button" aria-label="gaz"><span>▲<small>gaz</small></span></div>
-        <div class="tbtn" data-k="brake" role="button" aria-label="hamulec / wsteczny"><span>▼<small>ham.</small></span></div>
+        <div class="tbtn gas" data-k="gas" role="button" tabindex="0" aria-label="gaz"><span>▲<small>gaz</small></span></div>
+        <div class="tbtn" data-k="brake" role="button" tabindex="0" aria-label="hamulec / wsteczny"><span>▼<small>ham.</small></span></div>
       </div>
     </div>
   </div>
@@ -216,6 +216,19 @@ for (const btn of document.querySelectorAll(".tbtn")) {
   btn.addEventListener("pointercancel", release);
   btn.addEventListener("pointerleave", release);
   btn.addEventListener("contextmenu", (e) => e.preventDefault());
+  // role=button musi działać też z klawiatury/czytnika: spacja/enter trzyma
+  // przycisk jak palec (ten sam zbiór pointers), blur puszcza, żeby nie utknął.
+  btn.addEventListener("keydown", (e) => {
+    if (e.code !== "Space" && e.code !== "Enter") return;
+    e.preventDefault(); e.stopPropagation();
+    if (!e.repeat) { pointers.add("kbd"); sync(); }
+  });
+  btn.addEventListener("keyup", (e) => {
+    if (e.code !== "Space" && e.code !== "Enter") return;
+    e.preventDefault(); e.stopPropagation();
+    pointers.delete("kbd"); sync();
+  });
+  btn.addEventListener("blur", () => { pointers.delete("kbd"); sync(); });
 }
 
 function applyInput() {

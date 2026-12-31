@@ -605,3 +605,18 @@ test('selected text is pink with dark ink, not default blue', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: selection colour');
 });
+
+test('scrollbars are pink, not default grey', () => {
+  // No page set scrollbar-color, so the page scrollbar (and inner
+  // log panels, which inherit it) stayed browser grey on pink pages;
+  // the engine shell covers the ~173 engine pages.
+  const rule = /html\{scrollbar-color:#e75480 #ffe3f0\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: scrollbar colour`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, rule, 'root: scrollbar colour');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: scrollbar colour');
+});

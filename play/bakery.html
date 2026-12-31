@@ -102,7 +102,7 @@ textarea,pre,code{tab-size:2}
     <div class="row" style="margin-top:10px">
       <label>ile <select id="qty"><option>1</option><option selected>3</option><option>5</option><option>8</option></select></label>
       <label for="temp">temperatura <b id="tempVal"></b></label>
-      <input id="temp" type="range" min="110" max="240" step="1" value="170">
+      <input id="temp" type="range" min="110" max="240" step="1" value="170" aria-valuetext="170 stopni Celsjusza">
       <button type="button" id="bake" class="primary">🍩 do pieca!</button>
       <button type="button" id="finish">🧺 wyjmij gotowe</button>
     </div>
@@ -295,6 +295,7 @@ function render() {
   });
   const recipe = RECIPES.find((r) => r.id === selected);
   $("tempVal").textContent = `${$("temp").value}°C (ideał ${recipe.temp}°C)`;
+  $("temp").setAttribute("aria-valuetext", `${$("temp").value} stopni Celsjusza`);
   $("recipeInfo").textContent = "składniki ×1: " + Object.entries(recipe.ingredients).map(([id, q]) => `${ingName(id)} ${q} (masz ${s.stock[id] ?? 0})`).join(" · ");
   $("priceVal").textContent = `×${(bakery.state.priceFactors[selected] ?? 1).toFixed(1)} · ocena S dziś 🪙${bakery.unitPrice(selected, "S")}/szt.`;
 

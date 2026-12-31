@@ -220,3 +220,12 @@ test("determinizm: ten sam seed i akcje = ten sam hash", () => {
   };
   assert.equal(run(), run());
 });
+
+test("suwak temperatury: aria-valuetext ze stopniami Celsjusza", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../play/bakery.html", import.meta.url), "utf8");
+  assert.ok(html.includes('id="temp" type="range"'));
+  assert.ok(html.includes('aria-valuetext="170 stopni Celsjusza"'));
+  assert.ok(html.includes('$("temp").setAttribute("aria-valuetext"'));
+  assert.ok(html.includes("stopni Celsjusza`);"));
+});

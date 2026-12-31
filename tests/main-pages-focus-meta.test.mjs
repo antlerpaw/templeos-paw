@@ -249,4 +249,12 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   for (const label of ['cierpliwość gościa', 'wysmażenie:', 'świeżość dania', 'postęp zadania']) {
     assert.ok(cookingSel.includes(label), `cooking: meter label ${label}`);
   }
+  for (const page of ['city', 'farm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /<canvas id="cv"[^>]*tabindex="0"[^>]*strzałki wybierają pole, Enter używa narzędzia/, `${page}: board focusable with keyboard hint`);
+    assert.match(html, /id="tileInfo" aria-live="polite"/, `${page}: tile info announced`);
+    assert.match(html, /cv\.addEventListener\("keydown"/, `${page}: board keyboard handler`);
+    assert.match(html, /ArrowLeft: \[-1, 0\]/, `${page}: arrows move selection`);
+    assert.match(html, /actOnTile\(selected\.x, selected\.y\)/, `${page}: Enter uses tool on selected tile`);
+  }
 });

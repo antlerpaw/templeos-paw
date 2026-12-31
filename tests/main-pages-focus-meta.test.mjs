@@ -405,3 +405,23 @@ test('code and command fields do not fight the phone keyboard', () => {
     assert.match(field, /enterkeyhint="go"/, `${page} #cmd: go key`);
   }
 });
+
+test('seed fields do not fight the phone keyboard either', () => {
+  // Seeds are code-like strings ("sata-andagi", "sata-1"): a phone
+  // autocapitalising or autocorrecting one silently changes the world
+  // it generates. Name fields (pet-name, player-name) keep normal
+  // capitalisation on purpose.
+  const fields = [
+    ['cafe', 'seed'], ['cooking', 'seed'], ['paw-roguelike', 'seed'],
+    ['pet', 'pet-seed'], ['roguelike', 'seed-input'],
+    ['school', 'school-seed'], ['towerdefense', 'seed-input'],
+  ];
+  for (const [page, id] of fields) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    const field = html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0] ?? '';
+    assert.match(field, /autocapitalize="none"/, `${page} #${id}: no autocapitalise`);
+    assert.match(field, /autocorrect="off"/, `${page} #${id}: no autocorrect`);
+    assert.match(field, /spellcheck="false"/, `${page} #${id}: no spellcheck`);
+    assert.match(field, /enterkeyhint="go"/, `${page} #${id}: go key`);
+  }
+});

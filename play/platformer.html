@@ -103,7 +103,7 @@
   <span class="sub">TempleOS-paw · silnik <code>src/platformer</code> na żywo w przeglądarce ☁️</span>
   <div class="toolbar">
     <select id="level" aria-label="poziom"></select>
-    <button id="pause" type="button">⏸ pauza</button>
+    <button id="pause" type="button" aria-pressed="false">⏸ pauza</button>
     <button id="restart" type="button">↻ od nowa</button>
   </div>
 </header>
@@ -170,6 +170,7 @@ function start(id) {
   $("level").value = id;
   game = createGame(id, { camera: { viewWidth: VIEW_W, viewHeight: VIEW_H } });
   game.drainEvents();
+  $("pause").setAttribute("aria-pressed", "false");
   hideBanner();
   toast(`☁️ ${game.level.name} — do sata andagi!`);
   updateHud(true);
@@ -236,6 +237,7 @@ function togglePause() {
   if (!game) return;
   if (game.state === GameState.Playing) { game.pause(); showBanner("pauza ☁️", "odpoczywamy chwilkę… (P = wznów)", false); }
   else if (game.state === GameState.Paused) { game.resume(); hideBanner(); }
+  $("pause").setAttribute("aria-pressed", String(game.state === GameState.Paused));
 }
 function goNext() {
   const next = nextLevelId(levelId);

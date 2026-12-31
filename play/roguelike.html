@@ -543,6 +543,7 @@ function refreshAll(force = false) {
       else if (item.slot) { b.textContent = "załóż"; b.onclick = () => doAction({ type: "equip", itemId: item.id }); }
       else if (usable) { b.textContent = "użyj"; b.onclick = () => doAction({ type: "useItem", itemId: item.id }); }
       else { b.textContent = "—"; b.disabled = true; }
+      if (!b.disabled) b.setAttribute("aria-label", `${b.textContent}: ${describeItem(item)}`);
       row.appendChild(b); box.appendChild(row);
     }
     $("inv-info").textContent =

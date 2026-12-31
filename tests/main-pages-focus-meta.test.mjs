@@ -1003,3 +1003,8 @@ test('desktop: polski skip-link i powrot maja lang=pl na angielskiej stronie', (
   assert.match(html, /<a class="skip" lang="pl" href="#main">przejdź do treści<\/a>/, 'desktop: skip lang pl');
   assert.match(html, /<nav lang="pl" aria-label="powrót"/, 'desktop: back nav lang pl');
 });
+
+test('roguelike inventory buttons name their item (aria-label)', () => {
+  const roguelike = readFileSync(new URL('../play/roguelike.html', import.meta.url), 'utf8');
+  assert.match(roguelike, /if \(!b\.disabled\) b\.setAttribute\("aria-label", `\$\{b\.textContent\}: \$\{describeItem\(item\)\}`\)/);
+});

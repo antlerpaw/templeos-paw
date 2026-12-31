@@ -75,6 +75,15 @@ test('symbol-only buttons and bare selects have spoken labels', () => {
   assert.match(cooking, /data-act="discard"[^>]*aria-label="wyrzuć danie:/, 'cooking: discard label');
   assert.match(cooking, /data-delta="-10" aria-label="obniż temperaturę stanowiska \$\{esc\(st\.name\)\}/, 'cooking: temp down names station');
   assert.match(cooking, /data-delta="10" aria-label="podnieś temperaturę stanowiska \$\{esc\(st\.name\)\}/, 'cooking: temp up names station');
+  const city = readFileSync(new URL('../play/city.html', import.meta.url), 'utf8');
+  assert.match(city, /data-tool="\$\{id\}"[^>]*aria-pressed="\$\{tool === id\}"/, 'city: tool pressed state');
+  assert.match(city, /data-building="\$\{b\.type\}"[^>]*aria-pressed=/, 'city: building pressed state');
+  assert.match(city, /data-policy="\$\{id\}" aria-pressed="\$\{!!city\.policies\[id\]\}"/, 'city: policy pressed state');
+  assert.match(city, /data-tax="\$\{key\}" aria-label="\$\{spoken\} w procentach"/, 'city: tax slider spoken name');
+  assert.match(city, /"podatek handlowy"/, 'city: commercial tax named in full');
+  const farm = readFileSync(new URL('../play/farm.html', import.meta.url), 'utf8');
+  assert.match(farm, /data-tool="\$\{id\}"[^>]*aria-pressed="\$\{tool === id\}"/, 'farm: tool pressed state');
+  assert.match(farm, /data-crop="\$\{c\.id\}"[^>]*aria-pressed="\$\{cropId === c\.id\}"/, 'farm: crop pressed state');
 });
 
 test('main play pages have one h1 and a main landmark', () => {

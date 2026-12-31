@@ -210,7 +210,7 @@ function refresh() {
   $("energyBar").style.width = Math.max(0, Math.min(100, (s.energy / s.maxEnergy) * 100)) + "%";
 
   $("tools").innerHTML = TOOLS.map(([id, label]) =>
-    `<button data-tool="${id}" class="${tool === id ? "on" : ""}">${label}</button>`).join("");
+    `<button data-tool="${id}" class="${tool === id ? "on" : ""}" aria-pressed="${tool === id}">${label}</button>`).join("");
   for (const b of $("tools").querySelectorAll("button"))
     b.onclick = () => { tool = b.dataset.tool; refresh(); };
 
@@ -218,7 +218,7 @@ function refresh() {
   if (!seasonCrops.some((c) => c.id === cropId)) cropId = seasonCrops[0]?.id || cropId;
   $("crops").innerHTML = seasonCrops.map((c) => {
     const seeds = farm.countItem(`seed:${c.id}`);
-    return `<button data-crop="${c.id}" class="${cropId === c.id ? "on" : ""}" title="${c.description}">
+    return `<button data-crop="${c.id}" class="${cropId === c.id ? "on" : ""}" aria-pressed="${cropId === c.id}" title="${c.description}">
       ${CROP_EMOJI[c.id] || "🌱"} ${c.name} · ${c.growDays}d · nasion ${seeds} (${c.seedPrice}🪙)</button>`;
   }).join("");
   for (const b of $("crops").querySelectorAll("button"))

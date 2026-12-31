@@ -223,12 +223,12 @@ function refresh() {
   ].map((t) => `<span class="chip">${t}</span>`).join("");
 
   $("tools").innerHTML = TOOLS.map(([id, label]) =>
-    `<button data-tool="${id}" class="${tool === id ? "on" : ""}">${label}</button>`).join("");
+    `<button data-tool="${id}" class="${tool === id ? "on" : ""}" aria-pressed="${tool === id}">${label}</button>`).join("");
   for (const b of $("tools").querySelectorAll("button"))
     b.onclick = () => { tool = b.dataset.tool; refresh(); };
 
   $("buildings").innerHTML = placeableBuildings(city.population).map((b) =>
-    `<button data-building="${b.type}" class="${tool === "build" && buildingType === b.type ? "on" : ""}"
+    `<button data-building="${b.type}" class="${tool === "build" && buildingType === b.type ? "on" : ""}" aria-pressed="${tool === "build" && buildingType === b.type}"
        ${b.unlocked ? "" : "disabled"} title="${b.name}${b.unlocked ? "" : ` — od ${b.unlockPop} mieszkańców`}">
        ${BUILDING_EMOJI[b.type] || "🏗️"} ${b.name} · ${b.cost}🪙${b.unlocked ? "" : ` 🔒${b.unlockPop}`}</button>`).join("");
   for (const b of $("buildings").querySelectorAll("button"))
@@ -244,15 +244,15 @@ function refresh() {
     ? `ostatni miesiąc: podatki +${s.lastBudget.tax.total}🪙, utrzymanie −${s.lastBudget.upkeep.total}🪙, bilans ${s.lastBudget.balance >= 0 ? "+" : ""}${s.lastBudget.balance}🪙 · bezrobocie ${Math.round(s.employment.unemployment * 100)}% · zanieczyszczenie ${s.pollution.average.toFixed(0)}`
     : "budżet pojawi się po pierwszym miesiącu 📅";
 
-  $("taxRow").innerHTML = [["residential", "🏠 podatek R"], ["commercial", "🛍️ C"], ["industrial", "🏭 I"]]
-    .map(([key, label]) => `<label class="tax">${label}
-      <input type="range" min="0" max="20" step="1" value="${city.taxes[key]}" data-tax="${key}">
+  $("taxRow").innerHTML = [["residential", "🏠 podatek R", "podatek mieszkaniowy"], ["commercial", "🛍️ C", "podatek handlowy"], ["industrial", "🏭 I", "podatek przemysłowy"]]
+    .map(([key, label, spoken]) => `<label class="tax">${label}
+      <input type="range" min="0" max="20" step="1" value="${city.taxes[key]}" data-tax="${key}" aria-label="${spoken} w procentach">
       <span>${city.taxes[key]}%</span></label>`).join("");
   for (const input of $("taxRow").querySelectorAll("[data-tax]"))
     input.onchange = () => { city.setTaxes({ [input.dataset.tax]: Number(input.value) }); say("podatki ustawione 🪙"); refresh(); };
 
   $("policyRow").innerHTML = Object.entries(POLICIES).map(([id, p]) =>
-    `<button class="small ${city.policies[id] ? "on" : ""}" data-policy="${id}" title="${p.monthlyCost}🪙/mies.">${city.policies[id] ? "✅" : "⬜"} ${p.name}</button>`).join("");
+    `<button class="small ${city.policies[id] ? "on" : ""}" data-policy="${id}" aria-pressed="${!!city.policies[id]}" title="${p.monthlyCost}🪙/mies.">${city.policies[id] ? "✅" : "⬜"} ${p.name}</button>`).join("");
   for (const b of $("policyRow").querySelectorAll("[data-policy]"))
     b.onclick = () => report(city.setPolicy(b.dataset.policy, !city.policies[b.dataset.policy]), "polityka zmieniona 📜");
 

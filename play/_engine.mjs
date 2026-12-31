@@ -164,7 +164,7 @@ header,main,footer{width:min(980px,100%);margin:auto;padding:14px}
 header{text-align:center;padding-top:24px}
 h1{margin:6px 0;font-size:clamp(28px,7vw,48px);color:#7a2e5a;text-shadow:3px 3px 0 #fff}
 .tag{background:#ffffffcc;display:inline-block;padding:7px 15px;border:3px solid #4a2c3a;border-radius:999px;box-shadow:3px 3px 0 #4a2c3a;line-height:1.45;max-width:100%}
-a.back{color:#b51e63;font-weight:800;text-decoration:none}
+a.back{color:#b51e63;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:6px 10px}
 .panel{background:#fffdf7;border:3px solid #4a2c3a;border-radius:22px;box-shadow:5px 5px 0 #4a2c3a;padding:14px;margin:14px 0}
 .panel h2{margin:0 0 10px;font-size:20px;color:#7a2e5a}
 .controls{display:flex;flex-wrap:wrap;gap:9px;margin:10px 0}

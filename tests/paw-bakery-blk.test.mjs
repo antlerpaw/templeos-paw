@@ -35,6 +35,9 @@ test("bakery-BLK UI: autosave+autoload z przepisem/pauza, stabilne kliki, warn k
   assert.match(html, /ingName\(id\)/);
   assert.match(html, /levelProgress\.span/);
   assert.match(html, /pex i senis/);
+  // Row buttons repeat "obsłuż"/"wyjmij"; their aria-label names the row.
+  assert.match(html, /const ariaLabel = `\$\{caption\}: \$\{label\}`/);
+  assert.match(html, /button\.setAttribute\("aria-label", ariaLabel\)/);
 });
 
 test("day-one S price and tip are per item, earnings include partial orders exactly once", () => {

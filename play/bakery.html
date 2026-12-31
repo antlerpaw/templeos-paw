@@ -208,6 +208,10 @@ function syncRows(id, items, action, emptyText, describe, click) {
     row.querySelector("i").style.width = Math.max(0, Math.min(100, ratio * 100)) + "%";
     const button = row.querySelector("button");
     if (button.textContent !== caption) button.textContent = caption;
+    // Same "obsłuż"/"wyjmij" on every row is ambiguous in a screen
+    // reader's button list, so name the guest/batch in the label.
+    const ariaLabel = `${caption}: ${label}`;
+    if (button.getAttribute("aria-label") !== ariaLabel) button.setAttribute("aria-label", ariaLabel);
   }
   for (const row of rows.values()) row.remove();
 }

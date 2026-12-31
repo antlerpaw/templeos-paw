@@ -933,3 +933,22 @@ test('clickable things show a pointer, disabled buttons do not', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: pointer cursor');
 });
+
+test('rapid taps never select button text or pop the iOS callout', () => {
+  // Tap-highlight and touch-action were already tamed, but a fast
+  // double-tap or a held finger on a game button could still
+  // select its label text (blue highlight mid-play) or, on iOS,
+  // pop the long-press callout over the game. Buttons and
+  // summary are controls, not prose, so their text stays
+  // unselectable; inputs and page text are untouched, and
+  // :where() lets a page opt a control back in if it wants.
+  const rule = /:where\(button,summary\)\{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: no select on controls`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, rule, 'root: no select on controls');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: no select on controls');
+});

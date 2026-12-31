@@ -134,3 +134,19 @@ test('every page declares its colour scheme so auto-dark cannot mangle it', asyn
     assert.match(html, /<meta name="color-scheme" content="only light">/, `${rel}: color-scheme`);
   }
 });
+
+test('symbol-only speed and backspace buttons have spoken names', () => {
+  // ▶ ×1 / ⏩ ×4 / ⌫ alone say nothing to a screen reader; the speed
+  // buttons also need the word "prędkość" so ×4 is not a mystery number.
+  for (const page of ['bakery', 'train']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    for (const m of html.matchAll(/<button data-speed="(\d+)"[^>]*>/g)) {
+      assert.match(m[0], new RegExp(`aria-label="prędkość czasu ×${m[1]}"`), `${page} speed ×${m[1]}`);
+    }
+  }
+  const td = readFileSync(new URL('../play/towerdefense.html', import.meta.url), 'utf8');
+  assert.match(td, /id="btn-speed" aria-label="prędkość gry ×1/, 'td speed label');
+  assert.match(td, /setAttribute\("aria-label", `prędkość gry ×\$\{speed\}/, 'td speed label follows speed');
+  const idx = readFileSync(new URL('../play/index.html', import.meta.url), 'utf8');
+  assert.match(idx, /data-key="Backspace" aria-label="kasuj znak"/, 'backspace label');
+});

@@ -122,7 +122,7 @@
       <div class="row">
         <button class="primary" id="btn-wave" style="flex:2">▶ start fali</button>
         <button id="btn-pause">⏸ pauza</button>
-        <button id="btn-speed">⏩ ×1</button>
+        <button id="btn-speed" aria-label="prędkość gry ×1, dotknij, by zmienić" title="prędkość gry">⏩ ×1</button>
       </div>
       <p class="toast" id="toast" role="status"></p>
       <p class="muted small" id="wave-preview"></p>
@@ -417,6 +417,7 @@ function refreshAll(force = false) {
   $("btn-wave").textContent = sim.state === "wave" ? `🌊 fala ${sim.wave} idzie…` : `▶ start fali ${sim.wave}`;
   $("btn-pause").textContent = paused ? "▶ wznów" : "⏸ pauza";
   $("btn-speed").textContent = `⏩ ×${speed}`;
+  $("btn-speed").setAttribute("aria-label", `prędkość gry ×${speed}, dotknij, by zmienić`);
 
   for (const b of $("palette").children) {
     const type = b.dataset.type;

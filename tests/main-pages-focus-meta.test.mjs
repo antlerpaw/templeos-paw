@@ -637,3 +637,16 @@ test('placeholder hints are readable pink, not faint default grey', () => {
   assert.match(shell, /placeholder=/, 'shell: has placeholders');
   assert.match(shell, rule, 'shell: placeholder colour');
 });
+
+test('details summary is a 44px tap target, not a bare text line', () => {
+  // cafe renders a <summary> for the helper decision log but had no
+  // summary rule, so it stayed a ~20px text line on phones; cad15
+  // already sets the 44px target below, cafe now matches it.
+  const rule = /details summary\{[^}]*cursor:pointer;[^}]*min-height:44px/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    if (/<summary/.test(html)) {
+      assert.match(html, rule, `${page}: summary tap target`);
+    }
+  }
+});

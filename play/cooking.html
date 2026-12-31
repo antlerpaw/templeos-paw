@@ -171,9 +171,9 @@ function autosave() {
 const stationName = (id) => C.STATIONS.find((st) => st.id === id)?.name ?? id;
 
 // ---------- render ----------
-function meter(ratio, cls = '') {
+function meter(ratio, cls = '', label = '') {
   const pct = Math.max(0, Math.min(1, ratio)) * 100;
-  return `<div class="meter ${cls}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+  return `<div class="meter ${cls}" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
 }
 function renderHud() {
   const s = C.gameSummary(state);
@@ -195,11 +195,11 @@ function renderCustomers() {
   el.innerHTML = state.customers.map((c) => {
     const p = C.patienceRatio(c);
     const readyDish = state.dishes.find((d) => d.recipeId === c.orderRecipeId);
-    return `<div class="row" data-select-customer="${c.id}" style="${selectedCustomer === c.id ? 'background:#fff0f4;border-radius:12px' : ''}">
+    return `<div class="row" data-select-customer="${c.id}" role="button" tabindex="0" aria-pressed="${selectedCustomer === c.id}" aria-label="wybierz gościa: ${esc(c.name)}, zamawia ${esc(c.orderName)}" style="${selectedCustomer === c.id ? 'background:#fff0f4;border-radius:12px' : ''}">
       <div style="font-size:26px">${esc(c.face)}</div>
       <div class="grow"><span class="name">${esc(c.name)}</span><span class="tag">${esc(C.moodLabel(c))}</span>
         <div class="meta">zamawia: <b>${esc(c.orderName)}</b>${c.greeted ? ' · przywitany ♡' : ''}</div>
-        ${meter(p, p > .5 ? 'good' : p > .25 ? 'warn' : 'bad')}</div>
+        ${meter(p, p > .5 ? 'good' : p > .25 ? 'warn' : 'bad', `cierpliwość gościa ${c.name}`)}</div>
       <button class="small mint" data-act="greet" data-id="${c.id}">👋 witaj</button>
       <button class="small primary" data-act="cook-for" data-id="${c.id}">🍳 gotuj</button>
       ${readyDish ? `<button class="small" data-act="serve" data-customer="${c.id}" data-dish="${readyDish.id}">🍩 podaj</button>` : ''}
@@ -226,7 +226,7 @@ function renderStationsAndJobs() {
     return `<div class="row"><div class="grow"><span class="name">${esc(p.name)}</span>
       <span class="tag">${esc(stationName(p.stationId))}</span>
       <div class="meta">${label} · ${Math.round(p.dishTemp)}°/${p.idealTemp}° · obrócono ${job.flips}×, mieszano ${job.stirred}×</div>
-      ${meter(Math.min(1.25, p.doneness) / 1.25, cls)}</div>
+      ${meter(Math.min(1.25, p.doneness) / 1.25, cls, `wysmażenie: ${p.name}`)}</div>
       <button class="small" data-act="flip" data-id="${job.id}">🔄 obróć</button>
       <button class="small" data-act="stir" data-id="${job.id}">🥄 mieszaj</button>
       <button class="small primary" data-act="finish" data-id="${job.id}">🍩 zdejmij</button>
@@ -244,7 +244,7 @@ function renderDishes() {
     return `<div class="row"><div class="grow"><span class="name">${esc(d.name)}</span>
       <span class="tag ${d.grade === 'S' || d.grade === 'A' ? 'gold' : ''}">ocena ${d.grade} · ${esc(d.gradeLabel)}</span>
       <div class="meta">jakość ${Math.round(d.quality * 100)}% · świeżość ${Math.round(d.freshness * 100)}%${match ? ` · czeka: ${esc(match.name)}` : ''}</div>
-      ${meter(d.freshness, d.freshness > .5 ? 'good' : d.freshness > .25 ? 'warn' : 'bad')}</div>
+      ${meter(d.freshness, d.freshness > .5 ? 'good' : d.freshness > .25 ? 'warn' : 'bad', `świeżość dania ${d.name}`)}</div>
       <button class="small primary" data-act="serve-dish" data-dish="${d.id}" ${target ? '' : 'disabled'}>🍩 podaj</button>
       <button class="small" data-act="discard" data-id="${d.id}" aria-label="wyrzuć danie: ${esc(d.name)}" title="wyrzuć danie">🗑️</button>
     </div>`;
@@ -296,7 +296,7 @@ function renderUpgradesQuests() {
     <div class="row"><div class="grow"><span class="name">${esc(q.name)}</span>
       <span class="tag">${q.progress}/${q.goal}</span>
       <div class="meta">nagroda ${q.rewardCoins}🪙 + ${q.rewardStamps} pieczątek</div>
-      ${meter(q.goal ? q.progress / q.goal : 0, q.done ? 'good' : '')}</div>
+      ${meter(q.goal ? q.progress / q.goal : 0, q.done ? 'good' : '', `postęp zadania ${q.name}`)}</div>
       ${q.done ? `<button class="small primary" data-act="claim" data-id="${q.id}">odbierz ✨</button>` : ''}
     </div>`).join('') : '<div class="empty">wszystkie zadania odebrane (◕‿◕)</div>');
 }
@@ -319,6 +319,12 @@ function render() {
 }
 
 // ---------- actions (delegacja, duże cele dotykowe) ----------
+$('panels').addEventListener('keydown', (ev) => {
+  const card = ev.target.closest?.('[data-select-customer]');
+  if (!card || ev.target !== card || !['Enter', ' '].includes(ev.key)) return;
+  ev.preventDefault(); ev.stopPropagation();
+  selectedCustomer = card.dataset.selectCustomer; render();
+});
 $('panels').addEventListener('click', (ev) => {
   const btn = ev.target.closest('[data-act]');
   const card = ev.target.closest('[data-select-customer]');

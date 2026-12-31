@@ -121,7 +121,7 @@
     <div class="card" style="margin-top:10px">
       <div class="row">
         <button class="primary" id="btn-wave" style="flex:2">▶ start fali</button>
-        <button id="btn-pause">⏸ pauza</button>
+        <button id="btn-pause" aria-pressed="false">⏸ pauza</button>
         <button id="btn-speed" aria-label="prędkość gry ×1, dotknij, by zmienić" title="prędkość gry">⏩ ×1</button>
       </div>
       <p class="toast" id="toast" role="status"></p>
@@ -416,6 +416,7 @@ function refreshAll(force = false) {
   $("btn-wave").disabled = sim.state !== "build";
   $("btn-wave").textContent = sim.state === "wave" ? `🌊 fala ${sim.wave} idzie…` : `▶ start fali ${sim.wave}`;
   $("btn-pause").textContent = paused ? "▶ wznów" : "⏸ pauza";
+  $("btn-pause").setAttribute("aria-pressed", String(paused));
   $("btn-speed").textContent = `⏩ ×${speed}`;
   $("btn-speed").setAttribute("aria-label", `prędkość gry ×${speed}, dotknij, by zmienić`);
 

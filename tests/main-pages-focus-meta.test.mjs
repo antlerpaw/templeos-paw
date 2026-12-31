@@ -214,6 +214,8 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   assert.match(rogue, /b\.setAttribute\("aria-pressed", String\(armedSpell === id\)\)/, 'roguelike: spell pressed follows armedSpell');
   const td = readFileSync(new URL('../play/towerdefense.html', import.meta.url), 'utf8');
   assert.match(td, /b\.setAttribute\("aria-pressed", String\(type === selectedType && !selectedTowerId\)\)/, 'td: palette pressed follows selection');
+  assert.match(td, /id="btn-pause" aria-pressed="false"/, 'td: pause starts unpressed');
+  assert.match(td, /\$\("btn-pause"\)\.setAttribute\("aria-pressed", String\(paused\)\)/, 'td: pause pressed follows paused in refreshAll');
   assert.match(td, /if \(name === "meteor"\) b\.setAttribute\("aria-pressed", String\(meteorArmed\)\)/, 'td: meteor pressed follows meteorArmed');
   for (const page of ['garden', 'paw-garden']) {
     const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
@@ -252,6 +254,9 @@ test('toggle buttons speak their on/off state, not just colour', () => {
   const platformer = readFileSync(new URL('../play/paw-platformer.html', import.meta.url), 'utf8');
   assert.match(platformer, /b\.setAttribute\("aria-pressed", "false"\);/, 'paw-platformer: level starts unpressed');
   assert.match(platformer, /b\.classList\.toggle\("current", on\);\s*b\.setAttribute\("aria-pressed", String\(on\)\);/, 'paw-platformer: level pressed follows current');
+  assert.match(platformer, /id="pause" aria-pressed="false"/, 'paw-platformer: pause starts unpressed');
+  assert.match(platformer, /getElementById\("pause"\)\.setAttribute\("aria-pressed", String\(paused\)\)/, 'paw-platformer: pause pressed follows paused');
+  assert.match(platformer, /getElementById\("pause"\)\.setAttribute\("aria-pressed", "false"\)/, 'paw-platformer: new level resets pause pressed');
   const chess = readFileSync(new URL('../play/chess.html', import.meta.url), 'utf8');
   assert.match(chess, /sq === selected \? ", zaznaczone"/, 'chess: label speaks selected square');
   assert.match(chess, /sq === checkSq \? ", król w szachu"/, 'chess: label speaks check');

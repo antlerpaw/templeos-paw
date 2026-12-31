@@ -73,7 +73,7 @@
     <button type="button" data-hold="down" aria-label="dół">▼</button>
     <button type="button" data-hold="jump">skok 🍩</button>
     <button type="button" data-hold="dash">dash 💨</button>
-    <button type="button" id="pause">pauza</button>
+    <button type="button" id="pause" aria-pressed="false">pauza</button>
     <button type="button" id="restart">od nowa</button>
   </div>
   <section id="error" role="alert"></section>
@@ -150,6 +150,7 @@ let jumpPressed = false, dashPressed = false;
 
 function startLevel(n) {
   level = n; paused = false;
+  document.getElementById("pause").setAttribute("aria-pressed", "false");
   game = interp.callValue(exports_.create_platformer, [n]);
   document.querySelectorAll("[data-level]").forEach((b) => {
     const on = Number(b.dataset.level) === n;
@@ -191,6 +192,7 @@ function togglePause() {
   if (!game) return;
   paused = !paused;
   interp.callValue(paused ? game.pause : game.resume, []);
+  document.getElementById("pause").setAttribute("aria-pressed", String(paused));
   status.textContent = paused ? "pauza ☁️" : "gramy dalej 🍩";
 }
 document.getElementById("pause").addEventListener("click", togglePause);

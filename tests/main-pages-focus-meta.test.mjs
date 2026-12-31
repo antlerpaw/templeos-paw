@@ -681,3 +681,30 @@ test('prefers-contrast more thickens focus and control borders', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: prefers-contrast');
 });
+
+test('viewport-fit cover pages keep content out of the notch (safe-area insets)', () => {
+  // Every hand page declares viewport-fit=cover, so on a notched phone
+  // in landscape the page paints under the notch/home bar; only
+  // index/pawlang padded for it (paw-platformer/paw-roguelike just
+  // top/bottom). Each page now adds env(safe-area-inset-*) on top of
+  // its own body padding, so desktop (insets 0) is unchanged; the
+  // engine shell covers the ~173 engine pages.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      assert.match(html, new RegExp(`env\\(safe-area-inset-${side}\\)`), `${page}: safe-area ${side}`);
+    }
+  }
+  for (const rel of ['../index.html', '../play/_engine.mjs']) {
+    const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      assert.match(src, new RegExp(`padding-${side}:env\\(safe-area-inset-${side}\\)`), `${rel}: safe-area ${side}`);
+    }
+  }
+  // Pages whose body padding was not zero keep it inside the calc,
+  // so the inset adds to the authored padding instead of replacing it.
+  const cad15 = readFileSync(new URL('../play/cad15.html', import.meta.url), 'utf8');
+  assert.match(cad15, /padding-bottom:calc\(40px \+ env\(safe-area-inset-bottom\)\)/, 'cad15: keeps 40px bottom');
+  const platformer = readFileSync(new URL('../play/platformer.html', import.meta.url), 'utf8');
+  assert.match(platformer, /padding-left:calc\(clamp\(8px,2\.5vw,28px\) \+ env\(safe-area-inset-left\)\)/, 'platformer: keeps clamp left');
+});

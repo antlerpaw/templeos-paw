@@ -343,3 +343,18 @@ test('sz page has skip link, main landmark and labelled navs', () => {
   assert.match(sz, /<nav aria-label="sz: gierki">/, 'sz: games nav label');
   assert.match(sz, /<meta name="theme-color" content="#0d1117">/, 'sz: theme matches dark body');
 });
+
+test('hand-written pages size to the dynamic viewport, not 100vh', () => {
+  // 100vh on a phone includes the area under the browser chrome, so a
+  // centred page sits low and scrolls a little for nothing. city,
+  // compiler17, farm and slow-cloud were the last four on 100vh while
+  // the rest of the site already used 100dvh.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.doesNotMatch(html, /(?<![0-9a-z])100vh/, `${page}: no bare 100vh`);
+  }
+  for (const page of ['city', 'compiler17', 'farm', 'slow-cloud']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /min-height:\s*100dvh/, `${page}: 100dvh`);
+  }
+});

@@ -85,7 +85,7 @@
         <div class="row">
           <button id="tick1">▶️ +1 miesiąc</button>
           <button id="tick12">⏩ +1 rok</button>
-          <button id="autoBtn">🔁 auto: wyłączone</button>
+          <button id="autoBtn" aria-pressed="false">🔁 auto: wyłączone</button>
           <button id="botBtn">🤖 bot: zbuduj i graj miesiąc</button>
         </div>
         <div class="row" style="margin-top:6px">
@@ -327,8 +327,8 @@ function doTick(months) {
 $("tick1").onclick = () => doTick(1);
 $("tick12").onclick = () => doTick(12);
 $("autoBtn").onclick = () => {
-  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $("autoBtn").textContent = "🔁 auto: wyłączone"; $("autoBtn").classList.remove("on"); }
-  else { autoTimer = setInterval(() => doTick(1), 1000); $("autoBtn").textContent = "⏸️ auto: gra…"; $("autoBtn").classList.add("on"); }
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $("autoBtn").textContent = "🔁 auto: wyłączone"; $("autoBtn").classList.remove("on"); $("autoBtn").setAttribute("aria-pressed", "false"); }
+  else { autoTimer = setInterval(() => doTick(1), 1000); $("autoBtn").textContent = "⏸️ auto: gra…"; $("autoBtn").classList.add("on"); $("autoBtn").setAttribute("aria-pressed", "true"); }
 };
 $("botBtn").onclick = () => {
   const r = bot.step();

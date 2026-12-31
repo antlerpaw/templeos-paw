@@ -217,4 +217,18 @@ test('toggle buttons speak their on/off state, not just colour', () => {
     assert.match(cad15, new RegExp(`querySelectorAll\\('\\[${sel}\\]'\\)\\.forEach\\(b => \\{ const on =[^}]*b\\.setAttribute\\('aria-pressed', String\\(on\\)\\)`), `cad15: ${sel} pressed follows on`);
   }
   assert.match(cad15, /b\.classList\.remove\('on'\); b\.setAttribute\('aria-pressed', 'false'\)/, 'cad15: editing inputs unpresses presets');
+  const games = readFileSync(new URL('../play/games.html', import.meta.url), 'utf8');
+  assert.match(games, /id="pause" aria-pressed="false"/, 'games: pause starts unpressed');
+  assert.match(games, /pb\.setAttribute\("aria-pressed",String\(paused\)\)/, 'games: pause pressed follows paused');
+  assert.match(games, /const on=b\.dataset\.g===g;b\.classList\.toggle\("on",on\);b\.setAttribute\("aria-pressed",String\(on\)\)/, 'games: tab pressed follows game');
+  const ml16 = readFileSync(new URL('../play/ml16.html', import.meta.url), 'utf8');
+  assert.match(ml16, /id="tabGrid" class="on" aria-pressed="true"/, 'ml16: grid tab starts pressed');
+  assert.match(ml16, /id="tabCart" aria-pressed="false"/, 'ml16: cart tab starts unpressed');
+  assert.match(ml16, /\$\("tabCart"\)\.setAttribute\("aria-pressed", "true"\).*\$\("tabGrid"\)\.setAttribute\("aria-pressed", "false"\)/, 'ml16: tab pressed swaps');
+  const cityAuto = readFileSync(new URL('../play/city.html', import.meta.url), 'utf8');
+  assert.match(cityAuto, /id="autoBtn" aria-pressed="false"/, 'city: auto starts unpressed');
+  assert.match(cityAuto, /\$\("autoBtn"\)\.setAttribute\("aria-pressed", "true"\)/, 'city: auto pressed when running');
+  const daw15 = readFileSync(new URL('../play/daw15.html', import.meta.url), 'utf8');
+  assert.match(daw15, /setAttribute\('aria-pressed', String\(pedal \|\| state\.sustain\)\)/, 'daw15: demo pedal pressed follows pedal');
+  assert.match(daw15, /setAttribute\('aria-pressed', String\(state\.sustain\)\)/, 'daw15: stopDemo pressed follows sustain');
 });

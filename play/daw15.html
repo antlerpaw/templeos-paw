@@ -915,6 +915,7 @@ async function playDemo() {
       if (e.type === 'pedal' && t >= e.time) pedal = e.value >= 0.5;
     }
     $('sustainBtn').classList.toggle('on', pedal || state.sustain);
+    $('sustainBtn').setAttribute('aria-pressed', String(pedal || state.sustain));
     refreshKeyClasses();
     demoRaf = requestAnimationFrame(step);
   };
@@ -933,6 +934,7 @@ function stopDemo(finished = false) {
   $('demoStopBtn').disabled = true;
   $('demoProg').value = finished ? 1 : 0;
   $('sustainBtn').classList.toggle('on', state.sustain);
+  $('sustainBtn').setAttribute('aria-pressed', String(state.sustain));
   refreshKeyClasses();
   if (finished) updateCacheStatus('utwór skończony (˶ᵔᵕᵔ˶) · ');
 }

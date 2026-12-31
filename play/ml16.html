@@ -57,8 +57,8 @@
 <div class="sub">prawdziwy silnik z <code>../src/ml16/</code> · Q-learning (GridWorld) + REINFORCE (CartPole) · zero deps</div>
 
 <div class="tabs">
-  <button id="tabGrid" class="on">🧭 GridWorld</button>
-  <button id="tabCart">🛒 CartPole</button>
+  <button id="tabGrid" class="on" aria-pressed="true">🧭 GridWorld</button>
+  <button id="tabCart" aria-pressed="false">🛒 CartPole</button>
 </div>
 
 <div class="card">
@@ -287,8 +287,8 @@ function evaluate() {
   draw();
 }
 
-$("tabGrid").onclick = () => { mode = "grid"; $("tabGrid").classList.add("on"); $("tabCart").classList.remove("on"); stopPlay(); returns = []; episodesTrained = 0; draw(); drawChart(); updateStats(); };
-$("tabCart").onclick = () => { mode = "cart"; $("tabCart").classList.add("on"); $("tabGrid").classList.remove("on"); stopPlay(); returns = []; episodesTrained = 0; draw(); drawChart(); updateStats(); };
+$("tabGrid").onclick = () => { mode = "grid"; $("tabGrid").classList.add("on"); $("tabGrid").setAttribute("aria-pressed", "true"); $("tabCart").classList.remove("on"); $("tabCart").setAttribute("aria-pressed", "false"); stopPlay(); returns = []; episodesTrained = 0; draw(); drawChart(); updateStats(); };
+$("tabCart").onclick = () => { mode = "cart"; $("tabCart").classList.add("on"); $("tabCart").setAttribute("aria-pressed", "true"); $("tabGrid").classList.remove("on"); $("tabGrid").setAttribute("aria-pressed", "false"); stopPlay(); returns = []; episodesTrained = 0; draw(); drawChart(); updateStats(); };
 $("btnTrain").onclick = () => { training = !training; updateStats(); if (training) { log("trenuję w kawałkach, strona żyje…"); trainChunk(); } };
 $("btnPlay").onclick = togglePlay;
 $("btnStep").onclick = () => { stopPlay(); stepOnce(); };

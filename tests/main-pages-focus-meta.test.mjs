@@ -257,4 +257,12 @@ test('toggle buttons speak their on/off state, not just colour', () => {
     assert.match(html, /ArrowLeft: \[-1, 0\]/, `${page}: arrows move selection`);
     assert.match(html, /actOnTile\(selected\.x, selected\.y\)/, `${page}: Enter uses tool on selected tile`);
   }
+  const micro = readFileSync(new URL('../play/micro.html', import.meta.url), 'utf8');
+  assert.equal((micro.match(/data-btn="[a-z]+"[^>]*aria-pressed="false"/g) || []).length, 8, 'micro: all pad buttons start unpressed');
+  assert.match(micro, /btn\.setAttribute\("aria-pressed", String\(down\)\)/, 'micro: pad pressed follows held visual');
+  assert.match(micro, /setHeldVisual\(btn, true\)/, 'micro: touch press announced');
+  assert.match(micro, /setHeldVisual\(btn, false\)/, 'micro: touch release announced');
+  assert.match(micro, /if \(btn\) setHeldVisual\(btn, down\)/, 'micro: keyboard press announced');
+  assert.match(micro, /id="pause" aria-pressed="false"/, 'micro: pause starts unpressed');
+  assert.match(micro, /\$\("pause"\)\.setAttribute\("aria-pressed", String\(paused\)\)/, 'micro: pause pressed follows paused');
 });

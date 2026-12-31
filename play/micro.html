@@ -81,28 +81,28 @@ kbd{background:#fff;border:2px solid #4a2c3a;border-radius:6px;padding:0 6px;fon
   <div class="controls">
     <div class="dpad" aria-label="krzyżak">
       <span class="spacer"></span>
-      <button type="button" data-btn="up" aria-label="góra">▲</button>
+      <button type="button" data-btn="up" aria-label="góra" aria-pressed="false">▲</button>
       <span class="spacer"></span>
-      <button type="button" data-btn="left" aria-label="lewo">◀</button>
+      <button type="button" data-btn="left" aria-label="lewo" aria-pressed="false">◀</button>
       <span class="spacer"></span>
-      <button type="button" data-btn="right" aria-label="prawo">▶</button>
+      <button type="button" data-btn="right" aria-label="prawo" aria-pressed="false">▶</button>
       <span class="spacer"></span>
-      <button type="button" data-btn="down" aria-label="dół">▼</button>
+      <button type="button" data-btn="down" aria-label="dół" aria-pressed="false">▼</button>
       <span class="spacer"></span>
     </div>
     <div class="ab">
-      <button type="button" data-btn="b" aria-label="przycisk B">B</button>
-      <button type="button" data-btn="a" aria-label="przycisk A">A</button>
+      <button type="button" data-btn="b" aria-label="przycisk B" aria-pressed="false">B</button>
+      <button type="button" data-btn="a" aria-label="przycisk A" aria-pressed="false">A</button>
     </div>
   </div>
 
   <div class="pills">
-    <button type="button" data-btn="select">select</button>
-    <button type="button" data-btn="start">start</button>
+    <button type="button" data-btn="select" aria-pressed="false">select</button>
+    <button type="button" data-btn="start" aria-pressed="false">start</button>
   </div>
 
   <div class="toolbar">
-    <button type="button" id="pause">⏸ pauza</button>
+    <button type="button" id="pause" aria-pressed="false">⏸ pauza</button>
     <button type="button" id="reset">↺ reset</button>
     <button type="button" id="sound">🔊 włącz dźwięk</button>
     <label>program
@@ -160,7 +160,7 @@ function showError(err) {
 function loadProgram(name) {
   program = name;
   held.clear();
-  document.querySelectorAll("button.held").forEach((b) => b.classList.remove("held"));
+  clearHeldVisuals();
   if (name === "demo") {
     machine.loadDemo(); // prawdziwy kartridż demo: tytuł, sprite, licznik, scroll
     // UWAGA (obejście w front-endzie, src nietknięte): demo ustawia LCD_CTRL=$93,
@@ -233,6 +233,14 @@ function beepFor(name) {
   if (name === "b") machine.audio.playNote(1, 69, 10, 1); // A4
 }
 
+function setHeldVisual(btn, down) {
+  btn.classList.toggle("held", down);
+  btn.setAttribute("aria-pressed", String(down));
+}
+function clearHeldVisuals() {
+  document.querySelectorAll("button.held").forEach((b) => setHeldVisual(b, false));
+}
+
 // --- przyciski na ekranie (dotyk + mysz, multitouch) ---
 for (const btn of document.querySelectorAll("[data-btn]")) {
   const name = btn.dataset.btn;
@@ -241,7 +249,7 @@ for (const btn of document.querySelectorAll("[data-btn]")) {
     btn.setPointerCapture?.(e.pointerId);
     if (!held.has(name)) {
       held.add(name);
-      btn.classList.add("held");
+      setHeldVisual(btn, true);
       machine.press(name);
       beepFor(name);
     }
@@ -249,7 +257,7 @@ for (const btn of document.querySelectorAll("[data-btn]")) {
   const release = (e) => {
     e.preventDefault();
     if (held.delete(name)) {
-      btn.classList.remove("held");
+      setHeldVisual(btn, false);
       machine.release(name);
     }
   };
@@ -268,7 +276,8 @@ const KEY_TO_BTN = {
   ShiftLeft: "select", ShiftRight: "select", Enter: "start",
 };
 function markHeld(name, down) {
-  document.querySelector(`[data-btn="${name}"]`)?.classList.toggle("held", down);
+  const btn = document.querySelector(`[data-btn="${name}"]`);
+  if (btn) setHeldVisual(btn, down);
 }
 window.addEventListener("keydown", (e) => {
   if (!machine) return;
@@ -293,13 +302,14 @@ window.addEventListener("blur", () => {
   if (!machine) return;
   for (const name of [...held]) machine.release(name);
   held.clear();
-  document.querySelectorAll("button.held").forEach((b) => b.classList.remove("held"));
+  clearHeldVisuals();
 });
 
 // --- pasek narzędzi ---
 $("pause").addEventListener("click", () => {
   paused = !paused;
   $("pause").textContent = paused ? "▶ wznów" : "⏸ pauza";
+  $("pause").setAttribute("aria-pressed", String(paused));
   updateHud(true);
 });
 $("reset").addEventListener("click", () => loadProgram(program));

@@ -666,3 +666,18 @@ test('forced-colors mode keeps focus and controls visible', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: forced-colors');
 });
+
+test('prefers-contrast more thickens focus and control borders', () => {
+  // Forced-colors (above) only covers Windows high contrast; a user
+  // who asked the OS for more contrast elsewhere still got the thin
+  // pink borders and 3px ring. currentColor keeps each page's ink.
+  const rule = /@media \(prefers-contrast:more\)\{:focus-visible\{outline-width:4px\}button,input,select,textarea\{border:2px solid currentColor\}\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: prefers-contrast`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, rule, 'root: prefers-contrast');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: prefers-contrast');
+});

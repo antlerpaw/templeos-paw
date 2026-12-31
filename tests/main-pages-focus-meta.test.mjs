@@ -150,3 +150,23 @@ test('symbol-only speed and backspace buttons have spoken names', () => {
   const idx = readFileSync(new URL('../play/index.html', import.meta.url), 'utf8');
   assert.match(idx, /data-key="Backspace" aria-label="kasuj znak"/, 'backspace label');
 });
+
+test('every real img tag carries alt text (or alt="" when decorative)', async () => {
+  // No page ships an <img> today: ml7/raytracer only compare against a
+  // variable (j<img.h, y<img.height), which a naive "<img" grep flags.
+  // The lookahead keeps those comparisons out, and any future image
+  // must say what it is, or stay silent on purpose with alt="".
+  const { readdirSync } = await import('node:fs');
+  const play = readdirSync(new URL('../play/', import.meta.url)).filter((f) => f.endsWith('.html'));
+  assert.ok(play.length > 200, 'play pages found');
+  const sources = [
+    ...play.map((f) => `../play/${f}`),
+    '../index.html', '../sz.html', '../404.html', '../play/_engine.mjs',
+  ];
+  for (const rel of sources) {
+    const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
+    for (const m of src.matchAll(/<img(?=[\s/>])[^>]*>/g)) {
+      assert.match(m[0], /\balt="[^"]*"/, `${rel}: img without alt: ${m[0]}`);
+    }
+  }
+});

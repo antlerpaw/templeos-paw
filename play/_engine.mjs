@@ -153,6 +153,7 @@ textarea,pre,code{tab-size:2}
 :where(input[type=checkbox],input[type=radio],input[type=range],progress){accent-color:#d6336c}
 ::marker{color:#d6336c}
 @media(hover:hover) and (pointer:fine){:where(button:not(:disabled)):hover{transform:translateY(-1px);box-shadow:0 2px 0 rgba(214,51,108,.35)}}
+:where(button:not(:disabled),summary,select,label[for]){cursor:pointer}:where(button:disabled){cursor:not-allowed}
 @media print{body{background:#fff!important;color:#000}button,input,select,textarea,.skip,nav[aria-label="powrót"],nav.toc{display:none!important}canvas{max-width:100%;height:auto}a{color:#000}}
 ::placeholder{color:#8a4a6a;opacity:1}
 .skip{position:absolute;left:12px;top:-60px;z-index:99;background:#fff;color:#b51e63;font-weight:800;padding:12px 16px;border:3px solid #b51e63;border-radius:999px;transition:top .15s}.skip:focus{top:12px}

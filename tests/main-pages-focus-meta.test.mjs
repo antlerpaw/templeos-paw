@@ -914,3 +914,22 @@ test('buttons answer a mouse hover, touch stays still', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: button hover');
 });
+
+test('clickable things show a pointer, disabled buttons do not', () => {
+  // Eight hand pages (compiler17, desktop, play index, paw-chess,
+  // paw-platformer, paw-roguelike, pawlang and root) had no
+  // cursor:pointer anywhere, so their buttons kept the plain
+  // arrow on a desktop while the other pages showed a hand.
+  // Summary, select and label[for] are clickable too and mostly
+  // had no pointer either; disabled buttons say not-allowed.
+  // :where() keeps each page's own cursor rules winning.
+  const rule = /:where\(button:not\(:disabled\),summary,select,label\[for\]\)\{cursor:pointer\}:where\(button:disabled\)\{cursor:not-allowed\}/;
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, rule, `${page}: pointer cursor`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, rule, 'root: pointer cursor');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, rule, 'shell: pointer cursor');
+});

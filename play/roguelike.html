@@ -138,7 +138,7 @@
           <div class="actions">
             <button id="btn-pickup">🧺 podnieś (g)</button>
             <button id="btn-descend">🪜 zejdź niżej (&gt;)</button>
-            <button id="btn-shoot">🏹 strzał (f)</button>
+            <button id="btn-shoot" aria-pressed="false">🏹 strzał (f)</button>
             <button id="btn-wait">☁️ czekaj (.)</button>
           </div>
           <p class="toast" id="toast" role="status"></p>
@@ -481,6 +481,7 @@ function refreshAll(force = false) {
   $("btn-descend").classList.toggle("glow", onStairs);
   $("btn-pickup").classList.toggle("glow", onLoot);
   $("btn-shoot").classList.toggle("armed", shootArmed);
+  $("btn-shoot").setAttribute("aria-pressed", String(shootArmed));
 
   const spells = game.knownSpells();
   const sSig = spells.join(",") + "|" + p.mp + "|" + armedSpell;
@@ -491,6 +492,7 @@ function refreshAll(force = false) {
       const def = SPELL_DEFS[id];
       const b = document.createElement("button");
       b.className = armedSpell === id ? "armed" : "";
+      b.setAttribute("aria-pressed", String(armedSpell === id));
       b.disabled = p.mp < def.mp;
       b.innerHTML = `${i + 1}. ✨ ${def.name} <span class="mp">🔮${def.mp}${def.range ? ` · zasięg ${def.range}` : ""}</span>`;
       b.onclick = () => castSpellUi(id);

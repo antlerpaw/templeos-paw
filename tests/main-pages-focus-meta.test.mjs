@@ -187,3 +187,18 @@ test('every real img tag carries alt text (or alt="" when decorative)', async ()
     }
   }
 });
+
+test('toggle buttons speak their on/off state, not just colour', () => {
+  // .on/.armed/.sel only change colour; a screen reader needs
+  // aria-pressed mirroring the same boolean.
+  const cooking = readFileSync(new URL('../play/cooking.html', import.meta.url), 'utf8');
+  assert.match(cooking, /id="btn-bot"[^>]*aria-pressed="false"/, 'cooking: bot starts unpressed');
+  assert.match(cooking, /\$\('btn-bot'\)\.setAttribute\('aria-pressed', String\(botOn\)\)/, 'cooking: bot pressed follows botOn');
+  const rogue = readFileSync(new URL('../play/roguelike.html', import.meta.url), 'utf8');
+  assert.match(rogue, /id="btn-shoot" aria-pressed="false"/, 'roguelike: shoot starts unpressed');
+  assert.match(rogue, /\$\("btn-shoot"\)\.setAttribute\("aria-pressed", String\(shootArmed\)\)/, 'roguelike: shoot pressed follows shootArmed');
+  assert.match(rogue, /b\.setAttribute\("aria-pressed", String\(armedSpell === id\)\)/, 'roguelike: spell pressed follows armedSpell');
+  const td = readFileSync(new URL('../play/towerdefense.html', import.meta.url), 'utf8');
+  assert.match(td, /b\.setAttribute\("aria-pressed", String\(type === selectedType && !selectedTowerId\)\)/, 'td: palette pressed follows selection');
+  assert.match(td, /if \(name === "meteor"\) b\.setAttribute\("aria-pressed", String\(meteorArmed\)\)/, 'td: meteor pressed follows meteorArmed');
+});

@@ -422,6 +422,7 @@ function refreshAll(force = false) {
   for (const b of $("palette").children) {
     const type = b.dataset.type;
     b.classList.toggle("sel", type === selectedType && !selectedTowerId);
+    b.setAttribute("aria-pressed", String(type === selectedType && !selectedTowerId));
     b.disabled = sim.gold < TOWER_TYPES[type].cost;
   }
   const def = TOWER_TYPES[selectedType];
@@ -432,6 +433,7 @@ function refreshAll(force = false) {
   for (const b of $("abilities").children) {
     const name = b.dataset.ability, st = status[name], art = ABILITY_ART[name];
     b.classList.toggle("armed", name === "meteor" && meteorArmed);
+    if (name === "meteor") b.setAttribute("aria-pressed", String(meteorArmed));
     b.disabled = !st.ready;
     b.innerHTML = `${art.emoji} ${art.name} <span class="cd">${st.ready
       ? (st.activeLeft > 0 ? `aktywna jeszcze ${(st.activeLeft / 10).toFixed(0)}s` : `gotowa · klawisz ${art.key}`)

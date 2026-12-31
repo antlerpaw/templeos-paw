@@ -743,3 +743,21 @@ test('printing drops controls and gradient, keeps the page readable', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, rule, 'shell: print style');
 });
+
+test('long unbroken words wrap instead of pushing the page sideways', () => {
+  // Only bakery/cad15/cafe/fishing broke long words, and only inside
+  // cards/code/toasts: a long URL, file path or error token in a
+  // pre-wrap panel or a label on the other pages could overflow a
+  // narrow phone and make the whole page scroll sideways.
+  // overflow-wrap inherits, so one body rule covers every descendant
+  // (break-word, not anywhere, so min-content sizing is unchanged);
+  // the engine shell covers the engine pages.
+  for (const page of [...PAGES, 'slow-cloud', 'tracker-rhythm']) {
+    const html = readFileSync(new URL(`../play/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /body\{overflow-wrap:break-word\}/, `${page}: overflow-wrap`);
+  }
+  const root = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(root, /body\{overflow-wrap:break-word\}/, 'root: overflow-wrap');
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /body\{overflow-wrap:break-word\}/, 'shell: overflow-wrap');
+});

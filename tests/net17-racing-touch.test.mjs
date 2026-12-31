@@ -25,3 +25,9 @@ test('racing: touch buttons are keyboard-focusable and space/enter holds them', 
   assert.match(html, /pointers\.add\("kbd"\)/);
   assert.match(html, /btn\.addEventListener\("blur"/);
 });
+
+test('racing: viewport does not block pinch zoom on phone', () => {
+  const html = read('racing');
+  assert.doesNotMatch(html, /user-scalable=no|maximum-scale/);
+  assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
+});

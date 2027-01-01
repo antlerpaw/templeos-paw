@@ -824,6 +824,22 @@ const fmtWeb = (v) => {
     return "CSSRule";
   if (typeof CSSRuleList !== "undefined" && v instanceof CSSRuleList)
     return "CSSRuleList";
+  // geometria DOM tez bez kluczy (puste {}): sama etykieta, bez
+  // wspolrzednych, rozmiaru i macierzy; podklasy przed bazowymi
+  if (typeof DOMRect !== "undefined" && v instanceof DOMRect)
+    return "DOMRect";
+  if (typeof DOMRectReadOnly !== "undefined" && v instanceof DOMRectReadOnly)
+    return "DOMRectReadOnly";
+  if (typeof DOMPoint !== "undefined" && v instanceof DOMPoint)
+    return "DOMPoint";
+  if (typeof DOMPointReadOnly !== "undefined" && v instanceof DOMPointReadOnly)
+    return "DOMPointReadOnly";
+  if (typeof DOMMatrix !== "undefined" && v instanceof DOMMatrix)
+    return "DOMMatrix";
+  if (typeof DOMMatrixReadOnly !== "undefined" && v instanceof DOMMatrixReadOnly)
+    return "DOMMatrixReadOnly";
+  if (typeof DOMQuad !== "undefined" && v instanceof DOMQuad)
+    return "DOMQuad";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

@@ -293,12 +293,15 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       return true;
     } catch { return false; }
   };
+  // swiezy wynik to tylko placeholder albo status "licze powoli": pierwszy log
+  // ma je zastapic, nie dokleic sie do nich bez nowej linii
+  let outFresh = true;
   const ui = {
     canvas, ctx,
     input: () => document.getElementById("inp")?.value ?? "",
-    log: (...a) => { out.textContent += (out.textContent && !out.textContent.startsWith("wybierz") ? "\n" : "") + a.map((x) => typeof x === "string" ? x : fmt(x)).join(" "); out.scrollTop = out.scrollHeight; },
-    show: (v) => { out.textContent = typeof v === "string" ? v : fmt(v); },
-    clear: () => { out.textContent = ""; const extra = document.getElementById("extra"); extra.innerHTML = ""; extra.removeAttribute("tabindex"); ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480); canvasDrawn = false; },
+    log: (...a) => { const line = a.map((x) => typeof x === "string" ? x : fmt(x)).join(" "); out.textContent = outFresh || !out.textContent ? line : out.textContent + "\n" + line; outFresh = false; out.scrollTop = out.scrollHeight; },
+    show: (v) => { out.textContent = typeof v === "string" ? v : fmt(v); outFresh = false; },
+    clear: () => { out.textContent = ""; outFresh = true; const extra = document.getElementById("extra"); extra.innerHTML = ""; extra.removeAttribute("tabindex"); ctx.fillStyle = "#fff6df"; ctx.fillRect(0, 0, 640, 480); canvasDrawn = false; },
     table: (rows) => {
       const extra = document.getElementById("extra");
       if (!rows?.length) { ui.log("brak wierszy"); return; }

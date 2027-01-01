@@ -167,3 +167,11 @@ test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);
 });
+
+test('first log replaces placeholder/running status instead of gluing onto it', () => {
+  assert.match(engine, /let outFresh = true;/);
+  assert.match(engine, /out\.textContent = outFresh \|\| !out\.textContent \? line : out\.textContent \+ "\\n" \+ line; outFresh = false;/);
+  assert.match(engine, /show: \(v\) => \{[^}]*outFresh = false; \}/);
+  assert.match(engine, /clear: \(\) => \{ out\.textContent = ""; outFresh = true;/);
+  assert.doesNotMatch(engine, /startsWith\("wybierz"\)/);
+});

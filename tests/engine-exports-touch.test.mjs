@@ -26,7 +26,7 @@ test('engine tables name their columns for screen readers and eyes', () => {
 });
 
 test('engine bars announce label, value and share of the largest', () => {
-  assert.match(engine, /class="bar" role="img" aria-label="pasek: \$\{escHtml\(i\.label\)\} = \$\{escHtml\(val\)\}, \$\{pct\.toFixed\(0\)\}% największej wartości"/);
+  assert.match(engine, /class="bar" role="img" aria-label="pasek: \$\{escHtml\(label\)\} = \$\{escHtml\(val\)\}, \$\{pct\.toFixed\(0\)\}% największej wartości"/);
 });
 
 test('export filter announces how many exports are shown', () => {
@@ -121,8 +121,8 @@ test('running export announces busy state instead of leaving result empty', () =
 
 test('bars turn non-finite values into empty bars instead of NaN widths', () => {
   assert.match(engine, /const mag = \(v\) => Number\.isFinite\(v\) \? Math\.abs\(v\) : 0;/);
-  assert.match(engine, /const max = Math\.max\(\.\.\.items\.map\(\(i\) => mag\(i\.value\)\), 1e-9\);/);
-  assert.match(engine, /470 \* mag\(it\.value\) \/ max/);
+  assert.match(engine, /const max = Math\.max\(\.\.\.items\.map\(\(i\) => mag\(i\?\.value\)\), 1e-9\);/);
+  assert.match(engine, /470 \* mag\(it\?\.value\) \/ max/);
 });
 
 test('fmt shows NaN/Infinity as themselves instead of JSON null', () => {
@@ -135,4 +135,20 @@ test('table keeps columns from every row and formats object/null cells', () => {
   assert.match(engine, /const cell = \(v\) => v === undefined \? "" : v === null \? "null" : typeof v === "object" \? fmt\(v\)\.replace\(/);
   assert.match(engine, /escHtml\(cell\(r\?\.\[k\]\)\)/);
   assert.doesNotMatch(engine, /escHtml\(r\[k\]\)/);
+});
+
+test('fmt shows nested Map/Set/RegExp/Error instead of empty JSON objects', () => {
+  assert.match(engine, /if \(val instanceof Map\) return \{ \[`Map\(\$\{val\.size\}\)`\]: \[\.\.\.val\.entries\(\)\]\.slice\(0, 20\) \};/);
+  assert.match(engine, /if \(val instanceof Set\) return \{ \[`Set\(\$\{val\.size\}\)`\]: \[\.\.\.val\]\.slice\(0, 20\) \};/);
+  assert.match(engine, /if \(val instanceof RegExp\) return String\(val\);/);
+  assert.match(engine, /if \(val instanceof Error\) return `\$\{val\.name\}: \$\{val\.message\}`;/);
+  // cycle guard runs before Map/Set so a self-referencing map cannot loop JSON
+  assert.ok(engine.indexOf('if (seen.has(val)) return "[cykl]"; seen.add(val);') < engine.indexOf('if (val instanceof Map)'));
+});
+
+test('bars format object labels/values and survive empty entries', () => {
+  assert.match(engine, /const text = \(v\) => v === undefined \? "undefined" : v === null \? "null" : typeof v === "object" \|\| typeof v === "function" \? fmt\(v\)\.replace\(/);
+  assert.match(engine, /const label = text\(i\?\.label\), val = valText\(i\?\.value\);/);
+  assert.match(engine, /ctx\.fillText\(text\(it\?\.label\)\.slice\(0, 28\), 24, y - 6\);/);
+  assert.doesNotMatch(engine, /escHtml\(i\?\.label\)/);
 });

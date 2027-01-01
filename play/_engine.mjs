@@ -203,8 +203,16 @@ function fmt(v) {
       if (typeof val === "number" && !Number.isFinite(val)) return String(val);
       if (typeof val === "bigint") return val.toString() + "n";
       if (typeof val === "function") return `[fn ${val.name}]`;
-      if (val instanceof Uint8Array) return `bytes(${val.length})`;
+      if (typeof val === "symbol") return String(val);
+      if (val === undefined) return "undefined";
+      // straznik cyklu przed Map/Set: mapa wskazujaca na siebie inaczej zapetla JSON
       if (val && typeof val === "object") { if (seen.has(val)) return "[cykl]"; seen.add(val); }
+      if (val instanceof Uint8Array) return `bytes(${val.length})`;
+      // zagniezdzone Map/Set/RegExp/Error JSON pokazuje jako puste {}, a to wynik silnika
+      if (val instanceof Map) return { [`Map(${val.size})`]: [...val.entries()].slice(0, 20) };
+      if (val instanceof Set) return { [`Set(${val.size})`]: [...val].slice(0, 20) };
+      if (val instanceof RegExp) return String(val);
+      if (val instanceof Error) return `${val.name}: ${val.message}`;
       return val;
     }, 2);
     if (s === undefined) return String(v);
@@ -307,13 +315,16 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       document.getElementById("extra").setAttribute("tabindex", "0");
       // NaN/Infinity to pusty slupek (0), nie width:NaN% i znikajacy pasek
       const mag = (v) => Number.isFinite(v) ? Math.abs(v) : 0;
-      const max = Math.max(...items.map((i) => mag(i.value)), 1e-9);
+      // etykieta/wartosc-obiekt to nie [object Object], a pusty wpis nie wywala dema
+      const text = (v) => v === undefined ? "undefined" : v === null ? "null" : typeof v === "object" || typeof v === "function" ? fmt(v).replace(/\s+/g, " ") : String(v);
+      const valText = (v) => typeof v === "number" ? v.toPrecision(4) : text(v);
+      const max = Math.max(...items.map((i) => mag(i?.value)), 1e-9);
       document.getElementById("extra").insertAdjacentHTML("beforeend", items.map((i) => {
-        const pct = Math.min(100, mag(i.value) / max * 100);
-        const val = typeof i.value === "number" ? i.value.toPrecision(4) : i.value;
-        return `<div class="bar-row"><span>${escHtml(i.label)}</span><span class="bar" role="img" aria-label="pasek: ${escHtml(i.label)} = ${escHtml(val)}, ${pct.toFixed(0)}% największej wartości"><i style="width:${pct}%"></i></span><b>${escHtml(val)}</b></div>`;
+        const pct = Math.min(100, mag(i?.value) / max * 100);
+        const label = text(i?.label), val = valText(i?.value);
+        return `<div class="bar-row"><span>${escHtml(label)}</span><span class="bar" role="img" aria-label="pasek: ${escHtml(label)} = ${escHtml(val)}, ${pct.toFixed(0)}% największej wartości"><i style="width:${pct}%"></i></span><b>${escHtml(val)}</b></div>`;
       }).join(""));
-      if (!out.textContent.trim()) out.textContent = items.map((i) => `${i.label}: ${i.value}`).join("\n");
+      if (!out.textContent.trim()) out.textContent = items.map((i) => `${text(i?.label)}: ${valText(i?.value)}`).join("\n");
       // rysunek silnika: slupki na canvasie, tylko gdy demo samo nie rysowalo
       if (!canvasBlank()) return;
       const top = 56, h = Math.min(38, 400 / Math.max(items.length, 1));
@@ -321,10 +332,10 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       ctx.font = "16px system-ui"; ctx.textAlign = "left";
       items.slice(0, 12).forEach((it, i) => {
         const y = top + i * h;
-        ctx.fillStyle = "#4a2c3a"; ctx.fillText(String(it.label).slice(0, 28), 24, y - 6);
+        ctx.fillStyle = "#4a2c3a"; ctx.fillText(text(it?.label).slice(0, 28), 24, y - 6);
         ctx.fillStyle = "#ffe3f0"; ctx.beginPath(); ctx.roundRect(24, y, 470, 16, 8); ctx.fill();
-        ctx.fillStyle = "#ff9ec7"; ctx.beginPath(); ctx.roundRect(24, y, Math.max(6, 470 * mag(it.value) / max), 16, 8); ctx.fill();
-        ctx.fillStyle = "#7a2e5a"; ctx.fillText(String(typeof it.value === "number" ? +it.value.toPrecision(4) : it.value), 506, y + 14);
+        ctx.fillStyle = "#ff9ec7"; ctx.beginPath(); ctx.roundRect(24, y, Math.max(6, 470 * mag(it?.value) / max), 16, 8); ctx.fill();
+        ctx.fillStyle = "#7a2e5a"; ctx.fillText(valText(it?.value), 506, y + 14);
       });
     },
     beep: async (samples, sampleRate = 44100) => {

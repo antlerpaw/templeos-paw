@@ -588,6 +588,14 @@ test('fmt shows DOM parser/traversal label instead of {}', () => {
   assert.doesNotMatch(engine, /(DOMParser|XMLSerializer|TreeWalker|NodeIterator|MutationRecord|Attr|DOMImplementation|XPathEvaluator|XPathResult|XSLTProcessor)[^;]*v\.(parseFromString|serializeToString|nextNode|previousNode|firstChild|value|addedNodes|removedNodes|oldValue|evaluate|iterateNext|transformToFragment)\b/);
 });
 
+test('fmt shows registry/policy/file label instead of {}', () => {
+  // plain labels only; never read element/policy/file names or drag
+  // data, create a policy, or sanitize content
+  for (const name of ['CustomElementRegistry', 'TrustedTypes', 'TrustedTypePolicy', 'Sanitizer', 'FileList', 'DataTransfer'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(CustomElementRegistry|TrustedTypes|TrustedTypePolicy|Sanitizer|FileList|DataTransfer)[^;]*v\.(get|define|createPolicy|createHTML|sanitize|sanitizeFor|item|files|getData|setData|types)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

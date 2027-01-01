@@ -880,6 +880,21 @@ const fmtWeb = (v) => {
     return "XPathResult";
   if (typeof XSLTProcessor !== "undefined" && v instanceof XSLTProcessor)
     return "XSLTProcessor";
+  // rejestry/polityki/pliki tez bez kluczy (puste {} albo indeksy plikow):
+  // sama etykieta, bez nazw elementow i polityk, bez tworzenia polityki,
+  // bez sanitizacji tresci i bez nazw plikow ani danych przeciagania
+  if (typeof CustomElementRegistry !== "undefined" && v instanceof CustomElementRegistry)
+    return "CustomElementRegistry";
+  if (typeof TrustedTypes !== "undefined" && v instanceof TrustedTypes)
+    return "TrustedTypes";
+  if (typeof TrustedTypePolicy !== "undefined" && v instanceof TrustedTypePolicy)
+    return "TrustedTypePolicy";
+  if (typeof Sanitizer !== "undefined" && v instanceof Sanitizer)
+    return "Sanitizer";
+  if (typeof FileList !== "undefined" && v instanceof FileList)
+    return "FileList";
+  if (typeof DataTransfer !== "undefined" && v instanceof DataTransfer)
+    return "DataTransfer";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

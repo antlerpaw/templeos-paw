@@ -225,6 +225,14 @@ test('fmt revoked proxy nested shows the root marker, not toJSON marker', () => 
   assert.match(engine, /let tj;\n  try \{ tj = v\.toJSON; \} catch \{\n    try \{ if \(!ArrayBuffer\.isView\(v\) && !\(v instanceof String\) && \(!Array\.isArray\(v\) \|\| v\.length <= 1000\)\) Object\.keys\(v\); \}\n    catch \{ return "\[obiekt rzuca\]"; \}\n    return "\[toJSON rzuca\]";\n  \}/);
 });
 
+test('fmt shows SharedArrayBuffer instead of {}, guarded for non-isolated pages', () => {
+  // SharedArrayBuffer is not an ArrayBuffer, so JSON showed {}; the
+  // constructor itself is absent without cross-origin isolation, so the
+  // typeof guard must stay or every fmt would throw ReferenceError
+  assert.match(engine, /if \(typeof SharedArrayBuffer !== "undefined" && v instanceof SharedArrayBuffer\) return `SharedArrayBuffer\(\$\{v\.byteLength\} B\)`;/);
+  assert.match(engine, /if \(typeof SharedArrayBuffer !== "undefined" && val instanceof SharedArrayBuffer\) return `SharedArrayBuffer\(\$\{val\.byteLength\} B\)`;/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

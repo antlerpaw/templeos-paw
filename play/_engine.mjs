@@ -266,6 +266,9 @@ function fmt(v) {
   if ((ArrayBuffer.isView(v) && !(v instanceof DataView)) || isTypedArray(v)) return fmtView(v);
   if (v instanceof DataView) return `DataView(${v.byteLength} B)`;
   if (v instanceof ArrayBuffer) return `ArrayBuffer(${v.byteLength} B)`;
+  // SharedArrayBuffer nie jest ArrayBuffer, wiec JSON pokazywal puste {};
+  // typeof, bo bez cross-origin isolation konstruktor wcale nie istnieje
+  if (typeof SharedArrayBuffer !== "undefined" && v instanceof SharedArrayBuffer) return `SharedArrayBuffer(${v.byteLength} B)`;
   if (v instanceof Promise) return "[Promise]";
   // WeakMap/WeakSet nie sa wyliczalne, a WeakRef nie pokazuje celu w JSON:
   // puste {} udawaloby zwykly pusty obiekt, a to inny wynik silnika
@@ -290,6 +293,7 @@ function fmt(v) {
       if ((ArrayBuffer.isView(val) && !(val instanceof DataView)) || isTypedArray(val)) return fmtView(val);
       if (val instanceof DataView) return `DataView(${val.byteLength} B)`;
       if (val instanceof ArrayBuffer) return `ArrayBuffer(${val.byteLength} B)`;
+      if (typeof SharedArrayBuffer !== "undefined" && val instanceof SharedArrayBuffer) return `SharedArrayBuffer(${val.byteLength} B)`;
       if (val instanceof Promise) return "[Promise]";
       if (val instanceof WeakMap) return "[WeakMap]";
       if (val instanceof WeakSet) return "[WeakSet]";

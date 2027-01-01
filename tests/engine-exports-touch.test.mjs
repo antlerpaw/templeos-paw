@@ -567,6 +567,17 @@ test('fmt shows Canvas/ImageBitmap/context label instead of {}', () => {
   assert.doesNotMatch(engine, /v\.(getImageData|toDataURL|toBlob|readPixels|transferToImageBitmap)\(/);
 });
 
+test('fmt shows WebAudio label instead of {}', () => {
+  // none has keys, so JSON showed {} (context showed only the EventTarget
+  // name); context state/sampleRate, buffer metadata, node name and
+  // in/out counts, param value and plain labels only, never samples,
+  // never analyser data or resume/suspend/close/start/stop/connect
+  for (const name of ['BaseAudioContext', 'AudioBuffer', 'AudioNode', 'AudioParam', 'AudioListener', 'PeriodicWave'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.match(engine, /return `AudioBuffer\(\$\{v\.numberOfChannels\} kanalow, \$\{v\.duration\.toFixed\(2\)\} s, \$\{v\.sampleRate\} Hz\)`;/);
+  assert.doesNotMatch(engine, /v\.(getChannelData|copyFromChannel|copyToChannel|getFloatFrequencyData|getByteFrequencyData|getFloatTimeDomainData|getByteTimeDomainData)\(/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

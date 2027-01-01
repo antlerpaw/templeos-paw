@@ -718,6 +718,24 @@ const fmtWeb = (v) => {
     return "CanvasPattern";
   if (typeof Path2D !== "undefined" && v instanceof Path2D)
     return "Path2D";
+  // WebAudio tez bez kluczy (kontekst jako podklasa EventTarget pokazywal
+  // sama nazwe, reszta puste {}): kontekst tylko ze stanem i probkowaniem,
+  // bufor tylko metadane (kanaly/dlugosc/probkowanie), wezel wlasna nazwa
+  // i liczby wejsc/wyjsc, parametr tylko wartosc, sluchacz i fala sama
+  // etykieta; bez probek (getChannelData/copyFromChannel), bez analizatora
+  // i bez resume/suspend/close/start/stop/connect
+  if (typeof BaseAudioContext !== "undefined" && v instanceof BaseAudioContext)
+    return `${clipText(v.constructor?.name || "BaseAudioContext")}(${clipText(v.state)}, ${v.sampleRate} Hz)`;
+  if (typeof AudioBuffer !== "undefined" && v instanceof AudioBuffer)
+    return `AudioBuffer(${v.numberOfChannels} kanalow, ${v.duration.toFixed(2)} s, ${v.sampleRate} Hz)`;
+  if (typeof AudioNode !== "undefined" && v instanceof AudioNode)
+    return `${clipText(v.constructor?.name || "AudioNode")}(${v.numberOfInputs} wejsc, ${v.numberOfOutputs} wyjsc)`;
+  if (typeof AudioParam !== "undefined" && v instanceof AudioParam)
+    return `AudioParam(${v.value})`;
+  if (typeof AudioListener !== "undefined" && v instanceof AudioListener)
+    return "AudioListener";
+  if (typeof PeriodicWave !== "undefined" && v instanceof PeriodicWave)
+    return "PeriodicWave";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

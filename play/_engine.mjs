@@ -346,6 +346,15 @@ const fmtWeb = (v) => {
     return `ImageData(${v.width}×${v.height})`;
   if (typeof CryptoKey !== "undefined" && v instanceof CryptoKey)
     return `CryptoKey(${clipText(v.type)} ${clipText(v.algorithm?.name || "?")}, extractable: ${v.extractable}, usages: [${v.usages.map((u) => clipText(String(u))).join(", ")}])`;
+  // DOMException w przegladarce nie jest Error, a Event nie ma kluczy:
+  // oba pokazywaly puste {}; nazwa+wiadomosc wyjatku, typ i flagi
+  // zdarzenia, bez detail/target (moga byc duze albo cudze)
+  if (typeof DOMException !== "undefined" && v instanceof DOMException)
+    return `DOMException(${clipText(v.name)}${v.message ? `: ${clipText(v.message)}` : ""})`;
+  if (typeof Event !== "undefined" && v instanceof Event) {
+    const flags = [v.bubbles && "bubbles", v.cancelable && "cancelable", v.composed && "composed", v.defaultPrevented && "defaultPrevented"].filter(Boolean);
+    return `${clipText(v.constructor?.name || "Event")}(${clipText(v.type)}${flags.length ? `, ${flags.join(", ")}` : ""})`;
+  }
   if (typeof Headers !== "undefined" && v instanceof Headers) {
     const names = [];
     for (const k of v.keys()) { if (names.length >= 20) { names.push("…"); break; } names.push(clipText(k)); }

@@ -329,6 +329,17 @@ test('fmt shows ImageData/CryptoKey label instead of {}', () => {
   assert.doesNotMatch(engine, /fmtWeb[\s\S]{0,1200}exportKey/);
 });
 
+test('fmt shows DOMException/Event label instead of {}', () => {
+  // DOMException is not an Error in browsers and Event has no keys, so
+  // JSON showed {}; exception name+message, event type and flags only,
+  // never detail/target; real global constructors, guarded
+  assert.match(engine, /if \(typeof DOMException !== "undefined" && v instanceof DOMException\)/);
+  assert.match(engine, /return `DOMException\(\$\{clipText\(v\.name\)\}/);
+  assert.match(engine, /if \(typeof Event !== "undefined" && v instanceof Event\)/);
+  assert.match(engine, /v\.bubbles && "bubbles", v\.cancelable && "cancelable", v\.composed && "composed", v\.defaultPrevented && "defaultPrevented"/);
+  assert.doesNotMatch(engine, /fmtWeb[\s\S]{0,1600}v\.detail/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

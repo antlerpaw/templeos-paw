@@ -33,6 +33,24 @@ test('root index and tracker-rhythm were not missed', () => {
   assert.match(tracker, /:focus-visible\{outline:3px solid/, 'tracker: focus-visible');
 });
 
+test('home and play directory navigation links have an accessible name', () => {
+  // These are the two largest navigation surfaces. Their cards often
+  // contain decorative emoji and nested spans, so check the rendered
+  // anchor content rather than requiring a redundant aria-label.
+  for (const rel of ['../index.html', '../play/index.html']) {
+    const html = readFileSync(new URL(rel, import.meta.url), 'utf8');
+    const links = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
+    assert.ok(links.length > 0, `${rel}: links found`);
+    for (const [tag, attrs, content] of links) {
+      const text = content
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&(?:#\d+|#x[\da-f]+|[a-z]+);/gi, ' ')
+        .trim();
+      assert.ok(attrs.includes('aria-label=') || text, `${rel}: link has a name: ${tag.slice(0, 120)}`);
+    }
+  }
+});
+
 test('shared engine shell has focus ring and labelled controls', () => {
   // 173 engine pages render through play/_engine.mjs mount(); the shell
   // itself must carry the focus ring, canvas label and input labels,

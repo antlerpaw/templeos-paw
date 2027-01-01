@@ -493,6 +493,17 @@ test('fmt shows SpeechSynthesis/Gamepad label instead of {}', () => {
   assert.doesNotMatch(engine, /v\.(text|voiceURI)\b/);
 });
 
+test('fmt shows Sensor label instead of {}', () => {
+  // Sensor and subclasses (accelerometer, gyroscope, magnetometer,
+  // ambient light, orientation) have no keys and showed only the
+  // EventTarget name; own constructor name plus activated only,
+  // never readings and never start/stop the sensor
+  assert.match(engine, /if \(typeof Sensor !== "undefined" && v instanceof Sensor\)/);
+  assert.match(engine, /return `\$\{clipText\(v\.constructor\?\.name \|\| "Sensor"\)\}\(\$\{v\.activated \? "aktywny" : "nieaktywny"\}\)`;/);
+  assert.doesNotMatch(engine, /v\.(start|stop)\(\)[^;]*Sensor|Sensor[^;]*v\.(start|stop)\(\)/);
+  assert.doesNotMatch(engine, /v\.(quaternion|illuminance)\b/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

@@ -571,6 +571,12 @@ const fmtWeb = (v) => {
     return `GamepadButton(${v.pressed ? "wcisniety" : v.touched ? "dotkniety" : "wolny"})`;
   if (typeof GamepadHapticActuator !== "undefined" && v instanceof GamepadHapticActuator)
     return "GamepadHapticActuator";
+  // sensory (Sensor i podklasy: akcelerometr, zyroskop, magnetometr,
+  // swiatlo, orientacja) tez bez kluczy, a jako podklasy EventTarget
+  // pokazywaly sama nazwe: wlasna nazwa i tylko czy aktywny, bez
+  // odczytow (x/y/z, quaternion, natezenie swiatla) i bez start/stop
+  if (typeof Sensor !== "undefined" && v instanceof Sensor)
+    return `${clipText(v.constructor?.name || "Sensor")}(${v.activated ? "aktywny" : "nieaktywny"})`;
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

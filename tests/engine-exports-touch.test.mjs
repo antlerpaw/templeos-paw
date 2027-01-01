@@ -556,6 +556,15 @@ test('fmt shows IndexedDB label instead of {}', () => {
   assert.doesNotMatch(engine, /v\.(get|getAll|put|add|delete|clear|continue|advance|close|transaction|objectStore|createObjectStore|deleteObjectStore)\(/);
 });
 
+test('fmt shows FontFace/CSS label instead of {}', () => {
+  // plain labels only; fonts carry family/source and sheets carry
+  // rules/href, never read those, never load fonts or edit rules
+  for (const name of ['FontFace', 'FontFaceSet', 'CSSStyleSheet', 'StyleSheet', 'CSSRule', 'CSSRuleList'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(FontFace|CSS|StyleSheet)[^;]*v\.(family|source|status|cssRules|href|cssText|selectorText)\b/);
+  assert.doesNotMatch(engine, /v\.(load|insertRule|deleteRule|replace|replaceSync)\(/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

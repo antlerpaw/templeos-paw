@@ -809,6 +809,21 @@ const fmtWeb = (v) => {
     return "IDBIndex";
   if (typeof IDBKeyRange !== "undefined" && v instanceof IDBKeyRange)
     return "IDBKeyRange";
+  // FontFace/CSS tez bez kluczy (puste {}): sama etykieta, bez rodziny
+  // i zrodla czcionki, bez regul i adresu arkusza i bez ladowania
+  // czcionek ani edycji regul; podklasa arkusza przed bazowa
+  if (typeof FontFace !== "undefined" && v instanceof FontFace)
+    return "FontFace";
+  if (typeof FontFaceSet !== "undefined" && v instanceof FontFaceSet)
+    return "FontFaceSet";
+  if (typeof CSSStyleSheet !== "undefined" && v instanceof CSSStyleSheet)
+    return "CSSStyleSheet";
+  if (typeof StyleSheet !== "undefined" && v instanceof StyleSheet)
+    return "StyleSheet";
+  if (typeof CSSRule !== "undefined" && v instanceof CSSRule)
+    return "CSSRule";
+  if (typeof CSSRuleList !== "undefined" && v instanceof CSSRuleList)
+    return "CSSRuleList";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

@@ -500,6 +500,25 @@ const fmtWeb = (v) => {
     const flags = [v.muted && "muted", !v.enabled && "disabled"].filter(Boolean);
     return `MediaStreamTrack(${clipText(v.kind)}, ${clipText(v.readyState)}${flags.length ? `, ${flags.join(", ")}` : ""})`;
   }
+  // Geolocation/Permissions/Clipboard tez bez kluczy (status uprawnienia
+  // jako podklasa EventTarget pokazywal sama nazwe): sama etykieta, status
+  // ze stanem, pozycja i wspolrzedne bez wspolrzednych (prywatne), element
+  // schowka tylko z nazwami typow, bez pobierania pozycji, zapytan o
+  // uprawnienia i bez czytania ani pisania schowka
+  if (typeof Geolocation !== "undefined" && v instanceof Geolocation)
+    return "Geolocation";
+  if (typeof GeolocationPosition !== "undefined" && v instanceof GeolocationPosition)
+    return "GeolocationPosition";
+  if (typeof GeolocationCoordinates !== "undefined" && v instanceof GeolocationCoordinates)
+    return "GeolocationCoordinates";
+  if (typeof Permissions !== "undefined" && v instanceof Permissions)
+    return "Permissions";
+  if (typeof PermissionStatus !== "undefined" && v instanceof PermissionStatus)
+    return `PermissionStatus(${clipText(v.state)})`;
+  if (typeof Clipboard !== "undefined" && v instanceof Clipboard)
+    return "Clipboard";
+  if (typeof ClipboardItem !== "undefined" && v instanceof ClipboardItem)
+    return `ClipboardItem([${v.types.map((t) => clipText(String(t))).join(", ")}])`;
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

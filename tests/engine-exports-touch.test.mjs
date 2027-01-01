@@ -443,6 +443,18 @@ test('fmt shows Notification/PushManager/MediaDevices/MediaStream label instead 
   assert.doesNotMatch(engine, /v\.(endpoint|title|body|label)\b/);
 });
 
+test('fmt shows Geolocation/Permissions/Clipboard label instead of {}', () => {
+  // none has keys, so JSON showed {} (permission status showed only the
+  // EventTarget name); plain labels, permission state, clipboard item
+  // type names only; never fetch position, query permissions, read or
+  // write the clipboard, or show coordinates
+  for (const name of ['Geolocation', 'GeolocationPosition', 'GeolocationCoordinates', 'Permissions', 'PermissionStatus', 'Clipboard', 'ClipboardItem'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.match(engine, /return `PermissionStatus\(\$\{clipText\(v\.state\)\}\)`;/);
+  assert.doesNotMatch(engine, /v\.(getCurrentPosition|watchPosition|query|read|readText|write|writeText|getType)\(/);
+  assert.doesNotMatch(engine, /v\.(coords|latitude|longitude)\b/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

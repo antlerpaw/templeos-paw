@@ -140,7 +140,7 @@ test('table keeps columns from every row and formats object/null cells', () => {
 test('fmt shows nested Map/Set/RegExp/Error instead of empty JSON objects', () => {
   assert.match(engine, /const wrap = \{ \[`Map\(\$\{val\.size\}\)`\]: first20\(\[\.\.\.val\.entries\(\)\], val\.size\) \}; stack\.push\(wrap\); return wrap;/);
   assert.match(engine, /const wrap = \{ \[`Set\(\$\{val\.size\}\)`\]: first20\(\[\.\.\.val\], val\.size\) \}; stack\.push\(wrap\); return wrap;/);
-  assert.match(engine, /if \(val instanceof RegExp\) return String\(val\);/);
+  assert.match(engine, /if \(val instanceof RegExp\) return clipText\(String\(val\)\);/);
   // cycle guard runs before Map/Set so a self-referencing map cannot loop JSON
   assert.ok(engine.indexOf('if (stack.includes(val)) return "[cykl]"; stack.push(val);') < engine.indexOf('if (val instanceof Map)'));
 });

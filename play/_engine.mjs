@@ -241,7 +241,7 @@ function fmt(v) {
       // w polowie po 6000 znakow; prog 21, bo first20 dokleja marker jako 21.
       // element i takiej tablicy (Map/Set) nie wolno ciac drugi raz
       if (Array.isArray(val) && val.length > 21) { const cut = first20(val, val.length); stack.push(cut); return cut; }
-      if (val instanceof RegExp) return String(val);
+      if (val instanceof RegExp) return clipText(String(val));
       if (val instanceof Error) return `${val.name}: ${clipText(String(val.message))}`;
       // obiekt z wieloma kluczami tak samo: pierwsze 20 i marker, ile ukryto,
       // zamiast ucinania w polowie klucza po 6000 znakow

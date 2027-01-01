@@ -224,7 +224,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
     <main id="main" tabindex="-1">
       <section class="panel"><h2>▶ spróbuj silnika</h2>
         ${input ? `<label for="inp">${escHtml(input.label)}</label><textarea id="inp" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">${escHtml(input.value ?? "")}</textarea>` : ""}
-        <div class="controls" id="demos"></div>
+        <div class="controls" id="demos" role="group" aria-label="dema silnika ${escHtml(title)}"></div>
         <div id="extra" tabindex="0" role="region" aria-label="dodatkowy wynik silnika: tabela albo wykres, przewijany"></div>
         <h2 style="margin-top:14px">wynik</h2><div id="out" tabindex="0" role="log" aria-label="wynik silnika, przewijany" aria-live="polite">wybierz demo powyżej… powoli, powoli ☁️</div>
         <h2 style="margin-top:14px">rysunek silnika</h2>

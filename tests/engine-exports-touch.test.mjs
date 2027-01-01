@@ -77,3 +77,7 @@ test('scrollable extra result (table or chart) is keyboard-focusable and named',
 test('engine canvas carries fallback text when canvas is unavailable', () => {
   assert.match(engine, /<canvas id="cv"[^>]*>rysunek silnika \$\{escHtml\(title\)\}: twoja przeglądarka nie pokazuje canvas, ale wynik tekstowy powyżej dalej działa/);
 });
+
+test('demo buttons form a named group for screen readers', () => {
+  assert.match(engine, /<div class="controls" id="demos" role="group" aria-label="dema silnika \$\{escHtml\(title\)\}"><\/div>/);
+});

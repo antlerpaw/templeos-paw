@@ -387,6 +387,35 @@ const fmtWeb = (v) => {
     return v.locked ? "WritableStream(locked)" : "WritableStream";
   if (typeof TransformStream !== "undefined" && v instanceof TransformStream)
     return "TransformStream";
+  // transformy tekstowe/kompresji nie sa TransformStream i tez bez kluczy:
+  // sama etykieta (dekoder z kodowaniem), bez dotykania readable/writable
+  if (typeof TextEncoderStream !== "undefined" && v instanceof TextEncoderStream)
+    return "TextEncoderStream";
+  if (typeof TextDecoderStream !== "undefined" && v instanceof TextDecoderStream)
+    return `TextDecoderStream(${clipText(v.encoding)})`;
+  if (typeof CompressionStream !== "undefined" && v instanceof CompressionStream)
+    return "CompressionStream";
+  if (typeof DecompressionStream !== "undefined" && v instanceof DecompressionStream)
+    return "DecompressionStream";
+  // czytelnicy/pisarze/kontrolery strumieni tez bez kluczy: sama etykieta
+  // (pisarz z desiredSize), bez read/write/releaseLock/cancel/close
+  if (typeof ReadableStreamDefaultReader !== "undefined" && v instanceof ReadableStreamDefaultReader)
+    return "ReadableStreamDefaultReader";
+  if (typeof ReadableStreamBYOBReader !== "undefined" && v instanceof ReadableStreamBYOBReader)
+    return "ReadableStreamBYOBReader";
+  if (typeof WritableStreamDefaultWriter !== "undefined" && v instanceof WritableStreamDefaultWriter)
+    return typeof v.desiredSize === "number" ? `WritableStreamDefaultWriter(desiredSize: ${v.desiredSize})` : "WritableStreamDefaultWriter";
+  if (typeof ReadableStreamDefaultController !== "undefined" && v instanceof ReadableStreamDefaultController)
+    return "ReadableStreamDefaultController";
+  if (typeof WritableStreamDefaultController !== "undefined" && v instanceof WritableStreamDefaultController)
+    return "WritableStreamDefaultController";
+  if (typeof TransformStreamDefaultController !== "undefined" && v instanceof TransformStreamDefaultController)
+    return "TransformStreamDefaultController";
+  // strategie kolejkowania tez bez kluczy: etykieta i highWaterMark
+  if (typeof ByteLengthQueuingStrategy !== "undefined" && v instanceof ByteLengthQueuingStrategy)
+    return `ByteLengthQueuingStrategy(highWaterMark: ${v.highWaterMark})`;
+  if (typeof CountQueuingStrategy !== "undefined" && v instanceof CountQueuingStrategy)
+    return `CountQueuingStrategy(highWaterMark: ${v.highWaterMark})`;
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

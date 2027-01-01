@@ -388,6 +388,14 @@ test('fmt shows MessageChannel/MessagePort/EventTarget label instead of {}', () 
   assert.doesNotMatch(engine, /v\.(start|postMessage)\(/);
 });
 
+test('fmt shows stream readers/writers/transforms/strategies label instead of {}', () => {
+  // none has keys, so JSON showed {}; labels (writer desiredSize, strategy
+  // highWaterMark, decoder encoding), never read/write/release/cancel/close
+  for (const name of ['TextEncoderStream', 'TextDecoderStream', 'CompressionStream', 'DecompressionStream', 'ReadableStreamDefaultReader', 'ReadableStreamBYOBReader', 'WritableStreamDefaultWriter', 'ReadableStreamDefaultController', 'WritableStreamDefaultController', 'TransformStreamDefaultController', 'ByteLengthQueuingStrategy', 'CountQueuingStrategy'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /v\.(read|write|releaseLock)\(/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

@@ -188,6 +188,9 @@ footer{text-align:center;font-size:13px;opacity:.85}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;
 
+// ucieta lista ma mowic, ile jeszcze zostalo, nie znikac po cichu
+const first20 = (items, size) => size > 20 ? [...items.slice(0, 20), `… (jeszcze ${size - 20})`] : items;
+
 function fmt(v) {
   if (v === undefined) return "undefined";
   // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
@@ -196,12 +199,12 @@ function fmt(v) {
   if (typeof v === "function") return `[function ${v.name || "anon"}]`;
   // zla data w JSON to null, a tablice typowane to obiekt z indeksami — nie wynik silnika
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? "Date(invalid)" : `Date(${v.toISOString()})`;
-  if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return `${v.constructor.name}(${v.length}) [${[...v.subarray(0, 32)].join(",")}${v.length > 32 ? ",…" : ""}]`;
+  if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return `${v.constructor.name}(${v.length}) [${[...v.subarray(0, 32)].join(",")}${v.length > 32 ? `,… (jeszcze ${v.length - 32})` : ""}]`;
   if (v instanceof DataView) return `DataView(${v.byteLength} B)`;
   if (v instanceof ArrayBuffer) return `ArrayBuffer(${v.byteLength} B)`;
   if (v instanceof Promise) return "[Promise]";
-  if (v instanceof Map) return `Map(${v.size}) ` + fmt([...v.entries()].slice(0, 20));
-  if (v instanceof Set) return `Set(${v.size}) ` + fmt([...v].slice(0, 20));
+  if (v instanceof Map) return `Map(${v.size}) ` + fmt(first20([...v.entries()], v.size));
+  if (v instanceof Set) return `Set(${v.size}) ` + fmt(first20([...v], v.size));
   try {
     const stack = [];
     const s = JSON.stringify(v, function (k, val) {
@@ -211,7 +214,7 @@ function fmt(v) {
       // Date ma toJSON, wiec replacer widzi juz tekst/null — oryginal siedzi w holderze
       const orig = this?.[k];
       if (orig instanceof Date) return Number.isNaN(orig.getTime()) ? "Date(invalid)" : `Date(${orig.toISOString()})`;
-      if (ArrayBuffer.isView(val) && !(val instanceof DataView)) return `${val.constructor.name}(${val.length}) [${[...val.subarray(0, 32)].join(",")}${val.length > 32 ? ",…" : ""}]`;
+      if (ArrayBuffer.isView(val) && !(val instanceof DataView)) return `${val.constructor.name}(${val.length}) [${[...val.subarray(0, 32)].join(",")}${val.length > 32 ? `,… (jeszcze ${val.length - 32})` : ""}]`;
       if (val instanceof DataView) return `DataView(${val.byteLength} B)`;
       if (val instanceof ArrayBuffer) return `ArrayBuffer(${val.byteLength} B)`;
       if (val instanceof Promise) return "[Promise]";
@@ -224,8 +227,8 @@ function fmt(v) {
       if (val && typeof val === "object") { if (stack.includes(val)) return "[cykl]"; stack.push(val); }
       // zagniezdzone Map/Set/RegExp/Error JSON pokazuje jako puste {}, a to wynik silnika
       // wrapper tez na stos, zeby dzieci mialy holdera na szczycie sciezki
-      if (val instanceof Map) { const wrap = { [`Map(${val.size})`]: [...val.entries()].slice(0, 20) }; stack.push(wrap); return wrap; }
-      if (val instanceof Set) { const wrap = { [`Set(${val.size})`]: [...val].slice(0, 20) }; stack.push(wrap); return wrap; }
+      if (val instanceof Map) { const wrap = { [`Map(${val.size})`]: first20([...val.entries()], val.size) }; stack.push(wrap); return wrap; }
+      if (val instanceof Set) { const wrap = { [`Set(${val.size})`]: first20([...val], val.size) }; stack.push(wrap); return wrap; }
       if (val instanceof RegExp) return String(val);
       if (val instanceof Error) return `${val.name}: ${val.message}`;
       return val;

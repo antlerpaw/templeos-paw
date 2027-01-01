@@ -138,8 +138,8 @@ test('table keeps columns from every row and formats object/null cells', () => {
 });
 
 test('fmt shows nested Map/Set/RegExp/Error instead of empty JSON objects', () => {
-  assert.match(engine, /const wrap = \{ \[`Map\(\$\{val\.size\}\)`\]: \[\.\.\.val\.entries\(\)\]\.slice\(0, 20\) \}; stack\.push\(wrap\); return wrap;/);
-  assert.match(engine, /const wrap = \{ \[`Set\(\$\{val\.size\}\)`\]: \[\.\.\.val\]\.slice\(0, 20\) \}; stack\.push\(wrap\); return wrap;/);
+  assert.match(engine, /const wrap = \{ \[`Map\(\$\{val\.size\}\)`\]: first20\(\[\.\.\.val\.entries\(\)\], val\.size\) \}; stack\.push\(wrap\); return wrap;/);
+  assert.match(engine, /const wrap = \{ \[`Set\(\$\{val\.size\}\)`\]: first20\(\[\.\.\.val\], val\.size\) \}; stack\.push\(wrap\); return wrap;/);
   assert.match(engine, /if \(val instanceof RegExp\) return String\(val\);/);
   assert.match(engine, /if \(val instanceof Error\) return `\$\{val\.name\}: \$\{val\.message\}`;/);
   // cycle guard runs before Map/Set so a self-referencing map cannot loop JSON
@@ -174,4 +174,13 @@ test('first log replaces placeholder/running status instead of gluing onto it', 
   assert.match(engine, /show: \(v\) => \{[^}]*outFresh = false; \}/);
   assert.match(engine, /clear: \(\) => \{ out\.textContent = ""; outFresh = true;/);
   assert.doesNotMatch(engine, /startsWith\("wybierz"\)/);
+});
+
+test('fmt truncation says how much is left instead of vanishing silently', () => {
+  assert.match(engine, /const first20 = \(items, size\) => size > 20 \? \[\.\.\.items\.slice\(0, 20\), `… \(jeszcze \$\{size - 20\}\)`\] : items;/);
+  assert.match(engine, /fmt\(first20\(\[\.\.\.v\.entries\(\)\], v\.size\)\)/);
+  assert.match(engine, /fmt\(first20\(\[\.\.\.v\], v\.size\)\)/);
+  assert.match(engine, /,… \(jeszcze \$\{v\.length - 32\}\)/);
+  assert.match(engine, /,… \(jeszcze \$\{val\.length - 32\}\)/);
+  assert.doesNotMatch(engine, /\.slice\(0, 20\)\)/);
 });

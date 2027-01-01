@@ -692,6 +692,32 @@ const fmtWeb = (v) => {
     return "NDEFMessage";
   if (typeof NDEFRecord !== "undefined" && v instanceof NDEFRecord)
     return "NDEFRecord";
+  // Canvas/ImageBitmap/konteksty tez bez kluczy (canvas jako podklasa
+  // EventTarget pokazywal sama nazwe, reszta puste {}): tylko rozmiar
+  // plotna/bitmapy i sama etykieta kontekstu, gradientu, wzoru i sciezki,
+  // bez pikseli, bez getImageData/toDataURL/readPixels i bez rysowania
+  if (typeof HTMLCanvasElement !== "undefined" && v instanceof HTMLCanvasElement)
+    return `HTMLCanvasElement(${v.width}×${v.height})`;
+  if (typeof OffscreenCanvas !== "undefined" && v instanceof OffscreenCanvas)
+    return `OffscreenCanvas(${v.width}×${v.height})`;
+  if (typeof ImageBitmap !== "undefined" && v instanceof ImageBitmap)
+    return `ImageBitmap(${v.width}×${v.height})`;
+  if (typeof CanvasRenderingContext2D !== "undefined" && v instanceof CanvasRenderingContext2D)
+    return "CanvasRenderingContext2D";
+  if (typeof OffscreenCanvasRenderingContext2D !== "undefined" && v instanceof OffscreenCanvasRenderingContext2D)
+    return "OffscreenCanvasRenderingContext2D";
+  if (typeof WebGL2RenderingContext !== "undefined" && v instanceof WebGL2RenderingContext)
+    return "WebGL2RenderingContext";
+  if (typeof WebGLRenderingContext !== "undefined" && v instanceof WebGLRenderingContext)
+    return "WebGLRenderingContext";
+  if (typeof ImageBitmapRenderingContext !== "undefined" && v instanceof ImageBitmapRenderingContext)
+    return "ImageBitmapRenderingContext";
+  if (typeof CanvasGradient !== "undefined" && v instanceof CanvasGradient)
+    return "CanvasGradient";
+  if (typeof CanvasPattern !== "undefined" && v instanceof CanvasPattern)
+    return "CanvasPattern";
+  if (typeof Path2D !== "undefined" && v instanceof Path2D)
+    return "Path2D";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

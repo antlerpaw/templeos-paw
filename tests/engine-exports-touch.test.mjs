@@ -547,6 +547,26 @@ test('fmt shows Bluetooth/USB/Serial/HID label instead of {}', () => {
   assert.doesNotMatch(engine, /v\.(requestDevice|requestPort|getDevices|sendReport)\(/);
 });
 
+test('fmt shows Payment/Credential/NDEF label instead of {}', () => {
+  // none has keys, so JSON showed {} (some showed only the EventTarget
+  // name); plain labels only, never id, payment data, secrets or NFC
+  // contents, never request payment/credential or start a scan
+  for (const name of ['PaymentRequest', 'PaymentResponse', 'PasswordCredential', 'FederatedCredential', 'PublicKeyCredential', 'Credential', 'NDEFReader', 'NDEFMessage', 'NDEFRecord'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(Payment|Credential|NDEF)[^;]*v\.(id|details|password|data|records)\b/);
+  assert.doesNotMatch(engine, /v\.(show|scan|write)\(/);
+});
+
+test('fmt shows Canvas/ImageBitmap/context label instead of {}', () => {
+  // none has keys, so JSON showed {} (canvas showed only the EventTarget
+  // name); canvas/bitmap size and plain context labels only, never
+  // pixels, never getImageData/toDataURL/readPixels or draw
+  for (const name of ['HTMLCanvasElement', 'OffscreenCanvas', 'ImageBitmap', 'CanvasRenderingContext2D', 'OffscreenCanvasRenderingContext2D', 'WebGL2RenderingContext', 'WebGLRenderingContext', 'ImageBitmapRenderingContext', 'CanvasGradient', 'CanvasPattern', 'Path2D'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.match(engine, /return `ImageBitmap\(\$\{v\.width\}×\$\{v\.height\}\)`;/);
+  assert.doesNotMatch(engine, /v\.(getImageData|toDataURL|toBlob|readPixels|transferToImageBitmap)\(/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

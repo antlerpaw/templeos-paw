@@ -327,7 +327,8 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       const ac = ui._ac ??= new AC();
       await ac.resume();
       const buf = ac.createBuffer(1, samples.length, sampleRate);
-      buf.copyToChannel(Float32Array.from(samples, (s) => Math.max(-1, Math.min(1, s))), 0);
+      // NaN/Infinity w probkach to cisza (0), nie NaN w buforze WebAudio
+      buf.copyToChannel(Float32Array.from(samples, (s) => Number.isFinite(s) ? Math.max(-1, Math.min(1, s)) : 0), 0);
       const srcNode = ac.createBufferSource(); srcNode.buffer = buf; srcNode.connect(ac.destination); srcNode.start();
       ui.log(`♪ odtwarzam ${samples.length} próbek @ ${sampleRate} Hz`);
     },

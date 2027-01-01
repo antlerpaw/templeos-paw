@@ -109,6 +109,10 @@ test('beep with bad sample rate explains itself instead of throwing in createBuf
   assert.match(engine, /if \(!Number\.isFinite\(sampleRate\) \|\| sampleRate <= 0\) \{ ui\.log\("brak poprawnej częstotliwości próbkowania dźwięku"\); return; \}/);
 });
 
+test('beep turns non-finite samples into silence instead of NaN in the audio buffer', () => {
+  assert.match(engine, /Float32Array\.from\(samples, \(s\) => Number\.isFinite\(s\) \? Math\.max\(-1, Math\.min\(1, s\)\) : 0\)/);
+});
+
 test('running export announces busy state instead of leaving result empty', () => {
   assert.match(engine, /const running = `▶ \$\{name\} — liczę powoli… ☁️`;/);
   assert.match(engine, /if \(out\.textContent === running\) out\.textContent = `▶ \$\{name\} — gotowe powoli ☁️`;/);

@@ -24,3 +24,7 @@ test('engine tables name their columns for screen readers and eyes', () => {
   assert.match(engine, /<thead><tr>\$\{keys\.map\(\(k\) => `<th scope="col">/);
   assert.match(engine, /<\/thead><tbody>/);
 });
+
+test('engine bars announce label, value and share of the largest', () => {
+  assert.match(engine, /class="bar" role="img" aria-label="pasek: \$\{escHtml\(i\.label\)\} = \$\{escHtml\(val\)\}, \$\{pct\.toFixed\(0\)\}% największej wartości"/);
+});

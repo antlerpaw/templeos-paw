@@ -34,3 +34,12 @@ test('export filter announces how many exports are shown', () => {
   assert.match(engine, /pokazano \$\{shown\} z \$\{names\.length\} eksportów/);
   assert.match(engine, /brak eksportów dla/);
 });
+
+test('engine header and input text cannot break the page markup', () => {
+  assert.match(engine, /<h1>\$\{escHtml\(emoji\)\} \$\{escHtml\(title\)\}<\/h1>/);
+  assert.match(engine, /<div class="tag">\$\{escHtml\(desc\)\}/);
+  assert.match(engine, /<code>\$\{escHtml\(source\)\}<\/code>/);
+  assert.match(engine, /<label for="inp">\$\{escHtml\(input\.label\)\}<\/label>/);
+  assert.match(engine, /spellcheck="false">\$\{escHtml\(input\.value \?\? ""\)\}<\/textarea>/);
+  assert.match(engine, /aria-label="rysunek silnika \$\{escHtml\(title\)\}"/);
+});

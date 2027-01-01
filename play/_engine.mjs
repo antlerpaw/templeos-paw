@@ -217,17 +217,17 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
   document.body.innerHTML = `
     <a class="skip" href="#main">przejdź do treści</a>
     <header><a class="back" href="../index.html">← templeos-paw</a>
-      <h1>${emoji} ${title}</h1>
-      <div class="tag">${desc}<br><span class="small">prawdziwy silnik z <code>${source}</code> · ${names.length} eksportów · działa w przeglądarce, także na telefonie (´꒳)♡</span></div>
+      <h1>${escHtml(emoji)} ${escHtml(title)}</h1>
+      <div class="tag">${escHtml(desc)}<br><span class="small">prawdziwy silnik z <code>${escHtml(source)}</code> · ${names.length} eksportów · działa w przeglądarce, także na telefonie (´꒳)♡</span></div>
     </header>
     <main id="main" tabindex="-1">
       <section class="panel"><h2>▶ spróbuj silnika</h2>
-        ${input ? `<label for="inp">${input.label}</label><textarea id="inp" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">${input.value ?? ""}</textarea>` : ""}
+        ${input ? `<label for="inp">${escHtml(input.label)}</label><textarea id="inp" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">${escHtml(input.value ?? "")}</textarea>` : ""}
         <div class="controls" id="demos"></div>
         <div id="extra"></div>
         <h2 style="margin-top:14px">wynik</h2><div id="out" aria-live="polite">wybierz demo powyżej… powoli, powoli ☁️</div>
         <h2 style="margin-top:14px">rysunek silnika</h2>
-        <canvas id="cv" width="640" height="480" role="img" aria-label="rysunek silnika ${title}"></canvas>
+        <canvas id="cv" width="640" height="480" role="img" aria-label="rysunek silnika ${escHtml(title)}"></canvas>
       </section>
       <section class="panel"><h2>🔍 eksporty silnika (${names.length})</h2>
         <p class="small">kliknij funkcję/klasę, podaj argumenty jako JSON (np. <code>[1,2]</code> albo <code>["tekst"]</code>), a wywoła się prawdziwy kod z src/. klasy tworzone przez <code>new</code>.</p>

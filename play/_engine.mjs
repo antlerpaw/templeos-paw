@@ -190,6 +190,13 @@ footer{text-align:center;font-size:13px;opacity:.85}
 
 // ucieta lista ma mowic, ile jeszcze zostalo, nie znikac po cichu
 const first20 = (items, size) => size > 20 ? [...items.slice(0, 20), `… (jeszcze ${size - 20})`] : items;
+// dlugi tekst tez ma mowic, ile ukryto, zamiast zjadac caly wynik do
+// uciecia po 6000 znakow; ciecie nie rozrywa pary surrogate
+const clipText = (t) => {
+  if (t.length <= 500) return t;
+  const cut = t.slice(0, /[\uD800-\uDBFF]/.test(t[499]) ? 499 : 500);
+  return cut + `… (jeszcze ${t.length - cut.length} znaków)`;
+};
 
 function fmt(v) {
   if (v === undefined) return "undefined";
@@ -223,12 +230,7 @@ function fmt(v) {
       if (typeof val === "function") return `[fn ${val.name}]`;
       if (typeof val === "symbol") return String(val);
       if (val === undefined) return "undefined";
-      // dlugi tekst w wyniku tez ma mowic, ile ukryto, zamiast zjadac caly
-      // wynik do uciecia po 6000 znakow; ciecie nie rozrywa pary surrogate
-      if (typeof val === "string" && val.length > 500) {
-        const cut = val.slice(0, /[\uD800-\uDBFF]/.test(val[499]) ? 499 : 500);
-        return cut + `… (jeszcze ${val.length - cut.length} znaków)`;
-      }
+      if (typeof val === "string") return clipText(val);
       // straznik cyklu przed Map/Set: mapa wskazujaca na siebie inaczej zapetla JSON
       if (val && typeof val === "object") { if (stack.includes(val)) return "[cykl]"; stack.push(val); }
       // zagniezdzone Map/Set/RegExp/Error JSON pokazuje jako puste {}, a to wynik silnika
@@ -240,7 +242,7 @@ function fmt(v) {
       // element i takiej tablicy (Map/Set) nie wolno ciac drugi raz
       if (Array.isArray(val) && val.length > 21) { const cut = first20(val, val.length); stack.push(cut); return cut; }
       if (val instanceof RegExp) return String(val);
-      if (val instanceof Error) return `${val.name}: ${val.message}`;
+      if (val instanceof Error) return `${val.name}: ${clipText(String(val.message))}`;
       // obiekt z wieloma kluczami tak samo: pierwsze 20 i marker, ile ukryto,
       // zamiast ucinania w polowie klucza po 6000 znakow
       if (val && typeof val === "object" && !Array.isArray(val)) {

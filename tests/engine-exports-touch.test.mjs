@@ -141,7 +141,6 @@ test('fmt shows nested Map/Set/RegExp/Error instead of empty JSON objects', () =
   assert.match(engine, /const wrap = \{ \[`Map\(\$\{val\.size\}\)`\]: first20\(\[\.\.\.val\.entries\(\)\], val\.size\) \}; stack\.push\(wrap\); return wrap;/);
   assert.match(engine, /const wrap = \{ \[`Set\(\$\{val\.size\}\)`\]: first20\(\[\.\.\.val\], val\.size\) \}; stack\.push\(wrap\); return wrap;/);
   assert.match(engine, /if \(val instanceof RegExp\) return String\(val\);/);
-  assert.match(engine, /if \(val instanceof Error\) return `\$\{val\.name\}: \$\{val\.message\}`;/);
   // cycle guard runs before Map/Set so a self-referencing map cannot loop JSON
   assert.ok(engine.indexOf('if (stack.includes(val)) return "[cykl]"; stack.push(val);') < engine.indexOf('if (val instanceof Map)'));
 });
@@ -191,7 +190,10 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /cut\[`… \(jeszcze \$\{keys\.length - 20\}\)`\] = "…";/);
   // long strings cut at 500 chars with a marker saying how many hid,
   // without splitting a surrogate pair at the cut
-  assert.match(engine, /if \(typeof val === "string" && val\.length > 500\) \{/);
-  assert.match(engine, /return cut \+ `… \(jeszcze \$\{val\.length - cut\.length\} znaków\)`;/);
+  assert.match(engine, /const clipText = \(t\) => \{/);
+  assert.match(engine, /return cut \+ `… \(jeszcze \$\{t\.length - cut\.length\} znaków\)`;/);
+  assert.match(engine, /if \(typeof val === "string"\) return clipText\(val\);/);
+  // a long Error message clips the same way instead of eating the result
+  assert.match(engine, /if \(val instanceof Error\) return `\$\{val\.name\}: \$\{clipText\(String\(val\.message\)\)\}`;/);
   assert.doesNotMatch(engine, /\.slice\(0, 20\)\)/);
 });

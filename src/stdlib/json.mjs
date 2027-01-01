@@ -301,6 +301,30 @@ function unescapePointer(token) {
   if (/~(?![01])/.test(token)) throw new SyntaxError('invalid JSON pointer escape');
   return String(token).replace(/~1/g, '/').replace(/~0/g, '~');
 }
+// Resolve an RFC 6901 JSON Pointer. A supplied default is returned only when
+// the pointer does not identify a value; malformed pointers still throw.
+export function getJsonPointer(document, pointer, defaultValue = undefined) {
+  if (typeof pointer !== 'string' || (pointer !== '' && !pointer.startsWith('/'))) {
+    throw new SyntaxError('JSON pointer must be empty or start with "/"');
+  }
+  if (pointer === '') return document;
+  const parts = pointer.slice(1).split('/').map(unescapePointer);
+  let value = document;
+  for (const part of parts) {
+    if (Array.isArray(value)) {
+      if (!/^(0|[1-9]\d*)$/.test(part)) throw new RangeError(`invalid array index: ${part}`);
+      const index = Number(part);
+      if (!Number.isSafeInteger(index)) throw new RangeError(`invalid array index: ${part}`);
+      if (index >= value.length) return defaultValue;
+      value = value[index];
+    } else if (value !== null && typeof value === 'object' && Object.hasOwn(value, part)) {
+      value = value[part];
+    } else {
+      return defaultValue;
+    }
+  }
+  return value;
+}
 export function jsonDiff(before, after, path = '') {
   const ops = [];
   if (deepEqual(before, after)) return ops;

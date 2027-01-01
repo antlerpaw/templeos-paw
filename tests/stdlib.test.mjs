@@ -27,7 +27,7 @@ import {
 } from '../src/stdlib/crypto.mjs';
 import {
   parseJson, stringifyJson, deepEqual, deepClone, jsonDiff, applyJsonPatch,
-  getPath, setPath, flattenObject, unflattenObject, JsonParseError,
+  getPath, setPath, flattenObject, unflattenObject, getJsonPointer, JsonParseError,
 } from '../src/stdlib/json.mjs';
 import {
   parseCsv, stringifyCsv, csvToObjects, objectsToCsv, detectDelimiter, inferCsvValue,
@@ -475,6 +475,17 @@ describe('json', () => {
     const ops = jsonDiff(before, after);
     assert.deepEqual(applyJsonPatch(before, ops), after);
     assert.deepEqual(jsonDiff(before, before), []);
+  });
+  test('JSON Pointer reads roots, escaped keys, arrays, and defaults', () => {
+    const document = { 'a/b': [{ '~key': 0 }, undefined] };
+    assert.equal(getJsonPointer(document, ''), document);
+    assert.equal(getJsonPointer(document, '/a~1b/0/~0key'), 0);
+    assert.equal(getJsonPointer(document, '/a~1b/1'), undefined);
+    assert.equal(getJsonPointer(document, '/missing', 'fallback'), 'fallback');
+    assert.equal(getJsonPointer(document, '/a~1b/3', 'fallback'), 'fallback');
+    assert.throws(() => getJsonPointer(document, 'a/b'), SyntaxError);
+    assert.throws(() => getJsonPointer(document, '/bad~2escape'), SyntaxError);
+    assert.throws(() => getJsonPointer({ list: [1] }, '/list/01'), RangeError);
   });
   test('JSON Patch supports test, copy, move, root, and escaped keys', () => {
     const source = { 'a/b': [1, 2], '~key': 'ok' };

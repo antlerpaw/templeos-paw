@@ -11,7 +11,7 @@ export { Heap, PriorityQueue, Deque, Trie, LRUCache, UnionFind, Graph, BinarySea
 export { graphemes, graphemeLength, levenshtein, slugify } from './strings.mjs';
 export { Matrix, Vec2, Vec3, Complex, Fraction, fft, ifft, SeededRandom } from './math.mjs';
 export { sha256Hex, sha256Bytes, hmacSha256Hex, pbkdf2Sha256, hkdfSha256 } from './crypto.mjs';
-export { parseJson, stringifyJson, deepEqual, deepClone } from './json.mjs';
+export { parseJson, stringifyJson, deepEqual, deepClone, getJsonPointer } from './json.mjs';
 export { parseCsv, stringifyCsv, csvToObjects, objectsToCsv } from './csv.mjs';
 export { PawRegex, compileRegex } from './regex.mjs';
 export { CivilDate, Duration, timeZoneOffsetMinutes, formatZonedIso } from './datetime.mjs';

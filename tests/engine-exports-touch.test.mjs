@@ -294,6 +294,20 @@ test('fmt shows Intl label with locale and URL label instead of {} / bare href',
   assert.match(engine, /if \(v instanceof URL\) return `URL\(\$\{clipText\(v\.href\)\}\)`; \} catch \{ return "\[obiekt rzuca\]"; \}/);
 });
 
+test('fmt shows Headers/FormData/Blob/File label instead of {}', () => {
+  // these have no keys, so JSON showed {}; Blob/File show size and type
+  // (File also name), Headers names only (values may be a secret, e.g.
+  // Authorization), FormData keys with text values or a file label.
+  // Lists stop at 20 with a marker instead of counting the whole thing
+  assert.match(engine, /const fmtWeb = \(v\) => \{/);
+  assert.match(engine, /if \(typeof Blob !== "undefined" && v instanceof Blob\) return fmtBlob\(v\);/);
+  assert.match(engine, /for \(const k of v\.keys\(\)\) \{ if \(names\.length >= 20\) \{ names\.push\("…"\); break; \} names\.push\(clipText\(k\)\); \}/);
+  assert.match(engine, /for \(const \[k, val\] of v\.entries\(\)\) \{/);
+  assert.match(engine, /const web = fmtWeb\(v\); if \(web\) return web;/);
+  assert.match(engine, /const web = fmtWeb\(val\); if \(web\) return web;/);
+  assert.doesNotMatch(engine, /fmtWeb[\s\S]{0,900}v\.get\(/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

@@ -321,6 +321,33 @@ const fmtIntl = (v) => {
   return `Intl.${ctor.name}(${clipText(String(locale))})`;
 };
 
+// Headers/FormData/Blob/File tez nie maja kluczy, wiec JSON pokazywal
+// puste {}; etykieta z tego, co widac bez czytania tresci: Blob/File
+// rozmiar i typ (File tez nazwa), Headers tylko nazwy (wartosci moga
+// byc sekretem, np. Authorization), FormData klucze i wartosci tekstowe
+// albo etykieta pliku. Listy ucina sie na 20 z markerem, bez liczenia
+// calej kolekcji. Proxy bez slotow rzuca do markera wyzej
+const fmtBlob = (v) => typeof File !== "undefined" && v instanceof File
+  ? `File(${clipText(v.name)}, ${v.size} B${v.type ? `, ${clipText(v.type)}` : ""})`
+  : `Blob(${v.size} B${v.type ? `, ${clipText(v.type)}` : ""})`;
+const fmtWeb = (v) => {
+  if (typeof Blob !== "undefined" && v instanceof Blob) return fmtBlob(v);
+  if (typeof Headers !== "undefined" && v instanceof Headers) {
+    const names = [];
+    for (const k of v.keys()) { if (names.length >= 20) { names.push("…"); break; } names.push(clipText(k)); }
+    return `Headers [${names.join(", ")}]`;
+  }
+  if (typeof FormData !== "undefined" && v instanceof FormData) {
+    const parts = [];
+    for (const [k, val] of v.entries()) {
+      if (parts.length >= 20) { parts.push("…"); break; }
+      parts.push(`${clipText(k)}=${typeof Blob !== "undefined" && val instanceof Blob ? fmtBlob(val) : clipText(String(val))}`);
+    }
+    return `FormData [${parts.join("; ")}]`;
+  }
+  return null;
+};
+
 function fmt(v) {
   if (v === undefined) return "undefined";
   // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
@@ -352,6 +379,7 @@ function fmt(v) {
   if (v instanceof URLSearchParams) return `URLSearchParams(${clipText(String(v))})`;
   if (v instanceof URL) return `URL(${clipText(v.href)})`;
   const intl = fmtIntl(v); if (intl) return intl;
+  const web = fmtWeb(v); if (web) return web;
   if (v instanceof Promise) return "[Promise]";
   // WeakMap/WeakSet nie sa wyliczalne, a WeakRef nie pokazuje celu w JSON:
   // puste {} udawaloby zwykly pusty obiekt, a to inny wynik silnika
@@ -382,6 +410,7 @@ function fmt(v) {
       if (typeof SharedArrayBuffer !== "undefined" && val instanceof SharedArrayBuffer) return `SharedArrayBuffer(${val.byteLength} B)`;
       if (val instanceof URLSearchParams) return `URLSearchParams(${clipText(String(val))})`;
       const intl = fmtIntl(val); if (intl) return intl;
+      const web = fmtWeb(val); if (web) return web;
       if (val instanceof Promise) return "[Promise]";
       if (val instanceof WeakMap) return "[WeakMap]";
       if (val instanceof WeakSet) return "[WeakSet]";

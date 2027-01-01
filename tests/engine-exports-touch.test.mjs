@@ -185,16 +185,18 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   // plain long arrays cut to first20 too; threshold 21 spares first20's own
   // 20+marker array (Map/Set) from being cut a second time
   assert.match(engine, /if \(Array\.isArray\(val\) && val\.length > 21\) \{ const cut = first20\(val, val\.length\); stack\.push\(cut\); return cut; \}/);
-  // many-key objects cut to first 20 keys with a marker key saying how many hid
-  assert.match(engine, /if \(keys\.length > 20\) \{/);
-  assert.match(engine, /cut\[`… \(jeszcze \$\{keys\.length - 20\}\)`\] = "…";/);
+  // many-key objects cut to first 20 keys with a marker key saying how many hid;
+  // a very long key clips like long text, collisions after the cut get a number
+  assert.match(engine, /if \(keys\.length > 20 \|\| keys\.some\(\(k\) => k\.length > 500\)\) \{/);
+  assert.match(engine, /let ck = clipText\(k\);/);
+  assert.match(engine, /entries\.push\(\[`… \(jeszcze \$\{keys\.length - 20\}\)`, "…"\]\);/);
   // long strings cut at 500 chars with a marker saying how many hid,
   // without splitting a surrogate pair at the cut
   assert.match(engine, /const clipText = \(t\) => \{/);
   assert.match(engine, /return cut \+ `… \(jeszcze \$\{t\.length - cut\.length\} znaków\)`;/);
   assert.match(engine, /if \(typeof val === "string"\) return clipText\(val\);/);
-  // a long Error message clips the same way instead of eating the result
-  assert.match(engine, /if \(val instanceof Error\) return `\$\{val\.name\}: \$\{clipText\(String\(val\.message\)\)\}`;/);
+  // a long Error name and message clip the same way instead of eating the result
+  assert.match(engine, /if \(val instanceof Error\) return `\$\{clipText\(String\(val\.name\)\)\}: \$\{clipText\(String\(val\.message\)\)\}`;/);
   // long function names and symbol descriptions clip too, nested and top-level
   assert.match(engine, /if \(typeof v === "function"\) return `\[function \$\{clipText\(v\.name \|\| "anon"\)\}\]`;/);
   assert.match(engine, /if \(typeof v === "symbol"\) return clipText\(String\(v\)\);/);

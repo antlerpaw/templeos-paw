@@ -152,3 +152,13 @@ test('bars format object labels/values and survive empty entries', () => {
   assert.match(engine, /ctx\.fillText\(text\(it\?\.label\)\.slice\(0, 28\), 24, y - 6\);/);
   assert.doesNotMatch(engine, /escHtml\(i\?\.label\)/);
 });
+
+test('fmt shows Date/typed arrays/DataView/ArrayBuffer/Promise instead of null or {}', () => {
+  assert.match(engine, /if \(v instanceof Date\) return Number\.isNaN\(v\.getTime\(\)\) \? "Date\(invalid\)"/);
+  assert.match(engine, /if \(ArrayBuffer\.isView\(v\) && !\(v instanceof DataView\)\) return `\$\{v\.constructor\.name\}/);
+  assert.match(engine, /const orig = this\?\.\[k\];/);
+  assert.match(engine, /if \(orig instanceof Date\) return Number\.isNaN\(orig\.getTime\(\)\) \? "Date\(invalid\)"/);
+  assert.match(engine, /if \(val instanceof DataView\) return `DataView\(\$\{val\.byteLength\} B\)`;/);
+  assert.match(engine, /if \(val instanceof ArrayBuffer\) return `ArrayBuffer\(\$\{val\.byteLength\} B\)`;/);
+  assert.match(engine, /if \(val instanceof Promise\) return "\[Promise\]";/);
+});

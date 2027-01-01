@@ -194,12 +194,24 @@ function fmt(v) {
   if (typeof v === "number" && !Number.isFinite(v)) return String(v);
   if (typeof v === "bigint") return v.toString() + "n";
   if (typeof v === "function") return `[function ${v.name || "anon"}]`;
-  if (v instanceof Uint8Array) return `Uint8Array(${v.length}) [${[...v.subarray(0, 32)].join(",")}${v.length > 32 ? ",…" : ""}]`;
+  // zla data w JSON to null, a tablice typowane to obiekt z indeksami — nie wynik silnika
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? "Date(invalid)" : `Date(${v.toISOString()})`;
+  if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return `${v.constructor.name}(${v.length}) [${[...v.subarray(0, 32)].join(",")}${v.length > 32 ? ",…" : ""}]`;
+  if (v instanceof DataView) return `DataView(${v.byteLength} B)`;
+  if (v instanceof ArrayBuffer) return `ArrayBuffer(${v.byteLength} B)`;
+  if (v instanceof Promise) return "[Promise]";
   if (v instanceof Map) return `Map(${v.size}) ` + fmt([...v.entries()].slice(0, 20));
   if (v instanceof Set) return `Set(${v.size}) ` + fmt([...v].slice(0, 20));
   try {
     const seen = new WeakSet();
-    const s = JSON.stringify(v, (k, val) => {
+    const s = JSON.stringify(v, function (k, val) {
+      // Date ma toJSON, wiec replacer widzi juz tekst/null — oryginal siedzi w holderze
+      const orig = this?.[k];
+      if (orig instanceof Date) return Number.isNaN(orig.getTime()) ? "Date(invalid)" : `Date(${orig.toISOString()})`;
+      if (ArrayBuffer.isView(val) && !(val instanceof DataView)) return `${val.constructor.name}(${val.length}) [${[...val.subarray(0, 32)].join(",")}${val.length > 32 ? ",…" : ""}]`;
+      if (val instanceof DataView) return `DataView(${val.byteLength} B)`;
+      if (val instanceof ArrayBuffer) return `ArrayBuffer(${val.byteLength} B)`;
+      if (val instanceof Promise) return "[Promise]";
       if (typeof val === "number" && !Number.isFinite(val)) return String(val);
       if (typeof val === "bigint") return val.toString() + "n";
       if (typeof val === "function") return `[fn ${val.name}]`;
@@ -207,7 +219,6 @@ function fmt(v) {
       if (val === undefined) return "undefined";
       // straznik cyklu przed Map/Set: mapa wskazujaca na siebie inaczej zapetla JSON
       if (val && typeof val === "object") { if (seen.has(val)) return "[cykl]"; seen.add(val); }
-      if (val instanceof Uint8Array) return `bytes(${val.length})`;
       // zagniezdzone Map/Set/RegExp/Error JSON pokazuje jako puste {}, a to wynik silnika
       if (val instanceof Map) return { [`Map(${val.size})`]: [...val.entries()].slice(0, 20) };
       if (val instanceof Set) return { [`Set(${val.size})`]: [...val].slice(0, 20) };

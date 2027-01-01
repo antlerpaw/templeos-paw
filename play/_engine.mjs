@@ -387,6 +387,16 @@ const fmtWeb = (v) => {
     return v.locked ? "WritableStream(locked)" : "WritableStream";
   if (typeof TransformStream !== "undefined" && v instanceof TransformStream)
     return "TransformStream";
+  // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
+  // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
+  // port przed EventTarget, bo jest jego podklasa, a inne podklasy
+  // EventTarget pokazuja wlasna nazwe konstruktora zamiast pustego {}
+  if (typeof MessageChannel !== "undefined" && v instanceof MessageChannel)
+    return "MessageChannel";
+  if (typeof MessagePort !== "undefined" && v instanceof MessagePort)
+    return "MessagePort";
+  if (typeof EventTarget !== "undefined" && v instanceof EventTarget)
+    return clipText(v.constructor?.name || "EventTarget");
   if (typeof Headers !== "undefined" && v instanceof Headers) {
     const names = [];
     for (const k of v.keys()) { if (names.length >= 20) { names.push("…"); break; } names.push(clipText(k)); }

@@ -379,6 +379,15 @@ test('fmt shows Resize/Intersection/PerformanceObserver label instead of {}', ()
   assert.doesNotMatch(engine, /v\.takeRecords/);
 });
 
+test('fmt shows MessageChannel/MessagePort/EventTarget label instead of {}', () => {
+  // ports and targets have no keys, so JSON showed {}; plain label only,
+  // never start/post/close a port; port checked before its EventTarget base
+  assert.match(engine, /if \(typeof MessageChannel !== "undefined" && v instanceof MessageChannel\)/);
+  assert.match(engine, /if \(typeof MessagePort !== "undefined" && v instanceof MessagePort\)/);
+  assert.match(engine, /if \(typeof EventTarget !== "undefined" && v instanceof EventTarget\)/);
+  assert.doesNotMatch(engine, /v\.(start|postMessage)\(/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

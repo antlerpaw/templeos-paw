@@ -396,6 +396,18 @@ test('fmt shows stream readers/writers/transforms/strategies label instead of {}
   assert.doesNotMatch(engine, /v\.(read|write|releaseLock)\(/);
 });
 
+test('fmt shows WebSocket/Navigator/Crypto/FinalizationRegistry label instead of {}', () => {
+  // none has keys, so JSON showed {} (socket/navigator showed only the
+  // EventTarget name); state + address without query, language/platform/
+  // cores without userAgent, plain labels for crypto/registry; never
+  // send/close the socket nor register a finalizer
+  for (const name of ['WebSocket', 'Navigator', 'Crypto', 'SubtleCrypto', 'FinalizationRegistry'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.match(engine, /const u = new URL\(v\.url\); addr = ` \$\{clipText\(u\.origin \+ u\.pathname\)\}`;/);
+  assert.doesNotMatch(engine, /v\.(send|register|unregister|getRandomValues|randomUUID)\(/);
+  assert.doesNotMatch(engine, /v\.userAgent/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

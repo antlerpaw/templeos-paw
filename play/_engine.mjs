@@ -416,6 +416,29 @@ const fmtWeb = (v) => {
     return `ByteLengthQueuingStrategy(highWaterMark: ${v.highWaterMark})`;
   if (typeof CountQueuingStrategy !== "undefined" && v instanceof CountQueuingStrategy)
     return `CountQueuingStrategy(highWaterMark: ${v.highWaterMark})`;
+  // WebSocket/Navigator tez bez kluczy (a jako podklasy EventTarget
+  // pokazywaly sama nazwe): stan i adres bez query (moze miec token),
+  // jezyk/platforma/rdzenie bez userAgenta, bez send/close gniazda
+  if (typeof WebSocket !== "undefined" && v instanceof WebSocket) {
+    const states = ["CONNECTING", "OPEN", "CLOSING", "CLOSED"];
+    let addr = "";
+    try { const u = new URL(v.url); addr = ` ${clipText(u.origin + u.pathname)}`; } catch { addr = ""; }
+    return `WebSocket(${states[v.readyState] || v.readyState}${addr}${v.protocol ? `, ${clipText(v.protocol)}` : ""})`;
+  }
+  if (typeof Navigator !== "undefined" && v instanceof Navigator) {
+    const bits = [v.language && clipText(v.language), v.platform && clipText(v.platform),
+      typeof v.hardwareConcurrency === "number" && `${v.hardwareConcurrency} rdzeni`,
+      typeof v.onLine === "boolean" && (v.onLine ? "online" : "offline")].filter(Boolean);
+    return bits.length ? `Navigator(${bits.join(", ")})` : "Navigator";
+  }
+  // Crypto/SubtleCrypto/FinalizationRegistry tez bez kluczy: sama etykieta,
+  // bez losowania, operacji kryptograficznych i rejestrowania finalizatorow
+  if (typeof Crypto !== "undefined" && v instanceof Crypto)
+    return "Crypto";
+  if (typeof SubtleCrypto !== "undefined" && v instanceof SubtleCrypto)
+    return "SubtleCrypto";
+  if (typeof FinalizationRegistry !== "undefined" && v instanceof FinalizationRegistry)
+    return "FinalizationRegistry";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

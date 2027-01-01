@@ -176,7 +176,7 @@ textarea{min-height:84px;resize:vertical}
 label{font-weight:800;display:block;margin:8px 0 4px}
 #out,#log{white-space:pre-wrap;word-break:break-word;font:14px/1.55 ui-monospace,monospace;background:#2b1a26;color:#ffe3f0;border-radius:14px;padding:12px;min-height:90px;max-height:46dvh;overflow:auto}
 canvas#cv{width:100%;max-width:640px;aspect-ratio:4/3;background:#fff6df;border:3px solid #4a2c3a;border-radius:14px;display:block;margin:auto;touch-action:manipulation}
-.exports{display:flex;flex-wrap:wrap;gap:6px;max-height:300px;overflow:auto}
+.exports{display:flex;flex-wrap:wrap;gap:6px;max-height:300px;overflow:auto}.exports:empty{display:none}
 .exports button{font:13px ui-monospace,monospace;background:#e8f6ff;border:2px solid #4a2c3a;border-radius:999px;padding:10px 12px;cursor:pointer;min-height:44px}
 .exports button.cls{background:#ffe9b8}.exports button.val{background:#e6ffe9}
 .small{font-size:13px;line-height:1.55}
@@ -397,6 +397,8 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       };
       expBox.appendChild(btn);
     }
+    // pusta lista (filtr bez trafień) nie jest przystankiem klawiatury, jak pusty #extra
+    if (shown) expBox.setAttribute("tabindex", "0"); else expBox.removeAttribute("tabindex");
     document.getElementById("filter-count").textContent = shown
       ? `pokazano ${shown} z ${names.length} eksportów`
       : `brak eksportów dla „${filter}” — spróbuj krótszej nazwy ☁️`;

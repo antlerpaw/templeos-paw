@@ -58,6 +58,11 @@ test('scrollable exports list is keyboard-focusable and named', () => {
   assert.match(engine, /<div class="exports" id="exports" tabindex="0" role="region" aria-label="lista eksportów silnika, przewijana"><\/div>/);
 });
 
+test('empty exports list (filter without hits) is not a keyboard stop', () => {
+  assert.match(engine, /\.exports:empty\{display:none\}/);
+  assert.match(engine, /if \(shown\) expBox\.setAttribute\("tabindex", "0"\); else expBox\.removeAttribute\("tabindex"\);/);
+});
+
 test('bad JSON args explain the expected list instead of a raw parse error', () => {
   assert.match(engine, /argumenty JSON nie chcą się przeczytać/);
   assert.match(engine, /przykład: \[1,2\] albo \["tekst"\]/);

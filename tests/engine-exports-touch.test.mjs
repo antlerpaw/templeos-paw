@@ -340,6 +340,15 @@ test('fmt shows DOMException/Event label instead of {}', () => {
   assert.doesNotMatch(engine, /fmtWeb[\s\S]{0,1600}v\.detail/);
 });
 
+test('fmt shows TextEncoder/TextDecoder label instead of {}', () => {
+  // neither has keys, so JSON showed {}; encoding and decoder flags only,
+  // real global constructors, guarded
+  assert.match(engine, /if \(typeof TextEncoder !== "undefined" && v instanceof TextEncoder\)/);
+  assert.match(engine, /return `TextEncoder\(\$\{clipText\(v\.encoding\)\}\)`;/);
+  assert.match(engine, /if \(typeof TextDecoder !== "undefined" && v instanceof TextDecoder\)/);
+  assert.match(engine, /v\.fatal && "fatal", v\.ignoreBOM && "ignoreBOM"/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

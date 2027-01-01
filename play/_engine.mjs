@@ -355,6 +355,14 @@ const fmtWeb = (v) => {
     const flags = [v.bubbles && "bubbles", v.cancelable && "cancelable", v.composed && "composed", v.defaultPrevented && "defaultPrevented"].filter(Boolean);
     return `${clipText(v.constructor?.name || "Event")}(${clipText(v.type)}${flags.length ? `, ${flags.join(", ")}` : ""})`;
   }
+  // TextEncoder/TextDecoder tez nie maja kluczy: samo kodowanie i flagi
+  // dekodera (fatal/ignoreBOM tylko gdy prawdziwe), bez stanu strumienia
+  if (typeof TextEncoder !== "undefined" && v instanceof TextEncoder)
+    return `TextEncoder(${clipText(v.encoding)})`;
+  if (typeof TextDecoder !== "undefined" && v instanceof TextDecoder) {
+    const flags = [v.fatal && "fatal", v.ignoreBOM && "ignoreBOM"].filter(Boolean);
+    return `TextDecoder(${clipText(v.encoding)}${flags.length ? `, ${flags.join(", ")}` : ""})`;
+  }
   if (typeof Headers !== "undefined" && v instanceof Headers) {
     const names = [];
     for (const k of v.keys()) { if (names.length >= 20) { names.push("…"); break; } names.push(clipText(k)); }

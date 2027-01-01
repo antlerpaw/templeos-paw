@@ -517,6 +517,16 @@ test('fmt shows RTCPeerConnection/RTCDataChannel label instead of {}', () => {
   assert.doesNotMatch(engine, /RTCDataChannel[^;]*v\.(label|protocol|id)\b/);
 });
 
+test('fmt shows WebTransport label instead of {}', () => {
+  // none has keys, so JSON showed {} (the connection showed only the
+  // EventTarget name); plain labels only, never the URL (may carry a
+  // token), never open streams, send datagrams or close the transport
+  for (const name of ['WebTransport', 'WebTransportBidirectionalStream', 'WebTransportDatagramDuplexStream', 'WebTransportError'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /WebTransport[^;]*v\.(url|datagrams|incomingBidirectionalStreams)\b/);
+  assert.doesNotMatch(engine, /v\.(createBidirectionalStream|createUnidirectionalStream)\(/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

@@ -592,6 +592,18 @@ const fmtWeb = (v) => {
     return "RTCRtpReceiver";
   if (typeof RTCRtpTransceiver !== "undefined" && v instanceof RTCRtpTransceiver)
     return `RTCRtpTransceiver(${clipText(v.direction)})`;
+  // WebTransport tez bez kluczy, a polaczenie jako podklasa EventTarget
+  // pokazywalo sama nazwe: sama etykieta dla polaczenia, strumieni
+  // dwukierunkowych, datagramow i bledu, bez adresu (moze miec token),
+  // bez otwierania strumieni, wysylania datagramow i bez zamykania
+  if (typeof WebTransport !== "undefined" && v instanceof WebTransport)
+    return "WebTransport";
+  if (typeof WebTransportBidirectionalStream !== "undefined" && v instanceof WebTransportBidirectionalStream)
+    return "WebTransportBidirectionalStream";
+  if (typeof WebTransportDatagramDuplexStream !== "undefined" && v instanceof WebTransportDatagramDuplexStream)
+    return "WebTransportDatagramDuplexStream";
+  if (typeof WebTransportError !== "undefined" && v instanceof WebTransportError)
+    return "WebTransportError";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

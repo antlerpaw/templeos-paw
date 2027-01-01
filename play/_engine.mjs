@@ -372,6 +372,14 @@ const fmtWeb = (v) => {
     return `BroadcastChannel(${clipText(v.name)})`;
   if (typeof MutationObserver !== "undefined" && v instanceof MutationObserver)
     return "MutationObserver";
+  // Resize/Intersection/PerformanceObserver tez bez kluczy: sama etykieta,
+  // bez takeRecords (oproznialby kolejke) i bez listy obserwowanych celow
+  if (typeof ResizeObserver !== "undefined" && v instanceof ResizeObserver)
+    return "ResizeObserver";
+  if (typeof IntersectionObserver !== "undefined" && v instanceof IntersectionObserver)
+    return "IntersectionObserver";
+  if (typeof PerformanceObserver !== "undefined" && v instanceof PerformanceObserver)
+    return "PerformanceObserver";
   if (typeof Headers !== "undefined" && v instanceof Headers) {
     const names = [];
     for (const k of v.keys()) { if (names.length >= 20) { names.push("…"); break; } names.push(clipText(k)); }

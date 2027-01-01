@@ -360,6 +360,15 @@ test('fmt shows AbortController/BroadcastChannel/MutationObserver label instead 
   assert.doesNotMatch(engine, /v\.takeRecords/);
 });
 
+test('fmt shows Resize/Intersection/PerformanceObserver label instead of {}', () => {
+  // none has keys, so JSON showed {}; plain label only, never takeRecords
+  // (would drain the queue) nor observed targets; real globals, guarded
+  assert.match(engine, /if \(typeof ResizeObserver !== "undefined" && v instanceof ResizeObserver\)/);
+  assert.match(engine, /if \(typeof IntersectionObserver !== "undefined" && v instanceof IntersectionObserver\)/);
+  assert.match(engine, /if \(typeof PerformanceObserver !== "undefined" && v instanceof PerformanceObserver\)/);
+  assert.doesNotMatch(engine, /v\.takeRecords/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

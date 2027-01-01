@@ -70,8 +70,15 @@ test('scrollable result log is keyboard-focusable and named', () => {
 });
 
 test('scrollable extra result (table or chart) is keyboard-focusable and named', () => {
-  assert.match(engine, /<div id="extra" tabindex="0" role="region" aria-label="dodatkowy wynik silnika: tabela albo wykres, przewijany"><\/div>/);
+  assert.match(engine, /<div id="extra" role="region" aria-label="dodatkowy wynik silnika: tabela albo wykres, przewijany"><\/div>/);
   assert.match(engine, /#extra\{overflow:auto;max-height:60dvh\}/);
+});
+
+test('empty extra result is neither shown nor a keyboard stop', () => {
+  assert.match(engine, /#extra:empty\{display:none\}/);
+  assert.match(engine, /extra\.innerHTML = ""; extra\.removeAttribute\("tabindex"\);/);
+  assert.match(engine, /if \(!rows\?\.\length\) \{ ui\.log\("brak wierszy"\); return; \}\n      extra\.setAttribute\("tabindex", "0"\);/);
+  assert.match(engine, /bars: \(items\) => \{\n      document\.getElementById\("extra"\)\.setAttribute\("tabindex", "0"\);/);
 });
 
 test('engine canvas carries fallback text when canvas is unavailable', () => {

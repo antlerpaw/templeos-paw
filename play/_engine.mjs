@@ -553,6 +553,24 @@ const fmtWeb = (v) => {
     return "LockManager";
   if (typeof Lock !== "undefined" && v instanceof Lock)
     return `Lock(${clipText(v.mode)})`;
+  // SpeechSynthesis/Gamepad tez bez kluczy (synteza i wypowiedz jako
+  // podklasy EventTarget pokazywaly sama nazwe, pad i przycisk puste {}):
+  // synteza tylko czy mowi/czeka/pauzuje, wypowiedz i glos sama etykieta
+  // (bez tekstu i nazwy glosu), pad tylko polaczenie i liczby przyciskow
+  // i osi (bez id urzadzenia), przycisk tylko wcisniecie, bez speak/cancel,
+  // bez wibracji i bez odczytywania padow
+  if (typeof SpeechSynthesis !== "undefined" && v instanceof SpeechSynthesis)
+    return `SpeechSynthesis(${v.speaking ? "mowi" : v.pending ? "czeka" : "cisza"}${v.paused ? ", pauza" : ""})`;
+  if (typeof SpeechSynthesisUtterance !== "undefined" && v instanceof SpeechSynthesisUtterance)
+    return "SpeechSynthesisUtterance";
+  if (typeof SpeechSynthesisVoice !== "undefined" && v instanceof SpeechSynthesisVoice)
+    return "SpeechSynthesisVoice";
+  if (typeof Gamepad !== "undefined" && v instanceof Gamepad)
+    return `Gamepad(${v.connected ? "podlaczony" : "odlaczony"}, ${v.buttons.length} przyciskow, ${v.axes.length} osi)`;
+  if (typeof GamepadButton !== "undefined" && v instanceof GamepadButton)
+    return `GamepadButton(${v.pressed ? "wcisniety" : v.touched ? "dotkniety" : "wolny"})`;
+  if (typeof GamepadHapticActuator !== "undefined" && v instanceof GamepadHapticActuator)
+    return "GamepadHapticActuator";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

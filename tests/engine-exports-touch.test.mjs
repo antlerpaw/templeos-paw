@@ -480,6 +480,19 @@ test('fmt shows Presentation/RemotePlayback/LockManager label instead of {}', ()
   assert.doesNotMatch(engine, /v\.(name|id|url)\b.*Lock|Lock.*v\.(name|id|url)\b/);
 });
 
+test('fmt shows SpeechSynthesis/Gamepad label instead of {}', () => {
+  // none has keys, so JSON showed {} (synthesis/utterance showed only
+  // the EventTarget name); synthesis speaking/pending/paused, utterance
+  // and voice plain labels, gamepad connection and button/axis counts,
+  // button pressed/touched; never speak/cancel, vibrate, read gamepads
+  // or show utterance text, voice name or device id
+  for (const name of ['SpeechSynthesis', 'SpeechSynthesisUtterance', 'SpeechSynthesisVoice', 'Gamepad', 'GamepadButton', 'GamepadHapticActuator'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.match(engine, /return `Gamepad\(\$\{v\.connected \? "podlaczony" : "odlaczony"\}, \$\{v\.buttons\.length\} przyciskow, \$\{v\.axes\.length\} osi\)`;/);
+  assert.doesNotMatch(engine, /v\.(speak|cancel|pause|resume|getVoices|playEffect|reset)\(/);
+  assert.doesNotMatch(engine, /v\.(text|voiceURI)\b/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

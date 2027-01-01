@@ -229,6 +229,10 @@ function fmt(v) {
       // wrapper tez na stos, zeby dzieci mialy holdera na szczycie sciezki
       if (val instanceof Map) { const wrap = { [`Map(${val.size})`]: first20([...val.entries()], val.size) }; stack.push(wrap); return wrap; }
       if (val instanceof Set) { const wrap = { [`Set(${val.size})`]: first20([...val], val.size) }; stack.push(wrap); return wrap; }
+      // dluga zwykla tablica tez ma mowic, ile ukryto, zamiast ucinac sie
+      // w polowie po 6000 znakow; prog 21, bo first20 dokleja marker jako 21.
+      // element i takiej tablicy (Map/Set) nie wolno ciac drugi raz
+      if (Array.isArray(val) && val.length > 21) { const cut = first20(val, val.length); stack.push(cut); return cut; }
       if (val instanceof RegExp) return String(val);
       if (val instanceof Error) return `${val.name}: ${val.message}`;
       return val;

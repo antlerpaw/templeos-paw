@@ -183,5 +183,8 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /,… \(jeszcze \$\{v\.length - 32\}\)/);
   assert.match(engine, /,… \(jeszcze \$\{val\.length - 32\}\)/);
   assert.match(engine, /s\.length > 6000 \? s\.slice\(0, 6000\) \+ `\\n… \(ucięte, jeszcze \$\{s\.length - 6000\} znaków\)` : s;/);
+  // plain long arrays cut to first20 too; threshold 21 spares first20's own
+  // 20+marker array (Map/Set) from being cut a second time
+  assert.match(engine, /if \(Array\.isArray\(val\) && val\.length > 21\) \{ const cut = first20\(val, val\.length\); stack\.push\(cut\); return cut; \}/);
   assert.doesNotMatch(engine, /\.slice\(0, 20\)\)/);
 });

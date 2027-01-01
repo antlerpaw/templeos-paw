@@ -161,6 +161,13 @@ test('fmt shows Date/typed arrays/DataView/ArrayBuffer/Promise instead of null o
   assert.match(engine, /if \(val instanceof DataView\) return `DataView\(\$\{val\.byteLength\} B\)`;/);
   assert.match(engine, /if \(val instanceof ArrayBuffer\) return `ArrayBuffer\(\$\{val\.byteLength\} B\)`;/);
   assert.match(engine, /if \(val instanceof Promise\) return "\[Promise\]";/);
+  // WeakMap/WeakSet/WeakRef are opaque, not empty {} objects
+  assert.match(engine, /if \(v instanceof WeakMap\) return "\[WeakMap\]";/);
+  assert.match(engine, /if \(v instanceof WeakSet\) return "\[WeakSet\]";/);
+  assert.match(engine, /if \(v instanceof WeakRef\) return v\.deref\(\) === undefined \? "\[WeakRef \(pusty\)\]" : "\[WeakRef\]";/);
+  assert.match(engine, /if \(val instanceof WeakMap\) return "\[WeakMap\]";/);
+  assert.match(engine, /if \(val instanceof WeakSet\) return "\[WeakSet\]";/);
+  assert.match(engine, /if \(val instanceof WeakRef\) return val\.deref\(\) === undefined \? "\[WeakRef \(pusty\)\]" : "\[WeakRef\]";/);
 });
 
 test('fmt shared references are not cycles, only ancestors are', () => {

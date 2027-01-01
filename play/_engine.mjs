@@ -221,6 +221,11 @@ function fmt(v) {
   if (v instanceof DataView) return `DataView(${v.byteLength} B)`;
   if (v instanceof ArrayBuffer) return `ArrayBuffer(${v.byteLength} B)`;
   if (v instanceof Promise) return "[Promise]";
+  // WeakMap/WeakSet nie sa wyliczalne, a WeakRef nie pokazuje celu w JSON:
+  // puste {} udawaloby zwykly pusty obiekt, a to inny wynik silnika
+  if (v instanceof WeakMap) return "[WeakMap]";
+  if (v instanceof WeakSet) return "[WeakSet]";
+  if (v instanceof WeakRef) return v.deref() === undefined ? "[WeakRef (pusty)]" : "[WeakRef]";
   if (v instanceof Map) return `Map(${v.size}) ` + fmt(first20([...v.entries()], v.size));
   if (v instanceof Set) return `Set(${v.size}) ` + fmt(first20([...v], v.size));
   try {
@@ -236,6 +241,9 @@ function fmt(v) {
       if (val instanceof DataView) return `DataView(${val.byteLength} B)`;
       if (val instanceof ArrayBuffer) return `ArrayBuffer(${val.byteLength} B)`;
       if (val instanceof Promise) return "[Promise]";
+      if (val instanceof WeakMap) return "[WeakMap]";
+      if (val instanceof WeakSet) return "[WeakSet]";
+      if (val instanceof WeakRef) return val.deref() === undefined ? "[WeakRef (pusty)]" : "[WeakRef]";
       if (typeof val === "number" && !Number.isFinite(val)) return String(val);
       if (typeof val === "bigint") return fmtBigInt(val);
       if (typeof val === "function") return `[fn ${clipText(val.name || "anon")}]`;

@@ -236,7 +236,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
         <label for="args">argumenty JSON</label>
         <div class="controls"><input type="text" id="args" placeholder='argumenty JSON, np. []' value="[]" aria-label="argumenty JSON" aria-describedby="args-hint" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></div>
         <p class="small" id="filter-count" aria-live="polite"></p>
-        <div class="exports" id="exports"></div>
+        <div class="exports" id="exports" tabindex="0" role="region" aria-label="lista eksportów silnika, przewijana"></div>
       </section>
     </main>
     <footer>templeos-paw · sata andagi bezpieczne 🍩 · <a class="back" href="../index.html">wszystkie silniki</a></footer>`;

@@ -54,6 +54,10 @@ test('args field is described by the visible JSON hint', () => {
   assert.match(engine, /id="args"[^>]*aria-describedby="args-hint"/);
 });
 
+test('scrollable exports list is keyboard-focusable and named', () => {
+  assert.match(engine, /<div class="exports" id="exports" tabindex="0" role="region" aria-label="lista eksportów silnika, przewijana"><\/div>/);
+});
+
 test('bad JSON args explain the expected list instead of a raw parse error', () => {
   assert.match(engine, /argumenty JSON nie chcą się przeczytać/);
   assert.match(engine, /przykład: \[1,2\] albo \["tekst"\]/);

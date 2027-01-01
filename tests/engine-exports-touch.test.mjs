@@ -623,6 +623,15 @@ test('fmt shows DRM-keys/RTC-transport label instead of {}', () => {
   assert.doesNotMatch(engine, /(MediaKeySystemAccess|MediaKeys|MediaKeySession|MediaKeyStatusMap|RTCIceTransport|RTCDtlsTransport|RTCSctpTransport)[^;]*v\.(createMediaKeys|getConfiguration|setServerCertificate|createSession|generateRequest|load|update|close|remove|get|has|forEach|getLocalCandidates|getRemoteCandidates|getSelectedCandidatePair|getLocalParameters|getRemoteParameters|getCertificates|start|stop|keySystem|sessionId|expiration|keyStatuses|state|component|role|iceTransport|dtlsTransport|maxMessageSize)\b/);
 });
 
+test('fmt shows MIDI/speech-recognition label instead of {}', () => {
+  // plain labels only; never read port id/name/manufacturer, port lists,
+  // language, grammar or results, or open/close a port, send MIDI,
+  // or start/stop/abort recognition
+  for (const name of ['MIDIAccess', 'MIDIInput', 'MIDIOutput', 'MIDIPort', 'SpeechRecognition', 'SpeechGrammar', 'SpeechGrammarList'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(MIDIAccess|MIDIInput|MIDIOutput|MIDIPort|SpeechRecognition|SpeechGrammar|SpeechGrammarList)[^;]*v\.(open|close|send|clear|start|stop|abort|addFromString|addFromURI|item|inputs|outputs|sysexEnabled|id|manufacturer|name|type|version|state|connection|lang|continuous|interimResults|maxAlternatives|grammars|src|weight|length)\\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

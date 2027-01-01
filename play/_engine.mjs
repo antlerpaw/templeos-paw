@@ -953,6 +953,25 @@ const fmtWeb = (v) => {
     return "RTCDtlsTransport";
   if (typeof RTCSctpTransport !== "undefined" && v instanceof RTCSctpTransport)
     return "RTCSctpTransport";
+  // MIDI i rozpoznawanie mowy tez bez kluczy (puste {} albo sama nazwa
+  // EventTarget): sama etykieta, bez id/nazwy/producenta portu, listy
+  // portow, jezyka, gramatyki i wynikow; bez otwierania/zamykania
+  // portu, wysylania MIDI i startu/stopu rozpoznawania;
+  // wejscie/wyjscie przed MIDIPort, bo sa jego podklasami
+  if (typeof MIDIAccess !== "undefined" && v instanceof MIDIAccess)
+    return "MIDIAccess";
+  if (typeof MIDIInput !== "undefined" && v instanceof MIDIInput)
+    return "MIDIInput";
+  if (typeof MIDIOutput !== "undefined" && v instanceof MIDIOutput)
+    return "MIDIOutput";
+  if (typeof MIDIPort !== "undefined" && v instanceof MIDIPort)
+    return "MIDIPort";
+  if (typeof SpeechRecognition !== "undefined" && v instanceof SpeechRecognition)
+    return "SpeechRecognition";
+  if (typeof SpeechGrammar !== "undefined" && v instanceof SpeechGrammar)
+    return "SpeechGrammar";
+  if (typeof SpeechGrammarList !== "undefined" && v instanceof SpeechGrammarList)
+    return "SpeechGrammarList";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

@@ -320,6 +320,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       });
     },
     beep: async (samples, sampleRate = 44100) => {
+      if (!samples?.length) { ui.log("brak próbek dźwięku"); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) { ui.log("brak WebAudio w tej przeglądarce"); return; }
       const ac = ui._ac ??= new AC();

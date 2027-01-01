@@ -101,6 +101,10 @@ test('running demo announces busy state instead of leaving result empty', () => 
   assert.match(engine, /if \(out\.textContent === running\) out\.textContent = `▶ \$\{demo\.label\} — gotowe powoli ☁️`;/);
 });
 
+test('empty beep explains itself instead of throwing on a zero-length buffer', () => {
+  assert.match(engine, /beep: async \(samples, sampleRate = 44100\) => \{\n      if \(!samples\?\.\length\) \{ ui\.log\("brak próbek dźwięku"\); return; \}/);
+});
+
 test('running export announces busy state instead of leaving result empty', () => {
   assert.match(engine, /const running = `▶ \$\{name\} — liczę powoli… ☁️`;/);
   assert.match(engine, /if \(out\.textContent === running\) out\.textContent = `▶ \$\{name\} — gotowe powoli ☁️`;/);

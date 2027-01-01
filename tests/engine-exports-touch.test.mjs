@@ -308,6 +308,16 @@ test('fmt shows Headers/FormData/Blob/File label instead of {}', () => {
   assert.doesNotMatch(engine, /fmtWeb[\s\S]{0,900}v\.get\(/);
 });
 
+test('fmt shows Request/Response/AbortSignal label instead of {}', () => {
+  // no keys either: Request method+url without headers, Response status
+  // without reading body, AbortSignal state without calling anything
+  assert.match(engine, /if \(typeof Request !== "undefined" && v instanceof Request\)/);
+  assert.match(engine, /return `Request\(\$\{clipText\(v\.method\)\} \$\{clipText\(v\.url\)\}\)`;/);
+  assert.match(engine, /if \(typeof Response !== "undefined" && v instanceof Response\)/);
+  assert.match(engine, /if \(typeof AbortSignal !== "undefined" && v instanceof AbortSignal\)/);
+  assert.doesNotMatch(engine, /fmtWeb[\s\S]{0,600}v\.headers/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

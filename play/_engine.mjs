@@ -332,6 +332,14 @@ const fmtBlob = (v) => typeof File !== "undefined" && v instanceof File
   : `Blob(${v.size} B${v.type ? `, ${clipText(v.type)}` : ""})`;
 const fmtWeb = (v) => {
   if (typeof Blob !== "undefined" && v instanceof Blob) return fmtBlob(v);
+  // Request/Response/AbortSignal tez nie maja kluczy: metoda+adres bez
+  // naglowkow (sekret), status bez czytania body, sygnal bez wolania czegos
+  if (typeof Request !== "undefined" && v instanceof Request)
+    return `Request(${clipText(v.method)} ${clipText(v.url)})`;
+  if (typeof Response !== "undefined" && v instanceof Response)
+    return `Response(${v.status}${v.statusText ? ` ${clipText(v.statusText)}` : ""}${v.bodyUsed ? ", body zuzyte" : ""})`;
+  if (typeof AbortSignal !== "undefined" && v instanceof AbortSignal)
+    return v.aborted ? `AbortSignal(przerwany${v.reason instanceof Error ? `: ${clipText(v.reason.name)}` : ""})` : "AbortSignal";
   if (typeof Headers !== "undefined" && v instanceof Headers) {
     const names = [];
     for (const k of v.keys()) { if (names.length >= 20) { names.push("…"); break; } names.push(clipText(k)); }

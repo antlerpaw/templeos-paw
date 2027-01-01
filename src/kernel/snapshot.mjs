@@ -8,12 +8,17 @@ import {
 } from "./checksum.mjs";
 export const SNAPSHOT_MAGIC = "TEMPLEOS-PAW-SNAPSHOT";
 export const SNAPSHOT_VERSION = 2;
+export const DEFAULT_SNAPSHOT_LIMITS = Object.freeze({ maxStoredBytes: 32 * 1024 * 1024, maxExpandedBytes: 128 * 1024 * 1024 });
 // v1 snapshots stored sections under `parts` and had no meta block; migrate
 // them forward instead of refusing to boot an old save.
 export function migrateSnapshot(envelope) {
-  if (!envelope || typeof envelope !== "object") throw kerr("EINVAL", "snapshot is not an object");
+  if (!envelope || typeof envelope !== "object" || Array.isArray(envelope)) throw kerr("EINVAL", "snapshot is not an object");
   if (envelope.magic !== SNAPSHOT_MAGIC) throw kerr("EINVAL", `bad snapshot magic ${envelope.magic}`);
-  if (envelope.version === SNAPSHOT_VERSION) return envelope;
+  if (envelope.version === SNAPSHOT_VERSION) {
+    if (!envelope.sections || typeof envelope.sections !== "object" || Array.isArray(envelope.sections)) throw kerr("EINVAL", "snapshot sections must be an object");
+    if (!envelope.checksum || typeof envelope.checksum !== "object") throw kerr("EINVAL", "snapshot checksum is missing");
+    return envelope;
+  }
   if (envelope.version === 1) {
     const sections = envelope.parts ?? envelope.sections ?? {};
     const migrated = {
@@ -72,24 +77,34 @@ export function snapshotFromString(text) {
   catch { throw kerr("EINVAL", "snapshot text is not valid canonical JSON"); }
   return parseSnapshot(parsed);
 }
-export function snapshotToBuffer(envelope, { compress = true } = {}) {
+export function snapshotToBuffer(envelope, { compress = true, maxExpandedBytes = DEFAULT_SNAPSHOT_LIMITS.maxExpandedBytes, maxStoredBytes = DEFAULT_SNAPSHOT_LIMITS.maxStoredBytes } = {}) {
   const text = snapshotToString(envelope);
   const raw = toBytes(text);
-  if (!compress) return { buffer: Buffer.from(raw), compressed: false, originalBytes: raw.length, storedBytes: raw.length };
+  if (raw.length > maxExpandedBytes) throw kerr("EFBIG", `expanded snapshot exceeds ${maxExpandedBytes} bytes`);
+  if (!compress) {
+    if (raw.length > maxStoredBytes) throw kerr("EFBIG", `stored snapshot exceeds ${maxStoredBytes} bytes`);
+    return { buffer: Buffer.from(raw), compressed: false, originalBytes: raw.length, storedBytes: raw.length };
+  }
   const gz = gzipSync(Buffer.from(raw), { level: 9 });
   // Prefix marks compression so restore never has to guess.
   const framed = Buffer.concat([Buffer.from("TPGZ1:"), gz]);
+  if (framed.length > maxStoredBytes) throw kerr("EFBIG", `stored snapshot exceeds ${maxStoredBytes} bytes`);
   return { buffer: framed, compressed: true, originalBytes: raw.length, storedBytes: framed.length };
 }
-export function snapshotFromBuffer(buffer) {
-  const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(toBytes(buffer));
+export function snapshotFromBuffer(buffer, { maxExpandedBytes = DEFAULT_SNAPSHOT_LIMITS.maxExpandedBytes, maxStoredBytes = DEFAULT_SNAPSHOT_LIMITS.maxStoredBytes } = {}) {
+  let buf;
+  try { buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(toBytes(buffer)); }
+  catch { throw kerr("EINVAL", "snapshot buffer must be bytes"); }
+  if (buf.length > maxStoredBytes) throw kerr("EFBIG", `stored snapshot exceeds ${maxStoredBytes} bytes`);
   const prefix = Buffer.from("TPGZ1:");
   if (buf.subarray(0, prefix.length).equals(prefix)) {
     let text;
-    try { text = gunzipSync(buf.subarray(prefix.length)).toString("utf8"); }
+    try { text = gunzipSync(buf.subarray(prefix.length), { maxOutputLength: maxExpandedBytes }).toString("utf8"); }
     catch { throw kerr("EIO", "snapshot gzip stream corrupt"); }
+    if (Buffer.byteLength(text, "utf8") > maxExpandedBytes) throw kerr("EFBIG", `expanded snapshot exceeds ${maxExpandedBytes} bytes`);
     return snapshotFromString(text);
   }
+  if (buf.length > maxExpandedBytes) throw kerr("EFBIG", `expanded snapshot exceeds ${maxExpandedBytes} bytes`);
   return snapshotFromString(buf.toString("utf8"));
 }
 export function snapshotToBase64(envelope, opts = {}) {

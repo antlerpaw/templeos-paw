@@ -460,6 +460,15 @@ describe("snapshot envelope", () => {
     const v1 = { magic: "TEMPLEOS-PAW-SNAPSHOT", version: 1, parts: { x: 1 } };
     assert.ok(verifySnapshot(v1).ok);
   });
+  test("buffer import and export enforce size limits and reject malformed envelopes", () => {
+    const snap = createSnapshot({ payload: "x".repeat(2048) });
+    assert.throws(() => snapshotToBuffer(snap, { maxExpandedBytes: 100 }), (e) => e.code === "EFBIG");
+    const packed = snapshotToBuffer(snap);
+    assert.throws(() => snapshotFromBuffer(packed.buffer, { maxStoredBytes: 4 }), (e) => e.code === "EFBIG");
+    assert.throws(() => snapshotFromBuffer(packed.buffer, { maxExpandedBytes: 100 }), (e) => e.code === "EIO");
+    assert.throws(() => snapshotFromBuffer("not bytes"), (e) => e.code === "EINVAL");
+    assert.equal(verifySnapshot({ magic: "TEMPLEOS-PAW-SNAPSHOT", version: 2, sections: [] }).ok, false);
+  });
 });
 
 describe("kernel integration", () => {

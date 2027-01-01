@@ -519,6 +519,21 @@ const fmtWeb = (v) => {
     return "Clipboard";
   if (typeof ClipboardItem !== "undefined" && v instanceof ClipboardItem)
     return `ClipboardItem([${v.types.map((t) => clipText(String(t))).join(", ")}])`;
+  // MediaSession/WakeLock/BatteryManager tez bez kluczy (wartownik i
+  // bateria jako podklasy EventTarget pokazywaly sama nazwe): sesja tylko
+  // ze stanem odtwarzania, metadane bez tytulu, wartownik z rodzajem i
+  // zwolnieniem, bateria tylko czy laduje (bez poziomu), bez ustawiania
+  // handlerow, proszenia o blokade i bez zwalniania wartownika
+  if (typeof MediaSession !== "undefined" && v instanceof MediaSession)
+    return `MediaSession(${clipText(v.playbackState)})`;
+  if (typeof MediaMetadata !== "undefined" && v instanceof MediaMetadata)
+    return "MediaMetadata";
+  if (typeof WakeLock !== "undefined" && v instanceof WakeLock)
+    return "WakeLock";
+  if (typeof WakeLockSentinel !== "undefined" && v instanceof WakeLockSentinel)
+    return `WakeLockSentinel(${clipText(v.type)}${v.released ? ", zwolniony" : ""})`;
+  if (typeof BatteryManager !== "undefined" && v instanceof BatteryManager)
+    return v.charging ? "BatteryManager(laduje)" : "BatteryManager(nie laduje)";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

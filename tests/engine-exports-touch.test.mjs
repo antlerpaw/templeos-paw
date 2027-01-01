@@ -455,6 +455,18 @@ test('fmt shows Geolocation/Permissions/Clipboard label instead of {}', () => {
   assert.doesNotMatch(engine, /v\.(coords|latitude|longitude)\b/);
 });
 
+test('fmt shows MediaSession/WakeLock/BatteryManager label instead of {}', () => {
+  // none has keys, so JSON showed {} (sentinel/battery showed only the
+  // EventTarget name); session playback state, sentinel type/released,
+  // battery charging only; never read metadata title, set action
+  // handlers, request a wake lock, release a sentinel or show level
+  for (const name of ['MediaSession', 'MediaMetadata', 'WakeLock', 'WakeLockSentinel', 'BatteryManager'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.match(engine, /return `MediaSession\(\$\{clipText\(v\.playbackState\)\}\)`;/);
+  assert.doesNotMatch(engine, /v\.(setActionHandler|request|release)\(/);
+  assert.doesNotMatch(engine, /v\.(metadata|title|level)\b/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

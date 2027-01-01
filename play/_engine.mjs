@@ -299,9 +299,11 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
     bars: (items) => {
       if (!items?.length) { ui.log("brak słupków"); return; }
       document.getElementById("extra").setAttribute("tabindex", "0");
-      const max = Math.max(...items.map((i) => Math.abs(i.value)), 1e-9);
+      // NaN/Infinity to pusty slupek (0), nie width:NaN% i znikajacy pasek
+      const mag = (v) => Number.isFinite(v) ? Math.abs(v) : 0;
+      const max = Math.max(...items.map((i) => mag(i.value)), 1e-9);
       document.getElementById("extra").insertAdjacentHTML("beforeend", items.map((i) => {
-        const pct = Math.min(100, Math.abs(i.value) / max * 100);
+        const pct = Math.min(100, mag(i.value) / max * 100);
         const val = typeof i.value === "number" ? i.value.toPrecision(4) : i.value;
         return `<div class="bar-row"><span>${escHtml(i.label)}</span><span class="bar" role="img" aria-label="pasek: ${escHtml(i.label)} = ${escHtml(val)}, ${pct.toFixed(0)}% największej wartości"><i style="width:${pct}%"></i></span><b>${escHtml(val)}</b></div>`;
       }).join(""));
@@ -315,7 +317,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
         const y = top + i * h;
         ctx.fillStyle = "#4a2c3a"; ctx.fillText(String(it.label).slice(0, 28), 24, y - 6);
         ctx.fillStyle = "#ffe3f0"; ctx.beginPath(); ctx.roundRect(24, y, 470, 16, 8); ctx.fill();
-        ctx.fillStyle = "#ff9ec7"; ctx.beginPath(); ctx.roundRect(24, y, Math.max(6, 470 * Math.abs(it.value) / max), 16, 8); ctx.fill();
+        ctx.fillStyle = "#ff9ec7"; ctx.beginPath(); ctx.roundRect(24, y, Math.max(6, 470 * mag(it.value) / max), 16, 8); ctx.fill();
         ctx.fillStyle = "#7a2e5a"; ctx.fillText(String(typeof it.value === "number" ? +it.value.toPrecision(4) : it.value), 506, y + 14);
       });
     },

@@ -118,3 +118,9 @@ test('running export announces busy state instead of leaving result empty', () =
   assert.match(engine, /if \(out\.textContent === running\) out\.textContent = `▶ \$\{name\} — gotowe powoli ☁️`;/);
   assert.match(engine, /btn\.disabled = true; ui\.clear\(\);\n        \/\/ jak przy demie/);
 });
+
+test('bars turn non-finite values into empty bars instead of NaN widths', () => {
+  assert.match(engine, /const mag = \(v\) => Number\.isFinite\(v\) \? Math\.abs\(v\) : 0;/);
+  assert.match(engine, /const max = Math\.max\(\.\.\.items\.map\(\(i\) => mag\(i\.value\)\), 1e-9\);/);
+  assert.match(engine, /470 \* mag\(it\.value\) \/ max/);
+});

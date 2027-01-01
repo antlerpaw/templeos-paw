@@ -604,6 +604,36 @@ const fmtWeb = (v) => {
     return "WebTransportDatagramDuplexStream";
   if (typeof WebTransportError !== "undefined" && v instanceof WebTransportError)
     return "WebTransportError";
+  // WebXR tez bez kluczy, a system/sesja jako podklasy EventTarget
+  // pokazywaly sama nazwe, reszta puste {}: sama etykieta dla systemu,
+  // sesji, klatki, widoku, viewportu, transformu, pozy, zrodla wejscia
+  // i przestrzeni odniesienia, bez pozycji/macierzy (lokalizacja w
+  // pokoju), bez zadanie/zamykania sesji i bez renderowania; podklasy
+  // przed bazowymi (ViewerPose przed Pose, Bounded przed Reference)
+  if (typeof XRSystem !== "undefined" && v instanceof XRSystem)
+    return "XRSystem";
+  if (typeof XRSession !== "undefined" && v instanceof XRSession)
+    return "XRSession";
+  if (typeof XRFrame !== "undefined" && v instanceof XRFrame)
+    return "XRFrame";
+  if (typeof XRView !== "undefined" && v instanceof XRView)
+    return "XRView";
+  if (typeof XRViewport !== "undefined" && v instanceof XRViewport)
+    return "XRViewport";
+  if (typeof XRRigidTransform !== "undefined" && v instanceof XRRigidTransform)
+    return "XRRigidTransform";
+  if (typeof XRViewerPose !== "undefined" && v instanceof XRViewerPose)
+    return "XRViewerPose";
+  if (typeof XRPose !== "undefined" && v instanceof XRPose)
+    return "XRPose";
+  if (typeof XRInputSource !== "undefined" && v instanceof XRInputSource)
+    return "XRInputSource";
+  if (typeof XRBoundedReferenceSpace !== "undefined" && v instanceof XRBoundedReferenceSpace)
+    return "XRBoundedReferenceSpace";
+  if (typeof XRReferenceSpace !== "undefined" && v instanceof XRReferenceSpace)
+    return "XRReferenceSpace";
+  if (typeof XRRenderState !== "undefined" && v instanceof XRRenderState)
+    return "XRRenderState";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

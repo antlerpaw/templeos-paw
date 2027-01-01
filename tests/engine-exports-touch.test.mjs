@@ -527,6 +527,16 @@ test('fmt shows WebTransport label instead of {}', () => {
   assert.doesNotMatch(engine, /v\.(createBidirectionalStream|createUnidirectionalStream)\(/);
 });
 
+test('fmt shows XR label instead of {}', () => {
+  // none has keys, so JSON showed {} (system/session showed only the
+  // EventTarget name); plain labels only, never pose/position/matrix
+  // (room location), never request/end a session or render
+  for (const name of ['XRSystem', 'XRSession', 'XRFrame', 'XRView', 'XRViewport', 'XRRigidTransform', 'XRViewerPose', 'XRPose', 'XRInputSource', 'XRBoundedReferenceSpace', 'XRReferenceSpace', 'XRRenderState'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /XR[^;]*v\.(transform|position|matrix|views|boundsGeometry)\b/);
+  assert.doesNotMatch(engine, /v\.(requestSession|end)\(/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

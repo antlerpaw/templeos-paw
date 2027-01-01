@@ -209,5 +209,12 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /if \(typeof val === "bigint"\) return fmtBigInt\(val\);/);
   // a long typed-array constructor name clips like long text, empty -> TypedArray
   assert.match(engine, /const fmtView = \(v\) => `\$\{clipText\(v\.constructor\?\.name \|\| "TypedArray"\)\}/);
+  // boxed primitives show their value: String is not an index object,
+  // Number(NaN) is not null, Symbol is not {}, BigInt keeps its n
+  assert.match(engine, /if \(val instanceof String\) return clipText\(String\(val\)\);/);
+  assert.match(engine, /if \(val instanceof Number\) return Number\.isFinite\(Number\(val\)\) \? Number\(val\) : String\(val\);/);
+  assert.match(engine, /if \(val instanceof Boolean\) return val\.valueOf\(\);/);
+  assert.match(engine, /if \(val instanceof BigInt\) return fmtBigInt\(val\.valueOf\(\)\);/);
+  assert.match(engine, /if \(val instanceof Symbol\) return clipText\(String\(val\.valueOf\(\)\)\);/);
   assert.doesNotMatch(engine, /\.slice\(0, 20\)\)/);
 });

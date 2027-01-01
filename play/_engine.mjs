@@ -242,6 +242,14 @@ function fmt(v) {
       if (typeof val === "symbol") return clipText(String(val));
       if (val === undefined) return "undefined";
       if (typeof val === "string") return clipText(val);
+      // opakowane prymitywy: JSON robi ze Stringa obiekt indeksow, z Number(NaN)
+      // null, z Symbola puste {}, a BigInt gubi n — pokazujemy sama wartosc
+      // (replacer widzi tez korzen, wiec gora i zagniezdzenie ida ta sama droga)
+      if (val instanceof String) return clipText(String(val));
+      if (val instanceof Number) return Number.isFinite(Number(val)) ? Number(val) : String(val);
+      if (val instanceof Boolean) return val.valueOf();
+      if (val instanceof BigInt) return fmtBigInt(val.valueOf());
+      if (val instanceof Symbol) return clipText(String(val.valueOf()));
       // straznik cyklu przed Map/Set: mapa wskazujaca na siebie inaczej zapetla JSON
       if (val && typeof val === "object") { if (stack.includes(val)) return "[cykl]"; stack.push(val); }
       // zagniezdzone Map/Set/RegExp/Error JSON pokazuje jako puste {}, a to wynik silnika

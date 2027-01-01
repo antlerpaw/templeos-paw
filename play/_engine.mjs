@@ -244,23 +244,46 @@ const childToJSON = (val, keys) => keys.some((k) => { try { return hasToJSON(val
 
 // AggregateError gubi liste bledow w samym name/message, a to sedno wyniku;
 // lista plytka (bez fmt, wiec obiekt z rodzicem nie zapetla), glebokosc
-// zagniezdzonych AggregateError ograniczona, samoodniesienie to cykl
-const fmtError = (v, depth = 0) => {
-  const base = `${clipText(String(v.name))}: ${clipText(String(v.message))}`;
-  if (typeof AggregateError === "undefined" || !(v instanceof AggregateError) || !Array.isArray(v.errors)) return base;
-  const errs = v.errors;
-  if (depth >= 2) return `${base} [błędów: ${errs.length}]`;
-  const shown = errs.slice(0, 5).map((e) => {
+// zagniezdzonych AggregateError ograniczona, samoodniesienie to cykl.
+// Error.cause tak samo znika (nieenumerowalny), a lancuch przyczyn to
+// sedno wyniku; sciezka przodkow lapie cykle cause i listy, wspoldzielony
+// blad w dwoch galeziach to nie cykl, bo wpis znika po powrocie z galezi
+const fmtError = (v, depth = 0, path = new Set()) => {
+  if (path.has(v)) return "[cykl]";
+  path.add(v);
+  try {
+    const base = `${clipText(String(v.name))}: ${clipText(String(v.message))}`;
+    let out = base;
+    if (typeof AggregateError !== "undefined" && v instanceof AggregateError && Array.isArray(v.errors)) {
+      const errs = v.errors;
+      if (depth >= 2) out = `${base} [błędów: ${errs.length}]`;
+      else {
+        const shown = errs.slice(0, 5).map((e) => {
+          try {
+            if (e === v) return "[cykl]";
+            if (e instanceof Error) return fmtError(e, depth + 1, path);
+            if (typeof e === "string") return clipText(e);
+            if (e === null || e === undefined || typeof e !== "object") return clipText(String(e));
+            return clipText(e.constructor?.name || "obiekt");
+          } catch { return "[obiekt rzuca]"; }
+        });
+        if (errs.length > 5) shown.push(`… (jeszcze ${errs.length - 5})`);
+        out = `${base} [błędów: ${errs.length}${shown.length ? ": " + shown.join("; ") : ""}]`;
+      }
+    }
     try {
-      if (e === v) return "[cykl]";
-      if (e instanceof Error) return fmtError(e, depth + 1);
-      if (typeof e === "string") return clipText(e);
-      if (e === null || e === undefined || typeof e !== "object") return clipText(String(e));
-      return clipText(e.constructor?.name || "obiekt");
-    } catch { return "[obiekt rzuca]"; }
-  });
-  if (errs.length > 5) shown.push(`… (jeszcze ${errs.length - 5})`);
-  return `${base} [błędów: ${errs.length}${shown.length ? ": " + shown.join("; ") : ""}]`;
+      if ("cause" in v) {
+        const c = v.cause;
+        let cs;
+        if (c instanceof Error) cs = depth >= 5 ? "…" : fmtError(c, depth + 1, path);
+        else if (typeof c === "string") cs = clipText(c);
+        else if (c === null || c === undefined || typeof c !== "object") cs = clipText(String(c));
+        else cs = clipText(c.constructor?.name || "obiekt");
+        out += ` [przyczyna: ${cs}]`;
+      }
+    } catch { out += " [przyczyna: [obiekt rzuca]]"; }
+    return out;
+  } finally { path.delete(v); }
 };
 
 function fmt(v) {

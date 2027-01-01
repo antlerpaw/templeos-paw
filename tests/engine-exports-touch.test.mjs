@@ -245,10 +245,22 @@ test('fmt shows AggregateError error list, not just name and message', () => {
   // name/message alone drops the errors that are the point of the result;
   // the list is shallow (no fmt recursion), nested aggregates are depth
   // capped and a self-reference shows the cycle marker
-  assert.match(engine, /const fmtError = \(v, depth = 0\) => \{/);
-  assert.match(engine, /if \(typeof AggregateError === "undefined" \|\| !\(v instanceof AggregateError\) \|\| !Array\.isArray\(v\.errors\)\) return base;/);
+  assert.match(engine, /const fmtError = \(v, depth = 0, path = new Set\(\)\) => \{/);
+  assert.match(engine, /if \(typeof AggregateError !== "undefined" && v instanceof AggregateError && Array\.isArray\(v\.errors\)\) \{/);
   assert.match(engine, /if \(e === v\) return "\[cykl\]";/);
   assert.match(engine, /if \(val instanceof Error\) return fmtError\(val\);/);
+});
+
+test('fmt shows Error.cause chain, not just name and message', () => {
+  // cause is non-enumerable, so name/message alone drops why it failed;
+  // the ancestor path catches cause cycles (self, mutual, back to an
+  // AggregateError parent) while a shared error in two branches is not
+  // a cycle, and a throwing cause getter keeps the base line
+  assert.match(engine, /if \(path\.has\(v\)\) return "\[cykl\]";/);
+  assert.match(engine, /if \("cause" in v\) \{/);
+  assert.match(engine, /if \(c instanceof Error\) cs = depth >= 5 \? "…" : fmtError\(c, depth \+ 1, path\);/);
+  assert.match(engine, /\} catch \{ out \+= " \[przyczyna: \[obiekt rzuca\]\]"; \}/);
+  assert.match(engine, /\} finally \{ path\.delete\(v\); \}/);
 });
 
 test('fmt shared references are not cycles, only ancestors are', () => {

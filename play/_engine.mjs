@@ -203,7 +203,8 @@ function fmt(v) {
   // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
   if (typeof v === "number" && !Number.isFinite(v)) return String(v);
   if (typeof v === "bigint") return v.toString() + "n";
-  if (typeof v === "function") return `[function ${v.name || "anon"}]`;
+  if (typeof v === "function") return `[function ${clipText(v.name || "anon")}]`;
+  if (typeof v === "symbol") return clipText(String(v));
   // zla data w JSON to null, a tablice typowane to obiekt z indeksami — nie wynik silnika
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? "Date(invalid)" : `Date(${v.toISOString()})`;
   if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return `${v.constructor.name}(${v.length}) [${[...v.subarray(0, 32)].join(",")}${v.length > 32 ? `,… (jeszcze ${v.length - 32})` : ""}]`;
@@ -227,8 +228,8 @@ function fmt(v) {
       if (val instanceof Promise) return "[Promise]";
       if (typeof val === "number" && !Number.isFinite(val)) return String(val);
       if (typeof val === "bigint") return val.toString() + "n";
-      if (typeof val === "function") return `[fn ${val.name}]`;
-      if (typeof val === "symbol") return String(val);
+      if (typeof val === "function") return `[fn ${clipText(val.name || "anon")}]`;
+      if (typeof val === "symbol") return clipText(String(val));
       if (val === undefined) return "undefined";
       if (typeof val === "string") return clipText(val);
       // straznik cyklu przed Map/Set: mapa wskazujaca na siebie inaczej zapetla JSON

@@ -195,5 +195,10 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /if \(typeof val === "string"\) return clipText\(val\);/);
   // a long Error message clips the same way instead of eating the result
   assert.match(engine, /if \(val instanceof Error\) return `\$\{val\.name\}: \$\{clipText\(String\(val\.message\)\)\}`;/);
+  // long function names and symbol descriptions clip too, nested and top-level
+  assert.match(engine, /if \(typeof v === "function"\) return `\[function \$\{clipText\(v\.name \|\| "anon"\)\}\]`;/);
+  assert.match(engine, /if \(typeof v === "symbol"\) return clipText\(String\(v\)\);/);
+  assert.match(engine, /if \(typeof val === "function"\) return `\[fn \$\{clipText\(val\.name \|\| "anon"\)\}\]`;/);
+  assert.match(engine, /if \(typeof val === "symbol"\) return clipText\(String\(val\)\);/);
   assert.doesNotMatch(engine, /\.slice\(0, 20\)\)/);
 });

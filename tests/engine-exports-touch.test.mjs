@@ -186,5 +186,8 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   // plain long arrays cut to first20 too; threshold 21 spares first20's own
   // 20+marker array (Map/Set) from being cut a second time
   assert.match(engine, /if \(Array\.isArray\(val\) && val\.length > 21\) \{ const cut = first20\(val, val\.length\); stack\.push\(cut\); return cut; \}/);
+  // many-key objects cut to first 20 keys with a marker key saying how many hid
+  assert.match(engine, /if \(keys\.length > 20\) \{/);
+  assert.match(engine, /cut\[`… \(jeszcze \$\{keys\.length - 20\}\)`\] = "…";/);
   assert.doesNotMatch(engine, /\.slice\(0, 20\)\)/);
 });

@@ -235,6 +235,16 @@ function fmt(v) {
       if (Array.isArray(val) && val.length > 21) { const cut = first20(val, val.length); stack.push(cut); return cut; }
       if (val instanceof RegExp) return String(val);
       if (val instanceof Error) return `${val.name}: ${val.message}`;
+      // obiekt z wieloma kluczami tak samo: pierwsze 20 i marker, ile ukryto,
+      // zamiast ucinania w polowie klucza po 6000 znakow
+      if (val && typeof val === "object" && !Array.isArray(val)) {
+        const keys = Object.keys(val);
+        if (keys.length > 20) {
+          const cut = Object.fromEntries(keys.slice(0, 20).map((k) => [k, val[k]]));
+          cut[`… (jeszcze ${keys.length - 20})`] = "…";
+          stack.push(cut); return cut;
+        }
+      }
       return val;
     }, 2);
     if (s === undefined) return String(v);

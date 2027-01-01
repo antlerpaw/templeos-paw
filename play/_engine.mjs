@@ -340,6 +340,12 @@ const fmtWeb = (v) => {
     return `Response(${v.status}${v.statusText ? ` ${clipText(v.statusText)}` : ""}${v.bodyUsed ? ", body zuzyte" : ""})`;
   if (typeof AbortSignal !== "undefined" && v instanceof AbortSignal)
     return v.aborted ? `AbortSignal(przerwany${v.reason instanceof Error ? `: ${clipText(v.reason.name)}` : ""})` : "AbortSignal";
+  // ImageData/CryptoKey tez nie maja kluczy: rozmiar obrazka bez pikseli,
+  // klucz tylko metadane (typ/algorytm/uzycia), nigdy material klucza
+  if (typeof ImageData !== "undefined" && v instanceof ImageData)
+    return `ImageData(${v.width}×${v.height})`;
+  if (typeof CryptoKey !== "undefined" && v instanceof CryptoKey)
+    return `CryptoKey(${clipText(v.type)} ${clipText(v.algorithm?.name || "?")}, extractable: ${v.extractable}, usages: [${v.usages.map((u) => clipText(String(u))).join(", ")}])`;
   if (typeof Headers !== "undefined" && v instanceof Headers) {
     const names = [];
     for (const k of v.keys()) { if (names.length >= 20) { names.push("…"); break; } names.push(clipText(k)); }

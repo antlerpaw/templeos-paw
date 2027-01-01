@@ -318,6 +318,17 @@ test('fmt shows Request/Response/AbortSignal label instead of {}', () => {
   assert.doesNotMatch(engine, /fmtWeb[\s\S]{0,600}v\.headers/);
 });
 
+test('fmt shows ImageData/CryptoKey label instead of {}', () => {
+  // no keys either: ImageData size without pixels, CryptoKey metadata
+  // only (type/algorithm/extractable/usages), never key material;
+  // real global constructors only, guarded where they may not exist
+  assert.match(engine, /if \(typeof ImageData !== "undefined" && v instanceof ImageData\)/);
+  assert.match(engine, /return `ImageData\(\$\{v\.width\}×\$\{v\.height\}\)`;/);
+  assert.match(engine, /if \(typeof CryptoKey !== "undefined" && v instanceof CryptoKey\)/);
+  assert.match(engine, /return `CryptoKey\(\$\{clipText\(v\.type\)\} \$\{clipText\(v\.algorithm\?\./);
+  assert.doesNotMatch(engine, /fmtWeb[\s\S]{0,1200}exportKey/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

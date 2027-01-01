@@ -182,7 +182,7 @@ test('fmt throwing getter shows a marker, siblings survive', () => {
 
 test('fmt throwing toJSON shows a marker, siblings survive, good toJSON still works', () => {
   assert.match(engine, /const hasToJSON = \(v\) => \{ try \{ if \(v instanceof Date\) \{ try \{ v\.getTime\(\); return false; \} catch \{ return true; \} \}/);
-  assert.match(engine, /const resolveToJSON = \(v, k\) => \{ try \{ return hasToJSON\(v\) \? v\.toJSON\(k\) : v; \} catch \{ return "\[toJSON rzuca\]"; \} \};/);
+  assert.match(engine, /try \{ return tj\.call\(v, k\); \} catch \{ return "\[toJSON rzuca\]"; \}/);
   assert.match(engine, /if \(hasToJSON\(v\)\) \{ let r; try \{ r = v\.toJSON\(""\)/);
 });
 
@@ -216,6 +216,13 @@ test('fmt proxy on a typed array shows a marker, not an index object', () => {
   assert.match(engine, /const isTypedArray = \(v\) => v instanceof Object\.getPrototypeOf\(Uint8Array\);/);
   assert.match(engine, /if \(\(ArrayBuffer\.isView\(v\) && !\(v instanceof DataView\)\) \|\| isTypedArray\(v\)\) return fmtView\(v\);/);
   assert.match(engine, /if \(\(ArrayBuffer\.isView\(val\) && !\(val instanceof DataView\)\) \|\| isTypedArray\(val\)\) return fmtView\(val\);/);
+});
+
+test('fmt revoked proxy nested shows the root marker, not toJSON marker', () => {
+  // a revoked proxy throws on every read, not just toJSON, so nested it
+  // gets "[obiekt rzuca]" like the root; a throwing toJSON getter alone
+  // (keys readable) keeps "[toJSON rzuca]"
+  assert.match(engine, /let tj;\n  try \{ tj = v\.toJSON; \} catch \{\n    try \{ if \(!ArrayBuffer\.isView\(v\) && !\(v instanceof String\) && \(!Array\.isArray\(v\) \|\| v\.length <= 1000\)\) Object\.keys\(v\); \}\n    catch \{ return "\[obiekt rzuca\]"; \}\n    return "\[toJSON rzuca\]";\n  \}/);
 });
 
 test('fmt shared references are not cycles, only ancestors are', () => {

@@ -223,7 +223,19 @@ const hasGetter = (v) => { try { return Object.values(Object.getOwnPropertyDescr
 // dobre toJSON daje swoj wynik jak dotad, rzucajace pokazuje marker,
 // a sasiedzi zostaja. Date ma wlasny marker, wiec jej toJSON nie wolamy
 const hasToJSON = (v) => { try { if (v instanceof Date) { try { v.getTime(); return false; } catch { return true; } } return !!v && (typeof v === "object" || typeof v === "function") && typeof v.toJSON === "function"; } catch { return true; } };
-const resolveToJSON = (v, k) => { try { return hasToJSON(v) ? v.toJSON(k) : v; } catch { return "[toJSON rzuca]"; } };
+// cofniete proxy zagniezdzone rzuca przy kazdym odczycie, nie tylko
+// toJSON, wiec pokazuje marker korzenia "[obiekt rzuca]"; sam rzucajacy
+// getter toJSON (klucze czytelne) dalej pokazuje "[toJSON rzuca]"
+const resolveToJSON = (v, k) => {
+  if (!hasToJSON(v)) return v;
+  let tj;
+  try { tj = v.toJSON; } catch {
+    try { if (!ArrayBuffer.isView(v) && !(v instanceof String) && (!Array.isArray(v) || v.length <= 1000)) Object.keys(v); }
+    catch { return "[obiekt rzuca]"; }
+    return "[toJSON rzuca]";
+  }
+  try { return tj.call(v, k); } catch { return "[toJSON rzuca]"; }
+};
 // odczyt pola tez moze rzucac bez gettera w deskryptorze (trap get proxy):
 // sonda childToJSON juz czyta kazde pole, wiec rzucajacy odczyt znaczy
 // bezpieczna kopie rodzica — pole dostaje marker, a sasiedzi zostaja,

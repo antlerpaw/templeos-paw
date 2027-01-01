@@ -206,6 +206,10 @@ const fmtBigInt = (v) => {
 
 // dluga nazwa konstruktora tablicy typowanej (podklasa) tez tnie sie jak
 // dlugi tekst, a pusta nazwa pokazuje sie jako TypedArray zamiast pustki
+// proxy na tablicy typowanej nie przechodzi ArrayBuffer.isView, wiec JSON
+// pokazywal ja jako zwykly obiekt indeksow; instanceof bazy TypedArray
+// lapie ja tak samo jak prawdziwa, a fmtView bez slotow rzuca do markera
+const isTypedArray = (v) => v instanceof Object.getPrototypeOf(Uint8Array);
 const fmtView = (v) => `${clipText(v.constructor?.name || "TypedArray")}(${v.length}) [${[...v.subarray(0, 32)].join(",")}${v.length > 32 ? `,… (jeszcze ${v.length - 32})` : ""}]`;
 
 // getter rzucajacy wyjatek zabija caly JSON.stringify (catch pokazuje
@@ -247,7 +251,7 @@ function fmt(v) {
   // rzucaja — marker zamiast wybuchu calego fmt, sasiedzi zostaja
   try {
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? "Date(invalid)" : `Date(${v.toISOString()})`;
-  if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return fmtView(v);
+  if ((ArrayBuffer.isView(v) && !(v instanceof DataView)) || isTypedArray(v)) return fmtView(v);
   if (v instanceof DataView) return `DataView(${v.byteLength} B)`;
   if (v instanceof ArrayBuffer) return `ArrayBuffer(${v.byteLength} B)`;
   if (v instanceof Promise) return "[Promise]";
@@ -271,7 +275,7 @@ function fmt(v) {
       const orig = this?.[k];
       try { if (orig instanceof Date) return Number.isNaN(orig.getTime()) ? "Date(invalid)" : `Date(${orig.toISOString()})`; } catch { return "[obiekt rzuca]"; }
       try {
-      if (ArrayBuffer.isView(val) && !(val instanceof DataView)) return fmtView(val);
+      if ((ArrayBuffer.isView(val) && !(val instanceof DataView)) || isTypedArray(val)) return fmtView(val);
       if (val instanceof DataView) return `DataView(${val.byteLength} B)`;
       if (val instanceof ArrayBuffer) return `ArrayBuffer(${val.byteLength} B)`;
       if (val instanceof Promise) return "[Promise]";

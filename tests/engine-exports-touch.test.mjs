@@ -154,8 +154,8 @@ test('bars format object labels/values and survive empty entries', () => {
 
 test('fmt shows Date/typed arrays/DataView/ArrayBuffer/Promise instead of null or {}', () => {
   assert.match(engine, /if \(v instanceof Date\) return Number\.isNaN\(v\.getTime\(\)\) \? "Date\(invalid\)"/);
-  assert.match(engine, /if \(ArrayBuffer\.isView\(v\) && !\(v instanceof DataView\)\) return fmtView\(v\);/);
-  assert.match(engine, /if \(ArrayBuffer\.isView\(val\) && !\(val instanceof DataView\)\) return fmtView\(val\);/);
+  assert.match(engine, /if \(\(ArrayBuffer\.isView\(v\) && !\(v instanceof DataView\)\) \|\| isTypedArray\(v\)\) return fmtView\(v\);/);
+  assert.match(engine, /if \(\(ArrayBuffer\.isView\(val\) && !\(val instanceof DataView\)\) \|\| isTypedArray\(val\)\) return fmtView\(val\);/);
   assert.match(engine, /const orig = this\?\.\[k\];/);
   assert.match(engine, /if \(orig instanceof Date\) return Number\.isNaN\(orig\.getTime\(\)\) \? "Date\(invalid\)"/);
   assert.match(engine, /if \(val instanceof DataView\) return `DataView\(\$\{val\.byteLength\} B\)`;/);
@@ -208,6 +208,14 @@ test('fmt proxy on a builtin (Map/Set/Date/...) shows a marker, siblings survive
   assert.match(engine, /\} catch \{ return "\[obiekt rzuca\]"; \}\n  \/\/ korzen nie ma rodzica/);
   assert.match(engine, /let has; try \{ has = i in val; \} catch \{ cut\.push\("\[getter rzuca\]"\); continue; \}/);
   assert.match(engine, /\} catch \{ try \{ return String\(v\); \} catch \{ return "\[obiekt rzuca\]"; \} \}/);
+});
+
+test('fmt proxy on a typed array shows a marker, not an index object', () => {
+  // proxy fails ArrayBuffer.isView, so JSON showed {"0":1,...}; the
+  // TypedArray base instanceof catches it and fmtView throws to marker
+  assert.match(engine, /const isTypedArray = \(v\) => v instanceof Object\.getPrototypeOf\(Uint8Array\);/);
+  assert.match(engine, /if \(\(ArrayBuffer\.isView\(v\) && !\(v instanceof DataView\)\) \|\| isTypedArray\(v\)\) return fmtView\(v\);/);
+  assert.match(engine, /if \(\(ArrayBuffer\.isView\(val\) && !\(val instanceof DataView\)\) \|\| isTypedArray\(val\)\) return fmtView\(val\);/);
 });
 
 test('fmt shared references are not cycles, only ancestors are', () => {

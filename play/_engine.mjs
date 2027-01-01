@@ -204,6 +204,10 @@ const fmtBigInt = (v) => {
   return s.length <= 500 ? s + "n" : s.slice(0, 500) + `… (jeszcze ${s.length - 500} cyfr)n`;
 };
 
+// dluga nazwa konstruktora tablicy typowanej (podklasa) tez tnie sie jak
+// dlugi tekst, a pusta nazwa pokazuje sie jako TypedArray zamiast pustki
+const fmtView = (v) => `${clipText(v.constructor?.name || "TypedArray")}(${v.length}) [${[...v.subarray(0, 32)].join(",")}${v.length > 32 ? `,… (jeszcze ${v.length - 32})` : ""}]`;
+
 function fmt(v) {
   if (v === undefined) return "undefined";
   // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
@@ -213,7 +217,7 @@ function fmt(v) {
   if (typeof v === "symbol") return clipText(String(v));
   // zla data w JSON to null, a tablice typowane to obiekt z indeksami — nie wynik silnika
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? "Date(invalid)" : `Date(${v.toISOString()})`;
-  if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return `${v.constructor.name}(${v.length}) [${[...v.subarray(0, 32)].join(",")}${v.length > 32 ? `,… (jeszcze ${v.length - 32})` : ""}]`;
+  if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return fmtView(v);
   if (v instanceof DataView) return `DataView(${v.byteLength} B)`;
   if (v instanceof ArrayBuffer) return `ArrayBuffer(${v.byteLength} B)`;
   if (v instanceof Promise) return "[Promise]";
@@ -228,7 +232,7 @@ function fmt(v) {
       // Date ma toJSON, wiec replacer widzi juz tekst/null — oryginal siedzi w holderze
       const orig = this?.[k];
       if (orig instanceof Date) return Number.isNaN(orig.getTime()) ? "Date(invalid)" : `Date(${orig.toISOString()})`;
-      if (ArrayBuffer.isView(val) && !(val instanceof DataView)) return `${val.constructor.name}(${val.length}) [${[...val.subarray(0, 32)].join(",")}${val.length > 32 ? `,… (jeszcze ${val.length - 32})` : ""}]`;
+      if (ArrayBuffer.isView(val) && !(val instanceof DataView)) return fmtView(val);
       if (val instanceof DataView) return `DataView(${val.byteLength} B)`;
       if (val instanceof ArrayBuffer) return `ArrayBuffer(${val.byteLength} B)`;
       if (val instanceof Promise) return "[Promise]";

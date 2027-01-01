@@ -154,7 +154,8 @@ test('bars format object labels/values and survive empty entries', () => {
 
 test('fmt shows Date/typed arrays/DataView/ArrayBuffer/Promise instead of null or {}', () => {
   assert.match(engine, /if \(v instanceof Date\) return Number\.isNaN\(v\.getTime\(\)\) \? "Date\(invalid\)"/);
-  assert.match(engine, /if \(ArrayBuffer\.isView\(v\) && !\(v instanceof DataView\)\) return `\$\{v\.constructor\.name\}/);
+  assert.match(engine, /if \(ArrayBuffer\.isView\(v\) && !\(v instanceof DataView\)\) return fmtView\(v\);/);
+  assert.match(engine, /if \(ArrayBuffer\.isView\(val\) && !\(val instanceof DataView\)\) return fmtView\(val\);/);
   assert.match(engine, /const orig = this\?\.\[k\];/);
   assert.match(engine, /if \(orig instanceof Date\) return Number\.isNaN\(orig\.getTime\(\)\) \? "Date\(invalid\)"/);
   assert.match(engine, /if \(val instanceof DataView\) return `DataView\(\$\{val\.byteLength\} B\)`;/);
@@ -180,7 +181,6 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /fmt\(first20\(\[\.\.\.v\.entries\(\)\], v\.size\)\)/);
   assert.match(engine, /fmt\(first20\(\[\.\.\.v\], v\.size\)\)/);
   assert.match(engine, /,… \(jeszcze \$\{v\.length - 32\}\)/);
-  assert.match(engine, /,… \(jeszcze \$\{val\.length - 32\}\)/);
   assert.match(engine, /s\.length > 6000 \? s\.slice\(0, 6000\) \+ `\\n… \(ucięte, jeszcze \$\{s\.length - 6000\} znaków\)` : s;/);
   // plain long arrays cut to first20 too; threshold 21 spares first20's own
   // 20+marker array (Map/Set) from being cut a second time
@@ -207,5 +207,7 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /s\.length <= 500 \? s \+ "n" : s\.slice\(0, 500\) \+ `… \(jeszcze \$\{s\.length - 500\} cyfr\)n`;/);
   assert.match(engine, /if \(typeof v === "bigint"\) return fmtBigInt\(v\);/);
   assert.match(engine, /if \(typeof val === "bigint"\) return fmtBigInt\(val\);/);
+  // a long typed-array constructor name clips like long text, empty -> TypedArray
+  assert.match(engine, /const fmtView = \(v\) => `\$\{clipText\(v\.constructor\?\.name \|\| "TypedArray"\)\}/);
   assert.doesNotMatch(engine, /\.slice\(0, 20\)\)/);
 });

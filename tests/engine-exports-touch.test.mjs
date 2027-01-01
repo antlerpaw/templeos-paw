@@ -408,6 +408,17 @@ test('fmt shows WebSocket/Navigator/Crypto/FinalizationRegistry label instead of
   assert.doesNotMatch(engine, /v\.userAgent/);
 });
 
+test('fmt shows Performance/Worker/Location/History/Screen/Storage label instead of {}', () => {
+  // none has keys, so JSON showed {} (workers showed only the EventTarget
+  // name); plain labels, address without query/hash, history/storage
+  // length only, screen size; never read state, storage values or entries
+  for (const name of ['Performance', 'Worker', 'SharedWorker', 'Location', 'History', 'Screen', 'Storage'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.match(engine, /return `Location\(\$\{clipText\(v\.origin \+ v\.pathname\)\}\)`;/);
+  assert.doesNotMatch(engine, /v\.(now|getEntries|terminate|getItem|key)\(/);
+  assert.doesNotMatch(engine, /v\.(state|search|hash)\b/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

@@ -439,6 +439,26 @@ const fmtWeb = (v) => {
     return "SubtleCrypto";
   if (typeof FinalizationRegistry !== "undefined" && v instanceof FinalizationRegistry)
     return "FinalizationRegistry";
+  // Performance/Worker/SharedWorker tez bez kluczy (workery jako podklasy
+  // EventTarget pokazywaly sama nazwe): sama etykieta, bez now()/wpisow
+  // wydajnosci i bez postMessage/terminate workera ani jego portu
+  if (typeof Performance !== "undefined" && v instanceof Performance)
+    return "Performance";
+  if (typeof Worker !== "undefined" && v instanceof Worker)
+    return "Worker";
+  if (typeof SharedWorker !== "undefined" && v instanceof SharedWorker)
+    return "SharedWorker";
+  // Location/History/Screen/Storage tez bez kluczy: adres bez query i
+  // hasha (moga miec token), sama dlugosc historii bez state, rozmiar
+  // ekranu i sama liczba wpisow storage bez kluczy i wartosci
+  if (typeof Location !== "undefined" && v instanceof Location)
+    return `Location(${clipText(v.origin + v.pathname)})`;
+  if (typeof History !== "undefined" && v instanceof History)
+    return `History(${v.length})`;
+  if (typeof Screen !== "undefined" && v instanceof Screen)
+    return `Screen(${v.width}×${v.height}, ${v.colorDepth} bit)`;
+  if (typeof Storage !== "undefined" && v instanceof Storage)
+    return `Storage(${v.length} wpisow)`;
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

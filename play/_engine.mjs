@@ -857,6 +857,29 @@ const fmtWeb = (v) => {
     return "NamedNodeMap";
   if (typeof CSSStyleDeclaration !== "undefined" && v instanceof CSSStyleDeclaration)
     return "CSSStyleDeclaration";
+  // parsery/chodzenie po DOM tez bez kluczy (puste {}): sama etykieta,
+  // bez parsowania/serializacji dokumentu, bez wartosci atrybutu, bez
+  // zawartosci rekordu mutacji i bez przesuwania iteratora/walkera
+  if (typeof DOMParser !== "undefined" && v instanceof DOMParser)
+    return "DOMParser";
+  if (typeof XMLSerializer !== "undefined" && v instanceof XMLSerializer)
+    return "XMLSerializer";
+  if (typeof TreeWalker !== "undefined" && v instanceof TreeWalker)
+    return "TreeWalker";
+  if (typeof NodeIterator !== "undefined" && v instanceof NodeIterator)
+    return "NodeIterator";
+  if (typeof MutationRecord !== "undefined" && v instanceof MutationRecord)
+    return "MutationRecord";
+  if (typeof Attr !== "undefined" && v instanceof Attr)
+    return "Attr";
+  if (typeof DOMImplementation !== "undefined" && v instanceof DOMImplementation)
+    return "DOMImplementation";
+  if (typeof XPathEvaluator !== "undefined" && v instanceof XPathEvaluator)
+    return "XPathEvaluator";
+  if (typeof XPathResult !== "undefined" && v instanceof XPathResult)
+    return "XPathResult";
+  if (typeof XSLTProcessor !== "undefined" && v instanceof XSLTProcessor)
+    return "XSLTProcessor";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

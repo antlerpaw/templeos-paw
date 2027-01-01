@@ -580,6 +580,14 @@ test('fmt shows Range/Selection/DOM collection label instead of {}', () => {
   assert.doesNotMatch(engine, /(Range|Selection|NodeList|HTMLCollection|DOMTokenList|NamedNodeMap|CSSStyleDeclaration)[^;]*v\.(toString|anchorNode|focusNode|item|namedItem|getNamedItem|cssText|getPropertyValue)\b/);
 });
 
+test('fmt shows DOM parser/traversal label instead of {}', () => {
+  // plain labels only; never parse/serialize, read attribute values or
+  // mutation contents, or advance a walker/iterator
+  for (const name of ['DOMParser', 'XMLSerializer', 'TreeWalker', 'NodeIterator', 'MutationRecord', 'Attr', 'DOMImplementation', 'XPathEvaluator', 'XPathResult', 'XSLTProcessor'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(DOMParser|XMLSerializer|TreeWalker|NodeIterator|MutationRecord|Attr|DOMImplementation|XPathEvaluator|XPathResult|XSLTProcessor)[^;]*v\.(parseFromString|serializeToString|nextNode|previousNode|firstChild|value|addedNodes|removedNodes|oldValue|evaluate|iterateNext|transformToFragment)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

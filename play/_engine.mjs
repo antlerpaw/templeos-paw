@@ -203,8 +203,11 @@ function fmt(v) {
   if (v instanceof Map) return `Map(${v.size}) ` + fmt([...v.entries()].slice(0, 20));
   if (v instanceof Set) return `Set(${v.size}) ` + fmt([...v].slice(0, 20));
   try {
-    const seen = new WeakSet();
+    const stack = [];
     const s = JSON.stringify(v, function (k, val) {
+      // stos sciezki, nie zbior wszystkich widzianych: wspoldzielony obiekt
+      // w dwoch polach to nie cykl, cykl to tylko przodek na biezacej sciezce
+      while (stack.length && stack[stack.length - 1] !== this) stack.pop();
       // Date ma toJSON, wiec replacer widzi juz tekst/null — oryginal siedzi w holderze
       const orig = this?.[k];
       if (orig instanceof Date) return Number.isNaN(orig.getTime()) ? "Date(invalid)" : `Date(${orig.toISOString()})`;
@@ -218,10 +221,11 @@ function fmt(v) {
       if (typeof val === "symbol") return String(val);
       if (val === undefined) return "undefined";
       // straznik cyklu przed Map/Set: mapa wskazujaca na siebie inaczej zapetla JSON
-      if (val && typeof val === "object") { if (seen.has(val)) return "[cykl]"; seen.add(val); }
+      if (val && typeof val === "object") { if (stack.includes(val)) return "[cykl]"; stack.push(val); }
       // zagniezdzone Map/Set/RegExp/Error JSON pokazuje jako puste {}, a to wynik silnika
-      if (val instanceof Map) return { [`Map(${val.size})`]: [...val.entries()].slice(0, 20) };
-      if (val instanceof Set) return { [`Set(${val.size})`]: [...val].slice(0, 20) };
+      // wrapper tez na stos, zeby dzieci mialy holdera na szczycie sciezki
+      if (val instanceof Map) { const wrap = { [`Map(${val.size})`]: [...val.entries()].slice(0, 20) }; stack.push(wrap); return wrap; }
+      if (val instanceof Set) { const wrap = { [`Set(${val.size})`]: [...val].slice(0, 20) }; stack.push(wrap); return wrap; }
       if (val instanceof RegExp) return String(val);
       if (val instanceof Error) return `${val.name}: ${val.message}`;
       return val;

@@ -138,12 +138,12 @@ test('table keeps columns from every row and formats object/null cells', () => {
 });
 
 test('fmt shows nested Map/Set/RegExp/Error instead of empty JSON objects', () => {
-  assert.match(engine, /if \(val instanceof Map\) return \{ \[`Map\(\$\{val\.size\}\)`\]: \[\.\.\.val\.entries\(\)\]\.slice\(0, 20\) \};/);
-  assert.match(engine, /if \(val instanceof Set\) return \{ \[`Set\(\$\{val\.size\}\)`\]: \[\.\.\.val\]\.slice\(0, 20\) \};/);
+  assert.match(engine, /const wrap = \{ \[`Map\(\$\{val\.size\}\)`\]: \[\.\.\.val\.entries\(\)\]\.slice\(0, 20\) \}; stack\.push\(wrap\); return wrap;/);
+  assert.match(engine, /const wrap = \{ \[`Set\(\$\{val\.size\}\)`\]: \[\.\.\.val\]\.slice\(0, 20\) \}; stack\.push\(wrap\); return wrap;/);
   assert.match(engine, /if \(val instanceof RegExp\) return String\(val\);/);
   assert.match(engine, /if \(val instanceof Error\) return `\$\{val\.name\}: \$\{val\.message\}`;/);
   // cycle guard runs before Map/Set so a self-referencing map cannot loop JSON
-  assert.ok(engine.indexOf('if (seen.has(val)) return "[cykl]"; seen.add(val);') < engine.indexOf('if (val instanceof Map)'));
+  assert.ok(engine.indexOf('if (stack.includes(val)) return "[cykl]"; stack.push(val);') < engine.indexOf('if (val instanceof Map)'));
 });
 
 test('bars format object labels/values and survive empty entries', () => {
@@ -161,4 +161,9 @@ test('fmt shows Date/typed arrays/DataView/ArrayBuffer/Promise instead of null o
   assert.match(engine, /if \(val instanceof DataView\) return `DataView\(\$\{val\.byteLength\} B\)`;/);
   assert.match(engine, /if \(val instanceof ArrayBuffer\) return `ArrayBuffer\(\$\{val\.byteLength\} B\)`;/);
   assert.match(engine, /if \(val instanceof Promise\) return "\[Promise\]";/);
+});
+
+test('fmt shared references are not cycles, only ancestors are', () => {
+  assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
+  assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);
 });

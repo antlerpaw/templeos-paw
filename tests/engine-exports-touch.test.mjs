@@ -572,6 +572,14 @@ test('fmt shows DOM geometry label instead of {}', () => {
   assert.doesNotMatch(engine, /DOM(Rect|Point|Matrix|Quad)[^;]*v\.(x|y|z|w|width|height|top|right|bottom|left|a|b|c|d|e|f|m11|p1|p2|p3|p4)\b/);
 });
 
+test('fmt shows Range/Selection/DOM collection label instead of {}', () => {
+  // plain labels only; never read selected text, collection contents
+  // or style declarations
+  for (const name of ['Range', 'Selection', 'NodeList', 'HTMLCollection', 'DOMTokenList', 'NamedNodeMap', 'CSSStyleDeclaration'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(Range|Selection|NodeList|HTMLCollection|DOMTokenList|NamedNodeMap|CSSStyleDeclaration)[^;]*v\.(toString|anchorNode|focusNode|item|namedItem|getNamedItem|cssText|getPropertyValue)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

@@ -840,6 +840,23 @@ const fmtWeb = (v) => {
     return "DOMMatrixReadOnly";
   if (typeof DOMQuad !== "undefined" && v instanceof DOMQuad)
     return "DOMQuad";
+  // zakres/zaznaczenie/kolekcje DOM tez bez kluczy (puste {} albo
+  // indeksy): sama etykieta, bez tekstu zaznaczenia, bez zawartosci
+  // kolekcji i bez deklaracji stylow elementu
+  if (typeof Range !== "undefined" && v instanceof Range)
+    return "Range";
+  if (typeof Selection !== "undefined" && v instanceof Selection)
+    return "Selection";
+  if (typeof NodeList !== "undefined" && v instanceof NodeList)
+    return "NodeList";
+  if (typeof HTMLCollection !== "undefined" && v instanceof HTMLCollection)
+    return "HTMLCollection";
+  if (typeof DOMTokenList !== "undefined" && v instanceof DOMTokenList)
+    return "DOMTokenList";
+  if (typeof NamedNodeMap !== "undefined" && v instanceof NamedNodeMap)
+    return "NamedNodeMap";
+  if (typeof CSSStyleDeclaration !== "undefined" && v instanceof CSSStyleDeclaration)
+    return "CSSStyleDeclaration";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

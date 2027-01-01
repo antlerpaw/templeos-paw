@@ -362,7 +362,10 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
         ui.clear();
         try {
           if (typeof v !== "function") { ui.show(`${name} = ${fmt(v)}`); return; }
-          const args = JSON.parse(document.getElementById("args").value || "[]");
+          let args;
+          try { args = JSON.parse(document.getElementById("args").value || "[]"); }
+          catch (e) { ui.show(`oj… argumenty JSON nie chcą się przeczytać: ${e?.message ?? e}\nprzykład: [1,2] albo ["tekst"] — lista w nawiasach kwadratowych ☁️`); return; }
+          if (!Array.isArray(args)) { ui.show(`oj… argumenty mają być listą JSON, np. [1,2] albo ["tekst"], a nie samym ${typeof args} ☁️`); return; }
           const r = isClass ? new v(...args) : await v(...args);
           ui.show(`${isClass ? "new " : ""}${name}(${args.map((a) => JSON.stringify(a)).join(", ")}) =\n${fmt(r)}`);
           if (r && typeof r === "object") {

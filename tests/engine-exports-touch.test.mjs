@@ -43,3 +43,10 @@ test('engine header and input text cannot break the page markup', () => {
   assert.match(engine, /spellcheck="false">\$\{escHtml\(input\.value \?\? ""\)\}<\/textarea>/);
   assert.match(engine, /aria-label="rysunek silnika \$\{escHtml\(title\)\}"/);
 });
+
+test('bad JSON args explain the expected list instead of a raw parse error', () => {
+  assert.match(engine, /argumenty JSON nie chcą się przeczytać/);
+  assert.match(engine, /przykład: \[1,2\] albo \["tekst"\]/);
+  assert.match(engine, /if \(!Array\.isArray\(args\)\)/);
+  assert.match(engine, /argumenty mają być listą JSON/);
+});

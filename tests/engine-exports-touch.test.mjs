@@ -68,3 +68,8 @@ test('bad JSON args explain the expected list instead of a raw parse error', () 
 test('scrollable result log is keyboard-focusable and named', () => {
   assert.match(engine, /<div id="out" tabindex="0" role="log" aria-label="wynik silnika, przewijany" aria-live="polite">/);
 });
+
+test('scrollable extra result (table or chart) is keyboard-focusable and named', () => {
+  assert.match(engine, /<div id="extra" tabindex="0" role="region" aria-label="dodatkowy wynik silnika: tabela albo wykres, przewijany"><\/div>/);
+  assert.match(engine, /#extra\{overflow:auto;max-height:60dvh\}/);
+});

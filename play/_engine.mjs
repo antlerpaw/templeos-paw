@@ -180,6 +180,7 @@ canvas#cv{width:100%;max-width:640px;aspect-ratio:4/3;background:#fff6df;border:
 .exports button{font:13px ui-monospace,monospace;background:#e8f6ff;border:2px solid #4a2c3a;border-radius:999px;padding:10px 12px;cursor:pointer;min-height:44px}
 .exports button.cls{background:#ffe9b8}.exports button.val{background:#e6ffe9}
 .small{font-size:13px;line-height:1.55}
+#extra{overflow:auto;max-height:60dvh}
 table{border-collapse:collapse;width:100%;font-size:14px}caption{caption-side:top;text-align:left;font-size:13px;padding:4px 2px;color:#7a2e5a}td,th{border:2px solid #e5b8cf;padding:5px 8px;text-align:left;word-break:break-word}
 .bar-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:8px;align-items:center;margin:5px 0;font-size:14px}
 .bar{height:18px;background:#ffe3f0;border:2px solid #4a2c3a;border-radius:999px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff9ec7,#7ad9c2)}
@@ -224,7 +225,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       <section class="panel"><h2>▶ spróbuj silnika</h2>
         ${input ? `<label for="inp">${escHtml(input.label)}</label><textarea id="inp" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">${escHtml(input.value ?? "")}</textarea>` : ""}
         <div class="controls" id="demos"></div>
-        <div id="extra"></div>
+        <div id="extra" tabindex="0" role="region" aria-label="dodatkowy wynik silnika: tabela albo wykres, przewijany"></div>
         <h2 style="margin-top:14px">wynik</h2><div id="out" tabindex="0" role="log" aria-label="wynik silnika, przewijany" aria-live="polite">wybierz demo powyżej… powoli, powoli ☁️</div>
         <h2 style="margin-top:14px">rysunek silnika</h2>
         <canvas id="cv" width="640" height="480" role="img" aria-label="rysunek silnika ${escHtml(title)}"></canvas>

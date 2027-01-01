@@ -241,6 +241,16 @@ test('fmt shows URLSearchParams instead of {}', () => {
   assert.match(engine, /if \(val instanceof URLSearchParams\) return `URLSearchParams\(\$\{clipText\(String\(val\)\)\}\)`;/);
 });
 
+test('fmt shows AggregateError error list, not just name and message', () => {
+  // name/message alone drops the errors that are the point of the result;
+  // the list is shallow (no fmt recursion), nested aggregates are depth
+  // capped and a self-reference shows the cycle marker
+  assert.match(engine, /const fmtError = \(v, depth = 0\) => \{/);
+  assert.match(engine, /if \(typeof AggregateError === "undefined" \|\| !\(v instanceof AggregateError\) \|\| !Array\.isArray\(v\.errors\)\) return base;/);
+  assert.match(engine, /if \(e === v\) return "\[cykl\]";/);
+  assert.match(engine, /if \(val instanceof Error\) return fmtError\(val\);/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);
@@ -274,7 +284,7 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /return cut \+ `… \(jeszcze \$\{t\.length - cut\.length\} znaków\)`;/);
   assert.match(engine, /if \(typeof val === "string"\) return clipText\(val\);/);
   // a long Error name and message clip the same way instead of eating the result
-  assert.match(engine, /if \(val instanceof Error\) return `\$\{clipText\(String\(val\.name\)\)\}: \$\{clipText\(String\(val\.message\)\)\}`;/);
+  assert.match(engine, /const base = `\$\{clipText\(String\(v\.name\)\)\}: \$\{clipText\(String\(v\.message\)\)\}`;/);
   // long function names and symbol descriptions clip too, nested and top-level
   assert.match(engine, /if \(typeof v === "function"\) \{ try \{ return `\[function /);
   assert.match(engine, /if \(typeof v === "symbol"\) return clipText\(String\(v\)\);/);

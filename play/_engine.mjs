@@ -242,6 +242,27 @@ const resolveToJSON = (v, k) => {
 // zamiast calego wyniku w [object Object]
 const childToJSON = (val, keys) => keys.some((k) => { try { return hasToJSON(val[k]); } catch { return true; } });
 
+// AggregateError gubi liste bledow w samym name/message, a to sedno wyniku;
+// lista plytka (bez fmt, wiec obiekt z rodzicem nie zapetla), glebokosc
+// zagniezdzonych AggregateError ograniczona, samoodniesienie to cykl
+const fmtError = (v, depth = 0) => {
+  const base = `${clipText(String(v.name))}: ${clipText(String(v.message))}`;
+  if (typeof AggregateError === "undefined" || !(v instanceof AggregateError) || !Array.isArray(v.errors)) return base;
+  const errs = v.errors;
+  if (depth >= 2) return `${base} [błędów: ${errs.length}]`;
+  const shown = errs.slice(0, 5).map((e) => {
+    try {
+      if (e === v) return "[cykl]";
+      if (e instanceof Error) return fmtError(e, depth + 1);
+      if (typeof e === "string") return clipText(e);
+      if (e === null || e === undefined || typeof e !== "object") return clipText(String(e));
+      return clipText(e.constructor?.name || "obiekt");
+    } catch { return "[obiekt rzuca]"; }
+  });
+  if (errs.length > 5) shown.push(`… (jeszcze ${errs.length - 5})`);
+  return `${base} [błędów: ${errs.length}${shown.length ? ": " + shown.join("; ") : ""}]`;
+};
+
 function fmt(v) {
   if (v === undefined) return "undefined";
   // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
@@ -350,7 +371,7 @@ function fmt(v) {
       }
       try {
       if (val instanceof RegExp) return clipText(String(val));
-      if (val instanceof Error) return `${clipText(String(val.name))}: ${clipText(String(val.message))}`;
+      if (val instanceof Error) return fmtError(val);
       } catch { return "[obiekt rzuca]"; }
       // obiekt z wieloma kluczami tak samo: pierwsze 20 i marker, ile ukryto,
       // zamiast ucinania w polowie klucza po 6000 znakow; bardzo dlugi klucz

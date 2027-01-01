@@ -517,6 +517,16 @@ test('fmt shows RTCPeerConnection/RTCDataChannel label instead of {}', () => {
   assert.doesNotMatch(engine, /RTCDataChannel[^;]*v\.(label|protocol|id)\b/);
 });
 
+test('fmt shows RTC description/ICE/stats and media source label instead of {}', () => {
+  // plain labels only; SDP/ICE/stats carry addresses, certificate
+  // fingerprints, recorder/source mime; never read those fields,
+  // never start/stop recording or append buffers
+  for (const name of ['RTCSessionDescription', 'RTCIceCandidate', 'RTCStatsReport', 'RTCCertificate', 'MediaRecorder', 'MediaSource', 'SourceBuffer'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /v\.(sdp|candidate|address|ip|fingerprints|mimeType|sourceBuffers|buffered)\b/);
+  assert.doesNotMatch(engine, /v\.(appendBuffer|removeSourceBuffer|requestData)\(/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

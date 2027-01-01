@@ -592,6 +592,24 @@ const fmtWeb = (v) => {
     return "RTCRtpReceiver";
   if (typeof RTCRtpTransceiver !== "undefined" && v instanceof RTCRtpTransceiver)
     return `RTCRtpTransceiver(${clipText(v.direction)})`;
+  // opis sesji, kandydat ICE, statystyki i certyfikat sama etykieta:
+  // SDP i kandydat niosa adresy, statystyki adresy i kodeki, certyfikat
+  // odciski; nagrywarka i zrodlo mediow tez sama etykieta, bez mime,
+  // bez start/stop nagrywania i bez dopisywania buforow
+  if (typeof RTCSessionDescription !== "undefined" && v instanceof RTCSessionDescription)
+    return "RTCSessionDescription";
+  if (typeof RTCIceCandidate !== "undefined" && v instanceof RTCIceCandidate)
+    return "RTCIceCandidate";
+  if (typeof RTCStatsReport !== "undefined" && v instanceof RTCStatsReport)
+    return "RTCStatsReport";
+  if (typeof RTCCertificate !== "undefined" && v instanceof RTCCertificate)
+    return "RTCCertificate";
+  if (typeof MediaRecorder !== "undefined" && v instanceof MediaRecorder)
+    return "MediaRecorder";
+  if (typeof MediaSource !== "undefined" && v instanceof MediaSource)
+    return "MediaSource";
+  if (typeof SourceBuffer !== "undefined" && v instanceof SourceBuffer)
+    return "SourceBuffer";
   // WebTransport tez bez kluczy, a polaczenie jako podklasa EventTarget
   // pokazywalo sama nazwe: sama etykieta dla polaczenia, strumieni
   // dwukierunkowych, datagramow i bledu, bez adresu (moze miec token),

@@ -193,6 +193,14 @@ test('fmt throwing proxy (ownKeys/revoked) shows a marker, siblings survive', ()
   assert.match(engine, /if \(typeof val === "function"\) \{ try \{ return `\[fn /);
 });
 
+test('fmt throwing proxy get trap shows a field marker, siblings survive', () => {
+  // the childToJSON probe already reads every field, so a throwing read
+  // (get trap, no getter in the descriptor) forces the safe parent copy
+  assert.match(engine, /const childToJSON = \(val, keys\) => keys\.some\(\(k\) => \{ try \{ return hasToJSON\(val\[k\]\); \} catch \{ return true; \} \}\);/);
+  // nested array length read through a get trap gets the root marker too
+  assert.match(engine, /if \(Array\.isArray\(val\)\) \{ try \{ arrLen = val\.length; \} catch \{ return "\[obiekt rzuca\]"; \} \}/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);
@@ -214,7 +222,7 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /s\.length > 6000 \? s\.slice\(0, 6000\) \+ `\\n… \(ucięte, jeszcze \$\{s\.length - 6000\} znaków\)` : s;/);
   // plain long arrays cut to first20 too; threshold 21 spares first20's own
   // 20+marker array (Map/Set) from being cut a second time
-  assert.match(engine, /if \(Array\.isArray\(val\) && \(val\.length > 21 \|\| hasGetter\(val\) \|\| childToJSON\(val, \[\.\.\.val\.keys\(\)\]\)\)\) \{/);
+  assert.match(engine, /if \(Array\.isArray\(val\) && \(arrLen > 21 \|\| hasGetter\(val\) \|\| childToJSON\(val, Array\.from\(\{ length: arrLen \}, \(_, i\) => i\)\)\)\) \{/);
   // many-key objects cut to first 20 keys with a marker key saying how many hid;
   // a very long key clips like long text, collisions after the cut get a number
   assert.match(engine, /if \(keys\.length > 20 \|\| hasGetter\(val\) \|\| childToJSON\(val, keys\) \|\| keys\.some\(\(k\) => k\.length > 500\)\) \{/);

@@ -220,7 +220,11 @@ const hasGetter = (v) => { try { return Object.values(Object.getOwnPropertyDescr
 // a sasiedzi zostaja. Date ma wlasny marker, wiec jej toJSON nie wolamy
 const hasToJSON = (v) => { try { return !!v && (typeof v === "object" || typeof v === "function") && !(v instanceof Date) && typeof v.toJSON === "function"; } catch { return true; } };
 const resolveToJSON = (v, k) => { try { return hasToJSON(v) ? v.toJSON(k) : v; } catch { return "[toJSON rzuca]"; } };
-const childToJSON = (val, keys) => keys.some((k) => { try { return hasToJSON(val[k]); } catch { return false; } });
+// odczyt pola tez moze rzucac bez gettera w deskryptorze (trap get proxy):
+// sonda childToJSON juz czyta kazde pole, wiec rzucajacy odczyt znaczy
+// bezpieczna kopie rodzica — pole dostaje marker, a sasiedzi zostaja,
+// zamiast calego wyniku w [object Object]
+const childToJSON = (val, keys) => keys.some((k) => { try { return hasToJSON(val[k]); } catch { return true; } });
 
 function fmt(v) {
   if (v === undefined) return "undefined";
@@ -295,14 +299,18 @@ function fmt(v) {
       // dluga zwykla tablica tez ma mowic, ile ukryto, zamiast ucinac sie
       // w polowie po 6000 znakow; prog 21, bo first20 dokleja marker jako 21.
       // element i takiej tablicy (Map/Set) nie wolno ciac drugi raz
-      if (Array.isArray(val) && (val.length > 21 || hasGetter(val) || childToJSON(val, [...val.keys()]))) {
-        const n = val.length > 21 ? 20 : val.length;
+      // length tablicy-proxy tez moze rzucac przy odczycie (trap get), a korzen
+      // lapie to juz sonda kluczy — zagniezdzenie dostaje ten sam marker
+      let arrLen = 0;
+      if (Array.isArray(val)) { try { arrLen = val.length; } catch { return "[obiekt rzuca]"; } }
+      if (Array.isArray(val) && (arrLen > 21 || hasGetter(val) || childToJSON(val, Array.from({ length: arrLen }, (_, i) => i)))) {
+        const n = arrLen > 21 ? 20 : arrLen;
         const cut = [];
         for (let i = 0; i < n; i++) {
           if (!(i in val)) { cut.length++; continue; }
           try { cut.push(resolveToJSON(val[i], String(i))); } catch { cut.push("[getter rzuca]"); }
         }
-        if (val.length > 21) cut.push(`… (jeszcze ${val.length - 20})`);
+        if (arrLen > 21) cut.push(`… (jeszcze ${arrLen - 20})`);
         stack.push(cut); return cut;
       }
       if (val instanceof RegExp) return clipText(String(val));

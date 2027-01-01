@@ -44,6 +44,11 @@ test('engine header and input text cannot break the page markup', () => {
   assert.match(engine, /aria-label="rysunek silnika \$\{escHtml\(title\)\}"/);
 });
 
+test('export filter and args keep visible labels, not only placeholders', () => {
+  assert.match(engine, /<label for="filter">szukaj eksportu<\/label>/);
+  assert.match(engine, /<label for="args">argumenty JSON<\/label>/);
+});
+
 test('bad JSON args explain the expected list instead of a raw parse error', () => {
   assert.match(engine, /argumenty JSON nie chcą się przeczytać/);
   assert.match(engine, /przykład: \[1,2\] albo \["tekst"\]/);

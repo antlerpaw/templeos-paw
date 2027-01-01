@@ -170,6 +170,10 @@ test('fmt shows Date/typed arrays/DataView/ArrayBuffer/Promise instead of null o
   assert.match(engine, /if \(val instanceof WeakRef\) return val\.deref\(\) === undefined \? "\[WeakRef \(pusty\)\]" : "\[WeakRef\]";/);
 });
 
+test('fmt marks very deep nesting instead of blowing the stack', () => {
+  assert.match(engine, /if \(val && typeof val === "object" && stack\.length >= 30\) return "\[głębiej …\]";/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

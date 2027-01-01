@@ -258,6 +258,10 @@ function fmt(v) {
       if (val instanceof Boolean) return val.valueOf();
       if (val instanceof BigInt) return fmtBigInt(val.valueOf());
       if (val instanceof Symbol) return clipText(String(val.valueOf()));
+      // bardzo glebokie zagniezdzenie: JSON rekurencyjnie wybucha stosem
+      // (catch pokazuje [object Object]), a 200 poziomow ucina sie w polowie
+      // po 6000 znakow — marker glebokosci zamiast tego, sasiedzi zostaja
+      if (val && typeof val === "object" && stack.length >= 30) return "[głębiej …]";
       // straznik cyklu przed Map/Set: mapa wskazujaca na siebie inaczej zapetla JSON
       if (val && typeof val === "object") { if (stack.includes(val)) return "[cykl]"; stack.push(val); }
       // zagniezdzone Map/Set/RegExp/Error JSON pokazuje jako puste {}, a to wynik silnika

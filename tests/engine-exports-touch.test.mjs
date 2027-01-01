@@ -233,6 +233,14 @@ test('fmt shows SharedArrayBuffer instead of {}, guarded for non-isolated pages'
   assert.match(engine, /if \(typeof SharedArrayBuffer !== "undefined" && val instanceof SharedArrayBuffer\) return `SharedArrayBuffer\(\$\{val\.byteLength\} B\)`;/);
 });
 
+test('fmt shows URLSearchParams instead of {}', () => {
+  // no toJSON and no own keys, so JSON showed {} at root and nested;
+  // a proxy passes instanceof but String() brand-checks and throws
+  // into the surrounding marker catch, siblings survive
+  assert.match(engine, /if \(v instanceof URLSearchParams\) return `URLSearchParams\(\$\{clipText\(String\(v\)\)\}\)`;/);
+  assert.match(engine, /if \(val instanceof URLSearchParams\) return `URLSearchParams\(\$\{clipText\(String\(val\)\)\}\)`;/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

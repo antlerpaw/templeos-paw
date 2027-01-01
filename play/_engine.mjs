@@ -914,6 +914,26 @@ const fmtWeb = (v) => {
     return "Navigation";
   if (typeof NavigationHistoryEntry !== "undefined" && v instanceof NavigationHistoryEntry)
     return "NavigationHistoryEntry";
+  // strumien zdarzen, siec, orientacja, viewport i magazyn tez bez
+  // kluczy (puste {} albo sama nazwa EventTarget): sama etykieta, bez
+  // adresu strumienia, typu i predkosci lacza, typu i kata orientacji,
+  // rozmiaru i skali viewportu, szacunku i trwalosci magazynu, ciasteczek
+  // i raportow; bez zamykania strumienia, blokowania orientacji,
+  // prosby o trwalosc, zapisu ciasteczek i obserwowania raportow
+  if (typeof EventSource !== "undefined" && v instanceof EventSource)
+    return "EventSource";
+  if (typeof NetworkInformation !== "undefined" && v instanceof NetworkInformation)
+    return "NetworkInformation";
+  if (typeof ScreenOrientation !== "undefined" && v instanceof ScreenOrientation)
+    return "ScreenOrientation";
+  if (typeof VisualViewport !== "undefined" && v instanceof VisualViewport)
+    return "VisualViewport";
+  if (typeof StorageManager !== "undefined" && v instanceof StorageManager)
+    return "StorageManager";
+  if (typeof CookieStore !== "undefined" && v instanceof CookieStore)
+    return "CookieStore";
+  if (typeof ReportingObserver !== "undefined" && v instanceof ReportingObserver)
+    return "ReportingObserver";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

@@ -605,6 +605,15 @@ test('fmt shows animation/navigation label instead of {}', () => {
   assert.doesNotMatch(engine, /(Animation|KeyframeEffect|DocumentTimeline|AnimationTimeline|ViewTransition|Navigation|NavigationHistoryEntry)[^;]*v\.(play|pause|cancel|finish|reverse|commitStyles|persist|getKeyframes|setKeyframes|skipTransition|navigate|back|forward|reload|traverseTo|updateCurrentEntry|url|state|currentEntry|entries)\b/);
 });
 
+test('fmt shows event-stream/network/viewport/storage label instead of {}', () => {
+  // plain labels only; never read the stream URL, link type/speed,
+  // orientation, viewport size/scale, storage estimate, cookies or
+  // reports, or close/lock/persist/write/observe anything
+  for (const name of ['EventSource', 'NetworkInformation', 'ScreenOrientation', 'VisualViewport', 'StorageManager', 'CookieStore', 'ReportingObserver'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(EventSource|NetworkInformation|ScreenOrientation|VisualViewport|StorageManager|CookieStore|ReportingObserver)[^;]*v\.(close|lock|unlock|estimate|persist|persisted|get|getAll|set|delete|observe|disconnect|takeRecords|url|readyState|effectiveType|downlink|rtt|saveData|type|angle|width|height|scale|offsetLeft|offsetTop)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

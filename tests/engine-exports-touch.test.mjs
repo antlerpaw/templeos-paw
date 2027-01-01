@@ -596,6 +596,15 @@ test('fmt shows registry/policy/file label instead of {}', () => {
   assert.doesNotMatch(engine, /(CustomElementRegistry|TrustedTypes|TrustedTypePolicy|Sanitizer|FileList|DataTransfer)[^;]*v\.(get|define|createPolicy|createHTML|sanitize|sanitizeFor|item|files|getData|setData|types)\b/);
 });
 
+test('fmt shows animation/navigation label instead of {}', () => {
+  // plain labels only; never read keyframes, animation target, history
+  // entry URL/state, or play/pause/cancel an animation, skip a
+  // transition, or navigate
+  for (const name of ['Animation', 'KeyframeEffect', 'DocumentTimeline', 'AnimationTimeline', 'ViewTransition', 'Navigation', 'NavigationHistoryEntry'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(Animation|KeyframeEffect|DocumentTimeline|AnimationTimeline|ViewTransition|Navigation|NavigationHistoryEntry)[^;]*v\.(play|pause|cancel|finish|reverse|commitStyles|persist|getKeyframes|setKeyframes|skipTransition|navigate|back|forward|reload|traverseTo|updateCurrentEntry|url|state|currentEntry|entries)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

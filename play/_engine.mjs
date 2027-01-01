@@ -895,6 +895,25 @@ const fmtWeb = (v) => {
     return "FileList";
   if (typeof DataTransfer !== "undefined" && v instanceof DataTransfer)
     return "DataTransfer";
+  // animacje i nawigacja tez bez kluczy (puste {} albo sama nazwa
+  // EventTarget): sama etykieta, bez klatek kluczowych i celu animacji,
+  // bez adresu i stanu wpisu historii i bez odtwarzania, pauzowania,
+  // anulowania animacji, pomijania przejscia ani nawigowania; podklasa
+  // osi czasu przed bazowa
+  if (typeof Animation !== "undefined" && v instanceof Animation)
+    return "Animation";
+  if (typeof KeyframeEffect !== "undefined" && v instanceof KeyframeEffect)
+    return "KeyframeEffect";
+  if (typeof DocumentTimeline !== "undefined" && v instanceof DocumentTimeline)
+    return "DocumentTimeline";
+  if (typeof AnimationTimeline !== "undefined" && v instanceof AnimationTimeline)
+    return "AnimationTimeline";
+  if (typeof ViewTransition !== "undefined" && v instanceof ViewTransition)
+    return "ViewTransition";
+  if (typeof Navigation !== "undefined" && v instanceof Navigation)
+    return "Navigation";
+  if (typeof NavigationHistoryEntry !== "undefined" && v instanceof NavigationHistoryEntry)
+    return "NavigationHistoryEntry";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

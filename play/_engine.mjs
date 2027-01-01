@@ -297,6 +297,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       if (rows.length > 14) { ctx.fillStyle = "#7a2e5a"; ctx.fillText(`… i jeszcze ${rows.length - 14} wierszy w tabeli wyzej`, 24, 66 + 14 * 29); }
     },
     bars: (items) => {
+      if (!items?.length) { ui.log("brak słupków"); return; }
       document.getElementById("extra").setAttribute("tabindex", "0");
       const max = Math.max(...items.map((i) => Math.abs(i.value)), 1e-9);
       document.getElementById("extra").insertAdjacentHTML("beforeend", items.map((i) => {

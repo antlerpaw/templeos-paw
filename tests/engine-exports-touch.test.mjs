@@ -78,7 +78,7 @@ test('empty extra result is neither shown nor a keyboard stop', () => {
   assert.match(engine, /#extra:empty\{display:none\}/);
   assert.match(engine, /extra\.innerHTML = ""; extra\.removeAttribute\("tabindex"\);/);
   assert.match(engine, /if \(!rows\?\.\length\) \{ ui\.log\("brak wierszy"\); return; \}\n      extra\.setAttribute\("tabindex", "0"\);/);
-  assert.match(engine, /bars: \(items\) => \{\n      document\.getElementById\("extra"\)\.setAttribute\("tabindex", "0"\);/);
+  assert.match(engine, /bars: \(items\) => \{\n      if \(!items\?\.\length\) \{ ui\.log\("brak słupków"\); return; \}\n      document\.getElementById\("extra"\)\.setAttribute\("tabindex", "0"\);/);
 });
 
 test('engine canvas carries fallback text when canvas is unavailable', () => {

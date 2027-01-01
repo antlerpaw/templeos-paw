@@ -369,7 +369,10 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
           ? `eksport ${name}, funkcja, wywołaj z argumentami JSON`
           : `eksport ${name}, wartość typu ${typeof v}, pokaż wartość`);
       btn.onclick = async () => {
-        ui.clear();
+        btn.disabled = true; ui.clear();
+        // jak przy demie: wynik nie zostaje pusty, gdy eksport liczy powoli (aria-live na #out)
+        const running = `▶ ${name} — liczę powoli… ☁️`;
+        out.textContent = running; out.setAttribute("aria-busy", "true");
         try {
           if (typeof v !== "function") { ui.show(`${name} = ${fmt(v)}`); return; }
           let args;
@@ -383,6 +386,11 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
             if (methods.length) ui.log(`\nmetody: ${methods.join(", ")}`);
           }
         } catch (e) { ui.show(`oj… ${name}: ${e?.message ?? e}`); }
+        finally {
+          out.removeAttribute("aria-busy");
+          if (out.textContent === running) out.textContent = `▶ ${name} — gotowe powoli ☁️`;
+          btn.disabled = false;
+        }
       };
       expBox.appendChild(btn);
     }

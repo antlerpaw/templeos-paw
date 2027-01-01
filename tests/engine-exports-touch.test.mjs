@@ -88,3 +88,9 @@ test('running demo announces busy state instead of leaving result empty', () => 
   assert.match(engine, /out\.removeAttribute\("aria-busy"\);/);
   assert.match(engine, /if \(out\.textContent === running\) out\.textContent = `▶ \$\{demo\.label\} — gotowe powoli ☁️`;/);
 });
+
+test('running export announces busy state instead of leaving result empty', () => {
+  assert.match(engine, /const running = `▶ \$\{name\} — liczę powoli… ☁️`;/);
+  assert.match(engine, /if \(out\.textContent === running\) out\.textContent = `▶ \$\{name\} — gotowe powoli ☁️`;/);
+  assert.match(engine, /btn\.disabled = true; ui\.clear\(\);\n        \/\/ jak przy demie/);
+});

@@ -787,6 +787,28 @@ const fmtWeb = (v) => {
     return "AudioDecoder";
   if (typeof ImageDecoder !== "undefined" && v instanceof ImageDecoder)
     return "ImageDecoder";
+  // IndexedDB tez bez kluczy (baza/transakcja/zadanie jako podklasy
+  // EventTarget pokazywaly sama nazwe, reszta puste {}): sama etykieta,
+  // bez nazwy bazy/sklepu/indeksu, bez klucza/wartosci kursora i bez
+  // czytania, pisania, usuwania ani zamykania; podklasy przed bazowymi
+  if (typeof IDBOpenDBRequest !== "undefined" && v instanceof IDBOpenDBRequest)
+    return "IDBOpenDBRequest";
+  if (typeof IDBRequest !== "undefined" && v instanceof IDBRequest)
+    return "IDBRequest";
+  if (typeof IDBCursorWithValue !== "undefined" && v instanceof IDBCursorWithValue)
+    return "IDBCursorWithValue";
+  if (typeof IDBCursor !== "undefined" && v instanceof IDBCursor)
+    return "IDBCursor";
+  if (typeof IDBDatabase !== "undefined" && v instanceof IDBDatabase)
+    return "IDBDatabase";
+  if (typeof IDBTransaction !== "undefined" && v instanceof IDBTransaction)
+    return "IDBTransaction";
+  if (typeof IDBObjectStore !== "undefined" && v instanceof IDBObjectStore)
+    return "IDBObjectStore";
+  if (typeof IDBIndex !== "undefined" && v instanceof IDBIndex)
+    return "IDBIndex";
+  if (typeof IDBKeyRange !== "undefined" && v instanceof IDBKeyRange)
+    return "IDBKeyRange";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

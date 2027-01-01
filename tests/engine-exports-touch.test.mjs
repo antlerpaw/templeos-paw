@@ -546,6 +546,16 @@ test('fmt shows File System handle label instead of {}', () => {
   assert.doesNotMatch(engine, /v\.(getFile|createWritable|createSyncAccessHandle|queryPermission|requestPermission|removeEntry)\(/);
 });
 
+test('fmt shows IndexedDB label instead of {}', () => {
+  // plain labels only; databases/stores/indexes carry names and cursors
+  // carry keys and values, never read names, keys or values, and never
+  // read, write, delete, continue a cursor or close the database
+  for (const name of ['IDBOpenDBRequest', 'IDBRequest', 'IDBCursorWithValue', 'IDBCursor', 'IDBDatabase', 'IDBTransaction', 'IDBObjectStore', 'IDBIndex', 'IDBKeyRange'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /IDB[^;]*v\.(name|key|value|primaryKey|objectStoreNames|indexNames|keyPath)\b/);
+  assert.doesNotMatch(engine, /v\.(get|getAll|put|add|delete|clear|continue|advance|close|transaction|objectStore|createObjectStore|deleteObjectStore)\(/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

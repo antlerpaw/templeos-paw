@@ -223,6 +223,12 @@ function fmt(v) {
       if (typeof val === "function") return `[fn ${val.name}]`;
       if (typeof val === "symbol") return String(val);
       if (val === undefined) return "undefined";
+      // dlugi tekst w wyniku tez ma mowic, ile ukryto, zamiast zjadac caly
+      // wynik do uciecia po 6000 znakow; ciecie nie rozrywa pary surrogate
+      if (typeof val === "string" && val.length > 500) {
+        const cut = val.slice(0, /[\uD800-\uDBFF]/.test(val[499]) ? 499 : 500);
+        return cut + `… (jeszcze ${val.length - cut.length} znaków)`;
+      }
       // straznik cyklu przed Map/Set: mapa wskazujaca na siebie inaczej zapetla JSON
       if (val && typeof val === "object") { if (stack.includes(val)) return "[cykl]"; stack.push(val); }
       // zagniezdzone Map/Set/RegExp/Error JSON pokazuje jako puste {}, a to wynik silnika

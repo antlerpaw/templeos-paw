@@ -189,5 +189,9 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   // many-key objects cut to first 20 keys with a marker key saying how many hid
   assert.match(engine, /if \(keys\.length > 20\) \{/);
   assert.match(engine, /cut\[`… \(jeszcze \$\{keys\.length - 20\}\)`\] = "…";/);
+  // long strings cut at 500 chars with a marker saying how many hid,
+  // without splitting a surrogate pair at the cut
+  assert.match(engine, /if \(typeof val === "string" && val\.length > 500\) \{/);
+  assert.match(engine, /return cut \+ `… \(jeszcze \$\{val\.length - cut\.length\} znaków\)`;/);
   assert.doesNotMatch(engine, /\.slice\(0, 20\)\)/);
 });

@@ -481,6 +481,25 @@ const fmtWeb = (v) => {
   }
   if (typeof ServiceWorkerContainer !== "undefined" && v instanceof ServiceWorkerContainer)
     return "ServiceWorkerContainer";
+  // Notification/PushManager/MediaDevices tez bez kluczy (powiadomienie i
+  // urzadzenia jako podklasy EventTarget pokazywaly sama nazwe): sama
+  // etykieta, bez tresci powiadomienia, endpointu/kluczy subskrypcji i
+  // bez wyliczania urzadzen; strumien pokazuje tylko aktywnosc, a tor
+  // rodzaj i stan bez nazwy urzadzenia, bez stop/clone toru
+  if (typeof Notification !== "undefined" && v instanceof Notification)
+    return "Notification";
+  if (typeof PushManager !== "undefined" && v instanceof PushManager)
+    return "PushManager";
+  if (typeof PushSubscription !== "undefined" && v instanceof PushSubscription)
+    return "PushSubscription";
+  if (typeof MediaDevices !== "undefined" && v instanceof MediaDevices)
+    return "MediaDevices";
+  if (typeof MediaStream !== "undefined" && v instanceof MediaStream)
+    return v.active ? "MediaStream(aktywny)" : "MediaStream(nieaktywny)";
+  if (typeof MediaStreamTrack !== "undefined" && v instanceof MediaStreamTrack) {
+    const flags = [v.muted && "muted", !v.enabled && "disabled"].filter(Boolean);
+    return `MediaStreamTrack(${clipText(v.kind)}, ${clipText(v.readyState)}${flags.length ? `, ${flags.join(", ")}` : ""})`;
+  }
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

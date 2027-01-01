@@ -432,6 +432,17 @@ test('fmt shows CacheStorage/Cache/IDBFactory/ServiceWorker label instead of {}'
   assert.doesNotMatch(engine, /v\.(databases|open|delete|match|put|add|update|postMessage)\(/);
 });
 
+test('fmt shows Notification/PushManager/MediaDevices/MediaStream label instead of {}', () => {
+  // none has keys, so JSON showed {} (notification/devices/stream showed
+  // only the EventTarget name); plain labels, stream activity, track
+  // kind/state without the device label; never read notification text,
+  // subscription endpoint/keys, enumerate devices or stop a track
+  for (const name of ['Notification', 'PushManager', 'PushSubscription', 'MediaDevices', 'MediaStream', 'MediaStreamTrack'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /v\.(enumerateDevices|getUserMedia|getDisplayMedia|getTracks|stop|subscribe|getSubscription|close)\(/);
+  assert.doesNotMatch(engine, /v\.(endpoint|title|body|label)\b/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

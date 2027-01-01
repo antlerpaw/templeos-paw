@@ -182,5 +182,6 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /fmt\(first20\(\[\.\.\.v\], v\.size\)\)/);
   assert.match(engine, /,… \(jeszcze \$\{v\.length - 32\}\)/);
   assert.match(engine, /,… \(jeszcze \$\{val\.length - 32\}\)/);
+  assert.match(engine, /s\.length > 6000 \? s\.slice\(0, 6000\) \+ `\\n… \(ucięte, jeszcze \$\{s\.length - 6000\} znaków\)` : s;/);
   assert.doesNotMatch(engine, /\.slice\(0, 20\)\)/);
 });

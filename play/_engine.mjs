@@ -234,7 +234,7 @@ function fmt(v) {
       return val;
     }, 2);
     if (s === undefined) return String(v);
-    return s.length > 6000 ? s.slice(0, 6000) + "\n… (ucięte)" : s;
+    return s.length > 6000 ? s.slice(0, 6000) + `\n… (ucięte, jeszcze ${s.length - 6000} znaków)` : s;
   } catch { return String(v); }
 }
 

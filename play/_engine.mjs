@@ -380,6 +380,19 @@ const fmtWeb = (v) => {
     return "IntersectionObserver";
   if (typeof PerformanceObserver !== "undefined" && v instanceof PerformanceObserver)
     return "PerformanceObserver";
+  // uchwyty plikow tez bez kluczy (puste {}): sama etykieta, bez nazwy
+  // pliku/katalogu i bez czytania, pisania, uprawnien i usuwania wpisow;
+  // strumien zapisu przed WritableStream, bo jest jego podklasa
+  if (typeof FileSystemWritableFileStream !== "undefined" && v instanceof FileSystemWritableFileStream)
+    return "FileSystemWritableFileStream";
+  if (typeof FileSystemSyncAccessHandle !== "undefined" && v instanceof FileSystemSyncAccessHandle)
+    return "FileSystemSyncAccessHandle";
+  if (typeof FileSystemFileHandle !== "undefined" && v instanceof FileSystemFileHandle)
+    return "FileSystemFileHandle";
+  if (typeof FileSystemDirectoryHandle !== "undefined" && v instanceof FileSystemDirectoryHandle)
+    return "FileSystemDirectoryHandle";
+  if (typeof FileSystemHandle !== "undefined" && v instanceof FileSystemHandle)
+    return "FileSystemHandle";
   // strumienie tez bez kluczy: etykieta i locked, bez czytania/anulowania
   if (typeof ReadableStream !== "undefined" && v instanceof ReadableStream)
     return v.locked ? "ReadableStream(locked)" : "ReadableStream";

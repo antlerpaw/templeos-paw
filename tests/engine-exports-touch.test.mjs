@@ -536,6 +536,16 @@ test('fmt shows WebCodecs label instead of {}', () => {
   assert.doesNotMatch(engine, /v\.(encode|decode|flush|reset)\(/);
 });
 
+test('fmt shows File System handle label instead of {}', () => {
+  // plain labels only; handles carry the file/directory name and grant
+  // read/write access, never read the name, open the file, ask for
+  // permission or remove entries
+  for (const name of ['FileSystemWritableFileStream', 'FileSystemSyncAccessHandle', 'FileSystemFileHandle', 'FileSystemDirectoryHandle', 'FileSystemHandle'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /FileSystem[^;]*v\.(name|kind)\b/);
+  assert.doesNotMatch(engine, /v\.(getFile|createWritable|createSyncAccessHandle|queryPermission|requestPermission|removeEntry)\(/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

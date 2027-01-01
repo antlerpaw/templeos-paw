@@ -754,6 +754,26 @@ const fmtWeb = (v) => {
     return "AudioListener";
   if (typeof PeriodicWave !== "undefined" && v instanceof PeriodicWave)
     return "PeriodicWave";
+  // WebCodecs tez bez kluczy (puste {}): ramka, zakodowane kawalki,
+  // kodery/dekodery i dekoder obrazu sama etykieta; bez kopiowania
+  // pikseli/probek (copyTo), bez kodeka/rozmiaru i bez encode/decode/
+  // flush/reset zamykania kodekow
+  if (typeof VideoFrame !== "undefined" && v instanceof VideoFrame)
+    return "VideoFrame";
+  if (typeof EncodedVideoChunk !== "undefined" && v instanceof EncodedVideoChunk)
+    return "EncodedVideoChunk";
+  if (typeof EncodedAudioChunk !== "undefined" && v instanceof EncodedAudioChunk)
+    return "EncodedAudioChunk";
+  if (typeof VideoEncoder !== "undefined" && v instanceof VideoEncoder)
+    return "VideoEncoder";
+  if (typeof VideoDecoder !== "undefined" && v instanceof VideoDecoder)
+    return "VideoDecoder";
+  if (typeof AudioEncoder !== "undefined" && v instanceof AudioEncoder)
+    return "AudioEncoder";
+  if (typeof AudioDecoder !== "undefined" && v instanceof AudioDecoder)
+    return "AudioDecoder";
+  if (typeof ImageDecoder !== "undefined" && v instanceof ImageDecoder)
+    return "ImageDecoder";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

@@ -208,6 +208,11 @@ const fmtBigInt = (v) => {
 // dlugi tekst, a pusta nazwa pokazuje sie jako TypedArray zamiast pustki
 const fmtView = (v) => `${clipText(v.constructor?.name || "TypedArray")}(${v.length}) [${[...v.subarray(0, 32)].join(",")}${v.length > 32 ? `,… (jeszcze ${v.length - 32})` : ""}]`;
 
+// getter rzucajacy wyjatek zabija caly JSON.stringify (catch pokazuje
+// [object Object] i sasiedzi znikaja) — taki obiekt/tablica ida przez
+// bezpieczna kopie, a rzucajace pole pokazuje marker zamiast wyniku
+const hasGetter = (v) => { try { return Object.values(Object.getOwnPropertyDescriptors(v)).some((d) => d.get); } catch { return false; } };
+
 function fmt(v) {
   if (v === undefined) return "undefined";
   // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
@@ -271,7 +276,16 @@ function fmt(v) {
       // dluga zwykla tablica tez ma mowic, ile ukryto, zamiast ucinac sie
       // w polowie po 6000 znakow; prog 21, bo first20 dokleja marker jako 21.
       // element i takiej tablicy (Map/Set) nie wolno ciac drugi raz
-      if (Array.isArray(val) && val.length > 21) { const cut = first20(val, val.length); stack.push(cut); return cut; }
+      if (Array.isArray(val) && (val.length > 21 || hasGetter(val))) {
+        const n = val.length > 21 ? 20 : val.length;
+        const cut = [];
+        for (let i = 0; i < n; i++) {
+          if (!(i in val)) { cut.length++; continue; }
+          try { cut.push(val[i]); } catch { cut.push("[getter rzuca]"); }
+        }
+        if (val.length > 21) cut.push(`… (jeszcze ${val.length - 20})`);
+        stack.push(cut); return cut;
+      }
       if (val instanceof RegExp) return clipText(String(val));
       if (val instanceof Error) return `${clipText(String(val.name))}: ${clipText(String(val.message))}`;
       // obiekt z wieloma kluczami tak samo: pierwsze 20 i marker, ile ukryto,
@@ -279,13 +293,13 @@ function fmt(v) {
       // tnie sie jak dlugi tekst, a kolizja po cieciu dostaje numer
       if (val && typeof val === "object" && !Array.isArray(val)) {
         const keys = Object.keys(val);
-        if (keys.length > 20 || keys.some((k) => k.length > 500)) {
+        if (keys.length > 20 || hasGetter(val) || keys.some((k) => k.length > 500)) {
           const used = new Set();
           const entries = keys.slice(0, 20).map((k) => {
             let ck = clipText(k);
             if (used.has(ck)) { let i = 2; while (used.has(`${ck} (${i})`)) i++; ck = `${ck} (${i})`; }
             used.add(ck);
-            return [ck, val[k]];
+            try { return [ck, val[k]]; } catch { return [ck, "[getter rzuca]"]; }
           });
           if (keys.length > 20) entries.push([`… (jeszcze ${keys.length - 20})`, "…"]);
           const cut = Object.fromEntries(entries);

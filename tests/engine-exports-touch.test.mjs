@@ -174,6 +174,12 @@ test('fmt marks very deep nesting instead of blowing the stack', () => {
   assert.match(engine, /if \(val && typeof val === "object" && stack\.length >= 30\) return "\[głębiej …\]";/);
 });
 
+test('fmt throwing getter shows a marker, siblings survive', () => {
+  assert.match(engine, /const hasGetter = \(v\) => \{ try \{ return Object\.values\(Object\.getOwnPropertyDescriptors\(v\)\)\.some\(\(d\) => d\.get\); \} catch \{ return false; \} \};/);
+  assert.match(engine, /try \{ cut\.push\(val\[i\]\); \} catch \{ cut\.push\("\[getter rzuca\]"\)/);
+  assert.match(engine, /try \{ return \[ck, val\[k\]\]; \} catch \{ return \[ck, "\[getter rzuca\]"/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);
@@ -195,10 +201,10 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /s\.length > 6000 \? s\.slice\(0, 6000\) \+ `\\n… \(ucięte, jeszcze \$\{s\.length - 6000\} znaków\)` : s;/);
   // plain long arrays cut to first20 too; threshold 21 spares first20's own
   // 20+marker array (Map/Set) from being cut a second time
-  assert.match(engine, /if \(Array\.isArray\(val\) && val\.length > 21\) \{ const cut = first20\(val, val\.length\); stack\.push\(cut\); return cut; \}/);
+  assert.match(engine, /if \(Array\.isArray\(val\) && \(val\.length > 21 \|\| hasGetter\(val\)\)\) \{/);
   // many-key objects cut to first 20 keys with a marker key saying how many hid;
   // a very long key clips like long text, collisions after the cut get a number
-  assert.match(engine, /if \(keys\.length > 20 \|\| keys\.some\(\(k\) => k\.length > 500\)\) \{/);
+  assert.match(engine, /if \(keys\.length > 20 \|\| hasGetter\(val\) \|\| keys\.some\(\(k\) => k\.length > 500\)\) \{/);
   assert.match(engine, /let ck = clipText\(k\);/);
   assert.match(engine, /entries\.push\(\[`… \(jeszcze \$\{keys\.length - 20\}\)`, "…"\]\);/);
   // long strings cut at 500 chars with a marker saying how many hid,

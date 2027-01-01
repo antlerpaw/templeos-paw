@@ -363,6 +363,15 @@ const fmtWeb = (v) => {
     const flags = [v.fatal && "fatal", v.ignoreBOM && "ignoreBOM"].filter(Boolean);
     return `TextDecoder(${clipText(v.encoding)}${flags.length ? `, ${flags.join(", ")}` : ""})`;
   }
+  // AbortController/BroadcastChannel/MutationObserver tez bez kluczy:
+  // stan sygnalu, nazwa kanalu, sama etykieta obserwatora (takeRecords
+  // oproznialby kolejke, wiec go nie wolamy)
+  if (typeof AbortController !== "undefined" && v instanceof AbortController)
+    return v.signal.aborted ? "AbortController(przerwany)" : "AbortController";
+  if (typeof BroadcastChannel !== "undefined" && v instanceof BroadcastChannel)
+    return `BroadcastChannel(${clipText(v.name)})`;
+  if (typeof MutationObserver !== "undefined" && v instanceof MutationObserver)
+    return "MutationObserver";
   if (typeof Headers !== "undefined" && v instanceof Headers) {
     const names = [];
     for (const k of v.keys()) { if (names.length >= 20) { names.push("…"); break; } names.push(clipText(k)); }

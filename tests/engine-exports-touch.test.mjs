@@ -349,6 +349,17 @@ test('fmt shows TextEncoder/TextDecoder label instead of {}', () => {
   assert.match(engine, /v\.fatal && "fatal", v\.ignoreBOM && "ignoreBOM"/);
 });
 
+test('fmt shows AbortController/BroadcastChannel/MutationObserver label instead of {}', () => {
+  // none has keys, so JSON showed {}; signal state, channel name, plain
+  // observer label only — takeRecords would drain its queue, never call it
+  assert.match(engine, /if \(typeof AbortController !== "undefined" && v instanceof AbortController\)/);
+  assert.match(engine, /v\.signal\.aborted \? "AbortController\(przerwany\)" : "AbortController"/);
+  assert.match(engine, /if \(typeof BroadcastChannel !== "undefined" && v instanceof BroadcastChannel\)/);
+  assert.match(engine, /return `BroadcastChannel\(\$\{clipText\(v\.name\)\}\)`;/);
+  assert.match(engine, /if \(typeof MutationObserver !== "undefined" && v instanceof MutationObserver\)/);
+  assert.doesNotMatch(engine, /v\.takeRecords/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

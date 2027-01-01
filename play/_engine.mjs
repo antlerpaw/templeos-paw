@@ -380,6 +380,13 @@ const fmtWeb = (v) => {
     return "IntersectionObserver";
   if (typeof PerformanceObserver !== "undefined" && v instanceof PerformanceObserver)
     return "PerformanceObserver";
+  // strumienie tez bez kluczy: etykieta i locked, bez czytania/anulowania
+  if (typeof ReadableStream !== "undefined" && v instanceof ReadableStream)
+    return v.locked ? "ReadableStream(locked)" : "ReadableStream";
+  if (typeof WritableStream !== "undefined" && v instanceof WritableStream)
+    return v.locked ? "WritableStream(locked)" : "WritableStream";
+  if (typeof TransformStream !== "undefined" && v instanceof TransformStream)
+    return "TransformStream";
   if (typeof Headers !== "undefined" && v instanceof Headers) {
     const names = [];
     for (const k of v.keys()) { if (names.length >= 20) { names.push("…"); break; } names.push(clipText(k)); }

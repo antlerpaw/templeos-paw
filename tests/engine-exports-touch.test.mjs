@@ -360,6 +360,16 @@ test('fmt shows AbortController/BroadcastChannel/MutationObserver label instead 
   assert.doesNotMatch(engine, /v\.takeRecords/);
 });
 
+test('fmt shows stream label instead of {}', () => {
+  // streams have no keys, so JSON showed {}; label + locked only, never
+  // read/cancel/close them; real globals, guarded like the observers
+  assert.match(engine, /if \(typeof ReadableStream !== "undefined" && v instanceof ReadableStream\)/);
+  assert.match(engine, /if \(typeof WritableStream !== "undefined" && v instanceof WritableStream\)/);
+  assert.match(engine, /if \(typeof TransformStream !== "undefined" && v instanceof TransformStream\)/);
+  assert.match(engine, /v\.locked \? "ReadableStream\(locked\)" : "ReadableStream"/);
+  assert.doesNotMatch(engine, /v\.(getReader|getWriter|cancel|close)\(/);
+});
+
 test('fmt shows Resize/Intersection/PerformanceObserver label instead of {}', () => {
   // none has keys, so JSON showed {}; plain label only, never takeRecords
   // (would drain the queue) nor observed targets; real globals, guarded

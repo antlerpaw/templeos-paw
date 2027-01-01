@@ -534,6 +534,25 @@ const fmtWeb = (v) => {
     return `WakeLockSentinel(${clipText(v.type)}${v.released ? ", zwolniony" : ""})`;
   if (typeof BatteryManager !== "undefined" && v instanceof BatteryManager)
     return v.charging ? "BatteryManager(laduje)" : "BatteryManager(nie laduje)";
+  // Presentation/RemotePlayback/LockManager tez bez kluczy (polaczenie,
+  // odtwarzanie i dostepnosc jako podklasy EventTarget pokazywaly sama
+  // nazwe): sama etykieta, polaczenie i odtwarzanie tylko ze stanem,
+  // dostepnosc tylko czy dostepna, blokada tylko z trybem (bez nazwy),
+  // bez start/reconnect/prompt, bez proszenia o blokade i bez query
+  if (typeof Presentation !== "undefined" && v instanceof Presentation)
+    return "Presentation";
+  if (typeof PresentationRequest !== "undefined" && v instanceof PresentationRequest)
+    return "PresentationRequest";
+  if (typeof PresentationConnection !== "undefined" && v instanceof PresentationConnection)
+    return `PresentationConnection(${clipText(v.state)})`;
+  if (typeof PresentationAvailability !== "undefined" && v instanceof PresentationAvailability)
+    return v.value ? "PresentationAvailability(dostepna)" : "PresentationAvailability(niedostepna)";
+  if (typeof RemotePlayback !== "undefined" && v instanceof RemotePlayback)
+    return `RemotePlayback(${clipText(v.state)})`;
+  if (typeof LockManager !== "undefined" && v instanceof LockManager)
+    return "LockManager";
+  if (typeof Lock !== "undefined" && v instanceof Lock)
+    return `Lock(${clipText(v.mode)})`;
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

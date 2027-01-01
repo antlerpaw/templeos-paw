@@ -467,6 +467,19 @@ test('fmt shows MediaSession/WakeLock/BatteryManager label instead of {}', () =>
   assert.doesNotMatch(engine, /v\.(metadata|title|level)\b/);
 });
 
+test('fmt shows Presentation/RemotePlayback/LockManager label instead of {}', () => {
+  // none has keys, so JSON showed {} (connection/availability/remote
+  // playback showed only the EventTarget name); plain labels, connection
+  // and remote playback state, availability value, lock mode only;
+  // never start/reconnect/prompt, request a lock, query locks or show
+  // a lock name or connection id/url
+  for (const name of ['Presentation', 'PresentationRequest', 'PresentationConnection', 'PresentationAvailability', 'RemotePlayback', 'LockManager', 'Lock'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.match(engine, /return `Lock\(\$\{clipText\(v\.mode\)\}\)`;/);
+  assert.doesNotMatch(engine, /v\.(start|reconnect|prompt|watchAvailability|request|query|terminate|close)\(/);
+  assert.doesNotMatch(engine, /v\.(name|id|url)\b.*Lock|Lock.*v\.(name|id|url)\b/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

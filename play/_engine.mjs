@@ -198,11 +198,17 @@ const clipText = (t) => {
   return cut + `… (jeszcze ${t.length - cut.length} znaków)`;
 };
 
+// bardzo duzy BigInt tez tnie sie z markerem, a sufiks n zostaje widoczny
+const fmtBigInt = (v) => {
+  const s = v.toString();
+  return s.length <= 500 ? s + "n" : s.slice(0, 500) + `… (jeszcze ${s.length - 500} cyfr)n`;
+};
+
 function fmt(v) {
   if (v === undefined) return "undefined";
   // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
   if (typeof v === "number" && !Number.isFinite(v)) return String(v);
-  if (typeof v === "bigint") return v.toString() + "n";
+  if (typeof v === "bigint") return fmtBigInt(v);
   if (typeof v === "function") return `[function ${clipText(v.name || "anon")}]`;
   if (typeof v === "symbol") return clipText(String(v));
   // zla data w JSON to null, a tablice typowane to obiekt z indeksami — nie wynik silnika
@@ -227,7 +233,7 @@ function fmt(v) {
       if (val instanceof ArrayBuffer) return `ArrayBuffer(${val.byteLength} B)`;
       if (val instanceof Promise) return "[Promise]";
       if (typeof val === "number" && !Number.isFinite(val)) return String(val);
-      if (typeof val === "bigint") return val.toString() + "n";
+      if (typeof val === "bigint") return fmtBigInt(val);
       if (typeof val === "function") return `[fn ${clipText(val.name || "anon")}]`;
       if (typeof val === "symbol") return clipText(String(val));
       if (val === undefined) return "undefined";

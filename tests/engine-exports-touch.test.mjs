@@ -202,5 +202,10 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /if \(typeof v === "symbol"\) return clipText\(String\(v\)\);/);
   assert.match(engine, /if \(typeof val === "function"\) return `\[fn \$\{clipText\(val\.name \|\| "anon"\)\}\]`;/);
   assert.match(engine, /if \(typeof val === "symbol"\) return clipText\(String\(val\)\);/);
+  // a very large BigInt clips with a digit marker, suffix n stays visible
+  assert.match(engine, /const fmtBigInt = \(v\) => \{/);
+  assert.match(engine, /s\.length <= 500 \? s \+ "n" : s\.slice\(0, 500\) \+ `… \(jeszcze \$\{s\.length - 500\} cyfr\)n`;/);
+  assert.match(engine, /if \(typeof v === "bigint"\) return fmtBigInt\(v\);/);
+  assert.match(engine, /if \(typeof val === "bigint"\) return fmtBigInt\(val\);/);
   assert.doesNotMatch(engine, /\.slice\(0, 20\)\)/);
 });

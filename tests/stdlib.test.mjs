@@ -476,6 +476,30 @@ describe('json', () => {
     assert.deepEqual(applyJsonPatch(before, ops), after);
     assert.deepEqual(jsonDiff(before, before), []);
   });
+  test('JSON Patch supports test, copy, move, root, and escaped keys', () => {
+    const source = { 'a/b': [1, 2], '~key': 'ok' };
+    const result = applyJsonPatch(source, [
+      { op: 'test', path: '/~0key', value: 'ok' },
+      { op: 'copy', from: '/a~1b/0', path: '/a~1b/-' },
+      { op: 'move', from: '/a~1b/1', path: '/~0key' },
+      { op: 'replace', path: '', value: { final: true } },
+    ]);
+    assert.deepEqual(result, { final: true });
+    assert.deepEqual(source, { 'a/b': [1, 2], '~key': 'ok' });
+    assert.deepEqual(applyJsonPatch({ slot: null }, [{ op: 'copy', from: '', path: '/slot' }]), { slot: { slot: null } });
+  });
+  test('JSON Patch rejects malformed pointers, missing paths, and invalid array indexes', () => {
+    assert.throws(() => applyJsonPatch({}, [{ op: 'add', path: 'x', value: 1 }]), SyntaxError);
+    assert.throws(() => applyJsonPatch({}, [{ op: 'add', path: '/bad~2escape', value: 1 }]), SyntaxError);
+    assert.throws(() => applyJsonPatch({ a: [1] }, [{ op: 'remove', path: '/a/1' }]), RangeError);
+    assert.throws(() => applyJsonPatch({ a: [1] }, [{ op: 'add', path: '/a/01', value: 2 }]), RangeError);
+    assert.throws(() => applyJsonPatch({ a: 1 }, [{ op: 'replace', path: '/missing', value: 2 }]), /does not exist/);
+    assert.throws(() => applyJsonPatch({ a: 1 }, [{ op: 'test', path: '/a', value: 2 }]), /test failed/);
+    assert.throws(() => applyJsonPatch({ a: {} }, [{ op: 'move', from: '/a', path: '/a/child' }]), /own child/);
+    const safe = applyJsonPatch({}, [{ op: 'add', path: '/__proto__', value: { polluted: true } }]);
+    assert.equal(Object.prototype.polluted, undefined);
+    assert.equal(Object.getPrototypeOf(safe), Object.prototype);
+  });
 });
 
 describe('csv', () => {

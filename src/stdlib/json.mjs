@@ -298,6 +298,7 @@ function escapePointer(token) {
   return String(token).replace(/~/g, '~0').replace(/\//g, '~1');
 }
 function unescapePointer(token) {
+  if (/~(?![01])/.test(token)) throw new SyntaxError('invalid JSON pointer escape');
   return String(token).replace(/~1/g, '/').replace(/~0/g, '~');
 }
 export function jsonDiff(before, after, path = '') {
@@ -327,38 +328,89 @@ export function jsonDiff(before, after, path = '') {
 }
 export function applyJsonPatch(document, ops) {
   let root = deepClone(document);
-  const resolveParent = (path) => {
-    const parts = path.split('/').slice(1).map(unescapePointer);
+  const parsePath = (path) => {
+    if (typeof path !== 'string' || (path !== '' && !path.startsWith('/'))) {
+      throw new SyntaxError('JSON pointer must be empty or start with "/"');
+    }
+    return path === '' ? [] : path.slice(1).split('/').map(unescapePointer);
+  };
+  const arrayIndex = (key, length, allowEnd = false) => {
+    if (!/^(0|[1-9]\d*)$/.test(key)) throw new RangeError(`invalid array index: ${key}`);
+    const index = Number(key);
+    if (!Number.isSafeInteger(index) || index > length || (!allowEnd && index === length)) {
+      throw new RangeError(`array index out of range: ${key}`);
+    }
+    return index;
+  };
+  const read = (parts, path) => {
+    let value = root;
+    for (const part of parts) {
+      if (Array.isArray(value)) value = value[arrayIndex(part, value.length)];
+      else if (value && typeof value === 'object' && Object.hasOwn(value, part)) value = value[part];
+      else throw new Error(`patch path does not exist: ${path}`);
+    }
+    return value;
+  };
+  const resolveParent = (parts, path) => {
     let parent = root;
     for (const part of parts.slice(0, -1)) {
-      parent = Array.isArray(parent) ? parent[Number(part)] : parent[part];
-      if (parent == null) throw new Error(`patch path does not exist: ${path}`);
+      if (Array.isArray(parent)) parent = parent[arrayIndex(part, parent.length)];
+      else if (parent && typeof parent === 'object' && Object.hasOwn(parent, part)) parent = parent[part];
+      else throw new Error(`patch path does not exist: ${path}`);
     }
-    return { parent, key: parts.at(-1), parts };
+    return { parent, key: parts.at(-1) };
   };
+  if (!Array.isArray(ops)) throw new TypeError('patch operations must be an array');
   for (const op of ops) {
-    if (op.path === '') {
-      if (op.op === 'remove') root = undefined;
-      else if (op.op === 'add' || op.op === 'replace') root = deepClone(op.value);
-      else throw new Error(`unsupported patch op: ${op.op}`);
+    if (!op || typeof op !== 'object' || typeof op.op !== 'string') throw new TypeError('invalid patch operation');
+    const parts = parsePath(op.path);
+    const path = op.path;
+    const kind = op.op;
+    if (!['add', 'remove', 'replace', 'copy', 'move', 'test'].includes(kind)) throw new Error(`unsupported patch op: ${kind}`);
+    if (kind === 'test') {
+      if (!deepEqual(read(parts, path), op.value)) throw new Error(`patch test failed: ${path}`);
       continue;
     }
-    const { parent, key } = resolveParent(op.path);
-    if (Array.isArray(parent)) {
-      const index = key === '-' ? parent.length : Number(key);
-      if (op.op === 'add') parent.splice(index, 0, deepClone(op.value));
-      else if (op.op === 'remove') parent.splice(index, 1);
-      else if (op.op === 'replace') parent[index] = deepClone(op.value);
-      else throw new Error(`unsupported patch op: ${op.op}`);
-    } else if (parent && typeof parent === 'object') {
-      if (op.op === 'remove') delete parent[key];
-      else if (op.op === 'add' || op.op === 'replace') parent[key] = deepClone(op.value);
-      else throw new Error(`unsupported patch op: ${op.op}`);
-    } else {
-      throw new Error(`patch parent is not a container: ${op.path}`);
+    if (kind === 'copy' || kind === 'move') {
+      const fromParts = parsePath(op.from);
+      if (kind === 'move' && fromParts.length < parts.length && fromParts.every((part, i) => part === parts[i])) {
+        throw new Error('cannot move a value into its own child');
+      }
+      const value = deepClone(read(fromParts, op.from));
+      if (kind === 'move') applyOne({ op: 'remove', path: op.from });
+      applyOne({ op: 'add', path, value });
+      continue;
     }
+    applyOne(op);
   }
   return root;
+
+  function applyOne(op) {
+    const parts = parsePath(op.path);
+    const kind = op.op;
+    if (parts.length === 0) {
+      if (kind === 'remove') root = undefined;
+      else if (kind === 'add' || kind === 'replace') {
+        if (kind === 'replace' && root === undefined) throw new Error('patch path does not exist: ');
+        root = deepClone(op.value);
+      }
+      return;
+    }
+    const { parent, key } = resolveParent(parts, op.path);
+    if (Array.isArray(parent)) {
+      const index = kind === 'add' && key === '-' ? parent.length : arrayIndex(key, parent.length, kind === 'add');
+      if (kind === 'add') parent.splice(index, 0, deepClone(op.value));
+      else if (kind === 'remove') parent.splice(index, 1);
+      else if (kind === 'replace') parent[index] = deepClone(op.value);
+    } else {
+      if (!parent || typeof parent !== 'object') throw new Error(`patch parent is not a container: ${op.path}`);
+      if (kind !== 'add' && !Object.hasOwn(parent, key)) throw new Error(`patch path does not exist: ${op.path}`);
+      if (kind === 'remove') delete parent[key];
+      else if (kind === 'add' || kind === 'replace') Object.defineProperty(parent, key, {
+        value: deepClone(op.value), enumerable: true, configurable: true, writable: true,
+      });
+    }
+  }
 }
 export function jsonPointerGet(document, pointer) {
   if (pointer === '') return document;

@@ -614,6 +614,15 @@ test('fmt shows event-stream/network/viewport/storage label instead of {}', () =
   assert.doesNotMatch(engine, /(EventSource|NetworkInformation|ScreenOrientation|VisualViewport|StorageManager|CookieStore|ReportingObserver)[^;]*v\.(close|lock|unlock|estimate|persist|persisted|get|getAll|set|delete|observe|disconnect|takeRecords|url|readyState|effectiveType|downlink|rtt|saveData|type|angle|width|height|scale|offsetLeft|offsetTop)\b/);
 });
 
+test('fmt shows DRM-keys/RTC-transport label instead of {}', () => {
+  // plain labels only; never read the key system, session id, licence
+  // statuses, certificates, candidates or transport state, or request
+  // a licence, generate a request, close a session or stop transport
+  for (const name of ['MediaKeySystemAccess', 'MediaKeys', 'MediaKeySession', 'MediaKeyStatusMap', 'RTCIceTransport', 'RTCDtlsTransport', 'RTCSctpTransport'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(MediaKeySystemAccess|MediaKeys|MediaKeySession|MediaKeyStatusMap|RTCIceTransport|RTCDtlsTransport|RTCSctpTransport)[^;]*v\.(createMediaKeys|getConfiguration|setServerCertificate|createSession|generateRequest|load|update|close|remove|get|has|forEach|getLocalCandidates|getRemoteCandidates|getSelectedCandidatePair|getLocalParameters|getRemoteParameters|getCertificates|start|stop|keySystem|sessionId|expiration|keyStatuses|state|component|role|iceTransport|dtlsTransport|maxMessageSize)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

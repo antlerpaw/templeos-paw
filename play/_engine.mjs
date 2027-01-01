@@ -934,6 +934,25 @@ const fmtWeb = (v) => {
     return "CookieStore";
   if (typeof ReportingObserver !== "undefined" && v instanceof ReportingObserver)
     return "ReportingObserver";
+  // klucze DRM i transporty RTC tez bez kluczy (puste {} albo sama
+  // nazwa EventTarget): sama etykieta, bez systemu kluczy, id sesji,
+  // statusow licencji, certyfikatow, kandydatow i stanu transportu;
+  // bez prosby o licencje, generowania zadania, zamykania sesji
+  // i zatrzymywania transportu
+  if (typeof MediaKeySystemAccess !== "undefined" && v instanceof MediaKeySystemAccess)
+    return "MediaKeySystemAccess";
+  if (typeof MediaKeys !== "undefined" && v instanceof MediaKeys)
+    return "MediaKeys";
+  if (typeof MediaKeySession !== "undefined" && v instanceof MediaKeySession)
+    return "MediaKeySession";
+  if (typeof MediaKeyStatusMap !== "undefined" && v instanceof MediaKeyStatusMap)
+    return "MediaKeyStatusMap";
+  if (typeof RTCIceTransport !== "undefined" && v instanceof RTCIceTransport)
+    return "RTCIceTransport";
+  if (typeof RTCDtlsTransport !== "undefined" && v instanceof RTCDtlsTransport)
+    return "RTCDtlsTransport";
+  if (typeof RTCSctpTransport !== "undefined" && v instanceof RTCSctpTransport)
+    return "RTCSctpTransport";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

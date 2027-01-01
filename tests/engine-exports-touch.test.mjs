@@ -49,6 +49,11 @@ test('export filter and args keep visible labels, not only placeholders', () => 
   assert.match(engine, /<label for="args">argumenty JSON<\/label>/);
 });
 
+test('args field is described by the visible JSON hint', () => {
+  assert.match(engine, /<p class="small" id="args-hint">kliknij funkcję\/klasę, podaj argumenty jako JSON/);
+  assert.match(engine, /id="args"[^>]*aria-describedby="args-hint"/);
+});
+
 test('bad JSON args explain the expected list instead of a raw parse error', () => {
   assert.match(engine, /argumenty JSON nie chcą się przeczytać/);
   assert.match(engine, /przykład: \[1,2\] albo \["tekst"\]/);

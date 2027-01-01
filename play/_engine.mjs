@@ -230,11 +230,11 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
         <canvas id="cv" width="640" height="480" role="img" aria-label="rysunek silnika ${escHtml(title)}"></canvas>
       </section>
       <section class="panel"><h2>🔍 eksporty silnika (${names.length})</h2>
-        <p class="small">kliknij funkcję/klasę, podaj argumenty jako JSON (np. <code>[1,2]</code> albo <code>["tekst"]</code>), a wywoła się prawdziwy kod z src/. klasy tworzone przez <code>new</code>.</p>
+        <p class="small" id="args-hint">kliknij funkcję/klasę, podaj argumenty jako JSON (np. <code>[1,2]</code> albo <code>["tekst"]</code>), a wywoła się prawdziwy kod z src/. klasy tworzone przez <code>new</code>.</p>
         <label for="filter">szukaj eksportu</label>
         <input type="text" id="filter" placeholder="szukaj eksportu…" aria-label="szukaj eksportu" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
         <label for="args">argumenty JSON</label>
-        <div class="controls"><input type="text" id="args" placeholder='argumenty JSON, np. []' value="[]" aria-label="argumenty JSON" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></div>
+        <div class="controls"><input type="text" id="args" placeholder='argumenty JSON, np. []' value="[]" aria-label="argumenty JSON" aria-describedby="args-hint" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></div>
         <p class="small" id="filter-count" aria-live="polite"></p>
         <div class="exports" id="exports"></div>
       </section>

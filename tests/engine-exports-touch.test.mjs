@@ -73,3 +73,7 @@ test('scrollable extra result (table or chart) is keyboard-focusable and named',
   assert.match(engine, /<div id="extra" tabindex="0" role="region" aria-label="dodatkowy wynik silnika: tabela albo wykres, przewijany"><\/div>/);
   assert.match(engine, /#extra\{overflow:auto;max-height:60dvh\}/);
 });
+
+test('engine canvas carries fallback text when canvas is unavailable', () => {
+  assert.match(engine, /<canvas id="cv"[^>]*>rysunek silnika \$\{escHtml\(title\)\}: twoja przeglądarka nie pokazuje canvas, ale wynik tekstowy powyżej dalej działa/);
+});

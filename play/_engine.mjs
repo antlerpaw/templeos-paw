@@ -228,7 +228,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
         <div id="extra" tabindex="0" role="region" aria-label="dodatkowy wynik silnika: tabela albo wykres, przewijany"></div>
         <h2 style="margin-top:14px">wynik</h2><div id="out" tabindex="0" role="log" aria-label="wynik silnika, przewijany" aria-live="polite">wybierz demo powyżej… powoli, powoli ☁️</div>
         <h2 style="margin-top:14px">rysunek silnika</h2>
-        <canvas id="cv" width="640" height="480" role="img" aria-label="rysunek silnika ${escHtml(title)}"></canvas>
+        <canvas id="cv" width="640" height="480" role="img" aria-label="rysunek silnika ${escHtml(title)}">rysunek silnika ${escHtml(title)}: twoja przeglądarka nie pokazuje canvas, ale wynik tekstowy powyżej dalej działa powoli ☁️</canvas>
       </section>
       <section class="panel"><h2>🔍 eksporty silnika (${names.length})</h2>
         <p class="small" id="args-hint">kliknij funkcję/klasę, podaj argumenty jako JSON (np. <code>[1,2]</code> albo <code>["tekst"]</code>), a wywoła się prawdziwy kod z src/. klasy tworzone przez <code>new</code>.</p>

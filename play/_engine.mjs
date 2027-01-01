@@ -634,6 +634,42 @@ const fmtWeb = (v) => {
     return "XRReferenceSpace";
   if (typeof XRRenderState !== "undefined" && v instanceof XRRenderState)
     return "XRRenderState";
+  // Bluetooth/USB/Serial/HID tez bez kluczy, a urzadzenia jako podklasy
+  // EventTarget pokazywaly sama nazwe, reszta puste {}: sama etykieta,
+  // bez id/nazwy/producenta/numeru seryjnego urzadzenia i bez proszenia
+  // o urzadzenie, laczenia, otwierania ani wysylania raportow
+  if (typeof Bluetooth !== "undefined" && v instanceof Bluetooth)
+    return "Bluetooth";
+  if (typeof BluetoothDevice !== "undefined" && v instanceof BluetoothDevice)
+    return "BluetoothDevice";
+  if (typeof BluetoothRemoteGATTServer !== "undefined" && v instanceof BluetoothRemoteGATTServer)
+    return "BluetoothRemoteGATTServer";
+  if (typeof BluetoothRemoteGATTService !== "undefined" && v instanceof BluetoothRemoteGATTService)
+    return "BluetoothRemoteGATTService";
+  if (typeof BluetoothRemoteGATTCharacteristic !== "undefined" && v instanceof BluetoothRemoteGATTCharacteristic)
+    return "BluetoothRemoteGATTCharacteristic";
+  if (typeof BluetoothRemoteGATTDescriptor !== "undefined" && v instanceof BluetoothRemoteGATTDescriptor)
+    return "BluetoothRemoteGATTDescriptor";
+  if (typeof USB !== "undefined" && v instanceof USB)
+    return "USB";
+  if (typeof USBDevice !== "undefined" && v instanceof USBDevice)
+    return "USBDevice";
+  if (typeof USBConfiguration !== "undefined" && v instanceof USBConfiguration)
+    return "USBConfiguration";
+  if (typeof USBInterface !== "undefined" && v instanceof USBInterface)
+    return "USBInterface";
+  if (typeof USBAlternateInterface !== "undefined" && v instanceof USBAlternateInterface)
+    return "USBAlternateInterface";
+  if (typeof USBEndpoint !== "undefined" && v instanceof USBEndpoint)
+    return "USBEndpoint";
+  if (typeof Serial !== "undefined" && v instanceof Serial)
+    return "Serial";
+  if (typeof SerialPort !== "undefined" && v instanceof SerialPort)
+    return "SerialPort";
+  if (typeof HID !== "undefined" && v instanceof HID)
+    return "HID";
+  if (typeof HIDDevice !== "undefined" && v instanceof HIDDevice)
+    return "HIDDevice";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

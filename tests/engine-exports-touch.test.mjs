@@ -537,6 +537,16 @@ test('fmt shows XR label instead of {}', () => {
   assert.doesNotMatch(engine, /v\.(requestSession|end)\(/);
 });
 
+test('fmt shows Bluetooth/USB/Serial/HID label instead of {}', () => {
+  // none has keys, so JSON showed {} (devices showed only the EventTarget
+  // name); plain labels only, never device id/name/manufacturer/serial,
+  // never request a device, connect, open or send reports
+  for (const name of ['Bluetooth', 'BluetoothDevice', 'BluetoothRemoteGATTServer', 'BluetoothRemoteGATTService', 'BluetoothRemoteGATTCharacteristic', 'BluetoothRemoteGATTDescriptor', 'USB', 'USBDevice', 'USBConfiguration', 'USBInterface', 'USBAlternateInterface', 'USBEndpoint', 'Serial', 'SerialPort', 'HID', 'HIDDevice'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(Bluetooth|USB|Serial|HID)[^;]*v\.(id|name|manufacturerName|serialNumber|productName|vendorId|productId)\b/);
+  assert.doesNotMatch(engine, /v\.(requestDevice|requestPort|getDevices|sendReport)\(/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

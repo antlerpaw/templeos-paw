@@ -416,7 +416,20 @@ test('fmt shows Performance/Worker/Location/History/Screen/Storage label instead
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.match(engine, /return `Location\(\$\{clipText\(v\.origin \+ v\.pathname\)\}\)`;/);
   assert.doesNotMatch(engine, /v\.(now|getEntries|terminate|getItem|key)\(/);
-  assert.doesNotMatch(engine, /v\.(state|search|hash)\b/);
+  // v.state is only the ServiceWorker lifecycle below, never History state
+  assert.doesNotMatch(engine, /v\.(search|hash)\b/);
+  assert.match(engine, /return `History\(\$\{v\.length\}\)`;/);
+});
+
+test('fmt shows CacheStorage/Cache/IDBFactory/ServiceWorker label instead of {}', () => {
+  // none has keys, so JSON showed {} (SW types showed only the EventTarget
+  // name); plain labels, script/scope without query, never list caches or
+  // databases (async, names may be private) or touch the worker
+  for (const name of ['CacheStorage', 'Cache', 'IDBFactory', 'ServiceWorker', 'ServiceWorkerRegistration', 'ServiceWorkerContainer'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.match(engine, /const u = new URL\(v\.scriptURL\); addr = `, \$\{clipText\(u\.origin \+ u\.pathname\)\}`;/);
+  assert.match(engine, /const u = new URL\(v\.scope\); addr = `\(\$\{clipText\(u\.origin \+ u\.pathname\)\}\)`;/);
+  assert.doesNotMatch(engine, /v\.(databases|open|delete|match|put|add|update|postMessage)\(/);
 });
 
 test('fmt shared references are not cycles, only ancestors are', () => {

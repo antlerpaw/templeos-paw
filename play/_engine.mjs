@@ -459,6 +459,28 @@ const fmtWeb = (v) => {
     return `Screen(${v.width}×${v.height}, ${v.colorDepth} bit)`;
   if (typeof Storage !== "undefined" && v instanceof Storage)
     return `Storage(${v.length} wpisow)`;
+  // CacheStorage/Cache/IDBFactory tez bez kluczy: sama etykieta, bez
+  // wyliczania cache'ow i baz (to async i nazwy moga byc prywatne);
+  // ServiceWorker pokazuje stan i skrypt bez query, rejestracja zakres
+  // bez query, kontener sama etykiete, bez register/postMessage/update
+  if (typeof CacheStorage !== "undefined" && v instanceof CacheStorage)
+    return "CacheStorage";
+  if (typeof Cache !== "undefined" && v instanceof Cache)
+    return "Cache";
+  if (typeof IDBFactory !== "undefined" && v instanceof IDBFactory)
+    return "IDBFactory";
+  if (typeof ServiceWorker !== "undefined" && v instanceof ServiceWorker) {
+    let addr = "";
+    try { const u = new URL(v.scriptURL); addr = `, ${clipText(u.origin + u.pathname)}`; } catch { addr = ""; }
+    return `ServiceWorker(${clipText(v.state || "?")}${addr})`;
+  }
+  if (typeof ServiceWorkerRegistration !== "undefined" && v instanceof ServiceWorkerRegistration) {
+    let addr = "";
+    try { const u = new URL(v.scope); addr = `(${clipText(u.origin + u.pathname)})`; } catch { addr = ""; }
+    return `ServiceWorkerRegistration${addr}`;
+  }
+  if (typeof ServiceWorkerContainer !== "undefined" && v instanceof ServiceWorkerContainer)
+    return "ServiceWorkerContainer";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

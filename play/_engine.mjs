@@ -577,6 +577,21 @@ const fmtWeb = (v) => {
   // odczytow (x/y/z, quaternion, natezenie swiatla) i bez start/stop
   if (typeof Sensor !== "undefined" && v instanceof Sensor)
     return `${clipText(v.constructor?.name || "Sensor")}(${v.activated ? "aktywny" : "nieaktywny"})`;
+  // WebRTC tez bez kluczy, a polaczenie i kanal danych jako podklasy
+  // EventTarget pokazywaly sama nazwe: polaczenie tylko ze stanem, kanal
+  // tylko ze stanem gotowosci (bez etykiety), nadawca/odbiorca sama
+  // etykieta, transceiver tylko z kierunkiem; bez SDP, kandydatow ICE,
+  // adresow, wysylania danych i bez zamykania polaczenia ani kanalu
+  if (typeof RTCPeerConnection !== "undefined" && v instanceof RTCPeerConnection)
+    return `RTCPeerConnection(${clipText(v.connectionState)})`;
+  if (typeof RTCDataChannel !== "undefined" && v instanceof RTCDataChannel)
+    return `RTCDataChannel(${clipText(v.readyState)})`;
+  if (typeof RTCRtpSender !== "undefined" && v instanceof RTCRtpSender)
+    return "RTCRtpSender";
+  if (typeof RTCRtpReceiver !== "undefined" && v instanceof RTCRtpReceiver)
+    return "RTCRtpReceiver";
+  if (typeof RTCRtpTransceiver !== "undefined" && v instanceof RTCRtpTransceiver)
+    return `RTCRtpTransceiver(${clipText(v.direction)})`;
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

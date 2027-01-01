@@ -504,6 +504,19 @@ test('fmt shows Sensor label instead of {}', () => {
   assert.doesNotMatch(engine, /v\.(quaternion|illuminance)\b/);
 });
 
+test('fmt shows RTCPeerConnection/RTCDataChannel label instead of {}', () => {
+  // none has keys, so JSON showed {} (peer connection and data channel
+  // showed only the EventTarget name); connection and ready state,
+  // sender/receiver plain labels, transceiver direction only; never
+  // show SDP, ICE candidates, addresses or channel label, never send
+  // data or close the connection/channel
+  for (const name of ['RTCPeerConnection', 'RTCDataChannel', 'RTCRtpSender', 'RTCRtpReceiver', 'RTCRtpTransceiver'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.match(engine, /return `RTCPeerConnection\(\$\{clipText\(v\.connectionState\)\}\)`;/);
+  assert.doesNotMatch(engine, /v\.(localDescription|remoteDescription|iceConnectionState)\b/);
+  assert.doesNotMatch(engine, /RTCDataChannel[^;]*v\.(label|protocol|id)\b/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

@@ -16,21 +16,35 @@ export function wrapSave(state, meta = {}) {
   return payload;
 }
 export function verifySave(save) {
-  if (!save || typeof save !== "object") {
+  if (!save || typeof save !== "object" || Array.isArray(save)) {
     return { ok: false, reason: "not an object" };
+  }
+  if (!Number.isInteger(save.version) || save.version < 1) {
+    return { ok: false, reason: "invalid version" };
+  }
+  if (save.version > SAVE_VERSION) {
+    return { ok: false, reason: `save version ${save.version} is newer than supported ${SAVE_VERSION}` };
   }
   if (!save.state) {
     return { ok: false, reason: "missing state" };
   }
+  if (save.version >= SAVE_VERSION && (!Number.isFinite(save.savedAtMinute) || save.savedAtMinute < 0)) {
+    return { ok: false, reason: "invalid savedAtMinute" };
+  }
+  if (save.version >= SAVE_VERSION && typeof save.label !== "string") {
+    return { ok: false, reason: "invalid label" };
+  }
   if (!save.checksum) {
     return { ok: false, reason: "missing checksum" };
   }
-  const expected = checksumOf({ version: save.version, state: save.state });
+  let expected;
+  try {
+    expected = checksumOf({ version: save.version, state: save.state });
+  } catch {
+    return { ok: false, reason: "state is not serializable" };
+  }
   if (expected !== save.checksum) {
     return { ok: false, reason: "checksum mismatch" };
-  }
-  if (save.version > SAVE_VERSION) {
-    return { ok: false, reason: `save version ${save.version} is newer than supported ${SAVE_VERSION}` };
   }
   return { ok: true, version: save.version };
 }
@@ -41,6 +55,8 @@ export function migrateSave(save) {
     migrated.state.decorations = migrated.state.decorations ?? { items: [], counter: 0 };
     migrated.state.quests = migrated.state.quests ?? { quests: [], counter: 0, completedCount: 0, failedCount: 0 };
     migrated.version = 2;
+    migrated.savedAtMinute ??= migrated.state.minute ?? 0;
+    migrated.label ??= "mofumofu save";
     migrated.checksum = checksumOf({ version: migrated.version, state: migrated.state });
     migrated.migratedFrom = 1;
   }
@@ -111,6 +127,7 @@ export class SaveSlots {
 }
 export function validateStateShape(state) {
   const problems = [];
+  if (!state || typeof state !== "object" || Array.isArray(state)) return ["state is not an object"];
   const required = ["minute", "day", "network", "trains", "economy"];
   for (const key of required) {
     if (!(key in (state || {}))) {
@@ -120,8 +137,17 @@ export function validateStateShape(state) {
   if (state && !Number.isFinite(state.minute)) {
     problems.push("minute is not finite");
   }
+  if (state && (!Number.isInteger(state.day) || state.day < 1)) {
+    problems.push("day is not a positive integer");
+  }
+  if (state && (!state.network || typeof state.network !== "object" || Array.isArray(state.network))) {
+    problems.push("network is not an object");
+  }
   if (state && !Array.isArray(state.trains)) {
     problems.push("trains is not an array");
+  }
+  if (state && (!state.economy || typeof state.economy !== "object" || Array.isArray(state.economy))) {
+    problems.push("economy is not an object");
   }
   return problems;
 }

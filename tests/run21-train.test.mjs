@@ -12,7 +12,7 @@ import {
   TrainUnit, brakingDistanceKm, safeSpeedForDistance, fleetStats,
   DriverBot, signalFor,
   ReplayLog, replayEvents, stateHash, findFork,
-  wrapSave, verifySave, unwrapSave, migrateSave, SaveSlots, checksumOf,
+  wrapSave, verifySave, unwrapSave, migrateSave, SaveSlots, checksumOf, validateStateShape,
   renderAsciiMap, renderDepartureBoard, renderHud, renderBarChart, canvasCommands, applyCanvasCommands, frameDiff,
   TrainSim, createSim,
 } from "../src/train/index.mjs";
@@ -461,6 +461,22 @@ test("save checksum catches corruption and migrates v1", () => {
   slots.put("a", save);
   assert.equal(slots.list()[0].slotId, "a");
   assert.throws(() => slots.get("missing"));
+});
+
+test("save validation rejects malformed envelopes and incomplete simulation states", () => {
+  const base = wrapSave({ minute: 0, day: 1, network: {}, trains: [], economy: {} });
+  for (const edit of [
+    (save) => { save.version = 0; },
+    (save) => { save.savedAtMinute = NaN; },
+    (save) => { save.label = 42; },
+    (save) => { save.state = { bad: () => 1 }; },
+  ]) {
+    const malformed = structuredClone(base);
+    edit(malformed);
+    assert.equal(verifySave(malformed).ok, false);
+  }
+  assert.deepEqual(validateStateShape(null), ["state is not an object"]);
+  assert.ok(validateStateShape({ minute: 1, day: 0, network: [], trains: {}, economy: null }).length >= 4);
 });
 
 test("ascii map, departure board, hud and chart render", () => {

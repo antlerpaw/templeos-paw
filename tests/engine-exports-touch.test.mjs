@@ -632,6 +632,15 @@ test('fmt shows MIDI/speech-recognition label instead of {}', () => {
   assert.doesNotMatch(engine, /(MIDIAccess|MIDIInput|MIDIOutput|MIDIPort|SpeechRecognition|SpeechGrammar|SpeechGrammarList)[^;]*v\.(open|close|send|clear|start|stop|abort|addFromString|addFromURI|item|inputs|outputs|sysexEnabled|id|manufacturer|name|type|version|state|connection|lang|continuous|interimResults|maxAlternatives|grammars|src|weight|length)\\b/);
 });
 
+test('fmt shows idle/media-query/stylesheet/performance-entry label instead of {}', () => {
+  // plain labels only; never read user/screen idle state, the media
+  // query text, stylesheet addresses, or entry name/timings, and never
+  // start detection, request permission or listen for changes
+  for (const name of ['IdleDetector', 'MediaQueryList', 'StyleSheetList', 'PerformanceEntry'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(IdleDetector|MediaQueryList|StyleSheetList|PerformanceEntry)[^;]*v\.(start|requestPermission|addListener|removeListener|addEventListener|removeEventListener|item|userState|screenState|media|matches|length|name|entryType|startTime|duration|toJSON)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

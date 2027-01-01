@@ -972,6 +972,19 @@ const fmtWeb = (v) => {
     return "SpeechGrammar";
   if (typeof SpeechGrammarList !== "undefined" && v instanceof SpeechGrammarList)
     return "SpeechGrammarList";
+  // bezczynnosc, zapytanie o ekran, lista arkuszy i wpis wydajnosci tez
+  // bez kluczy (puste {} albo sama nazwa EventTarget): sama etykieta,
+  // bez stanu uzytkownika i ekranu, tresci zapytania, adresow arkuszy,
+  // nazwy i czasow wpisu; bez startu wykrywania, prosby o zgode,
+  // nasluchiwania zmian i oprozniania kolejki wpisow
+  if (typeof IdleDetector !== "undefined" && v instanceof IdleDetector)
+    return "IdleDetector";
+  if (typeof MediaQueryList !== "undefined" && v instanceof MediaQueryList)
+    return "MediaQueryList";
+  if (typeof StyleSheetList !== "undefined" && v instanceof StyleSheetList)
+    return "StyleSheetList";
+  if (typeof PerformanceEntry !== "undefined" && v instanceof PerformanceEntry)
+    return "PerformanceEntry";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

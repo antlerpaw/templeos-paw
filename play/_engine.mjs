@@ -286,6 +286,23 @@ const fmtError = (v, depth = 0, path = new Set()) => {
   } finally { path.delete(v); }
 };
 
+// generator/iterator nie ma kluczy, wiec JSON pokazywal puste {}; nie
+// wolno go zuzyc samym wyswietleniem, wiec tylko etykieta z tagu albo
+// protokolu, bez wolania next/Symbol.iterator. Samo next nie wystarczy:
+// obiekt stanu gry tez moze miec pole next, a to nie iterator
+const fmtIterator = (v) => {
+  // rzucajacy getter next/tag nie zabija pol obiektu: to nie iterator
+  // do pokazania, wiec null i zwykla droga JSON pokazuje reszte
+  try {
+    if (!v || typeof v !== "object" || typeof v.next !== "function") return null;
+    const tag = v[Symbol.toStringTag];
+    if (typeof tag === "string" && /(^| )(AsyncGenerator|Generator|Iterator Helper|Iterator)$/.test(tag)) return `[${clipText(tag)}]`;
+    if (typeof v[Symbol.asyncIterator] === "function") return "[AsyncIterator]";
+    if (typeof v[Symbol.iterator] === "function") return "[Iterator]";
+  } catch { return null; }
+  return null;
+};
+
 function fmt(v) {
   if (v === undefined) return "undefined";
   // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
@@ -321,6 +338,7 @@ function fmt(v) {
   if (v instanceof WeakMap) return "[WeakMap]";
   if (v instanceof WeakSet) return "[WeakSet]";
   if (v instanceof WeakRef) return v.deref() === undefined ? "[WeakRef (pusty)]" : "[WeakRef]";
+  const it = fmtIterator(v); if (it) return it;
   if (v instanceof Map) return `Map(${v.size}) ` + fmt(first20([...v.entries()], v.size));
   if (v instanceof Set) return `Set(${v.size}) ` + fmt(first20([...v], v.size));
   } catch { return "[obiekt rzuca]"; }
@@ -345,6 +363,7 @@ function fmt(v) {
       if (val instanceof WeakMap) return "[WeakMap]";
       if (val instanceof WeakSet) return "[WeakSet]";
       if (val instanceof WeakRef) return val.deref() === undefined ? "[WeakRef (pusty)]" : "[WeakRef]";
+      const it = fmtIterator(val); if (it) return it;
       } catch { return "[obiekt rzuca]"; }
       if (typeof val === "number" && !Number.isFinite(val)) return String(val);
       if (typeof val === "bigint") return fmtBigInt(val);

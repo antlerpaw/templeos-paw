@@ -263,6 +263,22 @@ test('fmt shows Error.cause chain, not just name and message', () => {
   assert.match(engine, /\} finally \{ path\.delete\(v\); \}/);
 });
 
+test('fmt shows generator/iterator label instead of {}, without consuming it', () => {
+  // generators/iterators have no keys, so JSON showed {}; showing must
+  // not call next (that would consume the result), and a bare next field
+  // is not enough — a game-state object may have one without being an
+  // iterator. A throwing next/tag getter falls back to plain JSON so
+  // the object's other fields survive
+  assert.match(engine, /const fmtIterator = \(v\) => \{/);
+  assert.ok(engine.includes('if (typeof tag === "string" && /(^| )(AsyncGenerator|Generator|Iterator Helper|Iterator)$/.test(tag)) return `[${clipText(tag)}]`;'));
+  assert.match(engine, /if \(typeof v\[Symbol\.asyncIterator\] === "function"\) return "\[AsyncIterator\]";/);
+  assert.match(engine, /if \(typeof v\[Symbol\.iterator\] === "function"\) return "\[Iterator\]";/);
+  assert.match(engine, /\} catch \{ return null; \}/);
+  assert.match(engine, /const it = fmtIterator\(v\); if \(it\) return it;/);
+  assert.match(engine, /const it = fmtIterator\(val\); if \(it\) return it;/);
+  assert.doesNotMatch(engine, /fmtIterator[\s\S]{0,600}v\.next\(\)/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

@@ -1037,3 +1037,48 @@ test('db16 example and key buttons say what a tap runs (aria-label)', () => {
   assert.match(db16, /b\.setAttribute\('aria-label', `przykład: \$\{label\} \(\${sub\}\), uruchom komendy: \$\{cmds\.join\('; '\)\}`\)/);
   assert.match(db16, /b\.setAttribute\('aria-label', `klucz \$\{key\}, typ \$\{entry\.type\}` \+/);
 });
+
+test('all home and play pages keep core keyboard and name semantics', () => {
+  const play = readdirSync(new URL('../play/', import.meta.url)).filter((f) => f.endsWith('.html'));
+  const pages = ['../index.html', ...play.map((f) => `../play/${f}`)];
+  const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
+  const bakerySource = readFileSync(new URL('../play/bakery.html', import.meta.url), 'utf8');
+  for (const rel of pages) {
+    const html = readFileSync(new URL(rel, import.meta.url), 'utf8');
+    const focusSource = html.includes('_engine') ? shell : html;
+    assert.match(focusSource, /:focus-visible\s*\{[^}]*outline\s*:/, `${rel}: visible keyboard focus`);
+
+    for (const m of html.matchAll(/<(img|svg)(?=[\s/>])([^>]*)>/gi)) {
+      const [, tag, attrs] = m;
+      assert.ok(/\baria-hidden\s*=\s*(["'])true\1/i.test(attrs)
+        || (tag.toLowerCase() === 'img' && /\balt\s*=\s*(["'])[^"']*\1/i.test(attrs))
+        || (tag.toLowerCase() === 'svg' && /\brole\s*=\s*(["'])img\1/i.test(attrs) && /\baria-label\s*=\s*(["'])[^"']+\3/i.test(attrs)),
+      `${rel}: image/SVG needs alt, aria-hidden, or an SVG accessible name`);
+    }
+
+    for (const m of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)) {
+      const [, attrs, content] = m;
+      const text = content.replace(/<[^>]*>/g, ' ').replace(/&(?:#\d+|#x[\da-f]+|[a-z]+);/gi, ' ').trim();
+      const generatedBakeryButton = rel === '../play/bakery.html' && /^\s*type="button"\s*$/.test(attrs) && !text
+        && /const ariaLabel = `\$\{caption\}: \$\{label\}`;[\s\S]*?setAttribute\("aria-label", ariaLabel\)/.test(bakerySource);
+      assert.ok(/\baria-label\s*=\s*(["'])[^"']+\1/i.test(attrs) || text || generatedBakeryButton,
+        `${rel}: button needs an accessible name`);
+    }
+
+    for (const m of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+      const [, attrs, content] = m;
+      const text = content.replace(/<[^>]*>/g, ' ').replace(/&(?:#\d+|#x[\da-f]+|[a-z]+);/gi, ' ').trim();
+      assert.ok(/\baria-label\s*=\s*(["'])[^"']+\1/i.test(attrs) || text, `${rel}: link needs descriptive text`);
+    }
+
+    const headings = [...html.matchAll(/<h([1-6])\b/gi)].map((m) => Number(m[1]));
+    for (let i = 1; i < headings.length; i++) {
+      assert.ok(headings[i] <= headings[i - 1] + 1, `${rel}: heading level skips from h${headings[i - 1]} to h${headings[i]}`);
+    }
+  }
+
+  // bakery builds an initially empty button, then fills both its visible
+  // text and contextual aria-label from the customer description.
+  assert.match(bakerySource, /const ariaLabel = `\$\{caption\}: \$\{label\}`;[\s\S]*?setAttribute\("aria-label", ariaLabel\)/,
+    'bakery: generated customer buttons receive contextual accessible names');
+});

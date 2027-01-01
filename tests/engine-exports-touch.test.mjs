@@ -181,7 +181,7 @@ test('fmt throwing getter shows a marker, siblings survive', () => {
 });
 
 test('fmt throwing toJSON shows a marker, siblings survive, good toJSON still works', () => {
-  assert.match(engine, /const hasToJSON = \(v\) => \{ try \{ return !!v && \(typeof v === "object" \|\| typeof v === "function"\) && !\(v instanceof Date\) && typeof v\.toJSON === "function"; \} catch \{ return true; \} \};/);
+  assert.match(engine, /const hasToJSON = \(v\) => \{ try \{ if \(v instanceof Date\) \{ try \{ v\.getTime\(\); return false; \} catch \{ return true; \} \}/);
   assert.match(engine, /const resolveToJSON = \(v, k\) => \{ try \{ return hasToJSON\(v\) \? v\.toJSON\(k\) : v; \} catch \{ return "\[toJSON rzuca\]"; \} \};/);
   assert.match(engine, /if \(hasToJSON\(v\)\) \{ let r; try \{ r = v\.toJSON\(""\)/);
 });
@@ -199,6 +199,15 @@ test('fmt throwing proxy get trap shows a field marker, siblings survive', () =>
   assert.match(engine, /const childToJSON = \(val, keys\) => keys\.some\(\(k\) => \{ try \{ return hasToJSON\(val\[k\]\); \} catch \{ return true; \} \}\);/);
   // nested array length read through a get trap gets the root marker too
   assert.match(engine, /if \(Array\.isArray\(val\)\) \{ try \{ arrLen = val\.length; \} catch \{ return "\[obiekt rzuca\]"; \} \}/);
+});
+
+test('fmt proxy on a builtin (Map/Set/Date/...) shows a marker, siblings survive', () => {
+  // proxy passes instanceof but has no internal slots: size/getTime/
+  // byteLength/deref/valueOf throw — root and nested get the marker
+  assert.match(engine, /try \{\n  if \(v instanceof Date\)/);
+  assert.match(engine, /\} catch \{ return "\[obiekt rzuca\]"; \}\n  \/\/ korzen nie ma rodzica/);
+  assert.match(engine, /let has; try \{ has = i in val; \} catch \{ cut\.push\("\[getter rzuca\]"\); continue; \}/);
+  assert.match(engine, /\} catch \{ try \{ return String\(v\); \} catch \{ return "\[obiekt rzuca\]"; \} \}/);
 });
 
 test('fmt shared references are not cycles, only ancestors are', () => {

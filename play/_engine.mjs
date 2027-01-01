@@ -218,7 +218,7 @@ const hasGetter = (v) => { try { return Object.values(Object.getOwnPropertyDescr
 // rodzic idzie przez bezpieczna kopie i rozwiazuje toJSON dziecka sam:
 // dobre toJSON daje swoj wynik jak dotad, rzucajace pokazuje marker,
 // a sasiedzi zostaja. Date ma wlasny marker, wiec jej toJSON nie wolamy
-const hasToJSON = (v) => { try { return !!v && (typeof v === "object" || typeof v === "function") && !(v instanceof Date) && typeof v.toJSON === "function"; } catch { return true; } };
+const hasToJSON = (v) => { try { if (v instanceof Date) { try { v.getTime(); return false; } catch { return true; } } return !!v && (typeof v === "object" || typeof v === "function") && typeof v.toJSON === "function"; } catch { return true; } };
 const resolveToJSON = (v, k) => { try { return hasToJSON(v) ? v.toJSON(k) : v; } catch { return "[toJSON rzuca]"; } };
 // odczyt pola tez moze rzucac bez gettera w deskryptorze (trap get proxy):
 // sonda childToJSON juz czyta kazde pole, wiec rzucajacy odczyt znaczy
@@ -242,6 +242,10 @@ function fmt(v) {
     catch { return "[obiekt rzuca]"; }
   }
   // zla data w JSON to null, a tablice typowane to obiekt z indeksami — nie wynik silnika
+  // proxy na wbudowanym typie (Map/Set/Date/DataView/...) przechodzi
+  // instanceof, ale nie ma slotow wewnetrznych: size/getTime/byteLength
+  // rzucaja — marker zamiast wybuchu calego fmt, sasiedzi zostaja
+  try {
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? "Date(invalid)" : `Date(${v.toISOString()})`;
   if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return fmtView(v);
   if (v instanceof DataView) return `DataView(${v.byteLength} B)`;
@@ -254,6 +258,7 @@ function fmt(v) {
   if (v instanceof WeakRef) return v.deref() === undefined ? "[WeakRef (pusty)]" : "[WeakRef]";
   if (v instanceof Map) return `Map(${v.size}) ` + fmt(first20([...v.entries()], v.size));
   if (v instanceof Set) return `Set(${v.size}) ` + fmt(first20([...v], v.size));
+  } catch { return "[obiekt rzuca]"; }
   // korzen nie ma rodzica, ktory rozwiazalby jego toJSON w kopii
   if (hasToJSON(v)) { let r; try { r = v.toJSON(""); } catch { return "[toJSON rzuca]"; } if (r !== v) return fmt(r); }
   try {
@@ -264,7 +269,8 @@ function fmt(v) {
       while (stack.length && stack[stack.length - 1] !== this) stack.pop();
       // Date ma toJSON, wiec replacer widzi juz tekst/null — oryginal siedzi w holderze
       const orig = this?.[k];
-      if (orig instanceof Date) return Number.isNaN(orig.getTime()) ? "Date(invalid)" : `Date(${orig.toISOString()})`;
+      try { if (orig instanceof Date) return Number.isNaN(orig.getTime()) ? "Date(invalid)" : `Date(${orig.toISOString()})`; } catch { return "[obiekt rzuca]"; }
+      try {
       if (ArrayBuffer.isView(val) && !(val instanceof DataView)) return fmtView(val);
       if (val instanceof DataView) return `DataView(${val.byteLength} B)`;
       if (val instanceof ArrayBuffer) return `ArrayBuffer(${val.byteLength} B)`;
@@ -272,6 +278,7 @@ function fmt(v) {
       if (val instanceof WeakMap) return "[WeakMap]";
       if (val instanceof WeakSet) return "[WeakSet]";
       if (val instanceof WeakRef) return val.deref() === undefined ? "[WeakRef (pusty)]" : "[WeakRef]";
+      } catch { return "[obiekt rzuca]"; }
       if (typeof val === "number" && !Number.isFinite(val)) return String(val);
       if (typeof val === "bigint") return fmtBigInt(val);
       if (typeof val === "function") { try { return `[fn ${clipText(val.name || "anon")}]`; } catch { return "[obiekt rzuca]"; } }
@@ -281,11 +288,13 @@ function fmt(v) {
       // opakowane prymitywy: JSON robi ze Stringa obiekt indeksow, z Number(NaN)
       // null, z Symbola puste {}, a BigInt gubi n — pokazujemy sama wartosc
       // (replacer widzi tez korzen, wiec gora i zagniezdzenie ida ta sama droga)
+      try {
       if (val instanceof String) return clipText(String(val));
       if (val instanceof Number) return Number.isFinite(Number(val)) ? Number(val) : String(val);
       if (val instanceof Boolean) return val.valueOf();
       if (val instanceof BigInt) return fmtBigInt(val.valueOf());
       if (val instanceof Symbol) return clipText(String(val.valueOf()));
+      } catch { return "[obiekt rzuca]"; }
       // bardzo glebokie zagniezdzenie: JSON rekurencyjnie wybucha stosem
       // (catch pokazuje [object Object]), a 200 poziomow ucina sie w polowie
       // po 6000 znakow — marker glebokosci zamiast tego, sasiedzi zostaja
@@ -294,8 +303,10 @@ function fmt(v) {
       if (val && typeof val === "object") { if (stack.includes(val)) return "[cykl]"; stack.push(val); }
       // zagniezdzone Map/Set/RegExp/Error JSON pokazuje jako puste {}, a to wynik silnika
       // wrapper tez na stos, zeby dzieci mialy holdera na szczycie sciezki
+      try {
       if (val instanceof Map) { const wrap = { [`Map(${val.size})`]: first20([...val.entries()], val.size) }; stack.push(wrap); return wrap; }
       if (val instanceof Set) { const wrap = { [`Set(${val.size})`]: first20([...val], val.size) }; stack.push(wrap); return wrap; }
+      } catch { return "[obiekt rzuca]"; }
       // dluga zwykla tablica tez ma mowic, ile ukryto, zamiast ucinac sie
       // w polowie po 6000 znakow; prog 21, bo first20 dokleja marker jako 21.
       // element i takiej tablicy (Map/Set) nie wolno ciac drugi raz
@@ -307,14 +318,17 @@ function fmt(v) {
         const n = arrLen > 21 ? 20 : arrLen;
         const cut = [];
         for (let i = 0; i < n; i++) {
-          if (!(i in val)) { cut.length++; continue; }
+          let has; try { has = i in val; } catch { cut.push("[getter rzuca]"); continue; }
+          if (!has) { cut.length++; continue; }
           try { cut.push(resolveToJSON(val[i], String(i))); } catch { cut.push("[getter rzuca]"); }
         }
         if (arrLen > 21) cut.push(`… (jeszcze ${arrLen - 20})`);
         stack.push(cut); return cut;
       }
+      try {
       if (val instanceof RegExp) return clipText(String(val));
       if (val instanceof Error) return `${clipText(String(val.name))}: ${clipText(String(val.message))}`;
+      } catch { return "[obiekt rzuca]"; }
       // obiekt z wieloma kluczami tak samo: pierwsze 20 i marker, ile ukryto,
       // zamiast ucinania w polowie klucza po 6000 znakow; bardzo dlugi klucz
       // tnie sie jak dlugi tekst, a kolizja po cieciu dostaje numer
@@ -337,7 +351,7 @@ function fmt(v) {
     }, 2);
     if (s === undefined) return String(v);
     return s.length > 6000 ? s.slice(0, 6000) + `\n… (ucięte, jeszcze ${s.length - 6000} znaków)` : s;
-  } catch { return String(v); }
+  } catch { try { return String(v); } catch { return "[obiekt rzuca]"; } }
 }
 
 const escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

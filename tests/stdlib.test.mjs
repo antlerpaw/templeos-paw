@@ -467,6 +467,17 @@ describe('json', () => {
     assert.equal(getPath(original, 'a.zzz', 'fallback'), 'fallback');
     const built = setPath({}, 'x.y[0].z', 7);
     assert.deepEqual(built, { x: { y: [{ z: 7 }] } });
+    const prototype = Object.getPrototypeOf({});
+    const protectedTarget = {};
+    assert.throws(() => setPath(protectedTarget, ['__proto__', 'polluted'], true), /unsafe path segment/);
+    assert.throws(() => setPath(protectedTarget, 'safe.constructor.prototype.polluted', true), /unsafe path segment/);
+    assert.throws(() => setPath(null, 'a', 1), /target must be an object/);
+    assert.equal(Object.getPrototypeOf(protectedTarget), prototype);
+    assert.equal(Object.prototype.polluted, undefined);
+    const hostile = JSON.parse('{"safe": {"ok": 1}, "__proto__": {"polluted": true}, "constructor": {"prototype": {"polluted": true}}}');
+    const merged = stdlib.mergeDeep({}, hostile);
+    assert.deepEqual(merged, { safe: { ok: 1 } });
+    assert.equal(Object.prototype.polluted, undefined);
     assert.deepEqual(unflattenObject(flattenObject(original)), original);
   });
   test('diff + patch roundtrip', () => {

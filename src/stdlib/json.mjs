@@ -262,15 +262,25 @@ export function getPath(object, path, defaultValue = undefined) {
 export function setPath(object, path, value) {
   const parts = Array.isArray(path) ? path : String(path).replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean);
   if (!parts.length) throw new RangeError('path must not be empty');
+  if (object === null || (typeof object !== 'object' && typeof object !== 'function')) {
+    throw new TypeError('path target must be an object');
+  }
   let cur = object;
   for (let i = 0; i < parts.length - 1; i++) {
     const part = parts[i];
+    if (part === '__proto__' || part === 'constructor' || part === 'prototype') {
+      throw new TypeError(`unsafe path segment: ${part}`);
+    }
     if (cur[part] == null || typeof cur[part] !== 'object') {
       cur[part] = /^\d+$/.test(parts[i + 1]) ? [] : {};
     }
     cur = cur[part];
   }
-  cur[parts.at(-1)] = value;
+  const finalPart = parts.at(-1);
+  if (finalPart === '__proto__' || finalPart === 'constructor' || finalPart === 'prototype') {
+    throw new TypeError(`unsafe path segment: ${finalPart}`);
+  }
+  cur[finalPart] = value;
   return object;
 }
 export function flattenObject(object, { separator = '.', prefix = '' } = {}) {
@@ -474,6 +484,7 @@ export function mergeDeep(target, ...sources) {
   for (const source of sources) {
     if (!source || typeof source !== 'object') continue;
     for (const key of Object.keys(source)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
       const incoming = source[key];
       if (incoming && typeof incoming === 'object' && !Array.isArray(incoming) &&
           out[key] && typeof out[key] === 'object' && !Array.isArray(out[key])) {

@@ -227,8 +227,16 @@ function fmt(v) {
   // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
   if (typeof v === "number" && !Number.isFinite(v)) return String(v);
   if (typeof v === "bigint") return fmtBigInt(v);
-  if (typeof v === "function") return `[function ${clipText(v.name || "anon")}]`;
+  if (typeof v === "function") { try { return `[function ${clipText(v.name || "anon")}]`; } catch { return "[obiekt rzuca]"; } }
   if (typeof v === "symbol") return clipText(String(v));
+  // proxy rzucajace przy kluczach (albo cofniete) zabija caly wynik tak samo
+  // jak rzucajacy getter, a cofniete wybucha juz na instanceof — marker
+  // zamiast [object Object], sasiedzi zostaja; duze tablice/widoki/String
+  // pomijamy w sondzie, zeby nie wyliczac milionow kluczy
+  if (v && typeof v === "object") {
+    try { if (!ArrayBuffer.isView(v) && !(v instanceof String) && (!Array.isArray(v) || v.length <= 1000)) Object.keys(v); }
+    catch { return "[obiekt rzuca]"; }
+  }
   // zla data w JSON to null, a tablice typowane to obiekt z indeksami — nie wynik silnika
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? "Date(invalid)" : `Date(${v.toISOString()})`;
   if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return fmtView(v);
@@ -262,7 +270,7 @@ function fmt(v) {
       if (val instanceof WeakRef) return val.deref() === undefined ? "[WeakRef (pusty)]" : "[WeakRef]";
       if (typeof val === "number" && !Number.isFinite(val)) return String(val);
       if (typeof val === "bigint") return fmtBigInt(val);
-      if (typeof val === "function") return `[fn ${clipText(val.name || "anon")}]`;
+      if (typeof val === "function") { try { return `[fn ${clipText(val.name || "anon")}]`; } catch { return "[obiekt rzuca]"; } }
       if (typeof val === "symbol") return clipText(String(val));
       if (val === undefined) return "undefined";
       if (typeof val === "string") return clipText(val);
@@ -303,7 +311,7 @@ function fmt(v) {
       // zamiast ucinania w polowie klucza po 6000 znakow; bardzo dlugi klucz
       // tnie sie jak dlugi tekst, a kolizja po cieciu dostaje numer
       if (val && typeof val === "object" && !Array.isArray(val)) {
-        const keys = Object.keys(val);
+        let keys; try { keys = Object.keys(val); } catch { return "[obiekt rzuca]"; }
         if (keys.length > 20 || hasGetter(val) || childToJSON(val, keys) || keys.some((k) => k.length > 500)) {
           const used = new Set();
           const entries = keys.slice(0, 20).map((k) => {

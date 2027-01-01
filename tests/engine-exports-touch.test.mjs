@@ -186,6 +186,13 @@ test('fmt throwing toJSON shows a marker, siblings survive, good toJSON still wo
   assert.match(engine, /if \(hasToJSON\(v\)\) \{ let r; try \{ r = v\.toJSON\(""\)/);
 });
 
+test('fmt throwing proxy (ownKeys/revoked) shows a marker, siblings survive', () => {
+  assert.match(engine, /try \{ if \(!ArrayBuffer\.isView\(v\) && !\(v instanceof String\) && \(!Array\.isArray\(v\) \|\| v\.length <= 1000\)\) Object\.keys\(v\); \}\s+catch \{ return "\[obiekt rzuca\]"; \}/);
+  assert.match(engine, /let keys; try \{ keys = Object\.keys\(val\); \} catch \{ return "\[obiekt rzuca\]"; \}/);
+  assert.match(engine, /if \(typeof v === "function"\) \{ try \{ return `\[function /);
+  assert.match(engine, /if \(typeof val === "function"\) \{ try \{ return `\[fn /);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);
@@ -221,9 +228,9 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   // a long Error name and message clip the same way instead of eating the result
   assert.match(engine, /if \(val instanceof Error\) return `\$\{clipText\(String\(val\.name\)\)\}: \$\{clipText\(String\(val\.message\)\)\}`;/);
   // long function names and symbol descriptions clip too, nested and top-level
-  assert.match(engine, /if \(typeof v === "function"\) return `\[function \$\{clipText\(v\.name \|\| "anon"\)\}\]`;/);
+  assert.match(engine, /if \(typeof v === "function"\) \{ try \{ return `\[function /);
   assert.match(engine, /if \(typeof v === "symbol"\) return clipText\(String\(v\)\);/);
-  assert.match(engine, /if \(typeof val === "function"\) return `\[fn \$\{clipText\(val\.name \|\| "anon"\)\}\]`;/);
+  assert.match(engine, /if \(typeof val === "function"\) \{ try \{ return `\[fn /);
   assert.match(engine, /if \(typeof val === "symbol"\) return clipText\(String\(val\)\);/);
   // a very large BigInt clips with a digit marker, suffix n stays visible
   assert.match(engine, /const fmtBigInt = \(v\) => \{/);

@@ -334,9 +334,16 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
     btn.className = "act"; btn.textContent = demo.label;
     btn.onclick = async () => {
       btn.disabled = true; ui.clear();
+      // wynik nie zostaje pusty podczas liczenia: status widzi oko i czytnik ekranu (aria-live na #out)
+      const running = `▶ ${demo.label} — liczę powoli… ☁️`;
+      out.textContent = running; out.setAttribute("aria-busy", "true");
       try { const r = await demo.run(engine, ui); if (r !== undefined) ui.show(r); }
       catch (e) { ui.show(`oj… błąd silnika: ${e?.message ?? e}\n${e?.stack ?? ""}`); }
-      btn.disabled = false;
+      finally {
+        out.removeAttribute("aria-busy");
+        if (out.textContent === running) out.textContent = `▶ ${demo.label} — gotowe powoli ☁️`;
+        btn.disabled = false;
+      }
     };
     demoBox.appendChild(btn);
   }

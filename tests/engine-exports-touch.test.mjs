@@ -81,3 +81,10 @@ test('engine canvas carries fallback text when canvas is unavailable', () => {
 test('demo buttons form a named group for screen readers', () => {
   assert.match(engine, /<div class="controls" id="demos" role="group" aria-label="dema silnika \$\{escHtml\(title\)\}"><\/div>/);
 });
+
+test('running demo announces busy state instead of leaving result empty', () => {
+  assert.match(engine, /const running = `▶ \$\{demo\.label\} — liczę powoli… ☁️`;/);
+  assert.match(engine, /out\.textContent = running; out\.setAttribute\("aria-busy", "true"\);/);
+  assert.match(engine, /out\.removeAttribute\("aria-busy"\);/);
+  assert.match(engine, /if \(out\.textContent === running\) out\.textContent = `▶ \$\{demo\.label\} — gotowe powoli ☁️`;/);
+});

@@ -58,7 +58,7 @@ test('shared engine shell has focus ring and labelled controls', () => {
   const shell = readFileSync(new URL('../play/_engine.mjs', import.meta.url), 'utf8');
   assert.match(shell, /:focus-visible\{outline:3px solid/, 'shell: focus-visible');
   assert.match(shell, /<canvas id="cv"[^>]*role="img"[^>]*aria-label=/, 'shell: canvas label');
-  assert.match(shell, /id="out" aria-live="polite"/, 'shell: live result');
+  assert.match(shell, /id="out" tabindex="0" role="log" aria-label="wynik silnika, przewijany" aria-live="polite"/, 'shell: live result');
   assert.match(shell, /id="filter"[^>]*aria-label=/, 'shell: filter label');
   assert.match(shell, /id="args"[^>]*aria-label=/, 'shell: args label');
 });

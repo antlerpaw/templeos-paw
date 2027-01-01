@@ -64,3 +64,7 @@ test('bad JSON args explain the expected list instead of a raw parse error', () 
   assert.match(engine, /if \(!Array\.isArray\(args\)\)/);
   assert.match(engine, /argumenty mają być listą JSON/);
 });
+
+test('scrollable result log is keyboard-focusable and named', () => {
+  assert.match(engine, /<div id="out" tabindex="0" role="log" aria-label="wynik silnika, przewijany" aria-live="polite">/);
+});

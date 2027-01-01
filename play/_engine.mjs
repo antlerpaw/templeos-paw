@@ -233,6 +233,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
         <p class="small">kliknij funkcję/klasę, podaj argumenty jako JSON (np. <code>[1,2]</code> albo <code>["tekst"]</code>), a wywoła się prawdziwy kod z src/. klasy tworzone przez <code>new</code>.</p>
         <input type="text" id="filter" placeholder="szukaj eksportu…" aria-label="szukaj eksportu" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
         <div class="controls"><input type="text" id="args" placeholder='argumenty JSON, np. []' value="[]" aria-label="argumenty JSON" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></div>
+        <p class="small" id="filter-count" aria-live="polite"></p>
         <div class="exports" id="exports"></div>
       </section>
     </main>
@@ -341,8 +342,10 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
   const expBox = document.getElementById("exports");
   const renderExports = (filter = "") => {
     expBox.innerHTML = "";
+    let shown = 0;
     for (const name of names) {
       if (filter && !name.toLowerCase().includes(filter.toLowerCase())) continue;
+      shown++;
       const v = engine[name];
       const btn = document.createElement("button"); btn.type = "button";
       const isClass = typeof v === "function" && /^class\s/.test(Function.prototype.toString.call(v));
@@ -370,6 +373,9 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       };
       expBox.appendChild(btn);
     }
+    document.getElementById("filter-count").textContent = shown
+      ? `pokazano ${shown} z ${names.length} eksportów`
+      : `brak eksportów dla „${filter}” — spróbuj krótszej nazwy ☁️`;
   };
   renderExports();
   document.getElementById("filter").addEventListener("input", (e) => renderExports(e.target.value));

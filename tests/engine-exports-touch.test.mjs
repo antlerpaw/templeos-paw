@@ -28,3 +28,9 @@ test('engine tables name their columns for screen readers and eyes', () => {
 test('engine bars announce label, value and share of the largest', () => {
   assert.match(engine, /class="bar" role="img" aria-label="pasek: \$\{escHtml\(i\.label\)\} = \$\{escHtml\(val\)\}, \$\{pct\.toFixed\(0\)\}% największej wartości"/);
 });
+
+test('export filter announces how many exports are shown', () => {
+  assert.match(engine, /id="filter-count" aria-live="polite"/);
+  assert.match(engine, /pokazano \$\{shown\} z \$\{names\.length\} eksportów/);
+  assert.match(engine, /brak eksportów dla/);
+});

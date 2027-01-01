@@ -670,6 +670,28 @@ const fmtWeb = (v) => {
     return "HID";
   if (typeof HIDDevice !== "undefined" && v instanceof HIDDevice)
     return "HIDDevice";
+  // Payment/Credential/NDEF tez bez kluczy, a jako podklasy EventTarget
+  // albo puste {}: sama etykieta, bez id, danych platnosci, sekretow,
+  // zawartosci NFC i bez proszenia o platnosc/poswiadczenie/skanowanie;
+  // podklasy Credential przed bazowa
+  if (typeof PaymentRequest !== "undefined" && v instanceof PaymentRequest)
+    return "PaymentRequest";
+  if (typeof PaymentResponse !== "undefined" && v instanceof PaymentResponse)
+    return "PaymentResponse";
+  if (typeof PasswordCredential !== "undefined" && v instanceof PasswordCredential)
+    return "PasswordCredential";
+  if (typeof FederatedCredential !== "undefined" && v instanceof FederatedCredential)
+    return "FederatedCredential";
+  if (typeof PublicKeyCredential !== "undefined" && v instanceof PublicKeyCredential)
+    return "PublicKeyCredential";
+  if (typeof Credential !== "undefined" && v instanceof Credential)
+    return "Credential";
+  if (typeof NDEFReader !== "undefined" && v instanceof NDEFReader)
+    return "NDEFReader";
+  if (typeof NDEFMessage !== "undefined" && v instanceof NDEFMessage)
+    return "NDEFMessage";
+  if (typeof NDEFRecord !== "undefined" && v instanceof NDEFRecord)
+    return "NDEFRecord";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

@@ -227,6 +227,8 @@ const hasToJSON = (v) => { try { if (v instanceof Date) { try { v.getTime(); ret
 // toJSON, wiec pokazuje marker korzenia "[obiekt rzuca]"; sam rzucajacy
 // getter toJSON (klucze czytelne) dalej pokazuje "[toJSON rzuca]"
 const resolveToJSON = (v, k) => {
+  // URL przez toJSON gubi typ i pokazuje sam href jak zwykly tekst
+  try { if (v instanceof URL) return `URL(${clipText(v.href)})`; } catch { return "[obiekt rzuca]"; }
   if (!hasToJSON(v)) return v;
   let tj;
   try { tj = v.toJSON; } catch {
@@ -303,6 +305,22 @@ const fmtIterator = (v) => {
   return null;
 };
 
+// obiekty Intl nie maja kluczy, wiec JSON pokazywal puste {}; etykieta
+// z konstruktora i locale z resolvedOptions, bez formatowania czegokolwiek.
+// Sam tag nie wystarczy: zwykly obiekt moze go podrobic i stracilby pola,
+// wiec instanceof prawdziwego konstruktora Intl (DurationFormat tylko
+// tam, gdzie istnieje). Proxy bez slotow rzuca do markera wyzej
+const INTL_CTORS = typeof Intl === "undefined" ? [] :
+  ["NumberFormat", "DateTimeFormat", "Collator", "PluralRules", "ListFormat", "RelativeTimeFormat", "Segmenter", "DisplayNames", "DurationFormat"]
+    .map((n) => Intl[n]).filter((c) => typeof c === "function");
+const fmtIntl = (v) => {
+  const ctor = INTL_CTORS.find((c) => v instanceof c);
+  if (!ctor) return null;
+  let locale = "";
+  try { locale = v.resolvedOptions()?.locale || ""; } catch { locale = ""; }
+  return `Intl.${ctor.name}(${clipText(String(locale))})`;
+};
+
 function fmt(v) {
   if (v === undefined) return "undefined";
   // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
@@ -332,6 +350,8 @@ function fmt(v) {
   if (typeof SharedArrayBuffer !== "undefined" && v instanceof SharedArrayBuffer) return `SharedArrayBuffer(${v.byteLength} B)`;
   // URLSearchParams nie ma toJSON ani kluczy, wiec JSON pokazywal puste {}
   if (v instanceof URLSearchParams) return `URLSearchParams(${clipText(String(v))})`;
+  if (v instanceof URL) return `URL(${clipText(v.href)})`;
+  const intl = fmtIntl(v); if (intl) return intl;
   if (v instanceof Promise) return "[Promise]";
   // WeakMap/WeakSet nie sa wyliczalne, a WeakRef nie pokazuje celu w JSON:
   // puste {} udawaloby zwykly pusty obiekt, a to inny wynik silnika
@@ -353,12 +373,15 @@ function fmt(v) {
       // Date ma toJSON, wiec replacer widzi juz tekst/null — oryginal siedzi w holderze
       const orig = this?.[k];
       try { if (orig instanceof Date) return Number.isNaN(orig.getTime()) ? "Date(invalid)" : `Date(${orig.toISOString()})`; } catch { return "[obiekt rzuca]"; }
+      // URL tak samo: toJSON zamienia go w href, zanim replacer go zobaczy
+      try { if (orig instanceof URL) return `URL(${clipText(orig.href)})`; } catch { return "[obiekt rzuca]"; }
       try {
       if ((ArrayBuffer.isView(val) && !(val instanceof DataView)) || isTypedArray(val)) return fmtView(val);
       if (val instanceof DataView) return `DataView(${val.byteLength} B)`;
       if (val instanceof ArrayBuffer) return `ArrayBuffer(${val.byteLength} B)`;
       if (typeof SharedArrayBuffer !== "undefined" && val instanceof SharedArrayBuffer) return `SharedArrayBuffer(${val.byteLength} B)`;
       if (val instanceof URLSearchParams) return `URLSearchParams(${clipText(String(val))})`;
+      const intl = fmtIntl(val); if (intl) return intl;
       if (val instanceof Promise) return "[Promise]";
       if (val instanceof WeakMap) return "[WeakMap]";
       if (val instanceof WeakSet) return "[WeakSet]";

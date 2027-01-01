@@ -279,6 +279,21 @@ test('fmt shows generator/iterator label instead of {}, without consuming it', (
   assert.doesNotMatch(engine, /fmtIterator[\s\S]{0,600}v\.next\(\)/);
 });
 
+test('fmt shows Intl label with locale and URL label instead of {} / bare href', () => {
+  // Intl objects have no keys, so JSON showed {}; a forged toStringTag
+  // must not be enough or a plain object would lose its fields, hence
+  // instanceof a real Intl constructor. URL loses its type through
+  // toJSON (bare href), at root, nested (safe copy) and in a Map alike
+  assert.match(engine, /const fmtIntl = \(v\) => \{/);
+  assert.match(engine, /const ctor = INTL_CTORS\.find\(\(c\) => v instanceof c\);/);
+  assert.match(engine, /return `Intl\.\$\{ctor\.name\}\(\$\{clipText\(String\(locale\)\)\}\)`;/);
+  assert.match(engine, /const intl = fmtIntl\(v\); if \(intl\) return intl;/);
+  assert.match(engine, /const intl = fmtIntl\(val\); if \(intl\) return intl;/);
+  assert.match(engine, /if \(v instanceof URL\) return `URL\(\$\{clipText\(v\.href\)\}\)`;/);
+  assert.match(engine, /if \(orig instanceof URL\) return `URL\(\$\{clipText\(orig\.href\)\}\)`;/);
+  assert.match(engine, /if \(v instanceof URL\) return `URL\(\$\{clipText\(v\.href\)\}\)`; \} catch \{ return "\[obiekt rzuca\]"; \}/);
+});
+
 test('fmt shared references are not cycles, only ancestors are', () => {
   assert.match(engine, /while \(stack\.length && stack\[stack\.length - 1\] !== this\) stack\.pop\(\);/);
   assert.doesNotMatch(engine, /const seen = new WeakSet\(\);/);

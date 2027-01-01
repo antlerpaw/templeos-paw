@@ -18,3 +18,9 @@ test('export buttons say that a click runs them right away', () => {
 test('back link is at least 44px tall for phone touch', () => {
   assert.match(engine, /a\.back\{[^}]*display:inline-flex[^}]*min-height:44px/);
 });
+
+test('engine tables name their columns for screen readers and eyes', () => {
+  assert.match(engine, /<caption>tabela silnika: \$\{rows\.length\} wierszy, kolumny:/);
+  assert.match(engine, /<thead><tr>\$\{keys\.map\(\(k\) => `<th scope="col">/);
+  assert.match(engine, /<\/thead><tbody>/);
+});

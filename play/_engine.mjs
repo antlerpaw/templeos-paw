@@ -180,7 +180,7 @@ canvas#cv{width:100%;max-width:640px;aspect-ratio:4/3;background:#fff6df;border:
 .exports button{font:13px ui-monospace,monospace;background:#e8f6ff;border:2px solid #4a2c3a;border-radius:999px;padding:10px 12px;cursor:pointer;min-height:44px}
 .exports button.cls{background:#ffe9b8}.exports button.val{background:#e6ffe9}
 .small{font-size:13px;line-height:1.55}
-table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:2px solid #e5b8cf;padding:5px 8px;text-align:left;word-break:break-word}
+table{border-collapse:collapse;width:100%;font-size:14px}caption{caption-side:top;text-align:left;font-size:13px;padding:4px 2px;color:#7a2e5a}td,th{border:2px solid #e5b8cf;padding:5px 8px;text-align:left;word-break:break-word}
 .bar-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:8px;align-items:center;margin:5px 0;font-size:14px}
 .bar{height:18px;background:#ffe3f0;border:2px solid #4a2c3a;border-radius:999px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff9ec7,#7ad9c2)}
 footer{text-align:center;font-size:13px;opacity:.85}
@@ -274,7 +274,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       if (!rows?.length) { ui.log("brak wierszy"); return; }
       const keys = Object.keys(rows[0]);
       // append, nie nadpisuj: demo czesto robi table()+bars() i tabela znikala
-      extra.insertAdjacentHTML("beforeend", `<table><tr>${keys.map((k) => `<th>${escHtml(k)}</th>`).join("")}</tr>${rows.map((r) => `<tr>${keys.map((k) => `<td>${escHtml(r[k])}</td>`).join("")}</tr>`).join("")}</table>`);
+      extra.insertAdjacentHTML("beforeend", `<table><caption>tabela silnika: ${rows.length} wierszy, kolumny: ${keys.map(escHtml).join(", ")}</caption><thead><tr>${keys.map((k) => `<th scope="col">${escHtml(k)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${keys.map((k) => `<td>${escHtml(r[k])}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
       if (!out.textContent.trim()) out.textContent = `wierszy: ${rows.length}`;
       // rysunek silnika: wiersze jako chmurkowe karty, tylko gdy demo samo nie rysowalo
       if (!canvasBlank()) return;

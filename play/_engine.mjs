@@ -280,9 +280,12 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
       const extra = document.getElementById("extra");
       if (!rows?.length) { ui.log("brak wierszy"); return; }
       extra.setAttribute("tabindex", "0");
-      const keys = Object.keys(rows[0]);
+      // kolumny ze wszystkich wierszy, nie tylko pierwszego: pozniejsze pola znikaly
+      const keys = [...new Set(rows.flatMap((r) => Object.keys(r ?? {})))];
+      // obiekt/tablica w komorce to nie [object Object], a null/undefined to nie pusta komorka
+      const cell = (v) => v === undefined ? "" : v === null ? "null" : typeof v === "object" ? fmt(v).replace(/\s+/g, " ") : String(v);
       // append, nie nadpisuj: demo czesto robi table()+bars() i tabela znikala
-      extra.insertAdjacentHTML("beforeend", `<table><caption>tabela silnika: ${rows.length} wierszy, kolumny: ${keys.map(escHtml).join(", ")}</caption><thead><tr>${keys.map((k) => `<th scope="col">${escHtml(k)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${keys.map((k) => `<td>${escHtml(r[k])}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+      extra.insertAdjacentHTML("beforeend", `<table><caption>tabela silnika: ${rows.length} wierszy, kolumny: ${keys.map(escHtml).join(", ")}</caption><thead><tr>${keys.map((k) => `<th scope="col">${escHtml(k)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${keys.map((k) => `<td>${escHtml(cell(r?.[k]))}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
       if (!out.textContent.trim()) out.textContent = `wierszy: ${rows.length}`;
       // rysunek silnika: wiersze jako chmurkowe karty, tylko gdy demo samo nie rysowalo
       if (!canvasBlank()) return;
@@ -295,7 +298,7 @@ export function mount({ title, emoji = "☁️", desc = "", engine, demos = [], 
         ctx.fillStyle = i % 2 ? "#ffe3f0" : "#e8f6ff";
         ctx.beginPath(); ctx.roundRect(18, y - 20, 604, 26, 13); ctx.fill();
         ctx.fillStyle = "#4a2c3a";
-        ctx.fillText(keys.map((k) => String(r[k] ?? "")).join("  ·  ").slice(0, 72), 30, y);
+        ctx.fillText(keys.map((k) => cell(r?.[k])).join("  ·  ").slice(0, 72), 30, y);
       });
       if (rows.length > 14) { ctx.fillStyle = "#7a2e5a"; ctx.fillText(`… i jeszcze ${rows.length - 14} wierszy w tabeli wyzej`, 24, 66 + 14 * 29); }
     },

@@ -129,3 +129,10 @@ test('fmt shows NaN/Infinity as themselves instead of JSON null', () => {
   assert.match(engine, /if \(typeof v === "number" && !Number\.isFinite\(v\)\) return String\(v\);/);
   assert.match(engine, /if \(typeof val === "number" && !Number\.isFinite\(val\)\) return String\(val\);/);
 });
+
+test('table keeps columns from every row and formats object/null cells', () => {
+  assert.match(engine, /const keys = \[\.\.\.new Set\(rows\.flatMap\(\(r\) => Object\.keys\(r \?\? \{\}\)\)\)\];/);
+  assert.match(engine, /const cell = \(v\) => v === undefined \? "" : v === null \? "null" : typeof v === "object" \? fmt\(v\)\.replace\(/);
+  assert.match(engine, /escHtml\(cell\(r\?\.\[k\]\)\)/);
+  assert.doesNotMatch(engine, /escHtml\(r\[k\]\)/);
+});

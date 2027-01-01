@@ -213,6 +213,15 @@ const fmtView = (v) => `${clipText(v.constructor?.name || "TypedArray")}(${v.len
 // bezpieczna kopie, a rzucajace pole pokazuje marker zamiast wyniku
 const hasGetter = (v) => { try { return Object.values(Object.getOwnPropertyDescriptors(v)).some((d) => d.get); } catch { return false; } };
 
+// toJSON jest wolane przez JSON przed replacerem, wiec rzucajace toJSON
+// (albo getter toJSON) zabija caly wynik tak samo jak rzucajacy getter —
+// rodzic idzie przez bezpieczna kopie i rozwiazuje toJSON dziecka sam:
+// dobre toJSON daje swoj wynik jak dotad, rzucajace pokazuje marker,
+// a sasiedzi zostaja. Date ma wlasny marker, wiec jej toJSON nie wolamy
+const hasToJSON = (v) => { try { return !!v && (typeof v === "object" || typeof v === "function") && !(v instanceof Date) && typeof v.toJSON === "function"; } catch { return true; } };
+const resolveToJSON = (v, k) => { try { return hasToJSON(v) ? v.toJSON(k) : v; } catch { return "[toJSON rzuca]"; } };
+const childToJSON = (val, keys) => keys.some((k) => { try { return hasToJSON(val[k]); } catch { return false; } });
+
 function fmt(v) {
   if (v === undefined) return "undefined";
   // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
@@ -233,6 +242,8 @@ function fmt(v) {
   if (v instanceof WeakRef) return v.deref() === undefined ? "[WeakRef (pusty)]" : "[WeakRef]";
   if (v instanceof Map) return `Map(${v.size}) ` + fmt(first20([...v.entries()], v.size));
   if (v instanceof Set) return `Set(${v.size}) ` + fmt(first20([...v], v.size));
+  // korzen nie ma rodzica, ktory rozwiazalby jego toJSON w kopii
+  if (hasToJSON(v)) { let r; try { r = v.toJSON(""); } catch { return "[toJSON rzuca]"; } if (r !== v) return fmt(r); }
   try {
     const stack = [];
     const s = JSON.stringify(v, function (k, val) {
@@ -276,12 +287,12 @@ function fmt(v) {
       // dluga zwykla tablica tez ma mowic, ile ukryto, zamiast ucinac sie
       // w polowie po 6000 znakow; prog 21, bo first20 dokleja marker jako 21.
       // element i takiej tablicy (Map/Set) nie wolno ciac drugi raz
-      if (Array.isArray(val) && (val.length > 21 || hasGetter(val))) {
+      if (Array.isArray(val) && (val.length > 21 || hasGetter(val) || childToJSON(val, [...val.keys()]))) {
         const n = val.length > 21 ? 20 : val.length;
         const cut = [];
         for (let i = 0; i < n; i++) {
           if (!(i in val)) { cut.length++; continue; }
-          try { cut.push(val[i]); } catch { cut.push("[getter rzuca]"); }
+          try { cut.push(resolveToJSON(val[i], String(i))); } catch { cut.push("[getter rzuca]"); }
         }
         if (val.length > 21) cut.push(`… (jeszcze ${val.length - 20})`);
         stack.push(cut); return cut;
@@ -293,13 +304,13 @@ function fmt(v) {
       // tnie sie jak dlugi tekst, a kolizja po cieciu dostaje numer
       if (val && typeof val === "object" && !Array.isArray(val)) {
         const keys = Object.keys(val);
-        if (keys.length > 20 || hasGetter(val) || keys.some((k) => k.length > 500)) {
+        if (keys.length > 20 || hasGetter(val) || childToJSON(val, keys) || keys.some((k) => k.length > 500)) {
           const used = new Set();
           const entries = keys.slice(0, 20).map((k) => {
             let ck = clipText(k);
             if (used.has(ck)) { let i = 2; while (used.has(`${ck} (${i})`)) i++; ck = `${ck} (${i})`; }
             used.add(ck);
-            try { return [ck, val[k]]; } catch { return [ck, "[getter rzuca]"]; }
+            try { return [ck, resolveToJSON(val[k], k)]; } catch { return [ck, "[getter rzuca]"]; }
           });
           if (keys.length > 20) entries.push([`… (jeszcze ${keys.length - 20})`, "…"]);
           const cut = Object.fromEntries(entries);

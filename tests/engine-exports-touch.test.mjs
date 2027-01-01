@@ -176,8 +176,14 @@ test('fmt marks very deep nesting instead of blowing the stack', () => {
 
 test('fmt throwing getter shows a marker, siblings survive', () => {
   assert.match(engine, /const hasGetter = \(v\) => \{ try \{ return Object\.values\(Object\.getOwnPropertyDescriptors\(v\)\)\.some\(\(d\) => d\.get\); \} catch \{ return false; \} \};/);
-  assert.match(engine, /try \{ cut\.push\(val\[i\]\); \} catch \{ cut\.push\("\[getter rzuca\]"\)/);
-  assert.match(engine, /try \{ return \[ck, val\[k\]\]; \} catch \{ return \[ck, "\[getter rzuca\]"/);
+  assert.match(engine, /try \{ cut\.push\(resolveToJSON\(val\[i\], String\(i\)\)\); \} catch \{ cut\.push\("\[getter rzuca\]"\)/);
+  assert.match(engine, /try \{ return \[ck, resolveToJSON\(val\[k\], k\)\]; \} catch \{ return \[ck, "\[getter rzuca\]"/);
+});
+
+test('fmt throwing toJSON shows a marker, siblings survive, good toJSON still works', () => {
+  assert.match(engine, /const hasToJSON = \(v\) => \{ try \{ return !!v && \(typeof v === "object" \|\| typeof v === "function"\) && !\(v instanceof Date\) && typeof v\.toJSON === "function"; \} catch \{ return true; \} \};/);
+  assert.match(engine, /const resolveToJSON = \(v, k\) => \{ try \{ return hasToJSON\(v\) \? v\.toJSON\(k\) : v; \} catch \{ return "\[toJSON rzuca\]"; \} \};/);
+  assert.match(engine, /if \(hasToJSON\(v\)\) \{ let r; try \{ r = v\.toJSON\(""\)/);
 });
 
 test('fmt shared references are not cycles, only ancestors are', () => {
@@ -201,10 +207,10 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /s\.length > 6000 \? s\.slice\(0, 6000\) \+ `\\n… \(ucięte, jeszcze \$\{s\.length - 6000\} znaków\)` : s;/);
   // plain long arrays cut to first20 too; threshold 21 spares first20's own
   // 20+marker array (Map/Set) from being cut a second time
-  assert.match(engine, /if \(Array\.isArray\(val\) && \(val\.length > 21 \|\| hasGetter\(val\)\)\) \{/);
+  assert.match(engine, /if \(Array\.isArray\(val\) && \(val\.length > 21 \|\| hasGetter\(val\) \|\| childToJSON\(val, \[\.\.\.val\.keys\(\)\]\)\)\) \{/);
   // many-key objects cut to first 20 keys with a marker key saying how many hid;
   // a very long key clips like long text, collisions after the cut get a number
-  assert.match(engine, /if \(keys\.length > 20 \|\| hasGetter\(val\) \|\| keys\.some\(\(k\) => k\.length > 500\)\) \{/);
+  assert.match(engine, /if \(keys\.length > 20 \|\| hasGetter\(val\) \|\| childToJSON\(val, keys\) \|\| keys\.some\(\(k\) => k\.length > 500\)\) \{/);
   assert.match(engine, /let ck = clipText\(k\);/);
   assert.match(engine, /entries\.push\(\[`… \(jeszcze \$\{keys\.length - 20\}\)`, "…"\]\);/);
   // long strings cut at 500 chars with a marker saying how many hid,

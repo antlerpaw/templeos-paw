@@ -124,3 +124,8 @@ test('bars turn non-finite values into empty bars instead of NaN widths', () => 
   assert.match(engine, /const max = Math\.max\(\.\.\.items\.map\(\(i\) => mag\(i\.value\)\), 1e-9\);/);
   assert.match(engine, /470 \* mag\(it\.value\) \/ max/);
 });
+
+test('fmt shows NaN/Infinity as themselves instead of JSON null', () => {
+  assert.match(engine, /if \(typeof v === "number" && !Number\.isFinite\(v\)\) return String\(v\);/);
+  assert.match(engine, /if \(typeof val === "number" && !Number\.isFinite\(val\)\) return String\(val\);/);
+});

@@ -190,6 +190,8 @@ footer{text-align:center;font-size:13px;opacity:.85}
 
 function fmt(v) {
   if (v === undefined) return "undefined";
+  // JSON zamienia NaN/Infinity na null, a to inny wynik silnika
+  if (typeof v === "number" && !Number.isFinite(v)) return String(v);
   if (typeof v === "bigint") return v.toString() + "n";
   if (typeof v === "function") return `[function ${v.name || "anon"}]`;
   if (v instanceof Uint8Array) return `Uint8Array(${v.length}) [${[...v.subarray(0, 32)].join(",")}${v.length > 32 ? ",…" : ""}]`;
@@ -198,6 +200,7 @@ function fmt(v) {
   try {
     const seen = new WeakSet();
     const s = JSON.stringify(v, (k, val) => {
+      if (typeof val === "number" && !Number.isFinite(val)) return String(val);
       if (typeof val === "bigint") return val.toString() + "n";
       if (typeof val === "function") return `[fn ${val.name}]`;
       if (val instanceof Uint8Array) return `bytes(${val.length})`;

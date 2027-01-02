@@ -589,6 +589,13 @@ const fmtWeb = (v) => {
     return "Clipboard";
   if (typeof ClipboardItem !== "undefined" && v instanceof ClipboardItem)
     return `ClipboardItem([${v.types.map((t) => clipText(String(t))).join(", ")}])`;
+  // kontener poswiadczen i klawiatura navigatora tez bez kluczy (puste
+  // {}): sama etykieta, bez pobierania, tworzenia ani zapisywania
+  // poswiadczen, bez mapy ukladu klawiszy i bez blokowania klawiatury
+  if (typeof CredentialsContainer !== "undefined" && v instanceof CredentialsContainer)
+    return "CredentialsContainer";
+  if (typeof Keyboard !== "undefined" && v instanceof Keyboard)
+    return "Keyboard";
   // MediaSession/WakeLock/BatteryManager tez bez kluczy (wartownik i
   // bateria jako podklasy EventTarget pokazywaly sama nazwe): sesja tylko
   // ze stanem odtwarzania, metadane bez tytulu, wartownik z rodzajem i

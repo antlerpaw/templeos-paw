@@ -447,12 +447,14 @@ test('fmt shows Geolocation/Permissions/Clipboard label instead of {}', () => {
   // none has keys, so JSON showed {} (permission status showed only the
   // EventTarget name); plain labels, permission state, clipboard item
   // type names only; never fetch position, query permissions, read or
-  // write the clipboard, or show coordinates
-  for (const name of ['Geolocation', 'GeolocationPosition', 'GeolocationCoordinates', 'Permissions', 'PermissionStatus', 'Clipboard', 'ClipboardItem'])
+  // write the clipboard, show coordinates, fetch/create/store
+  // credentials, read the keyboard layout map, or lock the keyboard
+  for (const name of ['Geolocation', 'GeolocationPosition', 'GeolocationCoordinates', 'Permissions', 'PermissionStatus', 'Clipboard', 'ClipboardItem', 'CredentialsContainer', 'Keyboard'])
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.match(engine, /return `PermissionStatus\(\$\{clipText\(v\.state\)\}\)`;/);
   assert.doesNotMatch(engine, /v\.(getCurrentPosition|watchPosition|query|read|readText|write|writeText|getType)\(/);
   assert.doesNotMatch(engine, /v\.(coords|latitude|longitude)\b/);
+  assert.doesNotMatch(engine, /(CredentialsContainer|Keyboard)[^;]*v\.(get|create|store|preventSilentAccess|getLayoutMap|lock|unlock)\b/);
 });
 
 test('fmt shows MediaSession/WakeLock/BatteryManager label instead of {}', () => {

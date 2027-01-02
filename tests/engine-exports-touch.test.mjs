@@ -912,3 +912,14 @@ test('fmt shows trusted type and highlight labels instead of {}', () => {
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.doesNotMatch(engine, /(TrustedHTML|TrustedScript|TrustedScriptURL|Highlight|HighlightRegistry)[^;]*v\.(toString|size|forEach|entries|values|keys|get|has|set|delete|clear|add)\b/);
 });
+
+test('fmt shows scroll timeline and URL pattern labels instead of {}', () => {
+  // plain labels only; View/ScrollTimeline are AnimationTimeline
+  // subclasses, so they must come first; never read scroll source,
+  // range or progress, pattern syntax, or match URLs while formatting
+  for (const name of ['ViewTimeline', 'ScrollTimeline', 'URLPattern'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof ViewTimeline') < engine.indexOf('v instanceof ScrollTimeline'));
+  assert.ok(engine.indexOf('v instanceof ScrollTimeline') < engine.indexOf('v instanceof AnimationTimeline'));
+  assert.doesNotMatch(engine, /(ViewTimeline|ScrollTimeline|URLPattern)[^;]*v\.(source|axis|startOffset|endOffset|subject|currentTime|protocol|username|password|hostname|port|pathname|search|hash|test|exec)\b/);
+});

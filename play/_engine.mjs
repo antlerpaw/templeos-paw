@@ -908,6 +908,12 @@ const fmtWeb = (v) => {
     return "Animation";
   if (typeof KeyframeEffect !== "undefined" && v instanceof KeyframeEffect)
     return "KeyframeEffect";
+  // osie przewijania i widoku to podklasy osi animacji, wiec przed nia:
+  // sama etykieta, bez zrodla przewijania, zakresu i postepu
+  if (typeof ViewTimeline !== "undefined" && v instanceof ViewTimeline)
+    return "ViewTimeline";
+  if (typeof ScrollTimeline !== "undefined" && v instanceof ScrollTimeline)
+    return "ScrollTimeline";
   if (typeof DocumentTimeline !== "undefined" && v instanceof DocumentTimeline)
     return "DocumentTimeline";
   if (typeof AnimationTimeline !== "undefined" && v instanceof AnimationTimeline)
@@ -918,6 +924,10 @@ const fmtWeb = (v) => {
     return "Navigation";
   if (typeof NavigationHistoryEntry !== "undefined" && v instanceof NavigationHistoryEntry)
     return "NavigationHistoryEntry";
+  // wzorzec adresu tez bez kluczy (puste {}): sama etykieta, bez skladni
+  // wzorca i bez dopasowywania adresow
+  if (typeof URLPattern !== "undefined" && v instanceof URLPattern)
+    return "URLPattern";
   // strumien zdarzen, siec, orientacja, viewport i magazyn tez bez
   // kluczy (puste {} albo sama nazwa EventTarget): sama etykieta, bez
   // adresu strumienia, typu i predkosci lacza, typu i kata orientacji,

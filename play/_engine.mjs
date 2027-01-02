@@ -1015,6 +1015,10 @@ const fmtWeb = (v) => {
     return "CSSMarginRule";
   if (typeof CSSNestedDeclarations !== "undefined" && v instanceof CSSNestedDeclarations)
     return "CSSNestedDeclarations";
+  // regula przejscia widoku tez pokazywala sie jako ogolne CSSRule:
+  // sama etykieta, bez nawigacji i typow przejscia
+  if (typeof CSSViewTransitionRule !== "undefined" && v instanceof CSSViewTransitionRule)
+    return "CSSViewTransitionRule";
   if (typeof CSSGroupingRule !== "undefined" && v instanceof CSSGroupingRule)
     return "CSSGroupingRule";
   if (typeof CSSRule !== "undefined" && v instanceof CSSRule)

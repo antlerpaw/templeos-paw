@@ -1132,3 +1132,14 @@ test('fmt shows GPU error and capability labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof GPUPipelineError') < engine.indexOf('v instanceof GPUError)'));
   assert.doesNotMatch(engine, /(GPUValidationError|GPUOutOfMemoryError|GPUInternalError|GPUPipelineError|GPUDeviceLostInfo|GPUSupportedFeatures|GPUSupportedLimits)[^;]*v\.(message|reason|has|maxTextureDimension1D|maxBindGroups)\b/);
 });
+
+
+test('fmt shows pressure and task labels instead of {}', () => {
+  // plain labels only; never read hardware pressure, task priority
+  // or the controller signal; task signal before its base class
+  const names = ['PressureObserver', 'PressureRecord', 'TaskController', 'TaskSignal'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof TaskSignal') < engine.indexOf('v instanceof AbortSignal'));
+  assert.doesNotMatch(engine, /(PressureObserver|PressureRecord|TaskController|TaskSignal)[^;]*v\.(source|state|time|priority|signal)\b/);
+});

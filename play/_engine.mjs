@@ -338,6 +338,17 @@ const fmtWeb = (v) => {
     return `Request(${clipText(v.method)} ${clipText(v.url)})`;
   if (typeof Response !== "undefined" && v instanceof Response)
     return `Response(${v.status}${v.statusText ? ` ${clipText(v.statusText)}` : ""}${v.bodyUsed ? ", body zuzyte" : ""})`;
+  // obserwator cisnienia sprzetu i jego rekord oraz kontroler zadan
+  // tez bez kluczy (puste {}): sama etykieta, bez odczytu obciazenia
+  // sprzetu, priorytetu ani sygnalu; sygnal zadan przed bazowym
+  if (typeof PressureObserver !== "undefined" && v instanceof PressureObserver)
+    return "PressureObserver";
+  if (typeof PressureRecord !== "undefined" && v instanceof PressureRecord)
+    return "PressureRecord";
+  if (typeof TaskController !== "undefined" && v instanceof TaskController)
+    return "TaskController";
+  if (typeof TaskSignal !== "undefined" && v instanceof TaskSignal)
+    return "TaskSignal";
   if (typeof AbortSignal !== "undefined" && v instanceof AbortSignal)
     return v.aborted ? `AbortSignal(przerwany${v.reason instanceof Error ? `: ${clipText(v.reason.name)}` : ""})` : "AbortSignal";
   // ImageData/CryptoKey tez nie maja kluczy: rozmiar obrazka bez pikseli,

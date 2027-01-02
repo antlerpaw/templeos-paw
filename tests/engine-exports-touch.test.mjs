@@ -985,3 +985,16 @@ test('fmt shows CSS rule subclass labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof CSSGroupingRule') < engine.indexOf('v instanceof CSSRule)'));
   assert.doesNotMatch(engine, /(CSSStyleRule|CSSMediaRule|CSSSupportsRule|CSSLayerBlockRule|CSSContainerRule|CSSScopeRule|CSSStartingStyleRule|CSSKeyframesRule|CSSKeyframeRule|CSSImportRule|CSSFontFaceRule|CSSPageRule|CSSNamespaceRule|CSSCounterStyleRule|CSSLayerStatementRule|CSSPropertyRule|CSSPositionTryRule|CSSFontFeatureValuesRule|CSSFontPaletteValuesRule|CSSFunctionRule|CSSGroupingRule)[^;]*v\.(selectorText|cssText|style|href|media|conditionText|name|keyText|layerName|namespaceURI|prefix|syntax|inherits|initialValue|cssRules|insertRule|deleteRule)\b/);
 });
+
+test('fmt shows CSS animation subclass labels instead of {}', () => {
+  // plain labels only; CSS subclasses before Animation and keyframe
+  // effect before AnimationEffect; never read animation name, transition
+  // property, target or keyframes while formatting
+  const names = ['CSSAnimation', 'CSSTransition', 'AnimationEffect'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof CSSAnimation') < engine.indexOf('v instanceof Animation)'));
+  assert.ok(engine.indexOf('v instanceof CSSTransition') < engine.indexOf('v instanceof Animation)'));
+  assert.ok(engine.indexOf('v instanceof KeyframeEffect') < engine.indexOf('v instanceof AnimationEffect)'));
+  assert.doesNotMatch(engine, /(CSSAnimation|CSSTransition|AnimationEffect)[^;]*v\.(animationName|transitionProperty|target|getKeyframes|setKeyframes|getTiming|updateTiming|pseudoElement|play|pause|cancel)\b/);
+});

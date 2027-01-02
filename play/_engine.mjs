@@ -1006,10 +1006,19 @@ const fmtWeb = (v) => {
   // bez adresu i stanu wpisu historii i bez odtwarzania, pauzowania,
   // anulowania animacji, pomijania przejscia ani nawigowania; podklasa
   // osi czasu przed bazowa
+  // podklasy animacji CSS pokazywaly sie jako ogolne Animation, a efekt
+  // klatek jako puste {}: sama etykieta przed bazowymi, bez nazwy
+  // animacji/wlasciwosci przejscia, bez celu i klatek kluczowych
+  if (typeof CSSAnimation !== "undefined" && v instanceof CSSAnimation)
+    return "CSSAnimation";
+  if (typeof CSSTransition !== "undefined" && v instanceof CSSTransition)
+    return "CSSTransition";
   if (typeof Animation !== "undefined" && v instanceof Animation)
     return "Animation";
   if (typeof KeyframeEffect !== "undefined" && v instanceof KeyframeEffect)
     return "KeyframeEffect";
+  if (typeof AnimationEffect !== "undefined" && v instanceof AnimationEffect)
+    return "AnimationEffect";
   // osie przewijania i widoku to podklasy osi animacji, wiec przed nia:
   // sama etykieta, bez zrodla przewijania, zakresu i postepu
   if (typeof ViewTimeline !== "undefined" && v instanceof ViewTimeline)

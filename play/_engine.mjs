@@ -1048,8 +1048,15 @@ const fmtWeb = (v) => {
   // i przesuniecia karetki i bez prostokata pozycji na ekranie
   if (typeof CaretPosition !== "undefined" && v instanceof CaretPosition)
     return "CaretPosition";
+  // podkolekcje formularzy tez bez kluczy (same indeksy): sama
+  // etykieta, bez wartosci zaznaczonego radia i bez wybranej opcji;
+  // podklasy przed bazowymi NodeList/HTMLCollection
+  if (typeof RadioNodeList !== "undefined" && v instanceof RadioNodeList)
+    return "RadioNodeList";
   if (typeof NodeList !== "undefined" && v instanceof NodeList)
     return "NodeList";
+  if (typeof HTMLOptionsCollection !== "undefined" && v instanceof HTMLOptionsCollection)
+    return "HTMLOptionsCollection";
   if (typeof HTMLCollection !== "undefined" && v instanceof HTMLCollection)
     return "HTMLCollection";
   if (typeof DOMTokenList !== "undefined" && v instanceof DOMTokenList)

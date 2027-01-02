@@ -16,7 +16,7 @@ import {
   mean, median, variance, stddev, correlation, linearRegression,
   gcd, lcm, modPow, modInverse, sieve, isPrime, primeFactors,
   SeededRandom, RunningStats, integrate, bisectRoot, polynomialEval,
-  haversineKm, kMeans, binomial, fibonacci,
+  haversineKm, kMeans, binomial, fibonacci, inRange,
 } from '../src/stdlib/math.mjs';
 import {
   sha256Hex, sha1Hex, hmacSha256Hex, pbkdf2Sha256, hkdfSha256,
@@ -255,6 +255,27 @@ describe('strings / unicode', () => {
 });
 
 describe('math', () => {
+  test('inRange includes endpoints and accepts reversed and infinite bounds', () => {
+    assert.equal(inRange(2, 1, 3), true);
+    assert.equal(inRange(1, 3, 1), true);
+    assert.equal(inRange(3, 1, 3), true);
+    assert.equal(inRange(4, 3, 1), false);
+    assert.equal(inRange(2, 2, 2), true);
+    assert.equal(inRange(1, 2, 2), false);
+    assert.equal(inRange(Infinity, -Infinity, Infinity), true);
+    assert.equal(inRange(-Infinity, Infinity, -Infinity), true);
+    assert.equal(inRange(Infinity, -Infinity, 10), false);
+    assert.equal(inRange(Infinity, Infinity, Infinity), true);
+    assert.equal(stdlib.math.inRange(0, 1, -1), true);
+  });
+  test('inRange rejects NaN and non-numbers without coercion', () => {
+    assert.equal(inRange(NaN, 0, 1), false);
+    assert.equal(inRange(0, NaN, 1), false);
+    assert.equal(inRange(0, 1, NaN), false);
+    assert.equal(inRange('0', 0, 1), false);
+    assert.equal(inRange(0, null, 1), false);
+    assert.equal(inRange(0, 0, undefined), false);
+  });
   test('matrix multiply, determinant, inverse, solve', () => {
     const a = new Matrix([[1, 2], [3, 4]]);
     const b = new Matrix([[5, 6], [7, 8]]);

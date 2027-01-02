@@ -1,4 +1,9 @@
 export const TAU = Math.PI * 2;
+export function inRange(x, a, b) {
+  if (typeof x !== 'number' || typeof a !== 'number' || typeof b !== 'number' ||
+      Number.isNaN(x) || Number.isNaN(a) || Number.isNaN(b)) return false;
+  return a <= b ? x >= a && x <= b : x >= b && x <= a;
+}
 export function clamp(x, lo, hi) {
   if (lo > hi) throw new RangeError('clamp lo must be <= hi');
   return Math.min(hi, Math.max(lo, x));

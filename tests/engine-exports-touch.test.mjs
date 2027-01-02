@@ -1190,3 +1190,14 @@ test('fmt shows payment address and manager labels instead of {}', () => {
   }
   assert.doesNotMatch(engine, /(PaymentAddress|PaymentManager|PaymentInstruments)[^;]*v\.(country|city|postalCode|addressLine|recipient|phone|organization|region|dependentLocality|sortingCode|userHint|instruments)\b/);
 });
+
+
+test('fmt shows disposable stack labels instead of {}', () => {
+  // label plus disposed state only; never call dispose/defer/adopt/use/move
+  const names = ['DisposableStack', 'AsyncDisposableStack'];
+  for (const name of names) {
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+    assert.match(engine, new RegExp(`return v\\.disposed \\? "${name}\\(zwolniony\\)" : "${name}";`));
+  }
+  assert.doesNotMatch(engine, /(DisposableStack|AsyncDisposableStack)[^;]*v\.(dispose|defer|adopt|use|move|disposeAsync)\b/);
+});

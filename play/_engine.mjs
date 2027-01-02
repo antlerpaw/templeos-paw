@@ -463,6 +463,12 @@ const fmtWeb = (v) => {
     return "SubtleCrypto";
   if (typeof FinalizationRegistry !== "undefined" && v instanceof FinalizationRegistry)
     return "FinalizationRegistry";
+  // stosy disposable tez bez kluczy (puste {}): etykieta i tylko czy juz
+  // zwolniony, bez dispose/defer/adopt/use/move i bez wolania callbackow
+  if (typeof DisposableStack !== "undefined" && v instanceof DisposableStack)
+    return v.disposed ? "DisposableStack(zwolniony)" : "DisposableStack";
+  if (typeof AsyncDisposableStack !== "undefined" && v instanceof AsyncDisposableStack)
+    return v.disposed ? "AsyncDisposableStack(zwolniony)" : "AsyncDisposableStack";
   // Performance/Worker/SharedWorker tez bez kluczy (workery jako podklasy
   // EventTarget pokazywaly sama nazwe): sama etykieta, bez now()/wpisow
   // wydajnosci i bez postMessage/terminate workera ani jego portu

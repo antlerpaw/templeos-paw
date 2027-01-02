@@ -1169,6 +1169,11 @@ const fmtWeb = (v) => {
     return "CSSOKLab";
   if (typeof CSSOKLCH !== "undefined" && v instanceof CSSOKLCH)
     return "CSSOKLCH";
+  // kolor color() tez pokazywal sie jako ogolne CSSColorValue:
+  // sama etykieta przed bazowa, bez przestrzeni koloru, kanalow
+  // i bez alfy
+  if (typeof CSSColor !== "undefined" && v instanceof CSSColor)
+    return "CSSColor";
   // kolor CSS tez pokazywal sie jako ogolne CSSStyleValue: sama
   // etykieta przed bazowa, bez kanalow koloru i bez alfy
   if (typeof CSSColorValue !== "undefined" && v instanceof CSSColorValue)

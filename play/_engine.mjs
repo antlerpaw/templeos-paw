@@ -1005,6 +1005,37 @@ const fmtWeb = (v) => {
     return "GPUSampler";
   if (typeof GPUQueue !== "undefined" && v instanceof GPUQueue)
     return "GPUQueue";
+  // reszta WebGPU tez bez kluczy (puste {}): sama etykieta dla
+  // enkoderow, potokow i grup wiazan, bez konczenia komend, bez
+  // wysylania ich do kolejki i bez czytania kodu shadera
+  if (typeof GPUCommandEncoder !== "undefined" && v instanceof GPUCommandEncoder)
+    return "GPUCommandEncoder";
+  if (typeof GPUCommandBuffer !== "undefined" && v instanceof GPUCommandBuffer)
+    return "GPUCommandBuffer";
+  if (typeof GPURenderPassEncoder !== "undefined" && v instanceof GPURenderPassEncoder)
+    return "GPURenderPassEncoder";
+  if (typeof GPUComputePassEncoder !== "undefined" && v instanceof GPUComputePassEncoder)
+    return "GPUComputePassEncoder";
+  if (typeof GPURenderBundleEncoder !== "undefined" && v instanceof GPURenderBundleEncoder)
+    return "GPURenderBundleEncoder";
+  if (typeof GPURenderBundle !== "undefined" && v instanceof GPURenderBundle)
+    return "GPURenderBundle";
+  if (typeof GPURenderPipeline !== "undefined" && v instanceof GPURenderPipeline)
+    return "GPURenderPipeline";
+  if (typeof GPUComputePipeline !== "undefined" && v instanceof GPUComputePipeline)
+    return "GPUComputePipeline";
+  if (typeof GPUPipelineLayout !== "undefined" && v instanceof GPUPipelineLayout)
+    return "GPUPipelineLayout";
+  if (typeof GPUBindGroup !== "undefined" && v instanceof GPUBindGroup)
+    return "GPUBindGroup";
+  if (typeof GPUBindGroupLayout !== "undefined" && v instanceof GPUBindGroupLayout)
+    return "GPUBindGroupLayout";
+  if (typeof GPUShaderModule !== "undefined" && v instanceof GPUShaderModule)
+    return "GPUShaderModule";
+  if (typeof GPUQuerySet !== "undefined" && v instanceof GPUQuerySet)
+    return "GPUQuerySet";
+  if (typeof GPUCanvasContext !== "undefined" && v instanceof GPUCanvasContext)
+    return "GPUCanvasContext";
   // obiekty WebGL tez bez kluczy (puste {}): sama etykieta, bez nazwy
   // i typu uniforma/atrybutu, bez precyzji shadera i bez usuwania
   // buforow, tekstur, programow ani zapytan z kontekstu

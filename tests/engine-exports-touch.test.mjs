@@ -682,6 +682,14 @@ test('fmt shows AudioData label instead of {}', () => {
   assert.doesNotMatch(engine, /(AudioData|VideoColorSpace)[^;]*v\.(copyTo|allocationSize|format|sampleRate|numberOfFrames|numberOfChannels|duration|timestamp|primaries|transfer|matrix|fullRange)\b/);
 });
 
+test('fmt shows remaining WebGPU labels instead of {}', () => {
+  // plain labels only; never finish encoders, submit command buffers,
+  // read shader code or configure the canvas context while formatting
+  for (const name of ['GPUCommandEncoder', 'GPUCommandBuffer', 'GPURenderPassEncoder', 'GPUComputePassEncoder', 'GPURenderBundleEncoder', 'GPURenderBundle', 'GPURenderPipeline', 'GPUComputePipeline', 'GPUPipelineLayout', 'GPUBindGroup', 'GPUBindGroupLayout', 'GPUShaderModule', 'GPUQuerySet', 'GPUCanvasContext'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(GPUCommandEncoder|GPUCommandBuffer|GPURenderPassEncoder|GPUComputePassEncoder|GPURenderBundleEncoder|GPURenderBundle|GPURenderPipeline|GPUComputePipeline|GPUPipelineLayout|GPUBindGroup|GPUBindGroupLayout|GPUShaderModule|GPUQuerySet|GPUCanvasContext)[^;]*v\.(finish|submit|getCompilationInfo|configure|unconfigure|getCurrentTexture|destroy|label)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

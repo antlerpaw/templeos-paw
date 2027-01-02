@@ -1225,3 +1225,12 @@ test('fmt shows Temporal type and ISO value instead of plain text', () => {
   assert.match(engine, /const t = fmtTemporal\(v\); if \(t\) return t;/);
   assert.doesNotMatch(engine, /fmtTemporal[^;]*\.(add|subtract|until|since|withTimeZone|toZonedDateTime|toPlainDate|round|total)\b/);
 });
+
+
+test('fmt shows Intl.Locale tag instead of {}', () => {
+  // Locale has no resolvedOptions/toJSON: tag from toString only,
+  // never maximize/minimize or piece-by-piece language parsing
+  assert.match(engine, /"DurationFormat", "Locale"/);
+  assert.match(engine, /if \(ctor\.name === "Locale"\) return `Intl\.Locale\(\$\{clipText\(v\.toString\(\)\)\}\)`;/);
+  assert.doesNotMatch(engine, /fmtIntl[^;]*\.(maximize|minimize)\b/);
+});

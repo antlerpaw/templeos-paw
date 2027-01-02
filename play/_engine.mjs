@@ -311,13 +311,16 @@ const fmtIterator = (v) => {
 // z konstruktora i locale z resolvedOptions, bez formatowania czegokolwiek.
 // Sam tag nie wystarczy: zwykly obiekt moze go podrobic i stracilby pola,
 // wiec instanceof prawdziwego konstruktora Intl (DurationFormat tylko
-// tam, gdzie istnieje). Proxy bez slotow rzuca do markera wyzej
+// tam, gdzie istnieje). Proxy bez slotow rzuca do markera wyzej.
+// Intl.Locale nie ma resolvedOptions ani toJSON: sam tag z toString,
+// bez maximize/minimize i bez czytania skladni jezyka po kawalku
 const INTL_CTORS = typeof Intl === "undefined" ? [] :
-  ["NumberFormat", "DateTimeFormat", "Collator", "PluralRules", "ListFormat", "RelativeTimeFormat", "Segmenter", "DisplayNames", "DurationFormat"]
+  ["NumberFormat", "DateTimeFormat", "Collator", "PluralRules", "ListFormat", "RelativeTimeFormat", "Segmenter", "DisplayNames", "DurationFormat", "Locale"]
     .map((n) => Intl[n]).filter((c) => typeof c === "function");
 const fmtIntl = (v) => {
   const ctor = INTL_CTORS.find((c) => v instanceof c);
   if (!ctor) return null;
+  if (ctor.name === "Locale") return `Intl.Locale(${clipText(v.toString())})`;
   let locale = "";
   try { locale = v.resolvedOptions()?.locale || ""; } catch { locale = ""; }
   return `Intl.${ctor.name}(${clipText(String(locale))})`;

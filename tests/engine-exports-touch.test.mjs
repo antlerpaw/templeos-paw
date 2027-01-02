@@ -583,17 +583,17 @@ test('fmt shows Range/Selection/DOM collection label instead of {}', () => {
 test('fmt shows DOM parser/traversal label instead of {}', () => {
   // plain labels only; never parse/serialize, read attribute values or
   // mutation contents, or advance a walker/iterator
-  for (const name of ['DOMParser', 'XMLSerializer', 'TreeWalker', 'NodeIterator', 'MutationRecord', 'Attr', 'DOMImplementation', 'XPathEvaluator', 'XPathResult', 'XSLTProcessor'])
+  for (const name of ['DOMParser', 'XMLSerializer', 'TreeWalker', 'NodeIterator', 'MutationRecord', 'Attr', 'DOMImplementation', 'XPathEvaluator', 'XPathExpression', 'XPathResult', 'XSLTProcessor'])
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
-  assert.doesNotMatch(engine, /(DOMParser|XMLSerializer|TreeWalker|NodeIterator|MutationRecord|Attr|DOMImplementation|XPathEvaluator|XPathResult|XSLTProcessor)[^;]*v\.(parseFromString|serializeToString|nextNode|previousNode|firstChild|value|addedNodes|removedNodes|oldValue|evaluate|iterateNext|transformToFragment)\b/);
+  assert.doesNotMatch(engine, /(DOMParser|XMLSerializer|TreeWalker|NodeIterator|MutationRecord|Attr|DOMImplementation|XPathEvaluator|XPathExpression|XPathResult|XSLTProcessor)[^;]*v\.(parseFromString|serializeToString|nextNode|previousNode|firstChild|value|addedNodes|removedNodes|oldValue|evaluate|iterateNext|transformToFragment)\b/);
 });
 
 test('fmt shows registry/policy/file label instead of {}', () => {
   // plain labels only; never read element/policy/file names or drag
   // data, create a policy, or sanitize content
-  for (const name of ['CustomElementRegistry', 'TrustedTypes', 'TrustedTypePolicy', 'Sanitizer', 'FileList', 'DataTransfer'])
+  for (const name of ['CustomElementRegistry', 'TrustedTypePolicyFactory', 'TrustedTypes', 'TrustedTypePolicy', 'Sanitizer', 'FileList', 'DataTransfer'])
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
-  assert.doesNotMatch(engine, /(CustomElementRegistry|TrustedTypes|TrustedTypePolicy|Sanitizer|FileList|DataTransfer)[^;]*v\.(get|define|createPolicy|createHTML|sanitize|sanitizeFor|item|files|getData|setData|types)\b/);
+  assert.doesNotMatch(engine, /(CustomElementRegistry|TrustedTypePolicyFactory|TrustedTypes|TrustedTypePolicy|Sanitizer|FileList|DataTransfer)[^;]*v\.(get|define|createPolicy|createHTML|createScript|createScriptURL|defaultPolicy|emptyHTML|emptyScript|emptyScriptURL|sanitize|sanitizeFor|item|files|getData|setData|types)\b/);
 });
 
 test('fmt shows animation/navigation label instead of {}', () => {

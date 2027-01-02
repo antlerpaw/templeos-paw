@@ -1208,6 +1208,10 @@ const fmtWeb = (v) => {
     return "DOMImplementation";
   if (typeof XPathEvaluator !== "undefined" && v instanceof XPathEvaluator)
     return "XPathEvaluator";
+  // skompilowane wyrazenie XPath tez pokazywalo sie jako {}: sama
+  // etykieta, bez wykonywania wyrazenia na dokumencie
+  if (typeof XPathExpression !== "undefined" && v instanceof XPathExpression)
+    return "XPathExpression";
   if (typeof XPathResult !== "undefined" && v instanceof XPathResult)
     return "XPathResult";
   if (typeof XSLTProcessor !== "undefined" && v instanceof XSLTProcessor)
@@ -1217,6 +1221,10 @@ const fmtWeb = (v) => {
   // bez sanitizacji tresci i bez nazw plikow ani danych przeciagania
   if (typeof CustomElementRegistry !== "undefined" && v instanceof CustomElementRegistry)
     return "CustomElementRegistry";
+  // window.trustedTypes jest instancja fabryki, nie TrustedTypes:
+  // sama etykieta fabryki, bez nazw polityk i bez tworzenia polityki
+  if (typeof TrustedTypePolicyFactory !== "undefined" && v instanceof TrustedTypePolicyFactory)
+    return "TrustedTypePolicyFactory";
   if (typeof TrustedTypes !== "undefined" && v instanceof TrustedTypes)
     return "TrustedTypes";
   if (typeof TrustedTypePolicy !== "undefined" && v instanceof TrustedTypePolicy)

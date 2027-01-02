@@ -1054,6 +1054,13 @@ const fmtWeb = (v) => {
     return "WebAssembly.Tag";
   if (typeof WebAssembly !== "undefined" && typeof WebAssembly.Exception !== "undefined" && v instanceof WebAssembly.Exception)
     return "WebAssembly.Exception";
+  // Touch/TouchList tez bez kluczy (puste {} albo indeksy): sama
+  // etykieta, lista tylko z liczba dotkniec, bez wspolrzednych,
+  // identyfikatora, celu ani promienia/sily nacisku
+  if (typeof Touch !== "undefined" && v instanceof Touch)
+    return "Touch";
+  if (typeof TouchList !== "undefined" && v instanceof TouchList)
+    return `TouchList(${v.length})`;
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

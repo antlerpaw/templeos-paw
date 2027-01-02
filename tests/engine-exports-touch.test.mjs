@@ -667,6 +667,14 @@ test('fmt shows WebAssembly label instead of {}', () => {
   assert.doesNotMatch(engine, /WebAssembly\.(Module|Instance|Memory|Table|Global|Tag|Exception)[^;]*v\.(exports|imports|buffer|value|grow|get|set|length|type|is|getArg)\b/);
 });
 
+test('fmt shows Touch label instead of {}', () => {
+  // plain label, list count only; never coordinates, identifier,
+  // target, radius or force of a touch point
+  for (const name of ['Touch', 'TouchList'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(Touch|TouchList)[^;]*v\.(clientX|clientY|pageX|pageY|screenX|screenY|identifier|target|radiusX|radiusY|rotationAngle|force)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

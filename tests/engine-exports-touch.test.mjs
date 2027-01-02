@@ -705,6 +705,14 @@ test('fmt shows track list and cue labels instead of {}', () => {
   assert.doesNotMatch(engine, /(VTTCue|TextTrackCue|TextTrackList|VideoTrackList|AudioTrackList)[^;]*v\.(length|text|startTime|endTime|id|getCueById|selectedIndex)\b/);
 });
 
+test('fmt shows observer entry labels instead of {}', () => {
+  // plain labels only; never target, rects, sizes or performance
+  // entry names/times while formatting
+  for (const name of ['IntersectionObserverEntry', 'ResizeObserverEntry', 'ResizeObserverSize', 'PerformanceObserverEntryList'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(IntersectionObserverEntry|ResizeObserverEntry|ResizeObserverSize|PerformanceObserverEntryList)[^;]*v\.(target|boundingClientRect|intersectionRect|rootBounds|contentRect|borderBoxSize|contentBoxSize|devicePixelContentBoxSize|inlineSize|blockSize|getEntries|getEntriesByName|getEntriesByType)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

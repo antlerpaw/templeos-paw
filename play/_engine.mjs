@@ -1130,6 +1130,17 @@ const fmtWeb = (v) => {
     return "VideoTrackList";
   if (typeof AudioTrackList !== "undefined" && v instanceof AudioTrackList)
     return "AudioTrackList";
+  // wpisy obserwatorow tez bez kluczy (puste {}): sama etykieta, bez
+  // celu, prostokatow i rozmiarow elementu oraz bez nazw i czasow
+  // wpisow wydajnosci (moga zdradzac adresy zasobow)
+  if (typeof IntersectionObserverEntry !== "undefined" && v instanceof IntersectionObserverEntry)
+    return "IntersectionObserverEntry";
+  if (typeof ResizeObserverEntry !== "undefined" && v instanceof ResizeObserverEntry)
+    return "ResizeObserverEntry";
+  if (typeof ResizeObserverSize !== "undefined" && v instanceof ResizeObserverSize)
+    return "ResizeObserverSize";
+  if (typeof PerformanceObserverEntryList !== "undefined" && v instanceof PerformanceObserverEntryList)
+    return "PerformanceObserverEntryList";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

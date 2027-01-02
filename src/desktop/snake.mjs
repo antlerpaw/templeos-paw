@@ -109,7 +109,7 @@ export class SnakeGame {
     if (!SNAKE_DIRS[direction] || !this.alive) return false;
     const last = this.pendingDirections[this.pendingDirections.length - 1] ?? this.direction;
     if (direction === last || direction === OPPOSITE[last]) return false;
-    if (this.pendingDirections.length >= 3) this.pendingDirections.shift();
+    if (this.pendingDirections.length >= 3) return false;
     this.pendingDirections.push(direction);
     this.started = true;
     return true;

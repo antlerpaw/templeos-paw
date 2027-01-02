@@ -275,6 +275,24 @@ test('snake game logic: movement, food, anti-reverse, death, pause', () => {
   assert.equal(game.score, 0);
 });
 
+test('snake keeps queued turns in order when input arrives faster than ticks', () => {
+  const game = new SnakeGame({ seed: 42, cols: 12, rows: 10 });
+  game.food = { x: 0, y: 0 };
+  assert.equal(game.setDirection('up'), true);
+  assert.equal(game.setDirection('left'), true);
+  assert.equal(game.setDirection('up'), true);
+  assert.equal(game.setDirection('right'), false);
+  for (const direction of ['up', 'left', 'up']) {
+    game.step();
+    assert.equal(game.direction, direction);
+    assert.equal(game.alive, true);
+  }
+  assert.equal(game.setDirection('right'), true, 'queue accepts turns again after ticks');
+  game.step();
+  assert.equal(game.direction, 'right');
+  assert.equal(game.alive, true);
+});
+
 test('snake app moves in its window when the desktop ticks', () => {
   const desktop = bootDesktop({ defaultApps: [] });
   const snake = desktop.openApp('snake').app;

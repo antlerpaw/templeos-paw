@@ -1377,6 +1377,11 @@ const fmtWeb = (v) => {
   // adresu i nazwy funkcji zrodla oraz czasow ukladu i pauzy
   if (typeof PerformanceScriptTiming !== "undefined" && v instanceof PerformanceScriptTiming)
     return "PerformanceScriptTiming";
+  // wpis elementu tez pokazywal sie jako ogolny PerformanceEntry:
+  // sama etykieta przed bazowa, bez elementu, identyfikatora,
+  // adresu, prostokata przeciecia i czasow wczytania/renderu
+  if (typeof PerformanceElementTiming !== "undefined" && v instanceof PerformanceElementTiming)
+    return "PerformanceElementTiming";
   if (typeof PerformanceEntry !== "undefined" && v instanceof PerformanceEntry)
     return "PerformanceEntry";
   // WebGPU tez bez kluczy (urzadzenie jako podklasa EventTarget

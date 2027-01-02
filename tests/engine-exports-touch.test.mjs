@@ -1178,3 +1178,15 @@ test('fmt shows authenticator response labels instead of {}', () => {
   assert.match(engine, /if \(typeof AuthenticatorResponse !== "undefined" && v instanceof AuthenticatorResponse\)/);
   assert.doesNotMatch(engine, /(AuthenticatorAssertionResponse|AuthenticatorAttestationResponse|AuthenticatorResponse)[^;]*v\.(clientDataJSON|signature|attestationObject|authenticatorData|userHandle|getPublicKey|getAuthenticatorData)\b/);
 });
+
+
+test('fmt shows payment address and manager labels instead of {}', () => {
+  // plain labels only; never read address fields, recipient, phone,
+  // user hint or the payment instruments list
+  const names = ['PaymentAddress', 'PaymentManager', 'PaymentInstruments'];
+  for (const name of names) {
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+    assert.match(engine, new RegExp(`return "${name}";`));
+  }
+  assert.doesNotMatch(engine, /(PaymentAddress|PaymentManager|PaymentInstruments)[^;]*v\.(country|city|postalCode|addressLine|recipient|phone|organization|region|dependentLocality|sortingCode|userHint|instruments)\b/);
+});

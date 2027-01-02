@@ -778,6 +778,15 @@ const fmtWeb = (v) => {
     return "PaymentRequest";
   if (typeof PaymentResponse !== "undefined" && v instanceof PaymentResponse)
     return "PaymentResponse";
+  // adres platnosci i menedzer instrumentow tez bez kluczy (puste {}):
+  // sama etykieta, bez kraju/miasta/kodu/ulicy/odbiorcy/telefonu, bez
+  // podpowiedzi uzytkownika i bez listy instrumentow platnosci
+  if (typeof PaymentAddress !== "undefined" && v instanceof PaymentAddress)
+    return "PaymentAddress";
+  if (typeof PaymentManager !== "undefined" && v instanceof PaymentManager)
+    return "PaymentManager";
+  if (typeof PaymentInstruments !== "undefined" && v instanceof PaymentInstruments)
+    return "PaymentInstruments";
   if (typeof PasswordCredential !== "undefined" && v instanceof PasswordCredential)
     return "PasswordCredential";
   if (typeof FederatedCredential !== "undefined" && v instanceof FederatedCredential)

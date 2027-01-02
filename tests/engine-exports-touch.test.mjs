@@ -1120,3 +1120,15 @@ test('fmt shows DOM node labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof Comment') < engine.indexOf('v instanceof CharacterData'));
   assert.doesNotMatch(engine, /(ShadowRoot|DocumentFragment|DocumentType|ProcessingInstruction|CDATASection|Comment|CharacterData)[^;]*v\.(data|textContent|childNodes|children|name|target|host|mode)\b/);
 });
+
+
+test('fmt shows GPU error and capability labels instead of {}', () => {
+  // plain labels only; never read error message, device-lost reason
+  // or hardware limits/features; error subclasses first
+  const names = ['GPUValidationError', 'GPUOutOfMemoryError', 'GPUInternalError', 'GPUPipelineError', 'GPUError', 'GPUDeviceLostInfo', 'GPUSupportedFeatures', 'GPUSupportedLimits'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof GPUValidationError') < engine.indexOf('v instanceof GPUError)'));
+  assert.ok(engine.indexOf('v instanceof GPUPipelineError') < engine.indexOf('v instanceof GPUError)'));
+  assert.doesNotMatch(engine, /(GPUValidationError|GPUOutOfMemoryError|GPUInternalError|GPUPipelineError|GPUDeviceLostInfo|GPUSupportedFeatures|GPUSupportedLimits)[^;]*v\.(message|reason|has|maxTextureDimension1D|maxBindGroups)\b/);
+});

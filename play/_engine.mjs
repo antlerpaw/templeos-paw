@@ -1266,6 +1266,25 @@ const fmtWeb = (v) => {
     return "GPUCompilationMessage";
   if (typeof GPUAdapterInfo !== "undefined" && v instanceof GPUAdapterInfo)
     return "GPUAdapterInfo";
+  // bledy GPU, info utraty urzadzenia i obslugiwane cechy/limity tez
+  // bez kluczy (puste {}): sama etykieta, bez tresci bledu, powodu
+  // utraty i limitow sprzetu; podklasy bledu przed bazowa
+  if (typeof GPUValidationError !== "undefined" && v instanceof GPUValidationError)
+    return "GPUValidationError";
+  if (typeof GPUOutOfMemoryError !== "undefined" && v instanceof GPUOutOfMemoryError)
+    return "GPUOutOfMemoryError";
+  if (typeof GPUInternalError !== "undefined" && v instanceof GPUInternalError)
+    return "GPUInternalError";
+  if (typeof GPUPipelineError !== "undefined" && v instanceof GPUPipelineError)
+    return "GPUPipelineError";
+  if (typeof GPUError !== "undefined" && v instanceof GPUError)
+    return "GPUError";
+  if (typeof GPUDeviceLostInfo !== "undefined" && v instanceof GPUDeviceLostInfo)
+    return "GPUDeviceLostInfo";
+  if (typeof GPUSupportedFeatures !== "undefined" && v instanceof GPUSupportedFeatures)
+    return "GPUSupportedFeatures";
+  if (typeof GPUSupportedLimits !== "undefined" && v instanceof GPUSupportedLimits)
+    return "GPUSupportedLimits";
   // detektory ksztaltow i ich wyniki tez bez kluczy (puste {}): sama
   // etykieta, bez wartosci kodu, ramki, punktow twarzy i tekstu,
   // bez wykrywania na obrazie

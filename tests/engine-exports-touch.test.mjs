@@ -1153,3 +1153,15 @@ test('fmt shows element internals and navigation labels instead of {}', () => {
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.doesNotMatch(engine, /(ElementInternals|CustomStateSet|ViewTransitionTypeSet|NavigationTransition|NavigationActivation|NavigationDestination)[^;]*v\.(form|states|url|entry|from|navigationType|setFormValue|add|delete)\b/);
 });
+
+
+test('fmt shows otp identity and digital credential labels instead of generic', () => {
+  // plain labels only, subclasses before Credential; never read the
+  // one-time code, identity token, document data or credential id
+  const names = ['OTPCredential', 'IdentityCredential', 'DigitalCredential'];
+  for (const name of names) {
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+    assert.ok(engine.indexOf(`v instanceof ${name}`) < engine.indexOf('v instanceof Credential)'));
+  }
+  assert.doesNotMatch(engine, /(OTPCredential|IdentityCredential|DigitalCredential)[^;]*v\.(code|token|data|id|type)\b/);
+});

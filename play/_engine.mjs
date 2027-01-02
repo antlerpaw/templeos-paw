@@ -784,6 +784,15 @@ const fmtWeb = (v) => {
     return "FederatedCredential";
   if (typeof PublicKeyCredential !== "undefined" && v instanceof PublicKeyCredential)
     return "PublicKeyCredential";
+  // podklasy z kodem jednorazowym, tokenem tozsamosci i dokumentem
+  // cyfrowym pokazywaly sie jako ogolne Credential: sama etykieta
+  // przed bazowa, bez kodu, tokenu, danych dokumentu i bez id
+  if (typeof OTPCredential !== "undefined" && v instanceof OTPCredential)
+    return "OTPCredential";
+  if (typeof IdentityCredential !== "undefined" && v instanceof IdentityCredential)
+    return "IdentityCredential";
+  if (typeof DigitalCredential !== "undefined" && v instanceof DigitalCredential)
+    return "DigitalCredential";
   if (typeof Credential !== "undefined" && v instanceof Credential)
     return "Credential";
   if (typeof NDEFReader !== "undefined" && v instanceof NDEFReader)

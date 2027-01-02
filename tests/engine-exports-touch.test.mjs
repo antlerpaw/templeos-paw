@@ -257,8 +257,8 @@ test('fmt shows Error.cause chain, not just name and message', () => {
   // AggregateError parent) while a shared error in two branches is not
   // a cycle, and a throwing cause getter keeps the base line
   assert.match(engine, /if \(path\.has\(v\)\) return "\[cykl\]";/);
-  assert.match(engine, /if \("cause" in v\) \{/);
-  assert.match(engine, /if \(c instanceof Error\) cs = depth >= 5 \? "…" : fmtError\(c, depth \+ 1, path\);/);
+  assert.match(engine, /if \("cause" in v\) out \+= ` \[przyczyna: \$\{side\(v\.cause\)\}\]`;/);
+  assert.match(engine, /if \(c instanceof Error\) return depth >= 5 \? "…" : fmtError\(c, depth \+ 1, path\);/);
   assert.match(engine, /\} catch \{ out \+= " \[przyczyna: \[obiekt rzuca\]\]"; \}/);
   assert.match(engine, /\} finally \{ path\.delete\(v\); \}/);
 });
@@ -1233,4 +1233,13 @@ test('fmt shows Intl.Locale tag instead of {}', () => {
   assert.match(engine, /"DurationFormat", "Locale"/);
   assert.match(engine, /if \(ctor\.name === "Locale"\) return `Intl\.Locale\(\$\{clipText\(v\.toString\(\)\)\}\)`;/);
   assert.doesNotMatch(engine, /fmtIntl[^;]*\.(maximize|minimize)\b/);
+});
+
+
+test('fmt shows SuppressedError new and suppressed errors', () => {
+  // name/message alone lose both sides; error/suppressed go through
+  // the same shallow side formatter as cause, cycles via the path set
+  assert.match(engine, /if \(typeof SuppressedError !== "undefined" && v instanceof SuppressedError\)/);
+  assert.match(engine, /out \+= ` \[nowy: \$\{side\(v\.error\)\}; stłumiony: \$\{side\(v\.suppressed\)\}\]`;/);
+  assert.match(engine, /if \("cause" in v\) out \+= ` \[przyczyna: \$\{side\(v\.cause\)\}\]`;/);
 });

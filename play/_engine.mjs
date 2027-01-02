@@ -275,16 +275,22 @@ const fmtError = (v, depth = 0, path = new Set()) => {
         out = `${base} [błędów: ${errs.length}${shown.length ? ": " + shown.join("; ") : ""}]`;
       }
     }
+    // jedna droga dla przyczyny i obu stron SuppressedError: blad
+    // rekurencyjnie (sciezka lapie cykle), reszta plytko jak lista wyzej
+    const side = (c) => {
+      if (c instanceof Error) return depth >= 5 ? "…" : fmtError(c, depth + 1, path);
+      if (typeof c === "string") return clipText(c);
+      if (c === null || c === undefined || typeof c !== "object") return clipText(String(c));
+      return clipText(c.constructor?.name || "obiekt");
+    };
+    // SuppressedError tez gubi sedno w samym name/message: nowy blad
+    // i stlumiony (error/suppressed, nieenumerowalne) to caly wynik
     try {
-      if ("cause" in v) {
-        const c = v.cause;
-        let cs;
-        if (c instanceof Error) cs = depth >= 5 ? "…" : fmtError(c, depth + 1, path);
-        else if (typeof c === "string") cs = clipText(c);
-        else if (c === null || c === undefined || typeof c !== "object") cs = clipText(String(c));
-        else cs = clipText(c.constructor?.name || "obiekt");
-        out += ` [przyczyna: ${cs}]`;
-      }
+      if (typeof SuppressedError !== "undefined" && v instanceof SuppressedError)
+        out += ` [nowy: ${side(v.error)}; stłumiony: ${side(v.suppressed)}]`;
+    } catch { out += " [stłumiony: [obiekt rzuca]]"; }
+    try {
+      if ("cause" in v) out += ` [przyczyna: ${side(v.cause)}]`;
     } catch { out += " [przyczyna: [obiekt rzuca]]"; }
     return out;
   } finally { path.delete(v); }

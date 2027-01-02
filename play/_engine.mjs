@@ -596,6 +596,13 @@ const fmtWeb = (v) => {
     return "CredentialsContainer";
   if (typeof Keyboard !== "undefined" && v instanceof Keyboard)
     return "Keyboard";
+  // planowanie zadan i atrament delegowany navigatora tez bez kluczy
+  // (puste {}): sama etykieta, bez postTask/isInputPending i bez
+  // proszenia o prezentera atramentu
+  if (typeof Scheduling !== "undefined" && v instanceof Scheduling)
+    return "Scheduling";
+  if (typeof Ink !== "undefined" && v instanceof Ink)
+    return "Ink";
   // MediaSession/WakeLock/BatteryManager tez bez kluczy (wartownik i
   // bateria jako podklasy EventTarget pokazywaly sama nazwe): sesja tylko
   // ze stanem odtwarzania, metadane bez tytulu, wartownik z rodzajem i

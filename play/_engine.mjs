@@ -1159,6 +1159,16 @@ const fmtWeb = (v) => {
     return "CSSHSL";
   if (typeof CSSHWB !== "undefined" && v instanceof CSSHWB)
     return "CSSHWB";
+  // kolory lab/lch tez pokazywaly sie jako ogolne CSSColorValue:
+  // sama etykieta przed bazowa, bez skladowych lab/lch i bez alfy
+  if (typeof CSSLab !== "undefined" && v instanceof CSSLab)
+    return "CSSLab";
+  if (typeof CSSLCH !== "undefined" && v instanceof CSSLCH)
+    return "CSSLCH";
+  if (typeof CSSOKLab !== "undefined" && v instanceof CSSOKLab)
+    return "CSSOKLab";
+  if (typeof CSSOKLCH !== "undefined" && v instanceof CSSOKLCH)
+    return "CSSOKLCH";
   // kolor CSS tez pokazywal sie jako ogolne CSSStyleValue: sama
   // etykieta przed bazowa, bez kanalow koloru i bez alfy
   if (typeof CSSColorValue !== "undefined" && v instanceof CSSColorValue)

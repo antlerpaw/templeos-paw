@@ -429,6 +429,13 @@ const fmtWeb = (v) => {
     return "FileSystemDirectoryHandle";
   if (typeof FileSystemHandle !== "undefined" && v instanceof FileSystemHandle)
     return "FileSystemHandle";
+  // strumienie jednokierunkowe WebTransport sa podklasami strumieni
+  // bazowych i pokazywaly sie jako zwykle: sama etykieta przed bazowymi,
+  // bez czytania, pisania, anulowania i zamykania
+  if (typeof WebTransportReceiveStream !== "undefined" && v instanceof WebTransportReceiveStream)
+    return "WebTransportReceiveStream";
+  if (typeof WebTransportSendStream !== "undefined" && v instanceof WebTransportSendStream)
+    return "WebTransportSendStream";
   // strumienie tez bez kluczy: etykieta i locked, bez czytania/anulowania
   if (typeof ReadableStream !== "undefined" && v instanceof ReadableStream)
     return v.locked ? "ReadableStream(locked)" : "ReadableStream";

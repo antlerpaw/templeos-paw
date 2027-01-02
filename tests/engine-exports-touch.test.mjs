@@ -1243,3 +1243,13 @@ test('fmt shows SuppressedError new and suppressed errors', () => {
   assert.match(engine, /out \+= ` \[nowy: \$\{side\(v\.error\)\}; stłumiony: \$\{side\(v\.suppressed\)\}\]`;/);
   assert.match(engine, /if \("cause" in v\) out \+= ` \[przyczyna: \$\{side\(v\.cause\)\}\]`;/);
 });
+
+
+test('fmt shows WebTransport uni streams before base streams', () => {
+  // receive/send streams subclass Readable/WritableStream, so their
+  // own labels must come first; never read, write, cancel or close
+  for (const name of ['WebTransportReceiveStream', 'WebTransportSendStream'])
+    assert.match(engine, new RegExp(`v instanceof ${name}`));
+  assert.ok(engine.indexOf('WebTransportReceiveStream') < engine.indexOf('v instanceof ReadableStream'));
+  assert.ok(engine.indexOf('WebTransportSendStream') < engine.indexOf('v instanceof WritableStream'));
+});

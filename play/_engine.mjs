@@ -229,6 +229,8 @@ const hasToJSON = (v) => { try { if (v instanceof Date) { try { v.getTime(); ret
 const resolveToJSON = (v, k) => {
   // URL przez toJSON gubi typ i pokazuje sam href jak zwykly tekst
   try { if (v instanceof URL) return `URL(${clipText(v.href)})`; } catch { return "[obiekt rzuca]"; }
+  // Temporal tak samo: toJSON zamienia go w sam tekst ISO bez nazwy typu
+  try { const t = fmtTemporal(v); if (t) return t; } catch { return "[obiekt rzuca]"; }
   if (!hasToJSON(v)) return v;
   let tj;
   try { tj = v.toJSON; } catch {
@@ -319,6 +321,20 @@ const fmtIntl = (v) => {
   let locale = "";
   try { locale = v.resolvedOptions()?.locale || ""; } catch { locale = ""; }
   return `Intl.${ctor.name}(${clipText(String(locale))})`;
+};
+
+// obiekty Temporal tez nie maja kluczy, a toJSON zamienia je w sam tekst
+// ISO, wiec wynik silnika wygladal jak zwykly tekst: nazwa typu i wartosc
+// ISO z toString, bez arytmetyki dat (add/subtract/until/since) i bez
+// konwersji stref. Sam tag nie wystarczy, wiec instanceof prawdziwego
+// konstruktora Temporal; proxy bez slotow rzuca do markera wyzej
+const TEMPORAL_CTORS = typeof Temporal === "undefined" ? [] :
+  ["Instant", "ZonedDateTime", "PlainDateTime", "PlainDate", "PlainTime", "PlainYearMonth", "PlainMonthDay", "Duration"]
+    .map((n) => Temporal[n]).filter((c) => typeof c === "function");
+const fmtTemporal = (v) => {
+  const ctor = TEMPORAL_CTORS.find((c) => v instanceof c);
+  if (!ctor) return null;
+  return `Temporal.${ctor.name}(${clipText(v.toString())})`;
 };
 
 // Headers/FormData/Blob/File tez nie maja kluczy, wiec JSON pokazywal
@@ -1757,6 +1773,7 @@ function fmt(v) {
   if (v instanceof URLSearchParams) return `URLSearchParams(${clipText(String(v))})`;
   if (v instanceof URL) return `URL(${clipText(v.href)})`;
   const intl = fmtIntl(v); if (intl) return intl;
+  const temporal = fmtTemporal(v); if (temporal) return temporal;
   const web = fmtWeb(v); if (web) return web;
   if (v instanceof Promise) return "[Promise]";
   // WeakMap/WeakSet nie sa wyliczalne, a WeakRef nie pokazuje celu w JSON:
@@ -1781,6 +1798,8 @@ function fmt(v) {
       try { if (orig instanceof Date) return Number.isNaN(orig.getTime()) ? "Date(invalid)" : `Date(${orig.toISOString()})`; } catch { return "[obiekt rzuca]"; }
       // URL tak samo: toJSON zamienia go w href, zanim replacer go zobaczy
       try { if (orig instanceof URL) return `URL(${clipText(orig.href)})`; } catch { return "[obiekt rzuca]"; }
+      // Temporal tak samo: toJSON zamienia go w sam tekst ISO bez nazwy typu
+      try { const t = fmtTemporal(orig); if (t) return t; } catch { return "[obiekt rzuca]"; }
       try {
       if ((ArrayBuffer.isView(val) && !(val instanceof DataView)) || isTypedArray(val)) return fmtView(val);
       if (val instanceof DataView) return `DataView(${val.byteLength} B)`;
@@ -1788,6 +1807,7 @@ function fmt(v) {
       if (typeof SharedArrayBuffer !== "undefined" && val instanceof SharedArrayBuffer) return `SharedArrayBuffer(${val.byteLength} B)`;
       if (val instanceof URLSearchParams) return `URLSearchParams(${clipText(String(val))})`;
       const intl = fmtIntl(val); if (intl) return intl;
+      const temporal = fmtTemporal(val); if (temporal) return temporal;
       const web = fmtWeb(val); if (web) return web;
       if (val instanceof Promise) return "[Promise]";
       if (val instanceof WeakMap) return "[WeakMap]";

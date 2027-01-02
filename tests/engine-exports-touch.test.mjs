@@ -1209,3 +1209,19 @@ test('fmt shows ShadowRealm label instead of {}', () => {
   assert.match(engine, /return "ShadowRealm";/);
   assert.doesNotMatch(engine, /ShadowRealm[^;]*v\.(evaluate|importValue)\b/);
 });
+
+
+test('fmt shows Temporal type and ISO value instead of plain text', () => {
+  // type name plus ISO value only; never date arithmetic or zone conversion
+  for (const name of ['Instant', 'ZonedDateTime', 'PlainDateTime', 'PlainDate', 'PlainTime', 'PlainYearMonth', 'PlainMonthDay', 'Duration']) {
+    assert.match(engine, new RegExp(`"${name}"`));
+  }
+  assert.match(engine, /const fmtTemporal = \(v\) => \{/);
+  assert.match(engine, /return `Temporal\.\$\{ctor\.name\}\(\$\{clipText\(v\.toString\(\)\)\}\)`;/);
+  // root, nested value, nested original (toJSON ran first) and safe copy
+  assert.match(engine, /const temporal = fmtTemporal\(v\); if \(temporal\) return temporal;/);
+  assert.match(engine, /const temporal = fmtTemporal\(val\); if \(temporal\) return temporal;/);
+  assert.match(engine, /const t = fmtTemporal\(orig\); if \(t\) return t;/);
+  assert.match(engine, /const t = fmtTemporal\(v\); if \(t\) return t;/);
+  assert.doesNotMatch(engine, /fmtTemporal[^;]*\.(add|subtract|until|since|withTimeZone|toZonedDateTime|toPlainDate|round|total)\b/);
+});

@@ -904,3 +904,11 @@ test('fmt shows track generator and RTC script transformer labels instead of {}'
   assert.ok(engine.indexOf('v instanceof MediaStreamTrackGenerator') < engine.indexOf('v instanceof MediaStreamTrack)'));
   assert.doesNotMatch(engine, /(MediaStreamTrackGenerator|RTCRtpScriptTransformer)[^;]*v\.(writable|readable|options|generateKeyFrame|sendKeyFrameRequest)\b/);
 });
+
+test('fmt shows trusted type and highlight labels instead of {}', () => {
+  // plain labels only; never read the trusted HTML/script/URL content or
+  // iterate highlight ranges while formatting
+  for (const name of ['TrustedHTML', 'TrustedScript', 'TrustedScriptURL', 'Highlight', 'HighlightRegistry'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(TrustedHTML|TrustedScript|TrustedScriptURL|Highlight|HighlightRegistry)[^;]*v\.(toString|size|forEach|entries|values|keys|get|has|set|delete|clear|add)\b/);
+});

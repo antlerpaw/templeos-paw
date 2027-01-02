@@ -1256,6 +1256,18 @@ const fmtWeb = (v) => {
   // bez strumieni, opcji i generowania klatek kluczowych
   if (typeof RTCRtpScriptTransformer !== "undefined" && v instanceof RTCRtpScriptTransformer)
     return "RTCRtpScriptTransformer";
+  // zaufane typy i podswietlenia tez bez kluczy (puste {}): sama etykieta,
+  // bez czytania tresci HTML/skryptu/adresu i bez zakresow podswietlenia
+  if (typeof TrustedHTML !== "undefined" && v instanceof TrustedHTML)
+    return "TrustedHTML";
+  if (typeof TrustedScript !== "undefined" && v instanceof TrustedScript)
+    return "TrustedScript";
+  if (typeof TrustedScriptURL !== "undefined" && v instanceof TrustedScriptURL)
+    return "TrustedScriptURL";
+  if (typeof Highlight !== "undefined" && v instanceof Highlight)
+    return "Highlight";
+  if (typeof HighlightRegistry !== "undefined" && v instanceof HighlightRegistry)
+    return "HighlightRegistry";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

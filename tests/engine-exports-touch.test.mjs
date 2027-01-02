@@ -998,3 +998,19 @@ test('fmt shows CSS animation subclass labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof KeyframeEffect') < engine.indexOf('v instanceof AnimationEffect)'));
   assert.doesNotMatch(engine, /(CSSAnimation|CSSTransition|AnimationEffect)[^;]*v\.(animationName|transitionProperty|target|getKeyframes|setKeyframes|getTiming|updateTiming|pseudoElement|play|pause|cancel)\b/);
 });
+
+test('fmt shows XR layer and space labels instead of {}', () => {
+  // plain labels only; layer subclasses before XRLayer and joint space
+  // before XRSpace; never read pose, matrix, room polygon, hand joints
+  // or hit-test results while formatting
+  const names = ['XRWebGLLayer', 'XRQuadLayer', 'XRCylinderLayer',
+    'XREquirectLayer', 'XRCubeLayer', 'XRProjectionLayer', 'XRLayer',
+    'XRJointSpace', 'XRSpace', 'XRHand', 'XRInputSourceArray',
+    'XRHitTestSource', 'XRHitTestResult', 'XRRay', 'XRAnchor',
+    'XRPlane', 'XRMesh'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof XRQuadLayer') < engine.indexOf('v instanceof XRLayer)'));
+  assert.ok(engine.indexOf('v instanceof XRJointSpace') < engine.indexOf('v instanceof XRSpace)'));
+  assert.doesNotMatch(engine, /(XRWebGLLayer|XRQuadLayer|XRCylinderLayer|XREquirectLayer|XRCubeLayer|XRProjectionLayer|XRLayer|XRJointSpace|XRSpace|XRHand|XRInputSourceArray|XRHitTestSource|XRHitTestResult|XRRay|XRAnchor|XRPlane|XRMesh)[^;]*v\.(transform|matrix|boundsGeometry|get|values|createAnchor|delete|destroy|getPose|getHitTestResults|origin|direction|polygon|vertices|indices|jointName|handedness)\b/);
+});

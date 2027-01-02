@@ -669,6 +669,45 @@ const fmtWeb = (v) => {
     return "XRReferenceSpace";
   if (typeof XRRenderState !== "undefined" && v instanceof XRRenderState)
     return "XRRenderState";
+  // warstwy, przestrzenie, reka, kotwice i trafienia XR tez bez kluczy
+  // (puste {} albo sama nazwa EventTarget): sama etykieta, bez pozycji,
+  // macierzy, wielokata pokoju, stawow reki i wynikow trafienia; bez
+  // niszczenia warstwy/kotwicy i bez proszenia o trafienie; podklasy
+  // przed bazowymi (warstwy przed XRLayer, staw przed XRSpace)
+  if (typeof XRWebGLLayer !== "undefined" && v instanceof XRWebGLLayer)
+    return "XRWebGLLayer";
+  if (typeof XRQuadLayer !== "undefined" && v instanceof XRQuadLayer)
+    return "XRQuadLayer";
+  if (typeof XRCylinderLayer !== "undefined" && v instanceof XRCylinderLayer)
+    return "XRCylinderLayer";
+  if (typeof XREquirectLayer !== "undefined" && v instanceof XREquirectLayer)
+    return "XREquirectLayer";
+  if (typeof XRCubeLayer !== "undefined" && v instanceof XRCubeLayer)
+    return "XRCubeLayer";
+  if (typeof XRProjectionLayer !== "undefined" && v instanceof XRProjectionLayer)
+    return "XRProjectionLayer";
+  if (typeof XRLayer !== "undefined" && v instanceof XRLayer)
+    return "XRLayer";
+  if (typeof XRJointSpace !== "undefined" && v instanceof XRJointSpace)
+    return "XRJointSpace";
+  if (typeof XRSpace !== "undefined" && v instanceof XRSpace)
+    return "XRSpace";
+  if (typeof XRHand !== "undefined" && v instanceof XRHand)
+    return "XRHand";
+  if (typeof XRInputSourceArray !== "undefined" && v instanceof XRInputSourceArray)
+    return "XRInputSourceArray";
+  if (typeof XRHitTestSource !== "undefined" && v instanceof XRHitTestSource)
+    return "XRHitTestSource";
+  if (typeof XRHitTestResult !== "undefined" && v instanceof XRHitTestResult)
+    return "XRHitTestResult";
+  if (typeof XRRay !== "undefined" && v instanceof XRRay)
+    return "XRRay";
+  if (typeof XRAnchor !== "undefined" && v instanceof XRAnchor)
+    return "XRAnchor";
+  if (typeof XRPlane !== "undefined" && v instanceof XRPlane)
+    return "XRPlane";
+  if (typeof XRMesh !== "undefined" && v instanceof XRMesh)
+    return "XRMesh";
   // Bluetooth/USB/Serial/HID tez bez kluczy, a urzadzenia jako podklasy
   // EventTarget pokazywaly sama nazwe, reszta puste {}: sama etykieta,
   // bez id/nazwy/producenta/numeru seryjnego urzadzenia i bez proszenia

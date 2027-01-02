@@ -10,7 +10,7 @@ Developed by Antler & Paw Labs. A novel, fully original browser pilot inspired b
 
 - 640x480 framebuffer, exactly 16 colors, integer friendly scaling on phones
 - Boot screen, then menu, terminal `paw>`, DolDoc page, god word oracle, colors screen
-- Playable snake sata andagi: arrows, WASD, swipe, tap menu, PC speaker style beeps, `m` mutes
+- Playable snake sata andagi: arrows, WASD, swipe, tap menu, PC speaker style beeps, `m` mutes; after game over, press `R` or use the restart button
 - Terminal commands: `help menu snake godword doldoc colors echo clear sleep about ver dir holyc beep paw date mute`, typo suggestions, history with arrow keys
 - Deep links for playtests: `play/?state=menu`, `terminal`, `doldoc`, `snake`, `oracle`, `colors`
 

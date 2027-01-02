@@ -811,12 +811,15 @@ export function bootTempleOS(canvas, options = {}) {
   let snakeOver = false;
   let snakePaused = false;
   const pauseButton = document.querySelector('[data-snake-pause]');
+  const restartButton = document.querySelector('[data-snake-restart]');
 
   function syncSnakePause() {
-    if (!pauseButton) return;
-    pauseButton.disabled = overlay !== 'snake' || snakeOver;
-    pauseButton.textContent = snakePaused ? 'wznow' : 'pauza';
-    pauseButton.setAttribute('aria-pressed', String(snakePaused));
+    if (restartButton) restartButton.disabled = overlay !== 'snake' || !snakeOver;
+    if (pauseButton) {
+      pauseButton.disabled = overlay !== 'snake' || snakeOver;
+      pauseButton.textContent = snakePaused ? 'wznow' : 'pauza';
+      pauseButton.setAttribute('aria-pressed', String(snakePaused));
+    }
   }
 
   function toggleSnakePause() {
@@ -919,6 +922,7 @@ export function bootTempleOS(canvas, options = {}) {
     stopSnakeTimer();
     snakeOver = false;
     snakePaused = false;
+    syncSnakePause();
     const seed = (Date.now() % 100000) + 1;
     try {
       snakeEngine = await loadWasmSnake();
@@ -1240,7 +1244,7 @@ export function bootTempleOS(canvas, options = {}) {
       text('GAME OVER', 0, -38, 12, 44, 'center');
       text(`wynik: ${score} andagi`, 0, 12, 12, 20, 'center');
       ctx.restore();
-      text('enter: jeszcze raz   esc: paw>', WIDTH / 2, HEIGHT - 62, 15, 15, 'center');
+      text('R / enter: jeszcze raz   esc: paw>', WIDTH / 2, HEIGHT - 62, 15, 15, 'center');
     }
   }
 
@@ -1311,7 +1315,7 @@ export function bootTempleOS(canvas, options = {}) {
       if (key === ' ' || key === 'p' || key === 'P') toggleSnakePause();
       else if (dirByKey[key] && !snakePaused) setDir(dirByKey[key]);
       else if (key === 'Escape' || key === 'q') exitOverlay();
-      else if (key === 'Enter' && snakeOver) startSnake();
+      else if ((key === 'Enter' || key === 'r' || key === 'R') && snakeOver) startSnake();
       return;
     }
     // terminal
@@ -1505,6 +1509,9 @@ export function bootTempleOS(canvas, options = {}) {
   // pointerdown preventDefault na wszystkich: klikniecie przycisku nie
   // ma zabierac fokusu inputowi, bo klawiatura ekranowa by sie zamknela.
   pauseButton?.addEventListener('click', toggleSnakePause);
+  restartButton?.addEventListener('click', () => {
+    if (overlay === 'snake' && snakeOver) startSnake();
+  });
   syncSnakePause();
   document.querySelectorAll('[data-dir]').forEach((btn) => {
     btn.addEventListener('pointerdown', (event) => {

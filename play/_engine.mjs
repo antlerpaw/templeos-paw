@@ -463,6 +463,10 @@ const fmtWeb = (v) => {
     return "SubtleCrypto";
   if (typeof FinalizationRegistry !== "undefined" && v instanceof FinalizationRegistry)
     return "FinalizationRegistry";
+  // ShadowRealm tez bez kluczy (puste {}): sama etykieta, bez evaluate
+  // i importValue, bo to wykonywaloby cudzy kod tylko dla podgladu
+  if (typeof ShadowRealm !== "undefined" && v instanceof ShadowRealm)
+    return "ShadowRealm";
   // stosy disposable tez bez kluczy (puste {}): etykieta i tylko czy juz
   // zwolniony, bez dispose/defer/adopt/use/move i bez wolania callbackow
   if (typeof DisposableStack !== "undefined" && v instanceof DisposableStack)

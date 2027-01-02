@@ -1201,3 +1201,11 @@ test('fmt shows disposable stack labels instead of {}', () => {
   }
   assert.doesNotMatch(engine, /(DisposableStack|AsyncDisposableStack)[^;]*v\.(dispose|defer|adopt|use|move|disposeAsync)\b/);
 });
+
+
+test('fmt shows ShadowRealm label instead of {}', () => {
+  // plain label only; never evaluate code or import values for a preview
+  assert.match(engine, /if \(typeof ShadowRealm !== "undefined" && v instanceof ShadowRealm\)/);
+  assert.match(engine, /return "ShadowRealm";/);
+  assert.doesNotMatch(engine, /ShadowRealm[^;]*v\.(evaluate|importValue)\b/);
+});

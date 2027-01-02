@@ -737,6 +737,14 @@ test('fmt shows service worker manager labels instead of {}', () => {
   assert.doesNotMatch(engine, /(SyncManager|PeriodicSyncManager|BackgroundFetchManager|BackgroundFetchRegistration|NavigationPreloadManager|ContentIndex)[^;]*v\.(id|downloaded|downloadTotal|uploaded|uploadTotal|result|failureReason|recordsAvailable|getTags|getIds|getAll)\b/);
 });
 
+test('fmt shows file reader, XHR and image capture labels instead of {}', () => {
+  // plain labels only; never read file contents, XHR response/url or
+  // camera track/photo capabilities while formatting
+  for (const name of ['FileReader', 'XMLHttpRequestUpload', 'XMLHttpRequest', 'ImageCapture', 'PhotoCapabilities', 'MediaSettingsRange'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(FileReader|XMLHttpRequestUpload|XMLHttpRequest|ImageCapture|PhotoCapabilities|MediaSettingsRange)[^;]*v\.(result|error|readyState|response|responseText|responseURL|status|track|takePhoto|grabFrame|getPhotoCapabilities|getPhotoSettings|min|max|step)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

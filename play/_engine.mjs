@@ -1181,6 +1181,23 @@ const fmtWeb = (v) => {
     return "NavigationPreloadManager";
   if (typeof ContentIndex !== "undefined" && v instanceof ContentIndex)
     return "ContentIndex";
+  // czytnik plikow, XHR i przechwytywanie zdjec tez bez kluczy (puste {}
+  // albo sama nazwa EventTarget): sama etykieta, bez wyniku czytania,
+  // odpowiedzi i adresu XHR, toru kamery i mozliwosci zdjecia; bez
+  // czytania pliku, wysylania zadania i robienia zdjecia; upload przed
+  // niczym wspolnym, ale osobno, bo to inny uchwyt postepu
+  if (typeof FileReader !== "undefined" && v instanceof FileReader)
+    return "FileReader";
+  if (typeof XMLHttpRequestUpload !== "undefined" && v instanceof XMLHttpRequestUpload)
+    return "XMLHttpRequestUpload";
+  if (typeof XMLHttpRequest !== "undefined" && v instanceof XMLHttpRequest)
+    return "XMLHttpRequest";
+  if (typeof ImageCapture !== "undefined" && v instanceof ImageCapture)
+    return "ImageCapture";
+  if (typeof PhotoCapabilities !== "undefined" && v instanceof PhotoCapabilities)
+    return "PhotoCapabilities";
+  if (typeof MediaSettingsRange !== "undefined" && v instanceof MediaSettingsRange)
+    return "MediaSettingsRange";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

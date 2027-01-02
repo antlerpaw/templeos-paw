@@ -1070,3 +1070,12 @@ test('fmt shows DTMF sender and RTP source labels instead of {}', () => {
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.doesNotMatch(engine, /(RTCDTMFSender|RTCRtpContributingSource|RTCRtpSynchronizationSource)[^;]*v\.(toneBuffer|canInsertDTMF|insertDTMF|source|audioLevel|timestamp|rtpTimestamp)\b/);
 });
+
+test('fmt shows GPU compilation and adapter info labels instead of {}', () => {
+  // plain labels only; never read the message text, shader position,
+  // vendor or architecture while formatting
+  const names = ['GPUCompilationInfo', 'GPUCompilationMessage', 'GPUAdapterInfo'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(GPUCompilationInfo|GPUCompilationMessage|GPUAdapterInfo)[^;]*v\.(messages|message|type|lineNum|linePos|offset|length|vendor|architecture|device|description)\b/);
+});

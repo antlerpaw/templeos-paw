@@ -1257,6 +1257,15 @@ const fmtWeb = (v) => {
     return "GPUQuerySet";
   if (typeof GPUCanvasContext !== "undefined" && v instanceof GPUCanvasContext)
     return "GPUCanvasContext";
+  // info kompilacji, komunikat i info adaptera tez bez kluczy (puste
+  // {}): sama etykieta, bez tresci komunikatu, pozycji w shaderze,
+  // nazwy producenta ani architektury sprzetu
+  if (typeof GPUCompilationInfo !== "undefined" && v instanceof GPUCompilationInfo)
+    return "GPUCompilationInfo";
+  if (typeof GPUCompilationMessage !== "undefined" && v instanceof GPUCompilationMessage)
+    return "GPUCompilationMessage";
+  if (typeof GPUAdapterInfo !== "undefined" && v instanceof GPUAdapterInfo)
+    return "GPUAdapterInfo";
   // obiekty WebGL tez bez kluczy (puste {}): sama etykieta, bez nazwy
   // i typu uniforma/atrybutu, bez precyzji shadera i bez usuwania
   // buforow, tekstur, programow ani zapytan z kontekstu

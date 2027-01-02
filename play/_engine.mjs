@@ -1117,6 +1117,19 @@ const fmtWeb = (v) => {
     return "AudioTrack";
   if (typeof MediaList !== "undefined" && v instanceof MediaList)
     return "MediaList";
+  // listy torow i cue napisow tez bez kluczy (puste {}): sama etykieta,
+  // bez liczby torow, tresci napisu i czasow cue; VTTCue przed
+  // TextTrackCue, bo jest jego podklasa
+  if (typeof VTTCue !== "undefined" && v instanceof VTTCue)
+    return "VTTCue";
+  if (typeof TextTrackCue !== "undefined" && v instanceof TextTrackCue)
+    return "TextTrackCue";
+  if (typeof TextTrackList !== "undefined" && v instanceof TextTrackList)
+    return "TextTrackList";
+  if (typeof VideoTrackList !== "undefined" && v instanceof VideoTrackList)
+    return "VideoTrackList";
+  if (typeof AudioTrackList !== "undefined" && v instanceof AudioTrackList)
+    return "AudioTrackList";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

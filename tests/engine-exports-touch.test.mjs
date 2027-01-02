@@ -698,6 +698,13 @@ test('fmt shows TextMetrics and media track labels instead of {}', () => {
   assert.doesNotMatch(engine, /(TextMetrics|DOMStringMap|ValidityState|TimeRanges|TextTrack|VideoTrack|AudioTrack|MediaList)[^;]*v\.(width|actualBoundingBoxLeft|valid|valueMissing|length|start|end|label|language|kind|mode|mediaText)\b/);
 });
 
+test('fmt shows track list and cue labels instead of {}', () => {
+  // plain labels only; never track count, cue text or cue times
+  for (const name of ['VTTCue', 'TextTrackCue', 'TextTrackList', 'VideoTrackList', 'AudioTrackList'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(VTTCue|TextTrackCue|TextTrackList|VideoTrackList|AudioTrackList)[^;]*v\.(length|text|startTime|endTime|id|getCueById|selectedIndex)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

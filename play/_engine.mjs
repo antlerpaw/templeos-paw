@@ -985,6 +985,26 @@ const fmtWeb = (v) => {
     return "StyleSheetList";
   if (typeof PerformanceEntry !== "undefined" && v instanceof PerformanceEntry)
     return "PerformanceEntry";
+  // WebGPU tez bez kluczy (urzadzenie jako podklasa EventTarget
+  // pokazywalo sama nazwe): sama etykieta, bez info adaptera, cech,
+  // limitow i etykiet zasobow, bez requestAdapter/requestDevice,
+  // mapowania bufora, niszczenia zasobow i wysylania kolejki
+  if (typeof GPU !== "undefined" && v instanceof GPU)
+    return "GPU";
+  if (typeof GPUAdapter !== "undefined" && v instanceof GPUAdapter)
+    return "GPUAdapter";
+  if (typeof GPUDevice !== "undefined" && v instanceof GPUDevice)
+    return "GPUDevice";
+  if (typeof GPUBuffer !== "undefined" && v instanceof GPUBuffer)
+    return "GPUBuffer";
+  if (typeof GPUTexture !== "undefined" && v instanceof GPUTexture)
+    return "GPUTexture";
+  if (typeof GPUTextureView !== "undefined" && v instanceof GPUTextureView)
+    return "GPUTextureView";
+  if (typeof GPUSampler !== "undefined" && v instanceof GPUSampler)
+    return "GPUSampler";
+  if (typeof GPUQueue !== "undefined" && v instanceof GPUQueue)
+    return "GPUQueue";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

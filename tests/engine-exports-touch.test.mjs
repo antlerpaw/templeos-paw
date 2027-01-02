@@ -641,6 +641,15 @@ test('fmt shows idle/media-query/stylesheet/performance-entry label instead of {
   assert.doesNotMatch(engine, /(IdleDetector|MediaQueryList|StyleSheetList|PerformanceEntry)[^;]*v\.(start|requestPermission|addListener|removeListener|addEventListener|removeEventListener|item|userState|screenState|media|matches|length|name|entryType|startTime|duration|toJSON)\b/);
 });
 
+test('fmt shows WebGPU label instead of {}', () => {
+  // plain labels only; never read adapter info, features, limits or
+  // resource labels, and never request an adapter/device, map a
+  // buffer, destroy a resource or submit/write through the queue
+  for (const name of ['GPU', 'GPUAdapter', 'GPUDevice', 'GPUBuffer', 'GPUTexture', 'GPUTextureView', 'GPUSampler', 'GPUQueue'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(GPU|GPUAdapter|GPUDevice|GPUBuffer|GPUTexture|GPUTextureView|GPUSampler|GPUQueue)[^;]*v\.(requestAdapter|requestDevice|mapAsync|getMappedRange|unmap|destroy|submit|writeBuffer|writeTexture|onSubmittedWorkDone|info|features|limits|label|queue|size|usage|width|height|format)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

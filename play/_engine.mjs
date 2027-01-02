@@ -835,6 +835,13 @@ const fmtWeb = (v) => {
     return "AudioDecoder";
   if (typeof ImageDecoder !== "undefined" && v instanceof ImageDecoder)
     return "ImageDecoder";
+  // tory obrazu dekodera tez bez kluczy (puste {}): sama etykieta, bez
+  // liczby torow/klatek, powtorzen animacji i wybranego toru, bez
+  // siegania po tor po indeksie
+  if (typeof ImageTrackList !== "undefined" && v instanceof ImageTrackList)
+    return "ImageTrackList";
+  if (typeof ImageTrack !== "undefined" && v instanceof ImageTrack)
+    return "ImageTrack";
   // IndexedDB tez bez kluczy (baza/transakcja/zadanie jako podklasy
   // EventTarget pokazywaly sama nazwe, reszta puste {}): sama etykieta,
   // bez nazwy bazy/sklepu/indeksu, bez klucza/wartosci kursora i bez

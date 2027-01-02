@@ -1052,3 +1052,12 @@ test('fmt shows source buffer and cue list labels instead of {}', () => {
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.doesNotMatch(engine, /(SourceBufferList|TextTrackCueList)[^;]*v\.(length|getCueById)\b/);
 });
+
+test('fmt shows image track labels instead of {}', () => {
+  // plain labels only; never read track/frame counts, repetition
+  // count, or the selected track while formatting
+  const names = ['ImageTrackList', 'ImageTrack'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(ImageTrackList|ImageTrack)[^;]*v\.(length|selectedIndex|selectedTrack|frameCount|repetitionCount|animated)\b/);
+});

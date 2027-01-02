@@ -1367,6 +1367,11 @@ const fmtWeb = (v) => {
   // identyfikatora interakcji i celu zdarzenia
   if (typeof PerformanceEventTiming !== "undefined" && v instanceof PerformanceEventTiming)
     return "PerformanceEventTiming";
+  // dluga klatka animacji tez pokazywala sie jako ogolny
+  // PerformanceEntry: sama etykieta przed bazowa, bez czasu
+  // blokowania, startu renderu i ukladu oraz listy skryptow
+  if (typeof LongAnimationFrameTiming !== "undefined" && v instanceof LongAnimationFrameTiming)
+    return "LongAnimationFrameTiming";
   if (typeof PerformanceEntry !== "undefined" && v instanceof PerformanceEntry)
     return "PerformanceEntry";
   // WebGPU tez bez kluczy (urzadzenie jako podklasa EventTarget

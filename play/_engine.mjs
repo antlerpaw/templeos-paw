@@ -1210,6 +1210,19 @@ const fmtWeb = (v) => {
     return "KeyboardLayoutMap";
   if (typeof LaunchParams !== "undefined" && v instanceof LaunchParams)
     return "LaunchParams";
+  // informacje o urzadzeniu mediow, dane UA i aktywnosc uzytkownika tez
+  // bez kluczy (puste {}): sama etykieta, bez id i nazwy urzadzenia,
+  // marek i platformy przegladarki oraz stanu aktywnosci; bez pytania
+  // o szczegolowe dane UA i mozliwosci urzadzenia wejsciowego;
+  // InputDeviceInfo przed MediaDeviceInfo, bo jest jego podklasa
+  if (typeof InputDeviceInfo !== "undefined" && v instanceof InputDeviceInfo)
+    return "InputDeviceInfo";
+  if (typeof MediaDeviceInfo !== "undefined" && v instanceof MediaDeviceInfo)
+    return "MediaDeviceInfo";
+  if (typeof NavigatorUAData !== "undefined" && v instanceof NavigatorUAData)
+    return "NavigatorUAData";
+  if (typeof UserActivation !== "undefined" && v instanceof UserActivation)
+    return "UserActivation";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

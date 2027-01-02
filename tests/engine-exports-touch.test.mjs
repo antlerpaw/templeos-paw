@@ -1061,3 +1061,12 @@ test('fmt shows image track labels instead of {}', () => {
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.doesNotMatch(engine, /(ImageTrackList|ImageTrack)[^;]*v\.(length|selectedIndex|selectedTrack|frameCount|repetitionCount|animated)\b/);
 });
+
+test('fmt shows DTMF sender and RTP source labels instead of {}', () => {
+  // plain labels only; never read the tone buffer, source id or
+  // audio level, and never send tones while formatting
+  const names = ['RTCDTMFSender', 'RTCRtpContributingSource', 'RTCRtpSynchronizationSource'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(RTCDTMFSender|RTCRtpContributingSource|RTCRtpSynchronizationSource)[^;]*v\.(toneBuffer|canInsertDTMF|insertDTMF|source|audioLevel|timestamp|rtpTimestamp)\b/);
+});

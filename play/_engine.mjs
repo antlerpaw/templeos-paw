@@ -609,6 +609,16 @@ const fmtWeb = (v) => {
     return "RTCRtpReceiver";
   if (typeof RTCRtpTransceiver !== "undefined" && v instanceof RTCRtpTransceiver)
     return `RTCRtpTransceiver(${clipText(v.direction)})`;
+  // nadawca tonow DTMF i zrodla synchronizacji tez bez kluczy (nadawca
+  // jako podklasa EventTarget pokazywal sama nazwe, zrodla puste {}):
+  // sama etykieta, bez bufora tonow, id zrodla i poziomu dzwieku,
+  // bez wysylania tonow ani pobierania zrodel z odbiorcy
+  if (typeof RTCDTMFSender !== "undefined" && v instanceof RTCDTMFSender)
+    return "RTCDTMFSender";
+  if (typeof RTCRtpContributingSource !== "undefined" && v instanceof RTCRtpContributingSource)
+    return "RTCRtpContributingSource";
+  if (typeof RTCRtpSynchronizationSource !== "undefined" && v instanceof RTCRtpSynchronizationSource)
+    return "RTCRtpSynchronizationSource";
   // opis sesji, kandydat ICE, statystyki i certyfikat sama etykieta:
   // SDP i kandydat niosa adresy, statystyki adresy i kodeki, certyfikat
   // odciski; nagrywarka i zrodlo mediow tez sama etykieta, bez mime,

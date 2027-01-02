@@ -1107,3 +1107,16 @@ test('fmt shows browser helper labels instead of {}', () => {
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.doesNotMatch(engine, /(EyeDropper|CloseWatcher|Scheduler|LaunchQueue|FileSystemObserver|ContactsManager)[^;]*v\.(open|close|destroy|postTask|yield|setConsumer|observe|disconnect|select|getProperties)\b/);
 });
+
+
+test('fmt shows DOM node labels instead of {}', () => {
+  // plain labels only; never read text/comment content, fragment
+  // children, doctype name or instruction data; subclasses first
+  const names = ['ShadowRoot', 'DocumentFragment', 'DocumentType', 'ProcessingInstruction', 'CDATASection', 'Text', 'Comment', 'CharacterData'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof ShadowRoot') < engine.indexOf('v instanceof DocumentFragment'));
+  assert.ok(engine.indexOf('v instanceof CDATASection') < engine.indexOf('v instanceof Text)'));
+  assert.ok(engine.indexOf('v instanceof Comment') < engine.indexOf('v instanceof CharacterData'));
+  assert.doesNotMatch(engine, /(ShadowRoot|DocumentFragment|DocumentType|ProcessingInstruction|CDATASection|Comment|CharacterData)[^;]*v\.(data|textContent|childNodes|children|name|target|host|mode)\b/);
+});

@@ -1311,6 +1311,27 @@ const fmtWeb = (v) => {
     return "FileSystemObserver";
   if (typeof ContactsManager !== "undefined" && v instanceof ContactsManager)
     return "ContactsManager";
+  // wezly DOM bez elementow tez bez kluczy (puste {}): sama etykieta,
+  // bez tresci tekstu i komentarza, bez dzieci fragmentu i shadow
+  // roota, bez nazwy typu dokumentu i bez danych instrukcji;
+  // podklasy przed bazowymi (shadow przed fragmentem, CDATA przed
+  // tekstem, tekst i komentarz przed CharacterData)
+  if (typeof ShadowRoot !== "undefined" && v instanceof ShadowRoot)
+    return "ShadowRoot";
+  if (typeof DocumentFragment !== "undefined" && v instanceof DocumentFragment)
+    return "DocumentFragment";
+  if (typeof DocumentType !== "undefined" && v instanceof DocumentType)
+    return "DocumentType";
+  if (typeof ProcessingInstruction !== "undefined" && v instanceof ProcessingInstruction)
+    return "ProcessingInstruction";
+  if (typeof CDATASection !== "undefined" && v instanceof CDATASection)
+    return "CDATASection";
+  if (typeof Text !== "undefined" && v instanceof Text)
+    return "Text";
+  if (typeof Comment !== "undefined" && v instanceof Comment)
+    return "Comment";
+  if (typeof CharacterData !== "undefined" && v instanceof CharacterData)
+    return "CharacterData";
   // obiekty WebGL tez bez kluczy (puste {}): sama etykieta, bez nazwy
   // i typu uniforma/atrybutu, bez precyzji shadera i bez usuwania
   // buforow, tekstur, programow ani zapytan z kontekstu

@@ -1119,6 +1119,14 @@ const fmtWeb = (v) => {
     return "CSSScale";
   if (typeof CSSTranslate !== "undefined" && v instanceof CSSTranslate)
     return "CSSTranslate";
+  // skladowe pochylenia tez pokazywaly sie jako ogolne
+  // CSSTransformComponent: sama etykieta, bez katow pochylenia
+  if (typeof CSSSkew !== "undefined" && v instanceof CSSSkew)
+    return "CSSSkew";
+  if (typeof CSSSkewX !== "undefined" && v instanceof CSSSkewX)
+    return "CSSSkewX";
+  if (typeof CSSSkewY !== "undefined" && v instanceof CSSSkewY)
+    return "CSSSkewY";
   if (typeof CSSMatrixComponent !== "undefined" && v instanceof CSSMatrixComponent)
     return "CSSMatrixComponent";
   if (typeof CSSTransformComponent !== "undefined" && v instanceof CSSTransformComponent)

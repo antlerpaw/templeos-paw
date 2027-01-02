@@ -945,12 +945,14 @@ test('fmt shows CSS math subclass and transform component labels instead of {}',
   // angles, axes, matrix or array entries while formatting
   const names = ['CSSMathSum', 'CSSMathProduct', 'CSSMathNegate', 'CSSMathInvert',
     'CSSMathMin', 'CSSMathMax', 'CSSMathClamp', 'CSSNumericArray', 'CSSPerspective',
-    'CSSRotate', 'CSSScale', 'CSSTranslate', 'CSSMatrixComponent', 'CSSTransformComponent'];
+    'CSSRotate', 'CSSScale', 'CSSTranslate', 'CSSSkew', 'CSSSkewX', 'CSSSkewY',
+    'CSSMatrixComponent', 'CSSTransformComponent'];
   for (const name of names)
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.ok(engine.indexOf('v instanceof CSSMathClamp') < engine.indexOf('v instanceof CSSMathValue'));
   assert.ok(engine.indexOf('v instanceof CSSMatrixComponent') < engine.indexOf('v instanceof CSSTransformComponent'));
-  assert.doesNotMatch(engine, /(CSSMathSum|CSSMathProduct|CSSMathNegate|CSSMathInvert|CSSMathMin|CSSMathMax|CSSMathClamp|CSSNumericArray|CSSPerspective|CSSRotate|CSSScale|CSSTranslate|CSSMatrixComponent|CSSTransformComponent)[^;]*v\.(values|lower|upper|value|angle|x|y|z|matrix|is2D|toString|length|forEach|entries|keys)\b/);
+  assert.ok(engine.indexOf('v instanceof CSSSkewY') < engine.indexOf('v instanceof CSSTransformComponent'));
+  assert.doesNotMatch(engine, /(CSSMathSum|CSSMathProduct|CSSMathNegate|CSSMathInvert|CSSMathMin|CSSMathMax|CSSMathClamp|CSSNumericArray|CSSPerspective|CSSRotate|CSSScale|CSSTranslate|CSSSkew|CSSSkewX|CSSSkewY|CSSMatrixComponent|CSSTransformComponent)[^;]*v\.(values|lower|upper|value|angle|ax|ay|x|y|z|matrix|is2D|toString|length|forEach|entries|keys)\b/);
 });
 
 test('fmt shows performance entry subclass labels instead of {}', () => {

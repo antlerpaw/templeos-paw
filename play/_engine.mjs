@@ -1266,6 +1266,21 @@ const fmtWeb = (v) => {
     return "GPUCompilationMessage";
   if (typeof GPUAdapterInfo !== "undefined" && v instanceof GPUAdapterInfo)
     return "GPUAdapterInfo";
+  // detektory ksztaltow i ich wyniki tez bez kluczy (puste {}): sama
+  // etykieta, bez wartosci kodu, ramki, punktow twarzy i tekstu,
+  // bez wykrywania na obrazie
+  if (typeof BarcodeDetector !== "undefined" && v instanceof BarcodeDetector)
+    return "BarcodeDetector";
+  if (typeof FaceDetector !== "undefined" && v instanceof FaceDetector)
+    return "FaceDetector";
+  if (typeof TextDetector !== "undefined" && v instanceof TextDetector)
+    return "TextDetector";
+  if (typeof DetectedBarcode !== "undefined" && v instanceof DetectedBarcode)
+    return "DetectedBarcode";
+  if (typeof DetectedFace !== "undefined" && v instanceof DetectedFace)
+    return "DetectedFace";
+  if (typeof DetectedText !== "undefined" && v instanceof DetectedText)
+    return "DetectedText";
   // obiekty WebGL tez bez kluczy (puste {}): sama etykieta, bez nazwy
   // i typu uniforma/atrybutu, bez precyzji shadera i bez usuwania
   // buforow, tekstur, programow ani zapytan z kontekstu

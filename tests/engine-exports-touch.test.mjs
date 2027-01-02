@@ -1079,3 +1079,12 @@ test('fmt shows GPU compilation and adapter info labels instead of {}', () => {
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.doesNotMatch(engine, /(GPUCompilationInfo|GPUCompilationMessage|GPUAdapterInfo)[^;]*v\.(messages|message|type|lineNum|linePos|offset|length|vendor|architecture|device|description)\b/);
 });
+
+test('fmt shows shape detector labels instead of {}', () => {
+  // plain labels only; never read the code value, bounding box,
+  // face landmarks or detected text, and never run detection
+  const names = ['BarcodeDetector', 'FaceDetector', 'TextDetector', 'DetectedBarcode', 'DetectedFace', 'DetectedText'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(BarcodeDetector|FaceDetector|TextDetector|DetectedBarcode|DetectedFace|DetectedText)[^;]*v\.(detect|rawValue|format|boundingBox|cornerPoints|landmarks|text)\b/);
+});

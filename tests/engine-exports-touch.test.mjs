@@ -979,7 +979,8 @@ test('fmt shows performance entry subclass labels instead of {}', () => {
     'PerformanceLongTaskTiming', 'TaskAttributionTiming', 'LayoutShift',
     'LargestContentfulPaint', 'PerformanceEventTiming',
     'LongAnimationFrameTiming', 'PerformanceScriptTiming',
-    'PerformanceElementTiming'];
+    'PerformanceElementTiming', 'PerformanceTiming',
+    'PerformanceNavigation'];
   for (const name of names)
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.ok(engine.indexOf('v instanceof PerformanceNavigationTiming') < engine.indexOf('v instanceof PerformanceResourceTiming'));
@@ -988,7 +989,7 @@ test('fmt shows performance entry subclass labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof LongAnimationFrameTiming') < engine.indexOf('v instanceof PerformanceEntry)'));
   assert.ok(engine.indexOf('v instanceof PerformanceScriptTiming') < engine.indexOf('v instanceof PerformanceEntry)'));
   assert.ok(engine.indexOf('v instanceof PerformanceElementTiming') < engine.indexOf('v instanceof PerformanceEntry)'));
-  assert.doesNotMatch(engine, /(PerformanceNavigationTiming|PerformanceResourceTiming|PerformanceMark|PerformanceMeasure|PerformancePaintTiming|PerformanceLongTaskTiming|TaskAttributionTiming|LayoutShift|LargestContentfulPaint|PerformanceEventTiming|LongAnimationFrameTiming|PerformanceScriptTiming|PerformanceElementTiming)[^;]*v\.(name|entryType|startTime|duration|detail|initiatorType|nextHopProtocol|renderTime|loadTime|size|id|url|value|hadRecentInput|sources|element|attribution|processingStart|processingEnd|interactionId|cancelable|target|blockingDuration|renderStart|styleAndLayoutStart|firstUIEventTimestamp|scripts|invoker|invokerType|sourceURL|sourceFunctionName|sourceCharPosition|forcedStyleAndLayoutDuration|pauseDuration|windowAttribution|identifier|intersectionRect|naturalHeight|naturalWidth|toJSON)\b/);
+  assert.doesNotMatch(engine, /(PerformanceNavigationTiming|PerformanceResourceTiming|PerformanceMark|PerformanceMeasure|PerformancePaintTiming|PerformanceLongTaskTiming|TaskAttributionTiming|LayoutShift|LargestContentfulPaint|PerformanceEventTiming|LongAnimationFrameTiming|PerformanceScriptTiming|PerformanceElementTiming|PerformanceTiming|PerformanceNavigation)[^;]*v\.(navigationStart|redirectCount|type|name|entryType|startTime|duration|detail|initiatorType|nextHopProtocol|renderTime|loadTime|size|id|url|value|hadRecentInput|sources|element|attribution|processingStart|processingEnd|interactionId|cancelable|target|blockingDuration|renderStart|styleAndLayoutStart|firstUIEventTimestamp|scripts|invoker|invokerType|sourceURL|sourceFunctionName|sourceCharPosition|forcedStyleAndLayoutDuration|pauseDuration|windowAttribution|identifier|intersectionRect|naturalHeight|naturalWidth|toJSON)\b/);
 });
 
 test('fmt shows CSS rule subclass labels instead of {}', () => {

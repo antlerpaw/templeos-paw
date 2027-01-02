@@ -1384,6 +1384,13 @@ const fmtWeb = (v) => {
     return "PerformanceElementTiming";
   if (typeof PerformanceEntry !== "undefined" && v instanceof PerformanceEntry)
     return "PerformanceEntry";
+  // stare performance.timing i performance.navigation tez pokazywaly
+  // sie jako {}: sama etykieta, bez czasow nawigacji, typu
+  // nawigacji i liczby przekierowan
+  if (typeof PerformanceTiming !== "undefined" && v instanceof PerformanceTiming)
+    return "PerformanceTiming";
+  if (typeof PerformanceNavigation !== "undefined" && v instanceof PerformanceNavigation)
+    return "PerformanceNavigation";
   // WebGPU tez bez kluczy (urzadzenie jako podklasa EventTarget
   // pokazywalo sama nazwe): sama etykieta, bez info adaptera, cech,
   // limitow i etykiet zasobow, bez requestAdapter/requestDevice,

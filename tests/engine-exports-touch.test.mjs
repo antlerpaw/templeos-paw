@@ -1088,3 +1088,12 @@ test('fmt shows shape detector labels instead of {}', () => {
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.doesNotMatch(engine, /(BarcodeDetector|FaceDetector|TextDetector|DetectedBarcode|DetectedFace|DetectedText)[^;]*v\.(detect|rawValue|format|boundingBox|cornerPoints|landmarks|text)\b/);
 });
+
+test('fmt shows window and screen labels instead of {}', () => {
+  // plain labels only; never read size, position or screen names,
+  // and never open a PiP window, show the keyboard or ask for screens
+  const names = ['PictureInPictureWindow', 'DocumentPictureInPicture', 'VirtualKeyboard', 'ScreenDetails', 'ScreenDetailed', 'WindowControlsOverlay'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(PictureInPictureWindow|DocumentPictureInPicture|VirtualKeyboard|ScreenDetails|ScreenDetailed|WindowControlsOverlay)[^;]*v\.(width|height|left|top|label|window|requestWindow|show|hide|getScreenDetails|boundingRect|visible)\b/);
+});

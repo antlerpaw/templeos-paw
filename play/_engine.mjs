@@ -1281,6 +1281,21 @@ const fmtWeb = (v) => {
     return "DetectedFace";
   if (typeof DetectedText !== "undefined" && v instanceof DetectedText)
     return "DetectedText";
+  // okienka i ekrany tez bez kluczy (puste {}): sama etykieta, bez
+  // wymiarow, pozycji i nazw ekranow, bez otwierania okien PiP,
+  // bez pokazywania klawiatury i bez pytania o ekrany
+  if (typeof PictureInPictureWindow !== "undefined" && v instanceof PictureInPictureWindow)
+    return "PictureInPictureWindow";
+  if (typeof DocumentPictureInPicture !== "undefined" && v instanceof DocumentPictureInPicture)
+    return "DocumentPictureInPicture";
+  if (typeof VirtualKeyboard !== "undefined" && v instanceof VirtualKeyboard)
+    return "VirtualKeyboard";
+  if (typeof ScreenDetails !== "undefined" && v instanceof ScreenDetails)
+    return "ScreenDetails";
+  if (typeof ScreenDetailed !== "undefined" && v instanceof ScreenDetailed)
+    return "ScreenDetailed";
+  if (typeof WindowControlsOverlay !== "undefined" && v instanceof WindowControlsOverlay)
+    return "WindowControlsOverlay";
   // obiekty WebGL tez bez kluczy (puste {}): sama etykieta, bez nazwy
   // i typu uniforma/atrybutu, bez precyzji shadera i bez usuwania
   // buforow, tekstur, programow ani zapytan z kontekstu

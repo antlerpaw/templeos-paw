@@ -952,3 +952,18 @@ test('fmt shows CSS math subclass and transform component labels instead of {}',
   assert.ok(engine.indexOf('v instanceof CSSMatrixComponent') < engine.indexOf('v instanceof CSSTransformComponent'));
   assert.doesNotMatch(engine, /(CSSMathSum|CSSMathProduct|CSSMathNegate|CSSMathInvert|CSSMathMin|CSSMathMax|CSSMathClamp|CSSNumericArray|CSSPerspective|CSSRotate|CSSScale|CSSTranslate|CSSMatrixComponent|CSSTransformComponent)[^;]*v\.(values|lower|upper|value|angle|x|y|z|matrix|is2D|toString|length|forEach|entries|keys)\b/);
 });
+
+test('fmt shows performance entry subclass labels instead of {}', () => {
+  // plain labels only; subclasses before PerformanceEntry and navigation
+  // before resource timing; never read name, times, resource address,
+  // shift value or element while formatting
+  const names = ['PerformanceNavigationTiming', 'PerformanceResourceTiming',
+    'PerformanceMark', 'PerformanceMeasure', 'PerformancePaintTiming',
+    'PerformanceLongTaskTiming', 'TaskAttributionTiming', 'LayoutShift',
+    'LargestContentfulPaint'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof PerformanceNavigationTiming') < engine.indexOf('v instanceof PerformanceResourceTiming'));
+  assert.ok(engine.indexOf('v instanceof LargestContentfulPaint') < engine.indexOf('v instanceof PerformanceEntry)'));
+  assert.doesNotMatch(engine, /(PerformanceNavigationTiming|PerformanceResourceTiming|PerformanceMark|PerformanceMeasure|PerformancePaintTiming|PerformanceLongTaskTiming|TaskAttributionTiming|LayoutShift|LargestContentfulPaint)[^;]*v\.(name|entryType|startTime|duration|detail|initiatorType|nextHopProtocol|renderTime|loadTime|size|id|url|value|hadRecentInput|sources|element|attribution|toJSON)\b/);
+});

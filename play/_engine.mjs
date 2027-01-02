@@ -1054,6 +1054,27 @@ const fmtWeb = (v) => {
     return "MediaQueryList";
   if (typeof StyleSheetList !== "undefined" && v instanceof StyleSheetList)
     return "StyleSheetList";
+  // podklasy wpisu wydajnosci pokazywaly sie jako ogolny PerformanceEntry:
+  // sama etykieta przed bazowa (nawigacja przed zasobem), bez czytania
+  // nazwy, czasow, adresu zasobu, przesuniecia i elementu
+  if (typeof PerformanceNavigationTiming !== "undefined" && v instanceof PerformanceNavigationTiming)
+    return "PerformanceNavigationTiming";
+  if (typeof PerformanceResourceTiming !== "undefined" && v instanceof PerformanceResourceTiming)
+    return "PerformanceResourceTiming";
+  if (typeof PerformanceMark !== "undefined" && v instanceof PerformanceMark)
+    return "PerformanceMark";
+  if (typeof PerformanceMeasure !== "undefined" && v instanceof PerformanceMeasure)
+    return "PerformanceMeasure";
+  if (typeof PerformancePaintTiming !== "undefined" && v instanceof PerformancePaintTiming)
+    return "PerformancePaintTiming";
+  if (typeof PerformanceLongTaskTiming !== "undefined" && v instanceof PerformanceLongTaskTiming)
+    return "PerformanceLongTaskTiming";
+  if (typeof TaskAttributionTiming !== "undefined" && v instanceof TaskAttributionTiming)
+    return "TaskAttributionTiming";
+  if (typeof LayoutShift !== "undefined" && v instanceof LayoutShift)
+    return "LayoutShift";
+  if (typeof LargestContentfulPaint !== "undefined" && v instanceof LargestContentfulPaint)
+    return "LargestContentfulPaint";
   if (typeof PerformanceEntry !== "undefined" && v instanceof PerformanceEntry)
     return "PerformanceEntry";
   // WebGPU tez bez kluczy (urzadzenie jako podklasa EventTarget

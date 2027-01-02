@@ -450,8 +450,9 @@ test('fmt shows Geolocation/Permissions/Clipboard label instead of {}', () => {
   // write the clipboard, show coordinates, fetch/create/store
   // credentials, read the keyboard layout map, lock the keyboard,
   // post tasks, poll input, request an ink presenter, or read the
-  // foldable device posture type
-  for (const name of ['Geolocation', 'GeolocationPosition', 'GeolocationCoordinates', 'Permissions', 'PermissionStatus', 'Clipboard', 'ClipboardItem', 'CredentialsContainer', 'Keyboard', 'Scheduling', 'Ink', 'DevicePosture'])
+  // foldable device posture type, open/delete/list storage buckets,
+  // or set the navigator login status
+  for (const name of ['Geolocation', 'GeolocationPosition', 'GeolocationCoordinates', 'Permissions', 'PermissionStatus', 'Clipboard', 'ClipboardItem', 'CredentialsContainer', 'Keyboard', 'Scheduling', 'Ink', 'DevicePosture', 'StorageBucketManager', 'NavigatorLogin'])
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.match(engine, /return `PermissionStatus\(\$\{clipText\(v\.state\)\}\)`;/);
   assert.doesNotMatch(engine, /v\.(getCurrentPosition|watchPosition|query|read|readText|write|writeText|getType)\(/);
@@ -459,6 +460,8 @@ test('fmt shows Geolocation/Permissions/Clipboard label instead of {}', () => {
   assert.doesNotMatch(engine, /(CredentialsContainer|Keyboard)[^;]*v\.(get|create|store|preventSilentAccess|getLayoutMap|lock|unlock)\b/);
   assert.doesNotMatch(engine, /(Scheduling|Ink)[^;]*v\.(postTask|isInputPending|requestPresenter)\b/);
   assert.doesNotMatch(engine, /DevicePosture[^;]*v\.type\b/);
+  assert.doesNotMatch(engine, /StorageBucketManager[^;]*v\.(open|delete|keys)\b/);
+  assert.doesNotMatch(engine, /NavigatorLogin[^;]*v\.setStatus\b/);
 });
 
 test('fmt shows MediaSession/WakeLock/BatteryManager label instead of {}', () => {

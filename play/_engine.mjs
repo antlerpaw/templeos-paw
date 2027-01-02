@@ -607,6 +607,13 @@ const fmtWeb = (v) => {
   // sama etykieta, bez odczytu typu postawy
   if (typeof DevicePosture !== "undefined" && v instanceof DevicePosture)
     return "DevicePosture";
+  // kubelki magazynu i status logowania navigatora tez bez kluczy
+  // (puste {}): sama etykieta, bez otwierania, kasowania ani listowania
+  // kubelkow i bez ustawiania statusu logowania
+  if (typeof StorageBucketManager !== "undefined" && v instanceof StorageBucketManager)
+    return "StorageBucketManager";
+  if (typeof NavigatorLogin !== "undefined" && v instanceof NavigatorLogin)
+    return "NavigatorLogin";
   // MediaSession/WakeLock/BatteryManager tez bez kluczy (wartownik i
   // bateria jako podklasy EventTarget pokazywaly sama nazwe): sesja tylko
   // ze stanem odtwarzania, metadane bez tytulu, wartownik z rodzajem i

@@ -713,6 +713,14 @@ test('fmt shows observer entry labels instead of {}', () => {
   assert.doesNotMatch(engine, /(IntersectionObserverEntry|ResizeObserverEntry|ResizeObserverSize|PerformanceObserverEntryList)[^;]*v\.(target|boundingClientRect|intersectionRect|rootBounds|contentRect|borderBoxSize|contentBoxSize|devicePixelContentBoxSize|inlineSize|blockSize|getEntries|getEntriesByName|getEntriesByType)\b/);
 });
 
+test('fmt shows idle deadline and report labels instead of {}', () => {
+  // plain labels only; never call timeRemaining or read report
+  // type, url or body while formatting
+  for (const name of ['IdleDeadline', 'Report', 'DeprecationReportBody', 'InterventionReportBody', 'CrashReportBody'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(IdleDeadline|Report|DeprecationReportBody|InterventionReportBody|CrashReportBody)[^;]*v\.(timeRemaining|didTimeout|type|url|body|message|reason|sourceFile|lineNumber|columnNumber)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

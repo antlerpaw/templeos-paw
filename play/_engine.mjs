@@ -1141,6 +1141,19 @@ const fmtWeb = (v) => {
     return "ResizeObserverSize";
   if (typeof PerformanceObserverEntryList !== "undefined" && v instanceof PerformanceObserverEntryList)
     return "PerformanceObserverEntryList";
+  // termin bezczynnosci i raporty przegladarki tez bez kluczy (puste {}):
+  // sama etykieta, bez wolania timeRemaining i bez typu, adresu i tresci
+  // raportu (adres moze zdradzac zasob, tresc szczegoly strony)
+  if (typeof IdleDeadline !== "undefined" && v instanceof IdleDeadline)
+    return "IdleDeadline";
+  if (typeof Report !== "undefined" && v instanceof Report)
+    return "Report";
+  if (typeof DeprecationReportBody !== "undefined" && v instanceof DeprecationReportBody)
+    return "DeprecationReportBody";
+  if (typeof InterventionReportBody !== "undefined" && v instanceof InterventionReportBody)
+    return "InterventionReportBody";
+  if (typeof CrashReportBody !== "undefined" && v instanceof CrashReportBody)
+    return "CrashReportBody";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

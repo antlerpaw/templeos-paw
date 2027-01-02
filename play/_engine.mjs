@@ -1150,6 +1150,10 @@ const fmtWeb = (v) => {
     return "CSSPositionValue";
   if (typeof CSSImageValue !== "undefined" && v instanceof CSSImageValue)
     return "CSSImageValue";
+  // kolor CSS tez pokazywal sie jako ogolne CSSStyleValue: sama
+  // etykieta przed bazowa, bez kanalow koloru i bez alfy
+  if (typeof CSSColorValue !== "undefined" && v instanceof CSSColorValue)
+    return "CSSColorValue";
   if (typeof CSSStyleValue !== "undefined" && v instanceof CSSStyleValue)
     return "CSSStyleValue";
   if (typeof StylePropertyMap !== "undefined" && v instanceof StylePropertyMap)

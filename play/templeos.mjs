@@ -8,6 +8,7 @@
 //   ../wasm/loader.mjs        -> init(seed) / step() / set_dir(dir) / state
 // Oba ladowane leniwie (dynamic import), wiec brak ktoregos nie wywala shella:
 // PawLang pokazuje komunikat, a Snake spada na implementacje JS (fallback).
+import { createSnakeRecord } from './snake-record.mjs';
 //
 // Logika terminala (createShellCore) jest oddzielona od DOM i da sie ja
 // importowac w node bez document - patrz guard na koncu pliku.
@@ -810,6 +811,7 @@ export function bootTempleOS(canvas, options = {}) {
   let snakeTimer = null;
   let snakeOver = false;
   let snakePaused = false;
+  const snakeRecord = createSnakeRecord();
   const pauseButton = document.querySelector('[data-snake-pause]');
   const restartButton = document.querySelector('[data-snake-restart]');
 
@@ -956,6 +958,7 @@ export function bootTempleOS(canvas, options = {}) {
     if (overlay !== 'snake' || snakeOver || snakePaused || !snakeEngine) return;
     try {
       snakeState = snakeEngine.step();
+      snakeRecord.update(snakeState.score);
     } catch (err) {
       print(`[snake przerwany: ${err?.message ?? err}]`, 12);
       exitOverlay();
@@ -1224,7 +1227,7 @@ export function bootTempleOS(canvas, options = {}) {
       }
     });
     const kind = snakeEngine?.kind === 'wasm' ? 'wasm' : 'js fallback';
-    text(`andagi: ${score}   [${kind}]   spacja: pauza   esc: wyjscie`, 16, HEIGHT - 32, 14, 16);
+    text(`andagi: ${score}   rekord: ${snakeRecord.value}   [${kind}]`, 16, HEIGHT - 32, 14, 16);
     if (snakePaused) {
       ctx.fillStyle = PALETTE[0];
       ctx.fillRect(WIDTH / 2 - 110, HEIGHT / 2 - 30, 220, 60);

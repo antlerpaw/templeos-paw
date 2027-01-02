@@ -1143,3 +1143,13 @@ test('fmt shows pressure and task labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof TaskSignal') < engine.indexOf('v instanceof AbortSignal'));
   assert.doesNotMatch(engine, /(PressureObserver|PressureRecord|TaskController|TaskSignal)[^;]*v\.(source|state|time|priority|signal)\b/);
 });
+
+
+test('fmt shows element internals and navigation labels instead of {}', () => {
+  // plain labels only; never read form value, custom states, transition
+  // types, destination url or history entry
+  const names = ['ElementInternals', 'CustomStateSet', 'ViewTransitionTypeSet', 'NavigationTransition', 'NavigationActivation', 'NavigationDestination'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(ElementInternals|CustomStateSet|ViewTransitionTypeSet|NavigationTransition|NavigationActivation|NavigationDestination)[^;]*v\.(form|states|url|entry|from|navigationType|setFormValue|add|delete)\b/);
+});

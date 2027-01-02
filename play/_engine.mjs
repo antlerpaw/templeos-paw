@@ -1647,6 +1647,22 @@ const fmtWeb = (v) => {
     return "SVGAnimatedPreserveAspectRatio";
   if (typeof SVGPreserveAspectRatio !== "undefined" && v instanceof SVGPreserveAspectRatio)
     return "SVGPreserveAspectRatio";
+  // wnetrze elementu, stany wlasne, typy przejscia i obiekty nawigacji
+  // tez bez kluczy (puste {}): sama etykieta, bez wartosci formularza,
+  // stanow, typow, adresu celu i wpisu historii; bez ustawiania
+  // wartosci, dodawania stanow/typow i bez nawigowania
+  if (typeof ElementInternals !== "undefined" && v instanceof ElementInternals)
+    return "ElementInternals";
+  if (typeof CustomStateSet !== "undefined" && v instanceof CustomStateSet)
+    return "CustomStateSet";
+  if (typeof ViewTransitionTypeSet !== "undefined" && v instanceof ViewTransitionTypeSet)
+    return "ViewTransitionTypeSet";
+  if (typeof NavigationTransition !== "undefined" && v instanceof NavigationTransition)
+    return "NavigationTransition";
+  if (typeof NavigationActivation !== "undefined" && v instanceof NavigationActivation)
+    return "NavigationActivation";
+  if (typeof NavigationDestination !== "undefined" && v instanceof NavigationDestination)
+    return "NavigationDestination";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

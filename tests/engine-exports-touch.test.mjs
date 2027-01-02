@@ -659,6 +659,14 @@ test('fmt shows WebGL object label instead of {}', () => {
   assert.doesNotMatch(engine, /(WebGLBuffer|WebGLTexture|WebGLProgram|WebGLShader|WebGLFramebuffer|WebGLRenderbuffer|WebGLUniformLocation|WebGLActiveInfo|WebGLShaderPrecisionFormat|WebGLVertexArrayObject|WebGLQuery|WebGLSampler|WebGLSync|WebGLTransformFeedback)[^;]*v\.(name|type|size|rangeMin|rangeMax|precision|deleteBuffer|deleteTexture|deleteProgram|deleteShader|deleteFramebuffer|deleteRenderbuffer|deleteVertexArray|deleteQuery|deleteSampler|deleteSync|deleteTransformFeedback)\b/);
 });
 
+test('fmt shows WebAssembly label instead of {}', () => {
+  // plain labels only; never read module exports/imports, memory
+  // buffer, table entries or global value, and never grow memory
+  for (const name of ['Module', 'Instance', 'Memory', 'Table', 'Global', 'Tag', 'Exception'])
+    assert.match(engine, new RegExp(`v instanceof WebAssembly\\.${name}`));
+  assert.doesNotMatch(engine, /WebAssembly\.(Module|Instance|Memory|Table|Global|Tag|Exception)[^;]*v\.(exports|imports|buffer|value|grow|get|set|length|type|is|getArg)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

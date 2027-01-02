@@ -1036,6 +1036,24 @@ const fmtWeb = (v) => {
     return "WebGLSync";
   if (typeof WebGLTransformFeedback !== "undefined" && v instanceof WebGLTransformFeedback)
     return "WebGLTransformFeedback";
+  // WebAssembly tez bez kluczy (puste {}): sama etykieta dla modulu,
+  // instancji, pamieci, tabeli, globala, tagu i wyjatku, bez eksportow
+  // i importow modulu, bez bufora i powiekszania pamieci, bez wartosci
+  // globala i bez wywolywania eksportowanych funkcji
+  if (typeof WebAssembly !== "undefined" && v instanceof WebAssembly.Module)
+    return "WebAssembly.Module";
+  if (typeof WebAssembly !== "undefined" && v instanceof WebAssembly.Instance)
+    return "WebAssembly.Instance";
+  if (typeof WebAssembly !== "undefined" && v instanceof WebAssembly.Memory)
+    return "WebAssembly.Memory";
+  if (typeof WebAssembly !== "undefined" && v instanceof WebAssembly.Table)
+    return "WebAssembly.Table";
+  if (typeof WebAssembly !== "undefined" && v instanceof WebAssembly.Global)
+    return "WebAssembly.Global";
+  if (typeof WebAssembly !== "undefined" && typeof WebAssembly.Tag !== "undefined" && v instanceof WebAssembly.Tag)
+    return "WebAssembly.Tag";
+  if (typeof WebAssembly !== "undefined" && typeof WebAssembly.Exception !== "undefined" && v instanceof WebAssembly.Exception)
+    return "WebAssembly.Exception";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

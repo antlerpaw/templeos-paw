@@ -614,7 +614,7 @@ export function createShellCore(hooks = {}) {
           return;
         }
         case 'snake':
-          print('snake: budze weza... (strzalki/wasd, swipe albo przyciski; esc = wyjscie)', 10);
+          print('snake: budze weza... (strzalki/wasd, swipe; spacja/P = pauza; esc = wyjscie)', 10);
           await hooks.startSnake?.();
           return;
         case 'doldoc':
@@ -809,6 +809,21 @@ export function bootTempleOS(canvas, options = {}) {
   let snakeState = null;
   let snakeTimer = null;
   let snakeOver = false;
+  let snakePaused = false;
+  const pauseButton = document.querySelector('[data-snake-pause]');
+
+  function syncSnakePause() {
+    if (!pauseButton) return;
+    pauseButton.disabled = overlay !== 'snake' || snakeOver;
+    pauseButton.textContent = snakePaused ? 'wznow' : 'pauza';
+    pauseButton.setAttribute('aria-pressed', String(snakePaused));
+  }
+
+  function toggleSnakePause() {
+    if (overlay !== 'snake' || snakeOver || !snakeEngine) return;
+    snakePaused = !snakePaused;
+    syncSnakePause();
+  }
   const startedAt = performance.now();
 
   const print = (text, color = 7) => {
@@ -903,6 +918,7 @@ export function bootTempleOS(canvas, options = {}) {
   async function startSnake() {
     stopSnakeTimer();
     snakeOver = false;
+    snakePaused = false;
     const seed = (Date.now() % 100000) + 1;
     try {
       snakeEngine = await loadWasmSnake();
@@ -921,6 +937,7 @@ export function bootTempleOS(canvas, options = {}) {
       print(`[wasm niedostepny (${err?.message ?? err}) - js snake fallback]`, 14);
     }
     overlay = 'snake';
+    syncSnakePause();
     blurKeyboard(); // swipe/dpad rzadza, klawiatura by zaslaniala ekran
     beep(660, 70);
     snakeTimer = setInterval(tickSnake, 150);
@@ -932,7 +949,7 @@ export function bootTempleOS(canvas, options = {}) {
   }
 
   function tickSnake() {
-    if (overlay !== 'snake' || snakeOver || !snakeEngine) return;
+    if (overlay !== 'snake' || snakeOver || snakePaused || !snakeEngine) return;
     try {
       snakeState = snakeEngine.step();
     } catch (err) {
@@ -942,6 +959,7 @@ export function bootTempleOS(canvas, options = {}) {
     }
     if (!snakeState.alive) {
       snakeOver = true;
+      syncSnakePause();
       beep(196, 220);
       setTimeout(() => beep(147, 320), 180);
     }
@@ -953,6 +971,8 @@ export function bootTempleOS(canvas, options = {}) {
       if (snakeState) print(`snake: wynik ${snakeState.score} andagi. ${snakeOver ? 'pieczatka game over przybita.' : 'przerwano.'}`, 11);
     }
     overlay = null;
+    snakePaused = false;
+    syncSnakePause();
   }
 
   const core = createShellCore({
@@ -1200,7 +1220,13 @@ export function bootTempleOS(canvas, options = {}) {
       }
     });
     const kind = snakeEngine?.kind === 'wasm' ? 'wasm' : 'js fallback';
-    text(`andagi: ${score}   [${kind}]   esc: wyjscie`, 16, HEIGHT - 32, 14, 16);
+    text(`andagi: ${score}   [${kind}]   spacja: pauza   esc: wyjscie`, 16, HEIGHT - 32, 14, 16);
+    if (snakePaused) {
+      ctx.fillStyle = PALETTE[0];
+      ctx.fillRect(WIDTH / 2 - 110, HEIGHT / 2 - 30, 220, 60);
+      text('PAUZA', WIDTH / 2, HEIGHT / 2 - 18, 14, 28, 'center');
+      text('spacja / P: wznow', WIDTH / 2, HEIGHT / 2 + 10, 15, 14, 'center');
+    }
     if (snakeOver) {
       // pieczatka game over
       ctx.save();
@@ -1252,7 +1278,7 @@ export function bootTempleOS(canvas, options = {}) {
   // ------------------------------------------------------------ wejscie
 
   function setDir(dir) {
-    if (overlay === 'snake' && snakeEngine && !snakeOver) snakeEngine.setDir(dir);
+    if (overlay === 'snake' && snakeEngine && !snakeOver && !snakePaused) snakeEngine.setDir(dir);
   }
 
   function pressKey(key) {
@@ -1282,7 +1308,8 @@ export function bootTempleOS(canvas, options = {}) {
         w: 'up', s: 'down', a: 'left', d: 'right',
         W: 'up', S: 'down', A: 'left', D: 'right',
       };
-      if (dirByKey[key]) setDir(dirByKey[key]);
+      if (key === ' ' || key === 'p' || key === 'P') toggleSnakePause();
+      else if (dirByKey[key] && !snakePaused) setDir(dirByKey[key]);
       else if (key === 'Escape' || key === 'q') exitOverlay();
       else if (key === 'Enter' && snakeOver) startSnake();
       return;
@@ -1434,6 +1461,7 @@ export function bootTempleOS(canvas, options = {}) {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Backspace'].includes(event.key)) {
       event.preventDefault();
     }
+    if (event.repeat && overlay === 'snake' && [' ', 'p', 'P'].includes(event.key)) return;
     pressKey(event.key);
   });
 
@@ -1476,6 +1504,8 @@ export function bootTempleOS(canvas, options = {}) {
   // przyciski mobilne z index.html: [data-dir], [data-key], [data-cmd]
   // pointerdown preventDefault na wszystkich: klikniecie przycisku nie
   // ma zabierac fokusu inputowi, bo klawiatura ekranowa by sie zamknela.
+  pauseButton?.addEventListener('click', toggleSnakePause);
+  syncSnakePause();
   document.querySelectorAll('[data-dir]').forEach((btn) => {
     btn.addEventListener('pointerdown', (event) => {
       event.preventDefault();
@@ -1505,6 +1535,7 @@ export function bootTempleOS(canvas, options = {}) {
     core, submit, pressKey, setDir, framebuffer: fb, print, beep,
     focusKeyboard, blurKeyboard, keyboardInput: kbdInput,
     getInput: () => input,
+    getSnakeState: () => snakeState ? structuredClone(snakeState) : null,
   };
   window.templeosPaw = api;
   return api;

@@ -1223,6 +1223,22 @@ const fmtWeb = (v) => {
     return "NavigatorUAData";
   if (typeof UserActivation !== "undefined" && v instanceof UserActivation)
     return "UserActivation";
+  // kontroler bajtowy, zadanie BYOB, transform RTC i worklety tez bez
+  // kluczy (puste {}): sama etykieta, bez widoku bufora i odpowiadania
+  // na zadanie, bez strumieni transformu i bez ladowania modulow
+  // workleta; podklasy Worklet przed bazowa
+  if (typeof ReadableByteStreamController !== "undefined" && v instanceof ReadableByteStreamController)
+    return "ReadableByteStreamController";
+  if (typeof ReadableStreamBYOBRequest !== "undefined" && v instanceof ReadableStreamBYOBRequest)
+    return "ReadableStreamBYOBRequest";
+  if (typeof RTCRtpScriptTransform !== "undefined" && v instanceof RTCRtpScriptTransform)
+    return "RTCRtpScriptTransform";
+  if (typeof AudioWorklet !== "undefined" && v instanceof AudioWorklet)
+    return "AudioWorklet";
+  if (typeof PaintWorklet !== "undefined" && v instanceof PaintWorklet)
+    return "PaintWorklet";
+  if (typeof Worklet !== "undefined" && v instanceof Worklet)
+    return "Worklet";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

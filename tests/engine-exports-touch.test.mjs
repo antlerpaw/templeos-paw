@@ -762,6 +762,14 @@ test('fmt shows media device info, UA data and user activation labels instead of
   assert.doesNotMatch(engine, /(InputDeviceInfo|MediaDeviceInfo|NavigatorUAData|UserActivation)[^;]*v\.(deviceId|groupId|kind|label|getCapabilities|brands|mobile|platform|getHighEntropyValues|hasBeenActive|isActive)\b/);
 });
 
+test('fmt shows byte controller, BYOB request, RTC transform and worklet labels instead of {}', () => {
+  // plain labels only; never read the BYOB view, answer the request,
+  // touch the transform streams or load worklet modules while formatting
+  for (const name of ['ReadableByteStreamController', 'ReadableStreamBYOBRequest', 'RTCRtpScriptTransform', 'AudioWorklet', 'PaintWorklet', 'Worklet'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(ReadableByteStreamController|ReadableStreamBYOBRequest|RTCRtpScriptTransform|AudioWorklet|PaintWorklet|Worklet)[^;]*v\.(byobRequest|desiredSize|view|respond|respondWithNewView|readable|writable|addModule)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

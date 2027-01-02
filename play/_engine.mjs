@@ -1008,6 +1008,13 @@ const fmtWeb = (v) => {
     return "CSSFontPaletteValuesRule";
   if (typeof CSSFunctionRule !== "undefined" && v instanceof CSSFunctionRule)
     return "CSSFunctionRule";
+  // regula marginesu strony i zagniezdzone deklaracje tez pokazywaly
+  // sie jako ogolne CSSRule: sama etykieta, bez nazwy marginesu
+  // i bez deklaracji
+  if (typeof CSSMarginRule !== "undefined" && v instanceof CSSMarginRule)
+    return "CSSMarginRule";
+  if (typeof CSSNestedDeclarations !== "undefined" && v instanceof CSSNestedDeclarations)
+    return "CSSNestedDeclarations";
   if (typeof CSSGroupingRule !== "undefined" && v instanceof CSSGroupingRule)
     return "CSSGroupingRule";
   if (typeof CSSRule !== "undefined" && v instanceof CSSRule)

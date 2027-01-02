@@ -978,12 +978,13 @@ test('fmt shows CSS rule subclass labels instead of {}', () => {
     'CSSImportRule', 'CSSFontFaceRule', 'CSSPageRule', 'CSSNamespaceRule',
     'CSSCounterStyleRule', 'CSSLayerStatementRule', 'CSSPropertyRule',
     'CSSPositionTryRule', 'CSSFontFeatureValuesRule',
-    'CSSFontPaletteValuesRule', 'CSSFunctionRule', 'CSSGroupingRule'];
+    'CSSFontPaletteValuesRule', 'CSSFunctionRule', 'CSSMarginRule',
+    'CSSNestedDeclarations', 'CSSGroupingRule'];
   for (const name of names)
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.ok(engine.indexOf('v instanceof CSSMediaRule') < engine.indexOf('v instanceof CSSGroupingRule'));
   assert.ok(engine.indexOf('v instanceof CSSGroupingRule') < engine.indexOf('v instanceof CSSRule)'));
-  assert.doesNotMatch(engine, /(CSSStyleRule|CSSMediaRule|CSSSupportsRule|CSSLayerBlockRule|CSSContainerRule|CSSScopeRule|CSSStartingStyleRule|CSSKeyframesRule|CSSKeyframeRule|CSSImportRule|CSSFontFaceRule|CSSPageRule|CSSNamespaceRule|CSSCounterStyleRule|CSSLayerStatementRule|CSSPropertyRule|CSSPositionTryRule|CSSFontFeatureValuesRule|CSSFontPaletteValuesRule|CSSFunctionRule|CSSGroupingRule)[^;]*v\.(selectorText|cssText|style|href|media|conditionText|name|keyText|layerName|namespaceURI|prefix|syntax|inherits|initialValue|cssRules|insertRule|deleteRule)\b/);
+  assert.doesNotMatch(engine, /(CSSStyleRule|CSSMediaRule|CSSSupportsRule|CSSLayerBlockRule|CSSContainerRule|CSSScopeRule|CSSStartingStyleRule|CSSKeyframesRule|CSSKeyframeRule|CSSImportRule|CSSFontFaceRule|CSSPageRule|CSSNamespaceRule|CSSCounterStyleRule|CSSLayerStatementRule|CSSPropertyRule|CSSPositionTryRule|CSSFontFeatureValuesRule|CSSFontPaletteValuesRule|CSSFunctionRule|CSSMarginRule|CSSNestedDeclarations|CSSGroupingRule)[^;]*v\.(selectorText|cssText|style|href|media|conditionText|name|keyText|layerName|namespaceURI|prefix|syntax|inherits|initialValue|cssRules|insertRule|deleteRule)\b/);
 });
 
 test('fmt shows CSS animation subclass labels instead of {}', () => {

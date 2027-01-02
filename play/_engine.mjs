@@ -1061,6 +1061,10 @@ const fmtWeb = (v) => {
     return "HTMLCollection";
   if (typeof DOMTokenList !== "undefined" && v instanceof DOMTokenList)
     return "DOMTokenList";
+  // lista prostokatow tez bez kluczy (same indeksy pustych {}):
+  // sama etykieta, bez wspolrzednych ani rozmiarow prostokatow
+  if (typeof DOMRectList !== "undefined" && v instanceof DOMRectList)
+    return "DOMRectList";
   if (typeof NamedNodeMap !== "undefined" && v instanceof NamedNodeMap)
     return "NamedNodeMap";
   if (typeof CSSStyleDeclaration !== "undefined" && v instanceof CSSStyleDeclaration)

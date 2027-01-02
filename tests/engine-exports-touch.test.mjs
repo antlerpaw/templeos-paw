@@ -575,9 +575,9 @@ test('fmt shows DOM geometry label instead of {}', () => {
 test('fmt shows Range/Selection/DOM collection label instead of {}', () => {
   // plain labels only; never read selected text, collection contents
   // or style declarations
-  for (const name of ['Range', 'Selection', 'CaretPosition', 'RadioNodeList', 'NodeList', 'HTMLOptionsCollection', 'HTMLCollection', 'DOMTokenList', 'NamedNodeMap', 'CSSStyleDeclaration'])
+  for (const name of ['Range', 'Selection', 'CaretPosition', 'RadioNodeList', 'NodeList', 'HTMLOptionsCollection', 'HTMLCollection', 'DOMTokenList', 'DOMRectList', 'NamedNodeMap', 'CSSStyleDeclaration'])
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
-  assert.doesNotMatch(engine, /(Range|Selection|CaretPosition|RadioNodeList|NodeList|HTMLOptionsCollection|HTMLCollection|DOMTokenList|NamedNodeMap|CSSStyleDeclaration)[^;]*v\.(toString|anchorNode|focusNode|offsetNode|offset|getClientRect|value|selectedIndex|item|namedItem|getNamedItem|cssText|getPropertyValue)\b/);
+  assert.doesNotMatch(engine, /(Range|Selection|CaretPosition|RadioNodeList|NodeList|HTMLOptionsCollection|HTMLCollection|DOMTokenList|DOMRectList|NamedNodeMap|CSSStyleDeclaration)[^;]*v\.(toString|anchorNode|focusNode|offsetNode|offset|getClientRect|value|selectedIndex|item|namedItem|getNamedItem|cssText|getPropertyValue)\b/);
 });
 
 test('fmt shows DOM parser/traversal label instead of {}', () => {

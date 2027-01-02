@@ -861,6 +861,31 @@ const fmtWeb = (v) => {
     return "NamedNodeMap";
   if (typeof CSSStyleDeclaration !== "undefined" && v instanceof CSSStyleDeclaration)
     return "CSSStyleDeclaration";
+  // wartosci CSS Typed OM i mapy stylow tez bez kluczy (puste {}):
+  // sama etykieta, bez wartosci, jednostki, operatora, zmiennej
+  // i deklaracji; podklasy przed bazowymi (jednostka i matematyka
+  // przed liczbowa, mapa przed mapa tylko-do-odczytu, wszystkie
+  // wartosci przed CSSStyleValue)
+  if (typeof CSSUnitValue !== "undefined" && v instanceof CSSUnitValue)
+    return "CSSUnitValue";
+  if (typeof CSSMathValue !== "undefined" && v instanceof CSSMathValue)
+    return "CSSMathValue";
+  if (typeof CSSNumericValue !== "undefined" && v instanceof CSSNumericValue)
+    return "CSSNumericValue";
+  if (typeof CSSKeywordValue !== "undefined" && v instanceof CSSKeywordValue)
+    return "CSSKeywordValue";
+  if (typeof CSSUnparsedValue !== "undefined" && v instanceof CSSUnparsedValue)
+    return "CSSUnparsedValue";
+  if (typeof CSSVariableReferenceValue !== "undefined" && v instanceof CSSVariableReferenceValue)
+    return "CSSVariableReferenceValue";
+  if (typeof CSSTransformValue !== "undefined" && v instanceof CSSTransformValue)
+    return "CSSTransformValue";
+  if (typeof CSSStyleValue !== "undefined" && v instanceof CSSStyleValue)
+    return "CSSStyleValue";
+  if (typeof StylePropertyMap !== "undefined" && v instanceof StylePropertyMap)
+    return "StylePropertyMap";
+  if (typeof StylePropertyMapReadOnly !== "undefined" && v instanceof StylePropertyMapReadOnly)
+    return "StylePropertyMapReadOnly";
   // parsery/chodzenie po DOM tez bez kluczy (puste {}): sama etykieta,
   // bez parsowania/serializacji dokumentu, bez wartosci atrybutu, bez
   // zawartosci rekordu mutacji i bez przesuwania iteratora/walkera

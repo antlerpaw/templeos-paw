@@ -923,3 +923,18 @@ test('fmt shows scroll timeline and URL pattern labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof ScrollTimeline') < engine.indexOf('v instanceof AnimationTimeline'));
   assert.doesNotMatch(engine, /(ViewTimeline|ScrollTimeline|URLPattern)[^;]*v\.(source|axis|startOffset|endOffset|subject|currentTime|protocol|username|password|hostname|port|pathname|search|hash|test|exec)\b/);
 });
+
+test('fmt shows CSS Typed OM value and style map labels instead of {}', () => {
+  // plain labels only; subclasses before bases; never read value, unit,
+  // operator, variable or declarations while formatting
+  const names = ['CSSUnitValue', 'CSSMathValue', 'CSSNumericValue', 'CSSKeywordValue',
+    'CSSUnparsedValue', 'CSSVariableReferenceValue', 'CSSTransformValue', 'CSSStyleValue',
+    'StylePropertyMap', 'StylePropertyMapReadOnly'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof CSSUnitValue') < engine.indexOf('v instanceof CSSNumericValue'));
+  assert.ok(engine.indexOf('v instanceof CSSMathValue') < engine.indexOf('v instanceof CSSNumericValue'));
+  assert.ok(engine.indexOf('v instanceof CSSNumericValue') < engine.indexOf('v instanceof CSSStyleValue'));
+  assert.ok(engine.indexOf('v instanceof StylePropertyMap)') < engine.indexOf('v instanceof StylePropertyMapReadOnly'));
+  assert.doesNotMatch(engine, /(CSSUnitValue|CSSMathValue|CSSNumericValue|CSSKeywordValue|CSSUnparsedValue|CSSVariableReferenceValue|CSSTransformValue|CSSStyleValue|StylePropertyMap|StylePropertyMapReadOnly)[^;]*v\.(value|unit|operator|values|variable|fallback|toString|get|getAll|has|set|append|delete|clear|entries|keys|forEach|size|length)\b/);
+});

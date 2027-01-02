@@ -1382,6 +1382,11 @@ const fmtWeb = (v) => {
   // adresu, prostokata przeciecia i czasow wczytania/renderu
   if (typeof PerformanceElementTiming !== "undefined" && v instanceof PerformanceElementTiming)
     return "PerformanceElementTiming";
+  // wpis widocznosci strony tez pokazywal sie jako ogolny
+  // PerformanceEntry: sama etykieta przed bazowa, bez stanu
+  // widocznosci i czasu zmiany
+  if (typeof VisibilityStateEntry !== "undefined" && v instanceof VisibilityStateEntry)
+    return "VisibilityStateEntry";
   if (typeof PerformanceEntry !== "undefined" && v instanceof PerformanceEntry)
     return "PerformanceEntry";
   // stare performance.timing i performance.navigation tez pokazywaly
@@ -1391,6 +1396,13 @@ const fmtWeb = (v) => {
     return "PerformanceTiming";
   if (typeof PerformanceNavigation !== "undefined" && v instanceof PerformanceNavigation)
     return "PerformanceNavigation";
+  // atrybucja przesuniecia ukladu i czas serwera tez pokazywaly sie
+  // jako {}: sama etykieta, bez wezla i prostokatow przed/po oraz
+  // bez nazwy, czasu i opisu wpisu serwera
+  if (typeof LayoutShiftAttribution !== "undefined" && v instanceof LayoutShiftAttribution)
+    return "LayoutShiftAttribution";
+  if (typeof PerformanceServerTiming !== "undefined" && v instanceof PerformanceServerTiming)
+    return "PerformanceServerTiming";
   // WebGPU tez bez kluczy (urzadzenie jako podklasa EventTarget
   // pokazywalo sama nazwe): sama etykieta, bez info adaptera, cech,
   // limitow i etykiet zasobow, bez requestAdapter/requestDevice,

@@ -824,6 +824,51 @@ const fmtWeb = (v) => {
     return "CSSStyleSheet";
   if (typeof StyleSheet !== "undefined" && v instanceof StyleSheet)
     return "StyleSheet";
+  // podklasy reguly CSS pokazywaly sie jako ogolne CSSRule: sama
+  // etykieta przed bazowa (grupujace przed CSSGroupingRule), bez
+  // czytania selektora, tekstu, adresu importu i deklaracji
+  if (typeof CSSStyleRule !== "undefined" && v instanceof CSSStyleRule)
+    return "CSSStyleRule";
+  if (typeof CSSMediaRule !== "undefined" && v instanceof CSSMediaRule)
+    return "CSSMediaRule";
+  if (typeof CSSSupportsRule !== "undefined" && v instanceof CSSSupportsRule)
+    return "CSSSupportsRule";
+  if (typeof CSSLayerBlockRule !== "undefined" && v instanceof CSSLayerBlockRule)
+    return "CSSLayerBlockRule";
+  if (typeof CSSContainerRule !== "undefined" && v instanceof CSSContainerRule)
+    return "CSSContainerRule";
+  if (typeof CSSScopeRule !== "undefined" && v instanceof CSSScopeRule)
+    return "CSSScopeRule";
+  if (typeof CSSStartingStyleRule !== "undefined" && v instanceof CSSStartingStyleRule)
+    return "CSSStartingStyleRule";
+  if (typeof CSSKeyframesRule !== "undefined" && v instanceof CSSKeyframesRule)
+    return "CSSKeyframesRule";
+  if (typeof CSSKeyframeRule !== "undefined" && v instanceof CSSKeyframeRule)
+    return "CSSKeyframeRule";
+  if (typeof CSSImportRule !== "undefined" && v instanceof CSSImportRule)
+    return "CSSImportRule";
+  if (typeof CSSFontFaceRule !== "undefined" && v instanceof CSSFontFaceRule)
+    return "CSSFontFaceRule";
+  if (typeof CSSPageRule !== "undefined" && v instanceof CSSPageRule)
+    return "CSSPageRule";
+  if (typeof CSSNamespaceRule !== "undefined" && v instanceof CSSNamespaceRule)
+    return "CSSNamespaceRule";
+  if (typeof CSSCounterStyleRule !== "undefined" && v instanceof CSSCounterStyleRule)
+    return "CSSCounterStyleRule";
+  if (typeof CSSLayerStatementRule !== "undefined" && v instanceof CSSLayerStatementRule)
+    return "CSSLayerStatementRule";
+  if (typeof CSSPropertyRule !== "undefined" && v instanceof CSSPropertyRule)
+    return "CSSPropertyRule";
+  if (typeof CSSPositionTryRule !== "undefined" && v instanceof CSSPositionTryRule)
+    return "CSSPositionTryRule";
+  if (typeof CSSFontFeatureValuesRule !== "undefined" && v instanceof CSSFontFeatureValuesRule)
+    return "CSSFontFeatureValuesRule";
+  if (typeof CSSFontPaletteValuesRule !== "undefined" && v instanceof CSSFontPaletteValuesRule)
+    return "CSSFontPaletteValuesRule";
+  if (typeof CSSFunctionRule !== "undefined" && v instanceof CSSFunctionRule)
+    return "CSSFunctionRule";
+  if (typeof CSSGroupingRule !== "undefined" && v instanceof CSSGroupingRule)
+    return "CSSGroupingRule";
   if (typeof CSSRule !== "undefined" && v instanceof CSSRule)
     return "CSSRule";
   if (typeof CSSRuleList !== "undefined" && v instanceof CSSRuleList)

@@ -967,3 +967,21 @@ test('fmt shows performance entry subclass labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof LargestContentfulPaint') < engine.indexOf('v instanceof PerformanceEntry)'));
   assert.doesNotMatch(engine, /(PerformanceNavigationTiming|PerformanceResourceTiming|PerformanceMark|PerformanceMeasure|PerformancePaintTiming|PerformanceLongTaskTiming|TaskAttributionTiming|LayoutShift|LargestContentfulPaint)[^;]*v\.(name|entryType|startTime|duration|detail|initiatorType|nextHopProtocol|renderTime|loadTime|size|id|url|value|hadRecentInput|sources|element|attribution|toJSON)\b/);
 });
+
+test('fmt shows CSS rule subclass labels instead of {}', () => {
+  // plain labels only; subclasses before CSSRule and grouping rules
+  // before CSSGroupingRule; never read selector, text, import address
+  // or declarations while formatting
+  const names = ['CSSStyleRule', 'CSSMediaRule', 'CSSSupportsRule',
+    'CSSLayerBlockRule', 'CSSContainerRule', 'CSSScopeRule',
+    'CSSStartingStyleRule', 'CSSKeyframesRule', 'CSSKeyframeRule',
+    'CSSImportRule', 'CSSFontFaceRule', 'CSSPageRule', 'CSSNamespaceRule',
+    'CSSCounterStyleRule', 'CSSLayerStatementRule', 'CSSPropertyRule',
+    'CSSPositionTryRule', 'CSSFontFeatureValuesRule',
+    'CSSFontPaletteValuesRule', 'CSSFunctionRule', 'CSSGroupingRule'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof CSSMediaRule') < engine.indexOf('v instanceof CSSGroupingRule'));
+  assert.ok(engine.indexOf('v instanceof CSSGroupingRule') < engine.indexOf('v instanceof CSSRule)'));
+  assert.doesNotMatch(engine, /(CSSStyleRule|CSSMediaRule|CSSSupportsRule|CSSLayerBlockRule|CSSContainerRule|CSSScopeRule|CSSStartingStyleRule|CSSKeyframesRule|CSSKeyframeRule|CSSImportRule|CSSFontFaceRule|CSSPageRule|CSSNamespaceRule|CSSCounterStyleRule|CSSLayerStatementRule|CSSPropertyRule|CSSPositionTryRule|CSSFontFeatureValuesRule|CSSFontPaletteValuesRule|CSSFunctionRule|CSSGroupingRule)[^;]*v\.(selectorText|cssText|style|href|media|conditionText|name|keyText|layerName|namespaceURI|prefix|syntax|inherits|initialValue|cssRules|insertRule|deleteRule)\b/);
+});

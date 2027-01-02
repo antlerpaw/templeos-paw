@@ -1043,3 +1043,12 @@ test('fmt shows drag item and static range labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof Range)') < engine.indexOf('v instanceof AbstractRange)'));
   assert.doesNotMatch(engine, /(DataTransferItemList|DataTransferItem|StaticRange|AbstractRange)[^;]*v\.(kind|type|getAsFile|getAsString|webkitGetAsEntry|length|add|remove|clear|startContainer|startOffset|endContainer|endOffset|collapsed|commonAncestorContainer)\b/);
 });
+
+test('fmt shows source buffer and cue list labels instead of {}', () => {
+  // plain labels only; never read list length, index into the list,
+  // or look a cue up by id while formatting
+  const names = ['SourceBufferList', 'TextTrackCueList'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(SourceBufferList|TextTrackCueList)[^;]*v\.(length|getCueById)\b/);
+});

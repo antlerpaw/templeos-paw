@@ -627,6 +627,11 @@ const fmtWeb = (v) => {
     return "MediaSource";
   if (typeof SourceBuffer !== "undefined" && v instanceof SourceBuffer)
     return "SourceBuffer";
+  // lista buforow zrodla tez bez kluczy, a jako podklasa EventTarget
+  // pokazywala sama nazwe: sama etykieta, bez liczby buforow i bez
+  // siegania po bufor po indeksie
+  if (typeof SourceBufferList !== "undefined" && v instanceof SourceBufferList)
+    return "SourceBufferList";
   // WebTransport tez bez kluczy, a polaczenie jako podklasa EventTarget
   // pokazywalo sama nazwe: sama etykieta dla polaczenia, strumieni
   // dwukierunkowych, datagramow i bledu, bez adresu (moze miec token),
@@ -1329,6 +1334,10 @@ const fmtWeb = (v) => {
     return "VideoTrackList";
   if (typeof AudioTrackList !== "undefined" && v instanceof AudioTrackList)
     return "AudioTrackList";
+  // lista cue napisow tez bez kluczy (puste {}): sama etykieta, bez
+  // liczby cue, tresci napisow i czasow, bez szukania cue po id
+  if (typeof TextTrackCueList !== "undefined" && v instanceof TextTrackCueList)
+    return "TextTrackCueList";
   // wpisy obserwatorow tez bez kluczy (puste {}): sama etykieta, bez
   // celu, prostokatow i rozmiarow elementu oraz bez nazw i czasow
   // wpisow wydajnosci (moga zdradzac adresy zasobow)

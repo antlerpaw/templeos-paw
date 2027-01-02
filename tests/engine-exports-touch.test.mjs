@@ -449,14 +449,16 @@ test('fmt shows Geolocation/Permissions/Clipboard label instead of {}', () => {
   // type names only; never fetch position, query permissions, read or
   // write the clipboard, show coordinates, fetch/create/store
   // credentials, read the keyboard layout map, lock the keyboard,
-  // post tasks, poll input, or request an ink presenter
-  for (const name of ['Geolocation', 'GeolocationPosition', 'GeolocationCoordinates', 'Permissions', 'PermissionStatus', 'Clipboard', 'ClipboardItem', 'CredentialsContainer', 'Keyboard', 'Scheduling', 'Ink'])
+  // post tasks, poll input, request an ink presenter, or read the
+  // foldable device posture type
+  for (const name of ['Geolocation', 'GeolocationPosition', 'GeolocationCoordinates', 'Permissions', 'PermissionStatus', 'Clipboard', 'ClipboardItem', 'CredentialsContainer', 'Keyboard', 'Scheduling', 'Ink', 'DevicePosture'])
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.match(engine, /return `PermissionStatus\(\$\{clipText\(v\.state\)\}\)`;/);
   assert.doesNotMatch(engine, /v\.(getCurrentPosition|watchPosition|query|read|readText|write|writeText|getType)\(/);
   assert.doesNotMatch(engine, /v\.(coords|latitude|longitude)\b/);
   assert.doesNotMatch(engine, /(CredentialsContainer|Keyboard)[^;]*v\.(get|create|store|preventSilentAccess|getLayoutMap|lock|unlock)\b/);
   assert.doesNotMatch(engine, /(Scheduling|Ink)[^;]*v\.(postTask|isInputPending|requestPresenter)\b/);
+  assert.doesNotMatch(engine, /DevicePosture[^;]*v\.type\b/);
 });
 
 test('fmt shows MediaSession/WakeLock/BatteryManager label instead of {}', () => {
@@ -476,12 +478,14 @@ test('fmt shows Presentation/RemotePlayback/LockManager label instead of {}', ()
   // playback showed only the EventTarget name); plain labels, connection
   // and remote playback state, availability value, lock mode only;
   // never start/reconnect/prompt, request a lock, query locks or show
-  // a lock name or connection id/url
-  for (const name of ['Presentation', 'PresentationRequest', 'PresentationConnection', 'PresentationAvailability', 'RemotePlayback', 'LockManager', 'Lock'])
+  // a lock name or connection id/url, or read a receiver's
+  // connection list
+  for (const name of ['Presentation', 'PresentationRequest', 'PresentationReceiver', 'PresentationConnection', 'PresentationAvailability', 'RemotePlayback', 'LockManager', 'Lock'])
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.match(engine, /return `Lock\(\$\{clipText\(v\.mode\)\}\)`;/);
   assert.doesNotMatch(engine, /v\.(start|reconnect|prompt|watchAvailability|request|query|terminate|close)\(/);
   assert.doesNotMatch(engine, /v\.(name|id|url)\b.*Lock|Lock.*v\.(name|id|url)\b/);
+  assert.doesNotMatch(engine, /PresentationReceiver[^;]*v\.connectionList\b/);
 });
 
 test('fmt shows SpeechSynthesis/Gamepad label instead of {}', () => {

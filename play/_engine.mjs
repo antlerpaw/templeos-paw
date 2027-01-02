@@ -603,6 +603,10 @@ const fmtWeb = (v) => {
     return "Scheduling";
   if (typeof Ink !== "undefined" && v instanceof Ink)
     return "Ink";
+  // postawa urzadzenia skladanego navigatora tez bez kluczy (puste {}):
+  // sama etykieta, bez odczytu typu postawy
+  if (typeof DevicePosture !== "undefined" && v instanceof DevicePosture)
+    return "DevicePosture";
   // MediaSession/WakeLock/BatteryManager tez bez kluczy (wartownik i
   // bateria jako podklasy EventTarget pokazywaly sama nazwe): sesja tylko
   // ze stanem odtwarzania, metadane bez tytulu, wartownik z rodzajem i
@@ -627,6 +631,10 @@ const fmtWeb = (v) => {
     return "Presentation";
   if (typeof PresentationRequest !== "undefined" && v instanceof PresentationRequest)
     return "PresentationRequest";
+  // odbiornik prezentacji tez bez kluczy (puste {}): sama etykieta, bez
+  // listy polaczen (connectionList to obietnica z cudzymi polaczeniami)
+  if (typeof PresentationReceiver !== "undefined" && v instanceof PresentationReceiver)
+    return "PresentationReceiver";
   if (typeof PresentationConnection !== "undefined" && v instanceof PresentationConnection)
     return `PresentationConnection(${clipText(v.state)})`;
   if (typeof PresentationAvailability !== "undefined" && v instanceof PresentationAvailability)

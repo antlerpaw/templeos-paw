@@ -650,6 +650,15 @@ test('fmt shows WebGPU label instead of {}', () => {
   assert.doesNotMatch(engine, /(GPU|GPUAdapter|GPUDevice|GPUBuffer|GPUTexture|GPUTextureView|GPUSampler|GPUQueue)[^;]*v\.(requestAdapter|requestDevice|mapAsync|getMappedRange|unmap|destroy|submit|writeBuffer|writeTexture|onSubmittedWorkDone|info|features|limits|label|queue|size|usage|width|height|format)\b/);
 });
 
+test('fmt shows WebGL object label instead of {}', () => {
+  // plain labels only; never read uniform/attribute name, type or
+  // size, shader precision, and never delete buffers, textures,
+  // programs, queries or sync objects through the context
+  for (const name of ['WebGLBuffer', 'WebGLTexture', 'WebGLProgram', 'WebGLShader', 'WebGLFramebuffer', 'WebGLRenderbuffer', 'WebGLUniformLocation', 'WebGLActiveInfo', 'WebGLShaderPrecisionFormat', 'WebGLVertexArrayObject', 'WebGLQuery', 'WebGLSampler', 'WebGLSync', 'WebGLTransformFeedback'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(WebGLBuffer|WebGLTexture|WebGLProgram|WebGLShader|WebGLFramebuffer|WebGLRenderbuffer|WebGLUniformLocation|WebGLActiveInfo|WebGLShaderPrecisionFormat|WebGLVertexArrayObject|WebGLQuery|WebGLSampler|WebGLSync|WebGLTransformFeedback)[^;]*v\.(name|type|size|rangeMin|rangeMax|precision|deleteBuffer|deleteTexture|deleteProgram|deleteShader|deleteFramebuffer|deleteRenderbuffer|deleteVertexArray|deleteQuery|deleteSampler|deleteSync|deleteTransformFeedback)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

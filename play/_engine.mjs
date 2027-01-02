@@ -1005,6 +1005,37 @@ const fmtWeb = (v) => {
     return "GPUSampler";
   if (typeof GPUQueue !== "undefined" && v instanceof GPUQueue)
     return "GPUQueue";
+  // obiekty WebGL tez bez kluczy (puste {}): sama etykieta, bez nazwy
+  // i typu uniforma/atrybutu, bez precyzji shadera i bez usuwania
+  // buforow, tekstur, programow ani zapytan z kontekstu
+  if (typeof WebGLBuffer !== "undefined" && v instanceof WebGLBuffer)
+    return "WebGLBuffer";
+  if (typeof WebGLTexture !== "undefined" && v instanceof WebGLTexture)
+    return "WebGLTexture";
+  if (typeof WebGLProgram !== "undefined" && v instanceof WebGLProgram)
+    return "WebGLProgram";
+  if (typeof WebGLShader !== "undefined" && v instanceof WebGLShader)
+    return "WebGLShader";
+  if (typeof WebGLFramebuffer !== "undefined" && v instanceof WebGLFramebuffer)
+    return "WebGLFramebuffer";
+  if (typeof WebGLRenderbuffer !== "undefined" && v instanceof WebGLRenderbuffer)
+    return "WebGLRenderbuffer";
+  if (typeof WebGLUniformLocation !== "undefined" && v instanceof WebGLUniformLocation)
+    return "WebGLUniformLocation";
+  if (typeof WebGLActiveInfo !== "undefined" && v instanceof WebGLActiveInfo)
+    return "WebGLActiveInfo";
+  if (typeof WebGLShaderPrecisionFormat !== "undefined" && v instanceof WebGLShaderPrecisionFormat)
+    return "WebGLShaderPrecisionFormat";
+  if (typeof WebGLVertexArrayObject !== "undefined" && v instanceof WebGLVertexArrayObject)
+    return "WebGLVertexArrayObject";
+  if (typeof WebGLQuery !== "undefined" && v instanceof WebGLQuery)
+    return "WebGLQuery";
+  if (typeof WebGLSampler !== "undefined" && v instanceof WebGLSampler)
+    return "WebGLSampler";
+  if (typeof WebGLSync !== "undefined" && v instanceof WebGLSync)
+    return "WebGLSync";
+  if (typeof WebGLTransformFeedback !== "undefined" && v instanceof WebGLTransformFeedback)
+    return "WebGLTransformFeedback";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

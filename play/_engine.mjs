@@ -1164,6 +1164,23 @@ const fmtWeb = (v) => {
     return "SpeechRecognitionAlternative";
   if (typeof MediaError !== "undefined" && v instanceof MediaError)
     return "MediaError";
+  // menedzerowie service workera tez bez kluczy (rejestracja pobierania
+  // jako podklasa EventTarget pokazywala sama nazwe): sama etykieta,
+  // bez tagow synchronizacji, adresow i postepu pobierania, wpisow
+  // indeksu tresci i naglowkow preloadu; bez rejestrowania
+  // synchronizacji, pobierania, indeksu i wlaczania preloadu
+  if (typeof SyncManager !== "undefined" && v instanceof SyncManager)
+    return "SyncManager";
+  if (typeof PeriodicSyncManager !== "undefined" && v instanceof PeriodicSyncManager)
+    return "PeriodicSyncManager";
+  if (typeof BackgroundFetchManager !== "undefined" && v instanceof BackgroundFetchManager)
+    return "BackgroundFetchManager";
+  if (typeof BackgroundFetchRegistration !== "undefined" && v instanceof BackgroundFetchRegistration)
+    return "BackgroundFetchRegistration";
+  if (typeof NavigationPreloadManager !== "undefined" && v instanceof NavigationPreloadManager)
+    return "NavigationPreloadManager";
+  if (typeof ContentIndex !== "undefined" && v instanceof ContentIndex)
+    return "ContentIndex";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

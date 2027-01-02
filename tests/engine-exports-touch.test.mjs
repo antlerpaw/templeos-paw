@@ -729,6 +729,14 @@ test('fmt shows speech result and media error labels instead of {}', () => {
   assert.doesNotMatch(engine, /(SpeechRecognitionResultList|SpeechRecognitionResult|SpeechRecognitionAlternative|MediaError)[^;]*v\.(transcript|confidence|isFinal|code|message)\b/);
 });
 
+test('fmt shows service worker manager labels instead of {}', () => {
+  // plain labels only; never read sync tags, download urls/progress,
+  // content index entries or preload headers while formatting
+  for (const name of ['SyncManager', 'PeriodicSyncManager', 'BackgroundFetchManager', 'BackgroundFetchRegistration', 'NavigationPreloadManager', 'ContentIndex'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(SyncManager|PeriodicSyncManager|BackgroundFetchManager|BackgroundFetchRegistration|NavigationPreloadManager|ContentIndex)[^;]*v\.(id|downloaded|downloadTotal|uploaded|uploadTotal|result|failureReason|recordsAvailable|getTags|getIds|getAll)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

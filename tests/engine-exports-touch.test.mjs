@@ -721,6 +721,14 @@ test('fmt shows idle deadline and report labels instead of {}', () => {
   assert.doesNotMatch(engine, /(IdleDeadline|Report|DeprecationReportBody|InterventionReportBody|CrashReportBody)[^;]*v\.(timeRemaining|didTimeout|type|url|body|message|reason|sourceFile|lineNumber|columnNumber)\b/);
 });
 
+test('fmt shows speech result and media error labels instead of {}', () => {
+  // plain labels only; never read the transcript, confidence or
+  // media error code/message while formatting
+  for (const name of ['SpeechRecognitionResultList', 'SpeechRecognitionResult', 'SpeechRecognitionAlternative', 'MediaError'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(SpeechRecognitionResultList|SpeechRecognitionResult|SpeechRecognitionAlternative|MediaError)[^;]*v\.(transcript|confidence|isFinal|code|message)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

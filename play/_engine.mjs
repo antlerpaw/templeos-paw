@@ -1154,6 +1154,16 @@ const fmtWeb = (v) => {
     return "InterventionReportBody";
   if (typeof CrashReportBody !== "undefined" && v instanceof CrashReportBody)
     return "CrashReportBody";
+  // wyniki rozpoznawania mowy i blad mediow tez bez kluczy (puste {}):
+  // sama etykieta, bez transkrypcji, pewnosci i tresci bledu
+  if (typeof SpeechRecognitionResultList !== "undefined" && v instanceof SpeechRecognitionResultList)
+    return "SpeechRecognitionResultList";
+  if (typeof SpeechRecognitionResult !== "undefined" && v instanceof SpeechRecognitionResult)
+    return "SpeechRecognitionResult";
+  if (typeof SpeechRecognitionAlternative !== "undefined" && v instanceof SpeechRecognitionAlternative)
+    return "SpeechRecognitionAlternative";
+  if (typeof MediaError !== "undefined" && v instanceof MediaError)
+    return "MediaError";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

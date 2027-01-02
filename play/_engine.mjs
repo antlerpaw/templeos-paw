@@ -1143,6 +1143,13 @@ const fmtWeb = (v) => {
     return "CSSVariableReferenceValue";
   if (typeof CSSTransformValue !== "undefined" && v instanceof CSSTransformValue)
     return "CSSTransformValue";
+  // pozycja i obraz CSS tez pokazywaly sie jako ogolne CSSStyleValue:
+  // sama etykieta przed bazowa, bez wspolrzednych pozycji
+  // i bez wymiarow obrazu
+  if (typeof CSSPositionValue !== "undefined" && v instanceof CSSPositionValue)
+    return "CSSPositionValue";
+  if (typeof CSSImageValue !== "undefined" && v instanceof CSSImageValue)
+    return "CSSImageValue";
   if (typeof CSSStyleValue !== "undefined" && v instanceof CSSStyleValue)
     return "CSSStyleValue";
   if (typeof StylePropertyMap !== "undefined" && v instanceof StylePropertyMap)

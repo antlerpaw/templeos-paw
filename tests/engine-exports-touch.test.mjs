@@ -930,7 +930,8 @@ test('fmt shows CSS Typed OM value and style map labels instead of {}', () => {
   // operator, variable or declarations while formatting
   const names = ['CSSUnitValue', 'CSSMathValue', 'CSSNumericValue', 'CSSKeywordValue',
     'CSSUnparsedValue', 'CSSVariableReferenceValue', 'CSSTransformValue',
-    'CSSPositionValue', 'CSSImageValue', 'CSSColorValue', 'CSSStyleValue',
+    'CSSPositionValue', 'CSSImageValue', 'CSSRGB', 'CSSHSL', 'CSSHWB',
+    'CSSColorValue', 'CSSStyleValue',
     'StylePropertyMap', 'StylePropertyMapReadOnly'];
   for (const name of names)
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
@@ -939,9 +940,12 @@ test('fmt shows CSS Typed OM value and style map labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof CSSNumericValue') < engine.indexOf('v instanceof CSSStyleValue'));
   assert.ok(engine.indexOf('v instanceof CSSPositionValue') < engine.indexOf('v instanceof CSSStyleValue'));
   assert.ok(engine.indexOf('v instanceof CSSImageValue') < engine.indexOf('v instanceof CSSStyleValue'));
+  assert.ok(engine.indexOf('v instanceof CSSRGB') < engine.indexOf('v instanceof CSSColorValue'));
+  assert.ok(engine.indexOf('v instanceof CSSHSL') < engine.indexOf('v instanceof CSSColorValue'));
+  assert.ok(engine.indexOf('v instanceof CSSHWB') < engine.indexOf('v instanceof CSSColorValue'));
   assert.ok(engine.indexOf('v instanceof CSSColorValue') < engine.indexOf('v instanceof CSSStyleValue'));
   assert.ok(engine.indexOf('v instanceof StylePropertyMap)') < engine.indexOf('v instanceof StylePropertyMapReadOnly'));
-  assert.doesNotMatch(engine, /(CSSUnitValue|CSSMathValue|CSSNumericValue|CSSKeywordValue|CSSUnparsedValue|CSSVariableReferenceValue|CSSTransformValue|CSSPositionValue|CSSImageValue|CSSColorValue|CSSStyleValue|StylePropertyMap|StylePropertyMapReadOnly)[^;]*v\.(value|unit|operator|values|variable|fallback|channels|alpha|colorSpace|toString|get|getAll|has|set|append|delete|clear|entries|keys|forEach|size|length)\b/);
+  assert.doesNotMatch(engine, /(CSSUnitValue|CSSMathValue|CSSNumericValue|CSSKeywordValue|CSSUnparsedValue|CSSVariableReferenceValue|CSSTransformValue|CSSPositionValue|CSSImageValue|CSSRGB|CSSHSL|CSSHWB|CSSColorValue|CSSStyleValue|StylePropertyMap|StylePropertyMapReadOnly)[^;]*v\.(value|unit|operator|values|variable|fallback|channels|alpha|colorSpace|r|g|b|h|s|l|w|toString|get|getAll|has|set|append|delete|clear|entries|keys|forEach|size|length)\b/);
 });
 
 test('fmt shows CSS math subclass and transform component labels instead of {}', () => {

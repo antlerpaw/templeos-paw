@@ -1150,6 +1150,15 @@ const fmtWeb = (v) => {
     return "CSSPositionValue";
   if (typeof CSSImageValue !== "undefined" && v instanceof CSSImageValue)
     return "CSSImageValue";
+  // podklasy koloru CSS tez pokazywaly sie jako ogolne
+  // CSSColorValue: sama etykieta przed bazowa, bez skladowych
+  // rgb/hsl/hwb i bez alfy
+  if (typeof CSSRGB !== "undefined" && v instanceof CSSRGB)
+    return "CSSRGB";
+  if (typeof CSSHSL !== "undefined" && v instanceof CSSHSL)
+    return "CSSHSL";
+  if (typeof CSSHWB !== "undefined" && v instanceof CSSHWB)
+    return "CSSHWB";
   // kolor CSS tez pokazywal sie jako ogolne CSSStyleValue: sama
   // etykieta przed bazowa, bez kanalow koloru i bez alfy
   if (typeof CSSColorValue !== "undefined" && v instanceof CSSColorValue)

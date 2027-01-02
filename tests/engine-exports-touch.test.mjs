@@ -1165,3 +1165,16 @@ test('fmt shows otp identity and digital credential labels instead of generic', 
   }
   assert.doesNotMatch(engine, /(OTPCredential|IdentityCredential|DigitalCredential)[^;]*v\.(code|token|data|id|type)\b/);
 });
+
+
+test('fmt shows authenticator response labels instead of {}', () => {
+  // plain labels only, subclasses before AuthenticatorResponse; never
+  // read clientDataJSON, signature, attestation or user handle
+  const names = ['AuthenticatorAssertionResponse', 'AuthenticatorAttestationResponse'];
+  for (const name of names) {
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+    assert.ok(engine.indexOf(`v instanceof ${name}`) < engine.indexOf('v instanceof AuthenticatorResponse)'));
+  }
+  assert.match(engine, /if \(typeof AuthenticatorResponse !== "undefined" && v instanceof AuthenticatorResponse\)/);
+  assert.doesNotMatch(engine, /(AuthenticatorAssertionResponse|AuthenticatorAttestationResponse|AuthenticatorResponse)[^;]*v\.(clientDataJSON|signature|attestationObject|authenticatorData|userHandle|getPublicKey|getAuthenticatorData)\b/);
+});

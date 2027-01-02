@@ -795,6 +795,15 @@ const fmtWeb = (v) => {
     return "DigitalCredential";
   if (typeof Credential !== "undefined" && v instanceof Credential)
     return "Credential";
+  // odpowiedzi authenticatora WebAuthn tez bez kluczy (puste {}):
+  // sama etykieta, podklasy przed bazowa, bez clientDataJSON,
+  // podpisu, atestacji, danych authenticatora i uchwytu uzytkownika
+  if (typeof AuthenticatorAssertionResponse !== "undefined" && v instanceof AuthenticatorAssertionResponse)
+    return "AuthenticatorAssertionResponse";
+  if (typeof AuthenticatorAttestationResponse !== "undefined" && v instanceof AuthenticatorAttestationResponse)
+    return "AuthenticatorAttestationResponse";
+  if (typeof AuthenticatorResponse !== "undefined" && v instanceof AuthenticatorResponse)
+    return "AuthenticatorResponse";
   if (typeof NDEFReader !== "undefined" && v instanceof NDEFReader)
     return "NDEFReader";
   if (typeof NDEFMessage !== "undefined" && v instanceof NDEFMessage)

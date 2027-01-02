@@ -1031,3 +1031,15 @@ test('fmt shows SVG geometry and list labels instead of {}', () => {
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.doesNotMatch(engine, /(SVGLength|SVGAngle|SVGNumber|SVGPoint|SVGMatrix|SVGRect|SVGTransform|SVGLengthList|SVGNumberList|SVGPointList|SVGStringList|SVGTransformList|SVGAnimatedLength|SVGAnimatedAngle|SVGAnimatedNumber|SVGAnimatedInteger|SVGAnimatedBoolean|SVGAnimatedString|SVGAnimatedEnumeration|SVGAnimatedRect|SVGAnimatedTransformList|SVGAnimatedLengthList|SVGAnimatedNumberList|SVGAnimatedPreserveAspectRatio|SVGPreserveAspectRatio)[^;]*v\.(x|y|width|height|a|b|c|d|e|f|value|valueInSpecifiedUnits|unitType|angle|numberOfItems|getItem|initialize|insertItemBefore|replaceItem|appendItem|removeItem|clear|baseVal|animVal|align|meetOrSlice|matrix|type|setMatrix|setTranslate|setScale|setRotate|setSkewX|setSkewY|convertToSpecifiedUnits|newValueSpecifiedUnits)\b/);
 });
+
+test('fmt shows drag item and static range labels instead of {}', () => {
+  // plain labels only; never read drag kind/type, fetch the item file
+  // or text, mutate the list, or read range containers and offsets
+  const names = ['DataTransferItemList', 'DataTransferItem',
+    'StaticRange', 'AbstractRange'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof StaticRange') < engine.indexOf('v instanceof AbstractRange)'));
+  assert.ok(engine.indexOf('v instanceof Range)') < engine.indexOf('v instanceof AbstractRange)'));
+  assert.doesNotMatch(engine, /(DataTransferItemList|DataTransferItem|StaticRange|AbstractRange)[^;]*v\.(kind|type|getAsFile|getAsString|webkitGetAsEntry|length|add|remove|clear|startContainer|startOffset|endContainer|endOffset|collapsed|commonAncestorContainer)\b/);
+});

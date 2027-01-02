@@ -933,6 +933,13 @@ const fmtWeb = (v) => {
   // kolekcji i bez deklaracji stylow elementu
   if (typeof Range !== "undefined" && v instanceof Range)
     return "Range";
+  // zakres statyczny i bazowy tez bez kluczy (puste {}): sama etykieta,
+  // bez kontenerow i przesuniec poczatku/konca i bez zwijania zakresu;
+  // statyczny przed bazowym, bo jest jego podklasa
+  if (typeof StaticRange !== "undefined" && v instanceof StaticRange)
+    return "StaticRange";
+  if (typeof AbstractRange !== "undefined" && v instanceof AbstractRange)
+    return "AbstractRange";
   if (typeof Selection !== "undefined" && v instanceof Selection)
     return "Selection";
   if (typeof NodeList !== "undefined" && v instanceof NodeList)
@@ -1040,6 +1047,13 @@ const fmtWeb = (v) => {
     return "FileList";
   if (typeof DataTransfer !== "undefined" && v instanceof DataTransfer)
     return "DataTransfer";
+  // pozycje przeciagania tez bez kluczy (puste {}): sama etykieta,
+  // bez rodzaju i typu danych, bez pobierania pliku ani tekstu pozycji
+  // i bez dodawania, usuwania ani czyszczenia listy
+  if (typeof DataTransferItemList !== "undefined" && v instanceof DataTransferItemList)
+    return "DataTransferItemList";
+  if (typeof DataTransferItem !== "undefined" && v instanceof DataTransferItem)
+    return "DataTransferItem";
   // animacje i nawigacja tez bez kluczy (puste {} albo sama nazwa
   // EventTarget): sama etykieta, bez klatek kluczowych i celu animacji,
   // bez adresu i stanu wpisu historii i bez odtwarzania, pauzowania,

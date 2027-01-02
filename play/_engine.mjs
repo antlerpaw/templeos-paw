@@ -1362,6 +1362,11 @@ const fmtWeb = (v) => {
     return "LayoutShift";
   if (typeof LargestContentfulPaint !== "undefined" && v instanceof LargestContentfulPaint)
     return "LargestContentfulPaint";
+  // wpis zdarzenia tez pokazywal sie jako ogolny PerformanceEntry:
+  // sama etykieta przed bazowa, bez czasow przetwarzania,
+  // identyfikatora interakcji i celu zdarzenia
+  if (typeof PerformanceEventTiming !== "undefined" && v instanceof PerformanceEventTiming)
+    return "PerformanceEventTiming";
   if (typeof PerformanceEntry !== "undefined" && v instanceof PerformanceEntry)
     return "PerformanceEntry";
   // WebGPU tez bez kluczy (urzadzenie jako podklasa EventTarget

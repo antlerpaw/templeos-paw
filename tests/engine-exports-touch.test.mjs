@@ -977,12 +977,13 @@ test('fmt shows performance entry subclass labels instead of {}', () => {
   const names = ['PerformanceNavigationTiming', 'PerformanceResourceTiming',
     'PerformanceMark', 'PerformanceMeasure', 'PerformancePaintTiming',
     'PerformanceLongTaskTiming', 'TaskAttributionTiming', 'LayoutShift',
-    'LargestContentfulPaint'];
+    'LargestContentfulPaint', 'PerformanceEventTiming'];
   for (const name of names)
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.ok(engine.indexOf('v instanceof PerformanceNavigationTiming') < engine.indexOf('v instanceof PerformanceResourceTiming'));
   assert.ok(engine.indexOf('v instanceof LargestContentfulPaint') < engine.indexOf('v instanceof PerformanceEntry)'));
-  assert.doesNotMatch(engine, /(PerformanceNavigationTiming|PerformanceResourceTiming|PerformanceMark|PerformanceMeasure|PerformancePaintTiming|PerformanceLongTaskTiming|TaskAttributionTiming|LayoutShift|LargestContentfulPaint)[^;]*v\.(name|entryType|startTime|duration|detail|initiatorType|nextHopProtocol|renderTime|loadTime|size|id|url|value|hadRecentInput|sources|element|attribution|toJSON)\b/);
+  assert.ok(engine.indexOf('v instanceof PerformanceEventTiming') < engine.indexOf('v instanceof PerformanceEntry)'));
+  assert.doesNotMatch(engine, /(PerformanceNavigationTiming|PerformanceResourceTiming|PerformanceMark|PerformanceMeasure|PerformancePaintTiming|PerformanceLongTaskTiming|TaskAttributionTiming|LayoutShift|LargestContentfulPaint|PerformanceEventTiming)[^;]*v\.(name|entryType|startTime|duration|detail|initiatorType|nextHopProtocol|renderTime|loadTime|size|id|url|value|hadRecentInput|sources|element|attribution|processingStart|processingEnd|interactionId|cancelable|target|toJSON)\b/);
 });
 
 test('fmt shows CSS rule subclass labels instead of {}', () => {

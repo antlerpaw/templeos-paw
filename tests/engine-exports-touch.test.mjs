@@ -770,6 +770,14 @@ test('fmt shows byte controller, BYOB request, RTC transform and worklet labels 
   assert.doesNotMatch(engine, /(ReadableByteStreamController|ReadableStreamBYOBRequest|RTCRtpScriptTransform|AudioWorklet|PaintWorklet|Worklet)[^;]*v\.(byobRequest|desiredSize|view|respond|respondWithNewView|readable|writable|addModule)\b/);
 });
 
+test('fmt shows encoded RTC frame and track processor labels instead of {}', () => {
+  // plain labels only; never read frame data or metadata, never touch
+  // the processor readable stream while formatting
+  for (const name of ['RTCEncodedAudioFrame', 'RTCEncodedVideoFrame', 'MediaStreamTrackProcessor'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(RTCEncodedAudioFrame|RTCEncodedVideoFrame|MediaStreamTrackProcessor)[^;]*v\.(data|timestamp|getMetadata|readable|track)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

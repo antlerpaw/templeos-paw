@@ -1239,6 +1239,15 @@ const fmtWeb = (v) => {
     return "PaintWorklet";
   if (typeof Worklet !== "undefined" && v instanceof Worklet)
     return "Worklet";
+  // zakodowane ramki RTC i procesor sciezki mediow tez bez kluczy
+  // (puste {}): sama etykieta, bez danych ramki, jej metadanych
+  // i bez strumienia odczytu procesora
+  if (typeof RTCEncodedAudioFrame !== "undefined" && v instanceof RTCEncodedAudioFrame)
+    return "RTCEncodedAudioFrame";
+  if (typeof RTCEncodedVideoFrame !== "undefined" && v instanceof RTCEncodedVideoFrame)
+    return "RTCEncodedVideoFrame";
+  if (typeof MediaStreamTrackProcessor !== "undefined" && v instanceof MediaStreamTrackProcessor)
+    return "MediaStreamTrackProcessor";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

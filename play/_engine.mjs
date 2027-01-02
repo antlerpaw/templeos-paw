@@ -1019,6 +1019,11 @@ const fmtWeb = (v) => {
   // sama etykieta, bez nawigacji i typow przejscia
   if (typeof CSSViewTransitionRule !== "undefined" && v instanceof CSSViewTransitionRule)
     return "CSSViewTransitionRule";
+  // baza regul warunkowych tez pokazywala sie jako ogolna grupujaca:
+  // sama etykieta po podklasach warunkowych, a przed grupujaca,
+  // bez tekstu warunku i bez zagniezdzonych regul
+  if (typeof CSSConditionRule !== "undefined" && v instanceof CSSConditionRule)
+    return "CSSConditionRule";
   if (typeof CSSGroupingRule !== "undefined" && v instanceof CSSGroupingRule)
     return "CSSGroupingRule";
   if (typeof CSSRule !== "undefined" && v instanceof CSSRule)

@@ -1061,6 +1061,12 @@ const fmtWeb = (v) => {
     return "Touch";
   if (typeof TouchList !== "undefined" && v instanceof TouchList)
     return `TouchList(${v.length})`;
+  // AudioData/VideoColorSpace tez bez kluczy (puste {}): sama etykieta,
+  // bez kopiowania probek dzwieku i bez parametrow przestrzeni barw
+  if (typeof AudioData !== "undefined" && v instanceof AudioData)
+    return "AudioData";
+  if (typeof VideoColorSpace !== "undefined" && v instanceof VideoColorSpace)
+    return "VideoColorSpace";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

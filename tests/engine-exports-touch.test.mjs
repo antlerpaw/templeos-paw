@@ -675,6 +675,13 @@ test('fmt shows Touch label instead of {}', () => {
   assert.doesNotMatch(engine, /(Touch|TouchList)[^;]*v\.(clientX|clientY|pageX|pageY|screenX|screenY|identifier|target|radiusX|radiusY|rotationAngle|force)\b/);
 });
 
+test('fmt shows AudioData label instead of {}', () => {
+  // plain labels only; never copy audio samples or read color space
+  for (const name of ['AudioData', 'VideoColorSpace'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(AudioData|VideoColorSpace)[^;]*v\.(copyTo|allocationSize|format|sampleRate|numberOfFrames|numberOfChannels|duration|timestamp|primaries|transfer|matrix|fullRange)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

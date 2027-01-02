@@ -1674,6 +1674,10 @@ const fmtWeb = (v) => {
     return "AudioWorklet";
   if (typeof PaintWorklet !== "undefined" && v instanceof PaintWorklet)
     return "PaintWorklet";
+  // worklet animacji tez pokazywal sie jako ogolny Worklet: sama
+  // etykieta przed bazowa, bez ladowania modulow animacji
+  if (typeof AnimationWorklet !== "undefined" && v instanceof AnimationWorklet)
+    return "AnimationWorklet";
   if (typeof Worklet !== "undefined" && v instanceof Worklet)
     return "Worklet";
   // zakodowane ramki RTC i procesor sciezki mediow tez bez kluczy

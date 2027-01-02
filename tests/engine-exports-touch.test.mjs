@@ -765,9 +765,10 @@ test('fmt shows media device info, UA data and user activation labels instead of
 test('fmt shows byte controller, BYOB request, RTC transform and worklet labels instead of {}', () => {
   // plain labels only; never read the BYOB view, answer the request,
   // touch the transform streams or load worklet modules while formatting
-  for (const name of ['ReadableByteStreamController', 'ReadableStreamBYOBRequest', 'RTCRtpScriptTransform', 'AudioWorklet', 'PaintWorklet', 'Worklet'])
+  for (const name of ['ReadableByteStreamController', 'ReadableStreamBYOBRequest', 'RTCRtpScriptTransform', 'AudioWorklet', 'PaintWorklet', 'AnimationWorklet', 'Worklet'])
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
-  assert.doesNotMatch(engine, /(ReadableByteStreamController|ReadableStreamBYOBRequest|RTCRtpScriptTransform|AudioWorklet|PaintWorklet|Worklet)[^;]*v\.(byobRequest|desiredSize|view|respond|respondWithNewView|readable|writable|addModule)\b/);
+  assert.ok(engine.indexOf('v instanceof AnimationWorklet') < engine.indexOf('v instanceof Worklet'));
+  assert.doesNotMatch(engine, /(ReadableByteStreamController|ReadableStreamBYOBRequest|RTCRtpScriptTransform|AudioWorklet|PaintWorklet|AnimationWorklet|Worklet)[^;]*v\.(byobRequest|desiredSize|view|respond|respondWithNewView|readable|writable|addModule)\b/);
 });
 
 test('fmt shows encoded RTC frame and track processor labels instead of {}', () => {

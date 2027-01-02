@@ -690,6 +690,14 @@ test('fmt shows remaining WebGPU labels instead of {}', () => {
   assert.doesNotMatch(engine, /(GPUCommandEncoder|GPUCommandBuffer|GPURenderPassEncoder|GPUComputePassEncoder|GPURenderBundleEncoder|GPURenderBundle|GPURenderPipeline|GPUComputePipeline|GPUPipelineLayout|GPUBindGroup|GPUBindGroupLayout|GPUShaderModule|GPUQuerySet|GPUCanvasContext)[^;]*v\.(finish|submit|getCompilationInfo|configure|unconfigure|getCurrentTexture|destroy|label)\b/);
 });
 
+test('fmt shows TextMetrics and media track labels instead of {}', () => {
+  // plain labels only; never text width, dataset values, validity flags,
+  // buffered times or track label/language while formatting
+  for (const name of ['TextMetrics', 'DOMStringMap', 'ValidityState', 'TimeRanges', 'TextTrack', 'VideoTrack', 'AudioTrack', 'MediaList'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(TextMetrics|DOMStringMap|ValidityState|TimeRanges|TextTrack|VideoTrack|AudioTrack|MediaList)[^;]*v\.(width|actualBoundingBoxLeft|valid|valueMissing|length|start|end|label|language|kind|mode|mediaText)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

@@ -1098,6 +1098,25 @@ const fmtWeb = (v) => {
     return "AudioData";
   if (typeof VideoColorSpace !== "undefined" && v instanceof VideoColorSpace)
     return "VideoColorSpace";
+  // TextMetrics/DOMStringMap/ValidityState/TimeRanges i tory mediow tez
+  // bez kluczy (puste {}): sama etykieta, bez szerokosci tekstu, wartosci
+  // dataset, flag walidacji, czasow bufora i bez etykiety/jezyka toru
+  if (typeof TextMetrics !== "undefined" && v instanceof TextMetrics)
+    return "TextMetrics";
+  if (typeof DOMStringMap !== "undefined" && v instanceof DOMStringMap)
+    return "DOMStringMap";
+  if (typeof ValidityState !== "undefined" && v instanceof ValidityState)
+    return "ValidityState";
+  if (typeof TimeRanges !== "undefined" && v instanceof TimeRanges)
+    return "TimeRanges";
+  if (typeof TextTrack !== "undefined" && v instanceof TextTrack)
+    return "TextTrack";
+  if (typeof VideoTrack !== "undefined" && v instanceof VideoTrack)
+    return "VideoTrack";
+  if (typeof AudioTrack !== "undefined" && v instanceof AudioTrack)
+    return "AudioTrack";
+  if (typeof MediaList !== "undefined" && v instanceof MediaList)
+    return "MediaList";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

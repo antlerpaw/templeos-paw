@@ -1014,3 +1014,20 @@ test('fmt shows XR layer and space labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof XRJointSpace') < engine.indexOf('v instanceof XRSpace)'));
   assert.doesNotMatch(engine, /(XRWebGLLayer|XRQuadLayer|XRCylinderLayer|XREquirectLayer|XRCubeLayer|XRProjectionLayer|XRLayer|XRJointSpace|XRSpace|XRHand|XRInputSourceArray|XRHitTestSource|XRHitTestResult|XRRay|XRAnchor|XRPlane|XRMesh)[^;]*v\.(transform|matrix|boundsGeometry|get|values|createAnchor|delete|destroy|getPose|getHitTestResults|origin|direction|polygon|vertices|indices|jointName|handedness)\b/);
 });
+
+test('fmt shows SVG geometry and list labels instead of {}', () => {
+  // plain labels only; never read coordinates, matrix, length, angle,
+  // point/transform lists or animated attribute values while formatting
+  const names = ['SVGLength', 'SVGAngle', 'SVGNumber', 'SVGPoint',
+    'SVGMatrix', 'SVGRect', 'SVGTransform', 'SVGLengthList',
+    'SVGNumberList', 'SVGPointList', 'SVGStringList', 'SVGTransformList',
+    'SVGAnimatedLength', 'SVGAnimatedAngle', 'SVGAnimatedNumber',
+    'SVGAnimatedInteger', 'SVGAnimatedBoolean', 'SVGAnimatedString',
+    'SVGAnimatedEnumeration', 'SVGAnimatedRect',
+    'SVGAnimatedTransformList', 'SVGAnimatedLengthList',
+    'SVGAnimatedNumberList', 'SVGAnimatedPreserveAspectRatio',
+    'SVGPreserveAspectRatio'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(SVGLength|SVGAngle|SVGNumber|SVGPoint|SVGMatrix|SVGRect|SVGTransform|SVGLengthList|SVGNumberList|SVGPointList|SVGStringList|SVGTransformList|SVGAnimatedLength|SVGAnimatedAngle|SVGAnimatedNumber|SVGAnimatedInteger|SVGAnimatedBoolean|SVGAnimatedString|SVGAnimatedEnumeration|SVGAnimatedRect|SVGAnimatedTransformList|SVGAnimatedLengthList|SVGAnimatedNumberList|SVGAnimatedPreserveAspectRatio|SVGPreserveAspectRatio)[^;]*v\.(x|y|width|height|a|b|c|d|e|f|value|valueInSpecifiedUnits|unitType|angle|numberOfItems|getItem|initialize|insertItemBefore|replaceItem|appendItem|removeItem|clear|baseVal|animVal|align|meetOrSlice|matrix|type|setMatrix|setTranslate|setScale|setRotate|setSkewX|setSkewY|convertToSpecifiedUnits|newValueSpecifiedUnits)\b/);
+});

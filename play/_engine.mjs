@@ -1449,6 +1449,59 @@ const fmtWeb = (v) => {
     return "Highlight";
   if (typeof HighlightRegistry !== "undefined" && v instanceof HighlightRegistry)
     return "HighlightRegistry";
+  // geometria i listy SVG tez bez kluczy (puste {}): sama etykieta,
+  // bez czytania wspolrzednych, macierzy, dlugosci, kata, listy
+  // punktow/transformacji ani wartosci animowanych atrybutow
+  if (typeof SVGLength !== "undefined" && v instanceof SVGLength)
+    return "SVGLength";
+  if (typeof SVGAngle !== "undefined" && v instanceof SVGAngle)
+    return "SVGAngle";
+  if (typeof SVGNumber !== "undefined" && v instanceof SVGNumber)
+    return "SVGNumber";
+  if (typeof SVGPoint !== "undefined" && v instanceof SVGPoint)
+    return "SVGPoint";
+  if (typeof SVGMatrix !== "undefined" && v instanceof SVGMatrix)
+    return "SVGMatrix";
+  if (typeof SVGRect !== "undefined" && v instanceof SVGRect)
+    return "SVGRect";
+  if (typeof SVGTransform !== "undefined" && v instanceof SVGTransform)
+    return "SVGTransform";
+  if (typeof SVGLengthList !== "undefined" && v instanceof SVGLengthList)
+    return "SVGLengthList";
+  if (typeof SVGNumberList !== "undefined" && v instanceof SVGNumberList)
+    return "SVGNumberList";
+  if (typeof SVGPointList !== "undefined" && v instanceof SVGPointList)
+    return "SVGPointList";
+  if (typeof SVGStringList !== "undefined" && v instanceof SVGStringList)
+    return "SVGStringList";
+  if (typeof SVGTransformList !== "undefined" && v instanceof SVGTransformList)
+    return "SVGTransformList";
+  if (typeof SVGAnimatedLength !== "undefined" && v instanceof SVGAnimatedLength)
+    return "SVGAnimatedLength";
+  if (typeof SVGAnimatedAngle !== "undefined" && v instanceof SVGAnimatedAngle)
+    return "SVGAnimatedAngle";
+  if (typeof SVGAnimatedNumber !== "undefined" && v instanceof SVGAnimatedNumber)
+    return "SVGAnimatedNumber";
+  if (typeof SVGAnimatedInteger !== "undefined" && v instanceof SVGAnimatedInteger)
+    return "SVGAnimatedInteger";
+  if (typeof SVGAnimatedBoolean !== "undefined" && v instanceof SVGAnimatedBoolean)
+    return "SVGAnimatedBoolean";
+  if (typeof SVGAnimatedString !== "undefined" && v instanceof SVGAnimatedString)
+    return "SVGAnimatedString";
+  if (typeof SVGAnimatedEnumeration !== "undefined" && v instanceof SVGAnimatedEnumeration)
+    return "SVGAnimatedEnumeration";
+  if (typeof SVGAnimatedRect !== "undefined" && v instanceof SVGAnimatedRect)
+    return "SVGAnimatedRect";
+  if (typeof SVGAnimatedTransformList !== "undefined" && v instanceof SVGAnimatedTransformList)
+    return "SVGAnimatedTransformList";
+  if (typeof SVGAnimatedLengthList !== "undefined" && v instanceof SVGAnimatedLengthList)
+    return "SVGAnimatedLengthList";
+  if (typeof SVGAnimatedNumberList !== "undefined" && v instanceof SVGAnimatedNumberList)
+    return "SVGAnimatedNumberList";
+  if (typeof SVGAnimatedPreserveAspectRatio !== "undefined" && v instanceof SVGAnimatedPreserveAspectRatio)
+    return "SVGAnimatedPreserveAspectRatio";
+  if (typeof SVGPreserveAspectRatio !== "undefined" && v instanceof SVGPreserveAspectRatio)
+    return "SVGPreserveAspectRatio";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

@@ -1097,3 +1097,13 @@ test('fmt shows window and screen labels instead of {}', () => {
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.doesNotMatch(engine, /(PictureInPictureWindow|DocumentPictureInPicture|VirtualKeyboard|ScreenDetails|ScreenDetailed|WindowControlsOverlay)[^;]*v\.(width|height|left|top|label|window|requestWindow|show|hide|getScreenDetails|boundingRect|visible)\b/);
 });
+
+
+test('fmt shows browser helper labels instead of {}', () => {
+  // plain labels only; never open the eyedropper, close anything,
+  // schedule tasks, watch files or pick contacts
+  const names = ['EyeDropper', 'CloseWatcher', 'Scheduler', 'LaunchQueue', 'FileSystemObserver', 'ContactsManager'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(EyeDropper|CloseWatcher|Scheduler|LaunchQueue|FileSystemObserver|ContactsManager)[^;]*v\.(open|close|destroy|postTask|yield|setConsumer|observe|disconnect|select|getProperties)\b/);
+});

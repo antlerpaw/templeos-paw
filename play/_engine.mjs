@@ -1296,6 +1296,21 @@ const fmtWeb = (v) => {
     return "ScreenDetailed";
   if (typeof WindowControlsOverlay !== "undefined" && v instanceof WindowControlsOverlay)
     return "WindowControlsOverlay";
+  // pomocnicy przegladarki tez bez kluczy (puste {}): sama etykieta,
+  // bez koloru z pipety, bez zamykania, planowania zadan, kolejki
+  // uruchomien, obserwowania plikow i bez wybierania kontaktow
+  if (typeof EyeDropper !== "undefined" && v instanceof EyeDropper)
+    return "EyeDropper";
+  if (typeof CloseWatcher !== "undefined" && v instanceof CloseWatcher)
+    return "CloseWatcher";
+  if (typeof Scheduler !== "undefined" && v instanceof Scheduler)
+    return "Scheduler";
+  if (typeof LaunchQueue !== "undefined" && v instanceof LaunchQueue)
+    return "LaunchQueue";
+  if (typeof FileSystemObserver !== "undefined" && v instanceof FileSystemObserver)
+    return "FileSystemObserver";
+  if (typeof ContactsManager !== "undefined" && v instanceof ContactsManager)
+    return "ContactsManager";
   // obiekty WebGL tez bez kluczy (puste {}): sama etykieta, bez nazwy
   // i typu uniforma/atrybutu, bez precyzji shadera i bez usuwania
   // buforow, tekstur, programow ani zapytan z kontekstu

@@ -978,14 +978,15 @@ test('fmt shows performance entry subclass labels instead of {}', () => {
     'PerformanceMark', 'PerformanceMeasure', 'PerformancePaintTiming',
     'PerformanceLongTaskTiming', 'TaskAttributionTiming', 'LayoutShift',
     'LargestContentfulPaint', 'PerformanceEventTiming',
-    'LongAnimationFrameTiming'];
+    'LongAnimationFrameTiming', 'PerformanceScriptTiming'];
   for (const name of names)
     assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
   assert.ok(engine.indexOf('v instanceof PerformanceNavigationTiming') < engine.indexOf('v instanceof PerformanceResourceTiming'));
   assert.ok(engine.indexOf('v instanceof LargestContentfulPaint') < engine.indexOf('v instanceof PerformanceEntry)'));
   assert.ok(engine.indexOf('v instanceof PerformanceEventTiming') < engine.indexOf('v instanceof PerformanceEntry)'));
   assert.ok(engine.indexOf('v instanceof LongAnimationFrameTiming') < engine.indexOf('v instanceof PerformanceEntry)'));
-  assert.doesNotMatch(engine, /(PerformanceNavigationTiming|PerformanceResourceTiming|PerformanceMark|PerformanceMeasure|PerformancePaintTiming|PerformanceLongTaskTiming|TaskAttributionTiming|LayoutShift|LargestContentfulPaint|PerformanceEventTiming|LongAnimationFrameTiming)[^;]*v\.(name|entryType|startTime|duration|detail|initiatorType|nextHopProtocol|renderTime|loadTime|size|id|url|value|hadRecentInput|sources|element|attribution|processingStart|processingEnd|interactionId|cancelable|target|blockingDuration|renderStart|styleAndLayoutStart|firstUIEventTimestamp|scripts|toJSON)\b/);
+  assert.ok(engine.indexOf('v instanceof PerformanceScriptTiming') < engine.indexOf('v instanceof PerformanceEntry)'));
+  assert.doesNotMatch(engine, /(PerformanceNavigationTiming|PerformanceResourceTiming|PerformanceMark|PerformanceMeasure|PerformancePaintTiming|PerformanceLongTaskTiming|TaskAttributionTiming|LayoutShift|LargestContentfulPaint|PerformanceEventTiming|LongAnimationFrameTiming|PerformanceScriptTiming)[^;]*v\.(name|entryType|startTime|duration|detail|initiatorType|nextHopProtocol|renderTime|loadTime|size|id|url|value|hadRecentInput|sources|element|attribution|processingStart|processingEnd|interactionId|cancelable|target|blockingDuration|renderStart|styleAndLayoutStart|firstUIEventTimestamp|scripts|invoker|invokerType|sourceURL|sourceFunctionName|sourceCharPosition|forcedStyleAndLayoutDuration|pauseDuration|windowAttribution|toJSON)\b/);
 });
 
 test('fmt shows CSS rule subclass labels instead of {}', () => {

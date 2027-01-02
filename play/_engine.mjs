@@ -1372,6 +1372,11 @@ const fmtWeb = (v) => {
   // blokowania, startu renderu i ukladu oraz listy skryptow
   if (typeof LongAnimationFrameTiming !== "undefined" && v instanceof LongAnimationFrameTiming)
     return "LongAnimationFrameTiming";
+  // wpis skryptu z dlugiej klatki tez pokazywal sie jako ogolny
+  // PerformanceEntry: sama etykieta przed bazowa, bez wywolujacego,
+  // adresu i nazwy funkcji zrodla oraz czasow ukladu i pauzy
+  if (typeof PerformanceScriptTiming !== "undefined" && v instanceof PerformanceScriptTiming)
+    return "PerformanceScriptTiming";
   if (typeof PerformanceEntry !== "undefined" && v instanceof PerformanceEntry)
     return "PerformanceEntry";
   // WebGPU tez bez kluczy (urzadzenie jako podklasa EventTarget

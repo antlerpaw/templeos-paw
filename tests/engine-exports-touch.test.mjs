@@ -894,3 +894,13 @@ test('fmt truncation says how much is left instead of vanishing silently', () =>
   assert.match(engine, /if \(val instanceof Symbol\) return clipText\(String\(val\.valueOf\(\)\)\);/);
   assert.doesNotMatch(engine, /\.slice\(0, 20\)\)/);
 });
+
+test('fmt shows track generator and RTC script transformer labels instead of {}', () => {
+  // plain labels only; generator is a MediaStreamTrack subclass, so its
+  // check must come first; never touch writable/readable/options or
+  // generate key frames while formatting
+  for (const name of ['MediaStreamTrackGenerator', 'RTCRtpScriptTransformer'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof MediaStreamTrackGenerator') < engine.indexOf('v instanceof MediaStreamTrack)'));
+  assert.doesNotMatch(engine, /(MediaStreamTrackGenerator|RTCRtpScriptTransformer)[^;]*v\.(writable|readable|options|generateKeyFrame|sendKeyFrameRequest)\b/);
+});

@@ -509,6 +509,10 @@ const fmtWeb = (v) => {
     return "MediaDevices";
   if (typeof MediaStream !== "undefined" && v instanceof MediaStream)
     return v.active ? "MediaStream(aktywny)" : "MediaStream(nieaktywny)";
+  // generator sciezki jest podklasa MediaStreamTrack i pokazywal sie jako
+  // zwykla sciezka: sama etykieta przed bazowa, bez strumienia zapisu
+  if (typeof MediaStreamTrackGenerator !== "undefined" && v instanceof MediaStreamTrackGenerator)
+    return "MediaStreamTrackGenerator";
   if (typeof MediaStreamTrack !== "undefined" && v instanceof MediaStreamTrack) {
     const flags = [v.muted && "muted", !v.enabled && "disabled"].filter(Boolean);
     return `MediaStreamTrack(${clipText(v.kind)}, ${clipText(v.readyState)}${flags.length ? `, ${flags.join(", ")}` : ""})`;
@@ -1248,6 +1252,10 @@ const fmtWeb = (v) => {
     return "RTCEncodedVideoFrame";
   if (typeof MediaStreamTrackProcessor !== "undefined" && v instanceof MediaStreamTrackProcessor)
     return "MediaStreamTrackProcessor";
+  // transformator RTC w workerze tez bez kluczy (puste {}): sama etykieta,
+  // bez strumieni, opcji i generowania klatek kluczowych
+  if (typeof RTCRtpScriptTransformer !== "undefined" && v instanceof RTCRtpScriptTransformer)
+    return "RTCRtpScriptTransformer";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

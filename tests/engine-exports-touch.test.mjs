@@ -938,3 +938,17 @@ test('fmt shows CSS Typed OM value and style map labels instead of {}', () => {
   assert.ok(engine.indexOf('v instanceof StylePropertyMap)') < engine.indexOf('v instanceof StylePropertyMapReadOnly'));
   assert.doesNotMatch(engine, /(CSSUnitValue|CSSMathValue|CSSNumericValue|CSSKeywordValue|CSSUnparsedValue|CSSVariableReferenceValue|CSSTransformValue|CSSStyleValue|StylePropertyMap|StylePropertyMapReadOnly)[^;]*v\.(value|unit|operator|values|variable|fallback|toString|get|getAll|has|set|append|delete|clear|entries|keys|forEach|size|length)\b/);
 });
+
+test('fmt shows CSS math subclass and transform component labels instead of {}', () => {
+  // plain labels only; math subclasses before CSSMathValue and transform
+  // components before CSSTransformComponent; never read operands, bounds,
+  // angles, axes, matrix or array entries while formatting
+  const names = ['CSSMathSum', 'CSSMathProduct', 'CSSMathNegate', 'CSSMathInvert',
+    'CSSMathMin', 'CSSMathMax', 'CSSMathClamp', 'CSSNumericArray', 'CSSPerspective',
+    'CSSRotate', 'CSSScale', 'CSSTranslate', 'CSSMatrixComponent', 'CSSTransformComponent'];
+  for (const name of names)
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.ok(engine.indexOf('v instanceof CSSMathClamp') < engine.indexOf('v instanceof CSSMathValue'));
+  assert.ok(engine.indexOf('v instanceof CSSMatrixComponent') < engine.indexOf('v instanceof CSSTransformComponent'));
+  assert.doesNotMatch(engine, /(CSSMathSum|CSSMathProduct|CSSMathNegate|CSSMathInvert|CSSMathMin|CSSMathMax|CSSMathClamp|CSSNumericArray|CSSPerspective|CSSRotate|CSSScale|CSSTranslate|CSSMatrixComponent|CSSTransformComponent)[^;]*v\.(values|lower|upper|value|angle|x|y|z|matrix|is2D|toString|length|forEach|entries|keys)\b/);
+});

@@ -868,6 +868,38 @@ const fmtWeb = (v) => {
   // wartosci przed CSSStyleValue)
   if (typeof CSSUnitValue !== "undefined" && v instanceof CSSUnitValue)
     return "CSSUnitValue";
+  // podklasy matematyki i skladowe transformacji tez sama etykieta,
+  // bez skladnikow, granic, katow, osi i macierzy; podklasy przed
+  // bazowymi (matematyka przed CSSMathValue, skladowe przed
+  // CSSTransformComponent)
+  if (typeof CSSMathSum !== "undefined" && v instanceof CSSMathSum)
+    return "CSSMathSum";
+  if (typeof CSSMathProduct !== "undefined" && v instanceof CSSMathProduct)
+    return "CSSMathProduct";
+  if (typeof CSSMathNegate !== "undefined" && v instanceof CSSMathNegate)
+    return "CSSMathNegate";
+  if (typeof CSSMathInvert !== "undefined" && v instanceof CSSMathInvert)
+    return "CSSMathInvert";
+  if (typeof CSSMathMin !== "undefined" && v instanceof CSSMathMin)
+    return "CSSMathMin";
+  if (typeof CSSMathMax !== "undefined" && v instanceof CSSMathMax)
+    return "CSSMathMax";
+  if (typeof CSSMathClamp !== "undefined" && v instanceof CSSMathClamp)
+    return "CSSMathClamp";
+  if (typeof CSSNumericArray !== "undefined" && v instanceof CSSNumericArray)
+    return "CSSNumericArray";
+  if (typeof CSSPerspective !== "undefined" && v instanceof CSSPerspective)
+    return "CSSPerspective";
+  if (typeof CSSRotate !== "undefined" && v instanceof CSSRotate)
+    return "CSSRotate";
+  if (typeof CSSScale !== "undefined" && v instanceof CSSScale)
+    return "CSSScale";
+  if (typeof CSSTranslate !== "undefined" && v instanceof CSSTranslate)
+    return "CSSTranslate";
+  if (typeof CSSMatrixComponent !== "undefined" && v instanceof CSSMatrixComponent)
+    return "CSSMatrixComponent";
+  if (typeof CSSTransformComponent !== "undefined" && v instanceof CSSTransformComponent)
+    return "CSSTransformComponent";
   if (typeof CSSMathValue !== "undefined" && v instanceof CSSMathValue)
     return "CSSMathValue";
   if (typeof CSSNumericValue !== "undefined" && v instanceof CSSNumericValue)

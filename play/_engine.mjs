@@ -1044,6 +1044,10 @@ const fmtWeb = (v) => {
     return "AbstractRange";
   if (typeof Selection !== "undefined" && v instanceof Selection)
     return "Selection";
+  // pozycja karetki tez bez kluczy (puste {}): sama etykieta, bez wezla
+  // i przesuniecia karetki i bez prostokata pozycji na ekranie
+  if (typeof CaretPosition !== "undefined" && v instanceof CaretPosition)
+    return "CaretPosition";
   if (typeof NodeList !== "undefined" && v instanceof NodeList)
     return "NodeList";
   if (typeof HTMLCollection !== "undefined" && v instanceof HTMLCollection)

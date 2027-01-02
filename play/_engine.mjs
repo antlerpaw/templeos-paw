@@ -1198,6 +1198,18 @@ const fmtWeb = (v) => {
     return "PhotoCapabilities";
   if (typeof MediaSettingsRange !== "undefined" && v instanceof MediaSettingsRange)
     return "MediaSettingsRange";
+  // mozliwosci mediow, jakosc odtwarzania, uklad klawiatury i parametry
+  // uruchomienia tez bez kluczy (puste {}): sama etykieta, bez pytania
+  // o kodeki, licznikow klatek, mapy klawiszy, adresu i plikow startu;
+  // bez odpytywania urzadzenia i otwierania plikow
+  if (typeof MediaCapabilities !== "undefined" && v instanceof MediaCapabilities)
+    return "MediaCapabilities";
+  if (typeof VideoPlaybackQuality !== "undefined" && v instanceof VideoPlaybackQuality)
+    return "VideoPlaybackQuality";
+  if (typeof KeyboardLayoutMap !== "undefined" && v instanceof KeyboardLayoutMap)
+    return "KeyboardLayoutMap";
+  if (typeof LaunchParams !== "undefined" && v instanceof LaunchParams)
+    return "LaunchParams";
   // MessageChannel/MessagePort/EventTarget tez bez kluczy (kanal ma porty,
   // ale puste {}): sama etykieta, bez start/postMessage/zamykania portu;
   // port przed EventTarget, bo jest jego podklasa, a inne podklasy

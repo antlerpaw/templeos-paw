@@ -745,6 +745,14 @@ test('fmt shows file reader, XHR and image capture labels instead of {}', () => 
   assert.doesNotMatch(engine, /(FileReader|XMLHttpRequestUpload|XMLHttpRequest|ImageCapture|PhotoCapabilities|MediaSettingsRange)[^;]*v\.(result|error|readyState|response|responseText|responseURL|status|track|takePhoto|grabFrame|getPhotoCapabilities|getPhotoSettings|min|max|step)\b/);
 });
 
+test('fmt shows media capabilities, playback quality, keyboard layout and launch params labels instead of {}', () => {
+  // plain labels only; never query codecs, read frame counters, keyboard
+  // layout entries, or the launch target URL/files while formatting
+  for (const name of ['MediaCapabilities', 'VideoPlaybackQuality', 'KeyboardLayoutMap', 'LaunchParams'])
+    assert.match(engine, new RegExp(`if \\(typeof ${name} !== "undefined" && v instanceof ${name}\\)`));
+  assert.doesNotMatch(engine, /(MediaCapabilities|VideoPlaybackQuality|KeyboardLayoutMap|LaunchParams)[^;]*v\.(decodingInfo|encodingInfo|totalVideoFrames|droppedVideoFrames|corruptedVideoFrames|creationTime|get|has|entries|keys|values|targetURL|files)\b/);
+});
+
 test('fmt shows WebTransport label instead of {}', () => {
   // none has keys, so JSON showed {} (the connection showed only the
   // EventTarget name); plain labels only, never the URL (may carry a

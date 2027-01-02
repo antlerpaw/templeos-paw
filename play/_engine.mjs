@@ -1065,6 +1065,10 @@ const fmtWeb = (v) => {
   // sama etykieta, bez wspolrzednych ani rozmiarow prostokatow
   if (typeof DOMRectList !== "undefined" && v instanceof DOMRectList)
     return "DOMRectList";
+  // lista tekstow tez bez kluczy (same indeksy tekstow): sama
+  // etykieta, bez zawartosci listy i bez sprawdzania obecnosci
+  if (typeof DOMStringList !== "undefined" && v instanceof DOMStringList)
+    return "DOMStringList";
   if (typeof NamedNodeMap !== "undefined" && v instanceof NamedNodeMap)
     return "NamedNodeMap";
   if (typeof CSSStyleDeclaration !== "undefined" && v instanceof CSSStyleDeclaration)
